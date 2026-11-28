@@ -90,6 +90,14 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# PostgreSQL connection pool budgeting  Oxenn creates process-local PostgreSQL pools. A pool maximum applies to one Node.js process; it is not a deployment-wide or Neon-project-wide limit. Every application replica (and every separately running worker process) creates its own pool instances.  ## Workspace and worker pools  The Workspace runtime and crawl worker can create up to three independent pools: the ordinary Workspace pool and crawl dispatcher pool target \`DATABASE_URL\`; the authenticator`
   },
   {
+    slug: "data-lifecycle",
+    titleEn: "Database data lifecycle and retention",
+    titleFa: "Database data lifecycle and retention",
+    category: "architecture",
+    categoryFa: "Architecture",
+    snippet: `# Database data lifecycle and retention  Oxenn's database currently contains several different data classes. They must not share one blanket retention rule: operational leases, expiring cache entries, product evidence, vector data, and security audit records have different correctness and compliance requirements.  ## Current schema findings  | Data class | Current evidence | Safe conclusion | |---|---|---| | Crawl cache | crawl_cache has expires_at; its current unique index is on tenant_id, cach`
+  },
+  {
     slug: "migration-strategy",
     titleEn: "Relational Database Migration Strategy",
     titleFa: "Relational Database Migration Strategy",
