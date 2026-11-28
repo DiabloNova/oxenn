@@ -37,7 +37,7 @@
     "@base-ui/react": "^1.6.0",
     "@mendable/firecrawl-js": "^4.31.1",
     "@vercel/analytics": "1.6.1",
-    "@xyflow/react": "^12.11.2",
+    "@xyflow/react": "^13.0.3",
     "ai": "^7.0.143",
     "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
