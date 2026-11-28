@@ -106,6 +106,14 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Database performance smoke testing  Oxenn has a manual and pull-request-triggered performance smoke workflow that runs against a disposable PostgreSQL service inside GitHub Actions. It does not connect to Neon, Production, or any configured application database.  ## What it runs  1. The repository's existing tenant-isolation suite runs first against the local PostgreSQL service. 2. The benchmark creates a uniquely named temporary schema and a synthetic 10,000-row dataset. 3. It measures indexe`
   },
   {
+    slug: "query-telemetry",
+    titleEn: "Privacy-safe database query telemetry",
+    titleFa: "Privacy-safe database query telemetry",
+    category: "architecture",
+    categoryFa: "Architecture",
+    snippet: `# Privacy-safe database query telemetry  Oxenn's PostgreSQL client can emit structured query and pool-acquisition telemetry without logging SQL text, bind parameters, connection strings, tenant IDs, or error messages. Telemetry is disabled by default.  ## Enablement  Set \`DATABASE_QUERY_TELEMETRY_ENABLED=true\` only in an environment whose log retention and access controls have been reviewed. The \`.env.example\` default is \`false\`. Disabling the flag stops telemetry emission while leaving query ex`
+  },
+  {
     slug: "reconciliation-report",
     titleEn: "Database Reconciliation Report & Implementation Plan",
     titleFa: "Database Reconciliation Report & Implementation Plan",
