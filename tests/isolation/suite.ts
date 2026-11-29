@@ -115,9 +115,9 @@ async function setupTestDb(): Promise<string> {
       SELECT
         current_database() AS database_name,
         current_user AS role_name,
-        role.rolsuper AS is_superuser
-      FROM pg_catalog.pg_roles role
-      WHERE role.rolname = current_user
+        r.rolsuper AS is_superuser
+      FROM pg_catalog.pg_roles AS r
+      WHERE r.rolname = current_user
     `);
 
     if (
