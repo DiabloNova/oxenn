@@ -503,7 +503,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation",
     category: "tasks_reports",
     categoryFa: "tasks_reports",
-    snippet: `# TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation  **Date:** 2026-11-29   **Branch:** \`feat/task-106-stage-3-closeout-2026-11-29\`   **Base:** \`main@d55cdf453d98f38aacf041fd1de72f6fe04ec3b1\`   **Status:** IMPLEMENTED — VERIFICATION NOT RUN   **Scope:** The two mandatory test-safety prerequisites recorded in the Stage 3 design review. No schema, migration, production, or Neon database changes.  ## 1. Environment-independence assessment  ### Verified repository/CI facts  - \`.github`
+    snippet: `# TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation  **Date:** 2026-11-29   **Branch:** \`feat/task-106-stage-3-closeout-2026-11-29\`   **Base:** \`main@d55cdf453d98f38aacf041fd1de72f6fe04ec3b1\`   **Status:** IMPLEMENTED — CI VERIFIED (2026-11-29)   **Scope:** The two mandatory test-safety prerequisites recorded in the Stage 3 design review. No schema, migration, production, or Neon database changes.  ## 1. Environment-independence assessment  ### Verified repository/CI facts  - \`.github/workflows/ci.yml\``
   },
   {
     slug: "task-106-stage-3-closeout-plan",
