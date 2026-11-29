@@ -43,7 +43,7 @@ export async function runDatabasePerformanceSmoke(): Promise<Record<string, unkn
   const pool = new Pool({
     host: target.hostname,
     port: 5432,
-    database: "isolation_test_db",
+    database: target.pathname.slice(1),
     user: decodeURIComponent(target.username),
     password: decodeURIComponent(target.password),
     ssl: false,
@@ -125,7 +125,7 @@ export async function runDatabasePerformanceSmoke(): Promise<Record<string, unkn
 
     const report = {
       generatedAt: new Date().toISOString(),
-      databaseName: "isolation_test_db",
+      databaseName: target.pathname.slice(1),
       datasetRows: DATASET_ROWS,
       pool: {
         max: POOL_MAX,

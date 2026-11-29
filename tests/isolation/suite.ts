@@ -6,6 +6,10 @@ import { lockActiveWorkspace } from "../../src/services/auth/workspace-locks";
 import * as crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import {
+  DISPOSABLE_POSTGRES_MARKER,
+  resolveIsolationDatabaseConfig,
+} from "./disposable-database";
 
 const GLOBAL_TABLES = [
   "users",
@@ -34,7 +38,6 @@ function randomUUID() {
 }
 
 type ColumnMetadata = { column_name: string; data_type: string; is_nullable: string; column_default: unknown; };
-const testDbUrl = "postgresql://postgres:postgres@localhost:5432/isolation_test_db";
 const MOCK_VECTOR = '[' + Array.from({length: 768}, () => (Math.random() * 0.1).toFixed(4)).join(',') + ']';
 
 async function runCrossTenantUpdateProbe(
@@ -94,32 +97,76 @@ async function runCrossTenantUpdateProbe(
   };
 }
 
-async function setupTestDb() {
-  const adminDbUrl = "postgresql://postgres:postgres@localhost:5432/postgres";
-  const pool = new Pool({ connectionString: adminDbUrl });
-
+async function setupTestDb(): Promise<string> {
+  const {
+    adminDatabaseUrl,
+    testDatabaseUrl,
+    testDatabaseName,
+  } = resolveIsolationDatabaseConfig(process.env);
+  const pool = new Pool({ connectionString: adminDatabaseUrl });
   const client = await pool.connect();
+
   try {
-    const res = await client.query("SELECT datname FROM pg_catalog.pg_database WHERE datname = 'isolation_test_db'");
-    if (res.rows.length === 0) {
-      await client.query("CREATE DATABASE isolation_test_db");
-    } else {
-      await client.query("DROP DATABASE isolation_test_db WITH (FORCE)");
-      await client.query("CREATE DATABASE isolation_test_db");
+    const identity = await client.query<{
+      database_name: string;
+      role_name: string;
+      is_superuser: boolean;
+    }>(`
+      SELECT
+        current_database() AS database_name,
+        current_user AS role_name,
+        r.rolsuper AS is_superuser
+      FROM pg_catalog.pg_roles AS r
+      WHERE r.rolname = current_user
+    `);
+
+    if (
+      identity.rowCount !== 1 ||
+      identity.rows[0]?.database_name !== "postgres" ||
+      identity.rows[0]?.role_name !== "postgres" ||
+      identity.rows[0]?.is_superuser !== true
+    ) {
+      throw new Error(
+        "Isolation database guard rejected the PostgreSQL server identity; expected the job-local postgres superuser database.",
+      );
     }
+
+    const marker = await client.query<{ marker: string }>(
+      "SELECT marker FROM public.oxenn_isolation_disposable_marker WHERE marker = $1",
+      [DISPOSABLE_POSTGRES_MARKER],
+    );
+    if (marker.rowCount !== 1) {
+      throw new Error(
+        "Isolation database guard rejected the target: the GitHub Actions disposable PostgreSQL marker is missing.",
+      );
+    }
+
+    const existingDatabase = await client.query<{ datname: string }>(
+      "SELECT datname FROM pg_catalog.pg_database WHERE datname = $1",
+      [testDatabaseName],
+    );
+    if (existingDatabase.rowCount !== 0) {
+      throw new Error(
+        `Refusing to reuse or delete pre-existing isolation database "${testDatabaseName}". Each GitHub Actions run must receive a fresh database name.`,
+      );
+    }
+
+    // The target name is generated from validated numeric GitHub run metadata.
+    // We create a fresh database and never drop or overwrite an existing one.
+    await client.query(`CREATE DATABASE "${testDatabaseName}"`);
   } finally {
     client.release();
     await pool.end();
   }
 
-  const testPool = new Pool({ connectionString: testDbUrl });
+  const testPool = new Pool({ connectionString: testDatabaseUrl });
   const testClient = await testPool.connect();
 
   try {
     const bootstrapSql = fs.readFileSync(path.resolve(__dirname, "../../database/bootstrap.sql"), "utf-8");
     await testClient.query(bootstrapSql);
     await testClient.query(`
-      GRANT ALL PRIVILEGES ON DATABASE isolation_test_db TO app_owner;
+      GRANT ALL PRIVILEGES ON DATABASE "${testDatabaseName}" TO app_owner;
       GRANT ALL PRIVILEGES ON SCHEMA public TO app_owner;
       GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO app_owner;
     `);
@@ -128,9 +175,11 @@ async function setupTestDb() {
     await testPool.end();
   }
 
-  process.env.DATABASE_URL = testDbUrl;
-  process.env.MIGRATION_DATABASE_URL = testDbUrl;
-  await runMigrations(testDbUrl);
+  process.env.DATABASE_URL = testDatabaseUrl;
+  process.env.MIGRATION_DATABASE_URL = testDatabaseUrl;
+  await runMigrations(testDatabaseUrl);
+
+  return testDatabaseUrl;
 }
 
 /**
@@ -289,8 +338,8 @@ async function verifyConcurrentWorkspaceAdminSerialization(pool: Pool): Promise<
 }
 
 async function runTest() {
-  await setupTestDb();
-  console.log("Database initialized and migrations applied.");
+  const testDbUrl = await setupTestDb();
+  console.log("Database initialized and migrations applied in the job-scoped disposable database.");
 
   const pool = new Pool({ connectionString: testDbUrl });
   const client = await pool.connect();

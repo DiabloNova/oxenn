@@ -19,16 +19,18 @@ jobs:
     name: Read-only lifecycle inventory on ephemeral PostgreSQL
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      OXENN_ISOLATION_ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     services:
       postgres:
         image: pgvector/pgvector:pg16
         env:
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: isolation_test_db
+          POSTGRES_DB: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d isolation_test_db"
+          --health-cmd "pg_isready -U postgres -d postgres"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -49,16 +51,24 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Mark the job-local PostgreSQL service as disposable
+        run: |
+          psql "$OXENN_ISOLATION_ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE public.oxenn_isolation_disposable_marker (
+            marker text PRIMARY KEY,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          INSERT INTO public.oxenn_isolation_disposable_marker (marker)
+          VALUES ('github-actions-ephemeral-postgres-v1');
+          SQL
+
       - name: Run tenant isolation suite against disposable PostgreSQL
         run: pnpm run test:isolation
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/isolation_test_db
-          MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/isolation_test_db
 
       - name: Run read-only data lifecycle audit
         run: pnpm run db:lifecycle-audit
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/isolation_test_db
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/oxenn_isolation_${{ github.run_id }}_${{ github.run_attempt }}
           DATABASE_LIFECYCLE_AUDIT_OUTPUT_PATH: artifacts/database-lifecycle-audit.json
 
       - name: Add inventory to job summary

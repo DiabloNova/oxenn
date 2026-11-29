@@ -1,3 +1,5 @@
+import { resolveIsolationDatabaseConfig } from "./isolation-database-config";
+
 export interface LifecycleTableMetric extends Record<string, unknown> {
   schema_name: string;
   table_name: string;
@@ -63,9 +65,18 @@ export function assertLocalLifecycleAuditUrl(
     throw new Error("Lifecycle audit requires valid local credentials.");
   }
 
+  let isolationConfig: ReturnType<typeof resolveIsolationDatabaseConfig>;
+  try {
+    isolationConfig = resolveIsolationDatabaseConfig(environment);
+  } catch {
+    throw new Error("Refusing lifecycle audit outside the current GitHub Actions disposable target.");
+  }
+
   const supportedProtocol = url.protocol === "postgres:" || url.protocol === "postgresql:";
   const localHost = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-  const expectedDatabase = url.pathname === "/isolation_test_db";
+  const expectedDatabase =
+    url.pathname === `/${isolationConfig.testDatabaseName}` &&
+    url.toString() === isolationConfig.testDatabaseUrl;
   const expectedPort = url.port === "5432";
   const expectedUser = username === "postgres";
   const hasCredentials = password.length > 0;
@@ -73,7 +84,7 @@ export function assertLocalLifecycleAuditUrl(
   const safeEnvironment =
     (!environment.PGHOST || environment.PGHOST === "localhost" || environment.PGHOST === "127.0.0.1") &&
     (!environment.PGPORT || environment.PGPORT === "5432") &&
-    (!environment.PGDATABASE || environment.PGDATABASE === "isolation_test_db") &&
+    (!environment.PGDATABASE || environment.PGDATABASE === isolationConfig.testDatabaseName) &&
     (!environment.PGHOSTADDR || environment.PGHOSTADDR === "127.0.0.1") &&
     !environment.PGSERVICE &&
     !environment.PGSERVICEFILE;
@@ -89,7 +100,7 @@ export function assertLocalLifecycleAuditUrl(
     !safeEnvironment
   ) {
     throw new Error(
-      "Refusing lifecycle audit outside the explicit localhost:5432/isolation_test_db target."
+      "Refusing lifecycle audit outside the current GitHub Actions disposable target."
     );
   }
 

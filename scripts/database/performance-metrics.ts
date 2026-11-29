@@ -1,3 +1,5 @@
+import { resolveIsolationDatabaseConfig } from "./isolation-database-config";
+
 export interface LatencySummary {
   count: number;
   minMs: number;
@@ -26,9 +28,18 @@ export function assertEphemeralDatabaseUrl(
     throw new Error("Database performance smoke requires valid local credentials.");
   }
 
+  let isolationConfig: ReturnType<typeof resolveIsolationDatabaseConfig>;
+  try {
+    isolationConfig = resolveIsolationDatabaseConfig(environment);
+  } catch {
+    throw new Error("Refusing to benchmark a non-ephemeral database; the current GitHub Actions disposable target is required.");
+  }
+
   const supportedProtocol = url.protocol === "postgres:" || url.protocol === "postgresql:";
   const localHost = url.hostname === "localhost" || url.hostname === "127.0.0.1";
-  const expectedDatabase = url.pathname === "/isolation_test_db";
+  const expectedDatabase =
+    url.pathname === `/${isolationConfig.testDatabaseName}` &&
+    url.toString() === isolationConfig.testDatabaseUrl;
   const expectedPort = url.port === "5432";
   const expectedUser = username === "postgres";
   const hasCredentials = password.length > 0;
@@ -36,7 +47,7 @@ export function assertEphemeralDatabaseUrl(
   const safeEnvironment =
     (!environment.PGHOST || environment.PGHOST === "localhost" || environment.PGHOST === "127.0.0.1") &&
     (!environment.PGPORT || environment.PGPORT === "5432") &&
-    (!environment.PGDATABASE || environment.PGDATABASE === "isolation_test_db") &&
+    (!environment.PGDATABASE || environment.PGDATABASE === isolationConfig.testDatabaseName) &&
     (!environment.PGHOSTADDR || environment.PGHOSTADDR === "127.0.0.1") &&
     !environment.PGSERVICE &&
     !environment.PGSERVICEFILE;
@@ -52,7 +63,7 @@ export function assertEphemeralDatabaseUrl(
     !safeEnvironment
   ) {
     throw new Error(
-      "Refusing to benchmark a non-ephemeral database; only an explicit localhost:5432/isolation_test_db target is allowed."
+      "Refusing to benchmark a non-ephemeral database; only the current GitHub Actions run's exact localhost:5432 disposable target is allowed."
     );
   }
 
