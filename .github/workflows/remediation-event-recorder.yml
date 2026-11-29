@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
 
       - name: Record lifecycle and CI evidence
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const recorder = require('./scripts/remediation/github-event-recorder.cjs');

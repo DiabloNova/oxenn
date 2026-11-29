@@ -82,12 +82,44 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Database Architecture  This directory contains technical specifications and decisions regarding the PostgreSQL persistence layer.  ## Available Documents - [Migration Strategy](./migration-strategy.md) - [Reconciliation Report](./reconciliation-report.md) - [Tenant Context Spec](./tenant-context-spec.md) `
   },
   {
+    slug: "connection-pooling",
+    titleEn: "PostgreSQL connection pool budgeting",
+    titleFa: "PostgreSQL connection pool budgeting",
+    category: "architecture",
+    categoryFa: "Architecture",
+    snippet: `# PostgreSQL connection pool budgeting  Oxenn creates process-local PostgreSQL pools. A pool maximum applies to one Node.js process; it is not a deployment-wide or Neon-project-wide limit. Every application replica (and every separately running worker process) creates its own pool instances.  ## Workspace and worker pools  The Workspace runtime and crawl worker can create up to three independent pools: the ordinary Workspace pool and crawl dispatcher pool target \`DATABASE_URL\`; the authenticator`
+  },
+  {
+    slug: "data-lifecycle",
+    titleEn: "Database data lifecycle and retention",
+    titleFa: "Database data lifecycle and retention",
+    category: "architecture",
+    categoryFa: "Architecture",
+    snippet: `# Database data lifecycle and retention  Oxenn's database currently contains several different data classes. They must not share one blanket retention rule: operational leases, expiring cache entries, product evidence, vector data, and security audit records have different correctness and compliance requirements.  ## Current schema findings  | Data class | Current evidence | Safe conclusion | |---|---|---| | Crawl cache | crawl_cache has expires_at; its current unique index is on tenant_id, cach`
+  },
+  {
     slug: "migration-strategy",
     titleEn: "Relational Database Migration Strategy",
     titleFa: "Relational Database Migration Strategy",
     category: "architecture",
     categoryFa: "Architecture",
     snippet: `# Relational Database Migration Strategy  This specification details the canonical schema modeling, migration execution, and deployment strategy for the AI Visibility Intelligence relational schema.  ---  ## 1. Migration Tech Stack  We utilize **Drizzle ORM** paired with **Drizzle Kit** for schema modeling, SQL generation, schema diffing, and programmatic migration execution.  \`\`\`  [Canonical Drizzle Schema] (database/schema/index.ts)          │          ▼  (pnpm run db:generate / drizzle-kit ge`
+  },
+  {
+    slug: "performance-testing",
+    titleEn: "Database performance smoke testing",
+    titleFa: "Database performance smoke testing",
+    category: "architecture",
+    categoryFa: "Architecture",
+    snippet: `# Database performance smoke testing  Oxenn has a manual and pull-request-triggered performance smoke workflow that runs against a disposable PostgreSQL service inside GitHub Actions. It does not connect to Neon, Production, or any configured application database.  ## What it runs  1. The repository's existing tenant-isolation suite runs first against the local PostgreSQL service. 2. The benchmark creates a uniquely named temporary schema and a synthetic 10,000-row dataset. 3. It measures indexe`
+  },
+  {
+    slug: "query-telemetry",
+    titleEn: "Privacy-safe database query telemetry",
+    titleFa: "Privacy-safe database query telemetry",
+    category: "architecture",
+    categoryFa: "Architecture",
+    snippet: `# Privacy-safe database query telemetry  Oxenn's PostgreSQL client can emit structured query and pool-acquisition telemetry without logging SQL text, bind parameters, connection strings, tenant IDs, or error messages. Telemetry is disabled by default.  ## Enablement  Set \`DATABASE_QUERY_TELEMETRY_ENABLED=true\` only in an environment whose log retention and access controls have been reviewed. The \`.env.example\` default is \`false\`. Disabling the flag stops telemetry emission while leaving query ex`
   },
   {
     slug: "reconciliation-report",
