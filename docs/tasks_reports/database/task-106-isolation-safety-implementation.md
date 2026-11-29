@@ -75,7 +75,7 @@ These six tests validate the target-selection guard; they are not substitutes fo
 - GitHub Actions workflow execution on this branch
 - Actual creation of a job-local test database by the modified suite
 
-No local shell or repository execution environment was available in this run, and no workflow dispatch/PR was performed. Therefore the implementation is committed but runtime verification remains pending.
+A container shell was available, but it had no repository checkout, no pnpm or Docker executable, and outbound DNS/network access could not resolve github.com when a clone was attempted. No workflow-dispatch action was available through the connected GitHub tools, and no PR was opened. Therefore the implementation is committed but runtime verification remains pending.
 
 ### Database and production safety
 
