@@ -28,7 +28,7 @@ export function resolveIsolationDatabaseConfig(
     environment.CI !== "true" ||
     environment.GITHUB_ACTIONS !== "true" ||
     !environment.GITHUB_REPOSITORY ||
-    !/^[^/\\s]+\/[^/\\s]+$/.test(environment.GITHUB_REPOSITORY)
+    !/^[^/\s]+\/[^/\s]+$/.test(environment.GITHUB_REPOSITORY)
   ) {
     throw new Error(
       "Isolation suite is restricted to a GitHub Actions job with its own disposable PostgreSQL service.",
