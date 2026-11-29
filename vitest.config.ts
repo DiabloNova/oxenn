@@ -8,7 +8,7 @@ export default defineConfig({
     },
   },
   test: {
-    passWithNoTests: true,
+    passWithNoTests: false,
     coverage: {
       provider: "v8",
     },
@@ -18,8 +18,6 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "node",
-          // @ts-expect-error Vitest ProjectConfig omits passWithNoTests in TypeScript types
-          passWithNoTests: false,
           include: ["tests/unit/**/*.test.ts", "tests/unit/**/*.test.tsx"],
         },
       },
@@ -28,8 +26,6 @@ export default defineConfig({
         test: {
           name: "db",
           environment: "node",
-          // @ts-expect-error Vitest ProjectConfig omits passWithNoTests in TypeScript types
-          passWithNoTests: false,
           include: ["tests/db/**/*.test.ts"],
         },
       },
@@ -39,8 +35,6 @@ export default defineConfig({
           name: "ui",
           environment: "jsdom",
           setupFiles: ["tests/setup/ui-setup.ts"],
-          // @ts-expect-error Vitest ProjectConfig omits passWithNoTests in TypeScript types
-          passWithNoTests: false,
           include: ["tests/ui/**/*.test.tsx", "tests/ui/**/*.test.ts"],
         },
       },

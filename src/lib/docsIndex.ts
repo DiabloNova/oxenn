@@ -498,6 +498,30 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Registration Migration 0016: Snapshot and Ownership Integrity  ## Scope  Audited only the Workspace migration journal, Drizzle snapshot lineage, migration 0016, the user_profiles and users schema declarations, the canonical schema barrel, and the table-ownership registry on the registration-verification branch.  ## Findings  - The current database/drizzle/meta/_journal.json parses as valid JSON. Its 17 entries have sequential indexes 0 through 16, and every journal tag has a corresponding SQL `
   },
   {
+    slug: "task-106-isolation-safety-implementation",
+    titleEn: "TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation",
+    titleFa: "TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation  **Date:** 2026-11-29   **Branch:** \`feat/task-106-stage-3-closeout-2026-11-29\`   **Base:** \`main@d55cdf453d98f38aacf041fd1de72f6fe04ec3b1\`   **Status:** IMPLEMENTED — VERIFICATION NOT RUN   **Scope:** The two mandatory test-safety prerequisites recorded in the Stage 3 design review. No schema, migration, production, or Neon database changes.  ## 1. Environment-independence assessment  ### Verified repository/CI facts  - \`.github`
+  },
+  {
+    slug: "task-106-stage-3-closeout-plan",
+    titleEn: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
+    titleFa: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates  **Date:** 2026-11-29   **Repository:** \`DiabloNova/oxenn\`   **Base:** \`main\` at \`d55cdf453d98f38aacf041fd1de72f6fe04ec3b1\`   **Work branch:** \`feat/task-106-stage-3-closeout-2026-11-29\`   **Stele:** \`TASK-106\` / \`DOC-99\` v6   **Status:** Execution plan only; no application code, schema, migration, live database, or deployment changed by this document.  ## 1. Decision and scope  TASK-106 is not ready to close solely because Stage 3 PR #`
+  },
+  {
+    slug: "task-106-stage-3-design-review",
+    titleEn: "TASK-106 Stage 3 — Design-Only Review Addendum",
+    titleFa: "TASK-106 Stage 3 — Design-Only Review Addendum",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# TASK-106 Stage 3 — Design-Only Review Addendum  **Date:** 2026-11-29   **Repository baseline:** \`main\` at \`d55cdf453d98f38aacf041fd1de72f6fe04ec3b1\`   **Working branch:** \`feat/task-106-stage-3-closeout-2026-11-29\`   **Related plan:** \`docs/tasks_reports/database/task-106-stage-3-closeout-plan.md\`   **Authorization boundary:** review and design only. No migration authoring, migration generation, database connection, database inspection, backfill, test execution, deployment, or merge was perfor`
+  },
+  {
     slug: "website-page-repository-alignment",
     titleEn: "Website and Page Repository Alignment — Stage 3",
     titleFa: "Website and Page Repository Alignment — Stage 3",

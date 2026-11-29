@@ -13,15 +13,18 @@ jobs:
     name: Capture full pre-remediation verification baseline
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      OXENN_ISOLATION_ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     services:
       postgres:
         image: pgvector/pgvector:pg16
         env:
           POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U postgres -d postgres"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -40,6 +43,17 @@ jobs:
 
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Mark the job-local PostgreSQL service as disposable
+        run: |
+          psql "$OXENN_ISOLATION_ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE public.oxenn_isolation_disposable_marker (
+            marker text PRIMARY KEY,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          INSERT INTO public.oxenn_isolation_disposable_marker (marker)
+          VALUES ('github-actions-ephemeral-postgres-v1');
+          SQL
 
       - name: Capture verification commands and exit codes
         id: baseline
@@ -76,7 +90,7 @@ jobs:
           capture rls_migrations "pnpm db:verify-rls-migrations" pnpm db:verify-rls-migrations
           capture unit "pnpm test:unit" pnpm test:unit
           capture ui "pnpm test:ui" pnpm test:ui
-          capture isolation "pnpm run test:isolation" env DATABASE_URL=postgresql://postgres:postgres@localhost:5432/isolation_test_db MIGRATION_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/isolation_test_db pnpm run test:isolation
+          capture isolation "pnpm run test:isolation" env DATABASE_URL=postgresql://postgres:postgres@localhost:5432/oxenn_isolation_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT} MIGRATION_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/oxenn_isolation_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT} pnpm run test:isolation
           capture build "pnpm build" env DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres SESSION_SECRET=ci-only-session-secret-not-used-for-deployment-000000000000 pnpm build
           capture reference_matrix "pnpm run docs:matrix" pnpm run docs:matrix
           capture drizzle_check "pnpm exec drizzle-kit check" pnpm exec drizzle-kit check
