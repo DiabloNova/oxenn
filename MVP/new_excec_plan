@@ -1,0 +1,765 @@
+# OXENN — برنامه اجرایی جامع و وضعیت پیشرفت تا پایان مرحله سوم
+
+**تاریخ به‌روزرسانی وضعیت:** 2026-11-29  
+**سند مرجع برنامه:** Stele / DOC-99، نسخه 6  
+**تسک مرحله سوم:** Stele / TASK-106  
+**مرحله بعدی:** Stage 4 — Brand & Documents / Guided Brand Onboarding  
+**تسک مرحله بعد:** Stele / TASK-108  
+**مخزن:** https://github.com/DiabloNova/oxenn  
+**شاخه مستندسازی:** docs/new-excec-plan-2026-11-29  
+**مبنای فعلی main هنگام ایجاد این سند:** d55cdf453d98f38aacf041fd1de72f6fe04ec3b1 (2026-11-29)
+
+> این بخش، وضعیت اجرای واقعی را تا تاریخ بالا ثبت می‌کند و در صورت تعارض با وضعیت‌های تاریخی یا baselineهای قدیمی داخل نسخه اصلی DOC-99، مرجع وضعیت فعلی است. متن کامل DOC-99 نسخه 6 در ادامه بدون حذف مراحل و جزئیات نگهداری شده است.
+
+## 1. خلاصه وضعیت اجرایی
+
+برنامه مرجع DOC-99 شامل مراحل 0 تا 19 است. مرحله 3 آن با عنوان «مدل دامنه و پایه داده چندمستاجری» در PR شماره 153 پیاده‌سازی و در 2026-11-25 به main ادغام شده است. با این حال، وضعیت تسک TASK-106 در Stele در آخرین رکورد قابل مشاهده همچنان `in_progress` است (نسخه 2، آخرین به‌روزرسانی ثبت‌شده 2026-11-23). بنابراین باید بین «ادغام پیاده‌سازی مرحله سوم در GitHub» و «بستن رسمی تسک و ثبت تحویل کامل در Stele» تمایز گذاشت؛ تا زمان همگام‌سازی این دو منبع، تکمیل اداری/رسمی TASK-106 را قطعی تلقی نمی‌کنیم.
+
+| مرحله | موضوع | وضعیت قابل اتکا در 2026-11-29 |
+|---|---|---|
+| 0 | آغاز کنترل‌شده، baseline و تداخل کارها | دروازه تأیید مالک برای ادامه برنامه و انتقال مالکیت Taskهای مرتبط در 2026-11-21 ثبت شده است؛ baseline آن تاریخ تاریخی است و باید در هر مرحله تازه شود. |
+| 1 | تثبیت قرارداد محصول، صفحه‌ها و داده | سند اجرایی DOC-103 نسخه 2 تدوین شده و وضعیت آن «مشخصات فنی تکمیل‌شده؛ آماده بازبینی و پذیرش مالک» ثبت شده است. این وضعیت به‌تنهایی اثبات اجرای runtime یا بسته‌شدن رسمی همه کارهای Stage 1 نیست. |
+| 2 | پوسته مشترک، ناوبری، layout و design system | در DOC-99 تعریف شده است؛ در منابعی که برای این snapshot بررسی شد مدرک کافی برای اعلام بسته‌شدن رسمی کل Stage 2 به دست نیامد. وضعیت باید با Task/PRهای مربوط تطبیق داده شود و نباید صرفاً از ترتیب مراحل، تکمیل آن را استنتاج کرد. |
+| 3 | مدل دامنه و پایه داده چندمستاجری | پیاده‌سازی از طریق PR #153 ادغام شده است؛ جزئیات شواهد و محدودیت ثبت وضعیت در بخش بعد آمده است. |
+| 4 | برند شما و ورود مستندات | مرحله بعدی برنامه؛ TASK-108 در Stele با وضعیت `open` ثبت شده و صریحاً تکمیل TASK-106 و تأیید قرارداد دامنه را پیش‌نیاز می‌داند. اجرای آن هنوز در این تسک آغاز نمی‌شود. |
+| 5 تا 19 | مشاهده AI، Prompt Research، AEO، SEO، GEO، ابزارها، محتوا، گزارش‌ها، برنامه اجرایی، بازاریابی، Product Review، Agent و تحویل | مراحل بعدی برنامه مرجع هستند و باید به ترتیب وابستگی، با Task مستقل و مجوز مرحله‌ای اجرا شوند. |
+
+## 2. شواهد اجرای Stage 3
+
+- **PR:** [#153 — Stage 3: domain model and multi-tenant data foundation](https://github.com/DiabloNova/oxenn/pull/153)
+- **شاخه پیاده‌سازی:** `feat/stage-3-domain-model-foundation-2026-11-23`
+- **Head زمان PR:** `a70d0c30edb0ac9a8299353058ded7222e561881`
+- **Base زمان PR:** `main` در `4105d7af7371fcd7dd70e85a08991af883181332`
+- **وضعیت:** merged
+- **زمان ادغام:** 2026-11-25 08:45:35 UTC
+- **Merge commit:** `f8897cc6b759477af30570e6b17b9eb92cee7502`
+- **دامنه تغییر PR:** 17 commit و 42 فایل تغییر یافته (15,125 additions و 616 deletions بر اساس metadata ثبت‌شده PR).
+- **وضعیت check runهای PR:** Build and Test، Unit Tests، Isolation Suite، Gitar، Vercel Preview Comments و record-remediation-event با نتیجه success ثبت شده‌اند. DeepSource و HeyDeer با وضعیت skipped و بررسی Cubic با وضعیت neutral ثبت شده‌اند؛ این سه مورد را نباید به‌عنوان بررسی موفق تلقی کرد.
+- **وضعیت Stele:** TASK-106 هنوز `in_progress` است؛ آخرین نسخه و تاریخ به‌روزرسانی ثبت‌شده در رکورد آن به‌ترتیب version 2 و 2026-11-23 است. پس از ادغام PR، رکورد TASK-106 در Stele باید با شواهد واقعی بازبینی و در صورت احراز همه معیارها به‌صورت رسمی تکمیل شود.
+- **وضعیت main در زمان تهیه این سند:** `d55cdf453d98f38aacf041fd1de72f6fe04ec3b1` (2026-11-29). این SHA از SHA زمان پایه PR #153 جدیدتر است.
+
+### قرارداد دامنه‌ای که Stage 3 باید تثبیت کند
+
+1. **Workspace** مرز tenant، مالکیت و دسترسی است.
+2. **Brand** هویت کسب‌وکار و زمینه مشترک پایدار را نگهداری می‌کند؛ وجود Brand به معنی الزام به ثبت همه محصولات و خدمات در شروع کار نیست.
+3. **Project** نماینده یک وب‌سایت/دامنه تحت مدیریت است؛ یک Workspace می‌تواند چند Project داشته باشد. هر محصول، صفحه یا خدمت نباید به‌صورت خودکار Project مستقل شود.
+4. **Website / Pages** باید تا حد امکان از مدل موجود وب‌سایت و صفحات استفاده کنند؛ ایجاد جدول یا abstraction موازی فقط با اثبات gap معماری مجاز است.
+5. **Optimization Scope** از Project مستقل است و به یک اجرای مشخص تعلق دارد: `whole_website`، `single_page` یا `selected_pages`.
+6. **Offer / Product / Service** زمینه تخصصی اختیاری است و فقط برای خدمتی که واقعاً به آن نیاز دارد جمع‌آوری می‌شود؛ پیش‌نیاز ساخت Project یا شناخت اولیه وب‌سایت نیست.
+7. **Evidence / Document** باید به tenant/workspace و منبع مربوط متصل باشد؛ داده دستی، واردشده، crawl شده و مشتق‌شده از تحلیل AI باید provenance و وضعیت تأیید مستقل داشته باشند.
+8. داده‌های دامنه باید versioning، provenance، freshness، confidence و evidence reference مناسب داشته باشند.
+9. Foreign keyها، unique constraintها، indexها، tenant scoping و آزمون‌های مثبت و منفی isolation باید مالکیت و انتساب داده را حفظ کنند.
+10. پایگاه داده اصلی tenant و پایگاه داده Platform Admin مستقل‌اند. Platform Admin DB نباید test DB فرض شود. هیچ اتصال یا تغییر live DB در Stage 3 مجاز/گزارش‌شده نیست.
+
+### معیارهای تحویل Stage 3
+
+- هر Project دقیقاً یک وب‌سایت/دامنه تحت مدیریت را نمایندگی کند و چند Project در یک Workspace قابل پشتیبانی باشد.
+- قابلیت مدل موجود `websites/pages` برای ایفای نقش Project با شواهد بررسی شده باشد و تصمیم reuse/extend یا ایجاد موجودیت جدید مستدل باشد.
+- Scope از Project مستقل باشد و سه نوع scope را برای یک عملیات پشتیبانی کند.
+- شناخت اولیه وب‌سایت به ثبت Offer یا تکمیل اطلاعات همه محصولات/خدمات وابسته نباشد.
+- Offer فقط به مصرف‌کننده تخصصی مرتبط شود و رابطه اجباری Product/Service → Project ایجاد نشود.
+- tenant isolation با آزمون مثبت و منفی اثبات شود و صفحات، Scopeها و شواهد به Project/Workspace درست محدود باشند.
+- هر migration احتمالی فقط با اثبات نیاز، مجوز مستقل، SQL قابل بازبینی و سازگاری journal/snapshot انجام شود.
+- هیچ ادعای runtime اتصال DB یا RLS بدون evidence مطرح نشود و دو DB مستقل با یکدیگر اشتباه نشوند.
+
+**نکته تحویل:** ادغام PR و موفقیت checkهای ثبت‌شده شواهد قوی برای تحویل پیاده‌سازی Stage 3 هستند، اما جایگزین بررسی نهایی همه معیارهای TASK-106 و بستن رسمی آن در Stele نیستند. Stage 4 تا زمان این همگام‌سازی نباید به‌صورت ضمنی آغازشده یا تحویل‌شده معرفی شود.
+
+## 3. مرحله بعد — Stage 4: Brand & Documents
+
+**مرجع:** DOC-107  
+**Task:** TASK-108 — Execute DOC-99 Stage 4 — Guided Brand Onboarding and Subscription Recommendation  
+**وضعیت Task در Stele:** open  
+**پیش‌نیاز:** تکمیل TASK-106 و تأیید قرارداد canonical دامنه Stage 3  
+**مجوز اجرا:** نیازمند تأیید صریح و مستقل مالک برای محدوده اجرای Stage 4؛ ثبت برنامه یا ساخت این فایل مجوز تغییر کد، branch، PR، DB، migration، provider، پرداخت یا deployment نیست.
+
+خلاصه هدف Stage 4:
+- جایگزینی intake فرم‌محور Brand با onboarding مرحله‌ای و ذخیره‌شونده.
+- انتخاب Brand یا Agency؛ مسیر Agency مستقل و تا زمان تصمیم‌های مالک خارج از این اجرای برند است.
+- در مسیر Brand ابتدا فقط URL وب‌سایت دریافت شود.
+- ثبت نام اصلی برند و aliasها با حفظ هویت canonical؛ نام‌های جایگزین Brand جداگانه ایجاد نکنند.
+- ثبت محدوده بازار، کشور اصلی و زبان اصلی به‌صورت الزامی؛ برای محدوده منطقه‌ای/محلی جزئیات مکان نیز دریافت شود.
+- اجرای crawl محدود، امن و قابل ادامه؛ extraction تا پیش از تأیید کاربر fact قطعی محسوب نشود.
+- پیشنهاد رقبا بر پایه شواهد و امکان افزودن URL دستی؛ حداقل سه رقیب باید توسط کاربر تأیید شوند و رقیب جعلی ساخته نشود.
+- پیشنهاد پلن باید توضیح‌پذیر و غیرالزام‌آور باشد؛ قیمت ماهانه/سالانه، quotaها، provider/modelها و Add-onها شفاف باشند.
+- SEO، AEO و GEO مستقل قابل خرید باقی بمانند؛ Bundle اختیاری است.
+- checkout باید سمت سرور تأیید شود و entitlement فقط پس از پرداخت معتبر فعال شود.
+- Providerهای Mock یا تأییدنشده LIVE فروخته نشوند؛ Google Search و Search Console منابع SEO هستند، نه LLM Provider.
+- مسیر onboarding باید در fa/en، RTL/LTR، قابل دسترس، tenant-isolated و قابل resume باشد.
+
+**مواردی که قبل از اجرای تجاری باید تصمیم‌گیری شوند:** مسیر آژانس، قیمت‌ها و تخفیف سالانه، quotaها، بودجه crawl پیش از خرید، Add-onها، SLA پشتیبانی و فهرست Providerهای واقعاً قابل عرضه. این مقادیر نباید حدس زده شوند.
+
+## 4. قواعد لازم‌الاجرا برای تمام مراحل بعدی
+
+- اجرای مراحل بر اساس وابستگی و با Task مستقل، محدوده روشن، آزمون و معیار پذیرش.
+- بررسی baseline جاری، شاخه‌ها، PRها، CI و دستورالعمل‌های مخزن پیش از هر مرحله؛ یافته تاریخی بدون بازبینی تازه مبنای ادعا نیست.
+- استفاده مجدد از قابلیت‌های موجود و اجتناب از بازنویسی یا ایجاد موتور موازی مگر با شواهد کافی.
+- عدم نمایش Mock/seed/fixture/fallback به‌عنوان داده واقعی مشتری یا KPI واقعی.
+- احراز هویت و مجوز tenant/workspace در هر Server Action و Route Handler سمت سرور.
+- تغییر schema فقط در صورت اثبات gap و با workflow رسمی Drizzle migration، SQL قابل بازبینی، snapshot/journal سازگار، آزمون غیرتولیدی و مجوز مستقل.
+- تفکیک کامل tenant DB از Platform Admin DB؛ هیچ live DB بدون مجوز صریح تغییر نمی‌کند.
+- Provider، سرویس بیرونی یا هزینه‌دار فقط پس از بررسی دسترسی، هزینه، permission و تأیید مستقل.
+- پشتیبانی کامل fa/en، RTL/LTR، دسترس‌پذیری و design tokens.
+- حفظ ساختار کامپوننت مستقل از داده؛ empty، loading، error، partial، stale، restricted و unavailable نباید با هم یا با صفر واقعی اشتباه شوند.
+- Empty Chart باید همان ساختار نمودار را با dataset واقعاً خالی حفظ کند؛ داده جعلی برای ساختن محور یا Legend ممنوع است.
+- هر مرحله باید تغییرات، تست‌ها، evidence، وضعیت LIVE/MOCK، migrationها، ریسک‌ها، unknownها و تصمیم لازم برای مرحله بعد را گزارش کند.
+- هیچ حذف صفحه، قابلیت، API، سرویس، مدل یا مسیر بدون بررسی callerها و تصمیم مالک مجاز نیست.
+- هیچ مجوز ضمنی برای ساخت branch، commit، PR، merge، database، migration یا deployment از ثبت برنامه یا تکمیل یک مرحله استنتاج نمی‌شود.
+
+---
+
+## 5. متن کامل برنامه مرجع DOC-99 نسخه 6
+
+متن کامل و بدون خلاصه‌سازی برنامه اصلی، شامل مراحل 0 تا 19، ماتریس وابستگی صفحات، مدیریت ریسک، معیار تکمیل مراحل، ترتیب اجرا، معیار نهایی تکمیل داشبورد، نکات فنی، وضعیت مجوز، استاندارد جداسازی UI از داده و قرارداد زمینه مشترک برند و محصول، در ادامه آمده است.
+
+---
+
+# OXENN — برنامه اجرایی وابسته و مرحله‌به‌مرحله برای تکمیل داشبورد و قابلیت‌های محصول
+
+**تاریخ ثبت:** 2026-11-21  
+**وضعیت:** برنامه اجرایی پیشنهادی بر پایه نقشه مرجع تأییدشده در DOC-98؛ مبنای تقسیم و پیگیری کارها پس از تأیید مرحله‌ای مالک  
+**مخزن:** https://github.com/DiabloNova/oxenn  
+**Baseline خواندنی مبنا:** main در commit `2f9920941c3429ce9b2d4bbbea8dbaf97376c48c`، بررسی کد ثبت‌شده در گفتگو و نسخه‌های package.json: Next.js 16.4.2، React 19.2.4، Drizzle ORM 0.45.2، Recharts 3.10.1، Inngest 4.18.1، Node >=22. قبل از شروع هر مرحله، HEAD و وضعیت واقعی مخزن باید دوباره خوانده و ثبت شود؛ این سند تضمین نمی‌کند که main در زمان اجرای آتی هنوز همین commit باشد.
+
+**سند محصول و UX مرجع:** DOC-98 — «نقشه مرجع داشبورد OXENN و جایگاه قطعی ۱۳ قابلیت موجود».  
+**تصمیم‌های مرتبط:** KNOW-22، KNOW-25، KNOW-64، KNOW-66، KNOW-95 و TASK-21.  
+**محدوده:** تکمیل واقعی تمام ۱۷ صفحه داشبورد و قابلیت‌های ادغام‌شده، اصلاح اتصال‌های ناقص و داده‌های Mock/seed، تکمیل قراردادهای داده و API/سرویس/پایگاه داده فقط در جایی که برای عملکرد واقعی لازم است، و آزمون و آماده‌سازی انتشار. این برنامه صرفاً frontend-only نیست؛ اما تغییر backend/DB باید فقط بر اساس نیاز اثبات‌شده و در مرحله وابسته انجام شود.
+
+---
+
+## 1. قواعد اجرای برنامه
+
+1. مراحل به ترتیب وابستگی اجرا می‌شوند؛ مرحله‌ای که پیش‌نیاز پذیرش‌شده ندارد شروع نمی‌شود، مگر فعالیت مستقل و صریحاً مشخص‌شده باشد.
+2. هر مرحله باید قبل از اجرا به یک Task مستقل با محدوده، فایل‌های احتمالی، وابستگی، آزمون و معیار پذیرش تبدیل شود؛ Taskهای تکراری ساخته نمی‌شوند.
+3. هیچ مرحله‌ای به معنی مجوز خودکار برای تغییر GitHub نیست. شروع تغییرات مخزن، ساخت branch، commit، PR، merge، تغییر دیتابیس یا deployment نیازمند اجازه صریح مالک برای همان محدوده است. ثبت این برنامه در Stele به‌تنهایی مجوز تغییر GitHub نیست.
+4. TASK-21 در ابتدا frontend-only و به Codex claim شده بود. انتقال claim یک Task فعال فقط با اجازه صریح مالک پروژه مجاز است. در 2026-11-21 مالک پروژه ادامه DOC-99 و انتقال مالکیت Taskهای مرتبط داشبورد را صریحاً تأیید کرد؛ پس TASK-21 و TASK-88 با مسیر force-claim در Stele به عامل اجرایی فعلی منتقل شدند. این انتقال، محدوده فنی هیچ‌کدام را گسترش نمی‌دهد: TASK-21 همچنان frontend-only است و TASK-88 فقط AEO Backend Stage A را پوشش می‌دهد. کارهای end-to-end یا خارج از این محدوده باید Task مستقل داشته باشند.
+5. هر مرحله ابتدا از وضعیت واقعی main، شاخه‌های باز، PRها، تست‌ها و فایل‌های جاری snapshot می‌گیرد. هیچ یافته قدیمی بدون بررسی دوباره به‌عنوان واقعیت فعلی استفاده نمی‌شود.
+6. از قابلیت‌ها، APIها، سرویس‌ها، مخازن داده و کامپوننت‌های موجود استفاده مجدد می‌شود. بازنویسی یا ایجاد موتور موازی تنها وقتی مجاز است که ناکافی‌بودن راه موجود با شواهد اثبات شود.
+7. هیچ Mock، seed، fixture یا fallback نمونه‌ای در مسیر production نباید به‌عنوان داده مشتری نمایش داده شود یا در KPIهای واقعی شمرده شود.
+8. احراز هویت و مجوز tenant/workspace در هر Server Action و Route Handler مستقل بررسی می‌شود؛ بررسی صفحه یا پنهان‌کردن UI کافی نیست.
+9. در تغییر schema از workflow رسمی Drizzle migration استفاده می‌شود: schema diff، migration SQL قابل بازبینی، آزمون روی محیط غیرتولیدی، بررسی snapshot/journal، اجرای کنترل‌شده و verification. استفاده از db:push برای تغییر کنترل‌نشده محیط واقعی مجاز نیست.
+10. مالکیت و اتصال دو پایگاه داده از هم تفکیک می‌شود: پایگاه داده اصلی پروژه/tenant و پایگاه داده Platform Admin. Platform Admin DB نباید به‌اشتباه test DB فرض شود. هر migration فقط با تعیین مالک schema، config، اتصال و محیط مقصد انجام می‌شود.
+11. اتصال بیرونی یا هزینه‌دار (مانند Google Search Console/Analytics، provider هوش مصنوعی پولی یا سرویس crawl پولی) نیازمند بررسی دسترسی، هزینه و مجوز مستقل است. تا پیش از آن، UI باید وضعیت «اتصال نشده/داده در دسترس نیست» را نشان دهد.
+12. تمام مسیرها و داده‌ها در fa/en، RTL/LTR، با فونت و design tokens مصوب پروژه، دسترس‌پذیر و قابل آزمون باشند.
+13. هیچ آیتم اصلی از ۱۷ مورد، هیچ‌یک از ۱۳ قابلیت ادغام‌شده و هیچ مسیر فعلی بدون بررسی callerها و تصمیم مالک حذف نمی‌شود.
+14. خروجی هر مرحله شامل: تغییرات دقیق، تست‌های اجراشده، شواهد، وضعیت داده واقعی/Mock، migrationها در صورت وجود، ریسک‌های باقی‌مانده و تصمیم لازم برای مرحله بعد است.
+
+15. **استقلال ساختار UI از داده یک الزام سراسری است.** صفحه و کامپوننت بر اساس وجود داده شرطی حذف یا جایگزین نمی‌شوند. data fetching، data transformation و rendering باید از هم جدا باشند؛ وضعیت داده به کامپوننت موجود منتقل می‌شود و ظاهر/ساختار آن را از بین نمی‌برد.
+16. **Empty Chart یک نمودار کامل و بدون داده ترسیمی است، نه پیام خالی.** همان chart component باید با dataset خالی render شود و عنوان، Legend مبتنی بر پیکربندی، محور‌ها، tick/labelها، Grid، dimensions، margins، background و styling خود را حفظ کند؛ هیچ Line/Area/Bar/Scatter mark و هیچ empty message داخل نمودار نمایش داده نمی‌شود. domain و tickها باید با تنظیمات پایدار یا domain صریح معتبر حفظ شوند، نه با داده جعلی.
+17. وضعیت‌های loading، empty، error، partial، stale و restricted/unavailable مستقل‌اند و نباید با یکدیگر یا با مقدار صفر اشتباه شوند. هر وضعیت در محدوده همان کامپوننت و بدون حذف ساختار آن نمایش داده می‌شود.
+18. برای جدول، KPI card، نقشه، فهرست و سایر اجزا نیز قرارداد empty متناسب با نوع کامپوننت تعریف می‌شود؛ container و ساختار معنایی باقی می‌ماند و فقط محتوای داده‌ای غایب است.
+
+## 2. وابستگی کلان
+
+جریان وابستگی هدف:
+
+**Baseline و حاکمیت → قرارداد UX/داده و معماری مشترک → مدل Workspace/Brand/Project/Website/Pages/Scope/Evidence → شناخت اولیه وب‌سایت → ورود زمینه مشترک برند → زیرساخت مشاهده و تحلیل AI + SEO → تحقیقات پرامپت → AEO شش‌تب → GEO → SEO و ابزارهای بررسی سایت → استودیو محتوا → گزارش‌ها → برنامه اجرایی → بازاریابی/Entitlement → بررسی محصول و رقبا → یکپارچه‌سازی Agent/Account → آزمون سرتاسری و آمادگی انتشار**
+
+گزارش‌ها پس از آماده‌شدن منبع تولید می‌شوند؛ برنامه اجرایی پس از معتبرشدن گزارش‌ها و یافته‌ها ساخته می‌شود؛ خدمات عمیق محصول/محتوا پس از نیازسنجی همان عملیات و دریافت زمینه تخصصی لازم تکمیل می‌شوند؛ بررسی محصول نباید پیش‌شرط شناخت اولیه Project/وب‌سایت باشد. صفحات نباید جلوتر از منبع داده خود به‌عنوان عملیاتی معرفی شوند.
+
+## 3. مراحل اجرایی
+
+### مرحله 0 — آغاز کنترل‌شده، baseline و تداخل کارها
+
+**هدف:** مشخص‌کردن دقیق وضعیت شروع و جلوگیری از تداخل با PRها، شاخه‌ها و کارهای جاری.
+
+**کارها**
+- دریافت آخرین main SHA و ثبت زمان، شاخه‌ها و working tree.
+- بررسی PRهای باز، branchهای فعال، CI و فایل‌های مشترک با داشبورد.
+- بازخوانی AGENTS.md، اسناد معماری محصول، DOC-98، TASK-21 و خروجی Stage 2 اطلاعات معماری frontend در TASK-94.
+- مقایسه متن frontend-only در TASK-21 با دامنه end-to-end این برنامه و ثبت تصمیم/مالکیت صحیح؛ انتقال claim فقط پس از اجازه صریح مالک انجام شود.
+- استخراج فهرست routeها، صفحات، components، Actions، APIs، services، repositories، DB tables و tests برای تمام ۱۷ آیتم و ۱۳ قابلیت.
+- ثبت تفکیک یافته‌های verified / inference / unknown و تعیین مسئول تصمیم برای موارد نامعلوم.
+- تعیین اینکه کدام کارها می‌توانند مستقل انجام شوند و کدام به مدل داده یا provider وابسته‌اند.
+
+**خروجی:** baseline و conflict register، route/component/API inventory، dependency graph نهایی، محدوده دقیق مرحله اول اجرا.
+
+**معیار پذیرش:** همه ۱۷ صفحه و ۱۳ قابلیت در inventory پوشش داده شوند؛ هیچ PR یا claim فعال نادیده گرفته نشود؛ هیچ تغییر GitHub انجام نشده باشد.
+
+**وابستگی:** ندارد.  
+**دروازه عبور:** مالک محدوده اجرایی و نحوه ادامه TASK-21 را تأیید کند. این دروازه در 2026-11-21 با تأیید صریح مالک برای ادامه مراحل و انتقال مالکیت Taskهای مرتبط تکمیل شد. PR #151 نیز در GitHub بسته شده و merge نشده است؛ بنابراین دیگر PR بازِ ادغام کامپوننت‌ها نیست.
+
+### مرحله 1 — تثبیت قرارداد محصول، صفحه‌ها و داده
+
+**هدف:** تبدیل DOC-98 به قرارداد اجرایی قابل آزمون پیش از طراحی جزئی کامپوننت‌ها.
+
+**کارها**
+- تعریف صفحه template برای هر گروه: هدف کاربر، KPIهای مجاز، بخش‌ها، CTAها، فیلترها، empty/loading/error/stale states.
+- تعریف دقیق قرارداد هر شش تب AEO، پنج بخش GEO، شش تب SEO و چهار دسته گزارش.
+- تعریف معیارهای قابل اندازه‌گیری AEO: visibility denominator، mention detection، average position، perception score، citation count، topic occurrence، query frequency و geography semantics.
+- تعریف اینکه «میانگین موقعیت» در نبود رتبه، providerهای بدون position و پاسخ‌های چندبرندی چگونه محاسبه می‌شود.
+- تعیین روش محاسبه ادراک و نسخه الگوریتم؛ sentiment صرفاً سیگنال فرعی باشد.
+- تعیین یکتایی citation/topic occurrence و قواعد حذف تکرار.
+- تعریف منبع و معنای جغرافیا؛ تفکیک target market از user location و provider location.
+- تعیین semantics داده واقعی، تخمینی، Mock، seed، fixture و demo.
+- تعریف API response contracts و typeها برای هر صفحه و server-side data access boundary.
+- تعیین ماتریس مستقل‌بودن SEO/AEO/GEO و entitlement.
+
+**خروجی:** dashboard page contracts، KPI dictionary، AI observation/data dictionary، API contract map و traceability matrix از requirement به test.
+
+**معیار پذیرش:** برای هر KPI فرمول، مخرج، منبع، زمان، tenant scope و رفتار نبود داده روشن باشد؛ هر کامپوننت به endpoint/action مشخص یا gap مشخص متصل باشد؛ هیچ واژه مبهمی مانند «امتیاز کلی» بدون تعریف باقی نماند.
+
+**وابستگی:** مرحله 0.
+
+### مرحله 2 — پوسته مشترک، ناوبری، layout و design system
+
+**هدف:** ایجاد ساختار ثابت و قابل اتکای داشبورد پیش از تکمیل محتوای صفحات.
+
+**کارها**
+- اصلاح منبع مرکزی ناوبری در `src/config/dashboardNavigation.ts` به دقیقاً ۱۷ مورد با ترتیب DOC-98.
+- پیاده‌سازی تب بالای سایدبار «تجزیه و تحلیل» و «عامل».
+- پیاده‌سازی چهار گروه و ترتیب دقیق آن‌ها.
+- قرار دادن آیکون حساب کاربری در پایین سایدبار، ثابت در هر دو تب.
+- نگاشت «تحقیقات پرامپت» به `/dashboard/aeo/playground` و حفظ `/dashboard/query` به‌عنوان RAG route.
+- جای‌دادن profile/settings/billing/help/logout در منوی حساب، نه منوی ۱۷ آیتمی.
+- تعریف رفتار active route، nested route، collapsed/expanded، mobile navigation و keyboard navigation.
+- تعریف page header، breadcrumbs در صورت نیاز، tab bar، filter bar، KPI card، table، chart, empty state و error state بر اساس componentهای موجود.
+- حفظ layout و مسیرهای locale؛ RTL/LTR و فونت مصوب.
+- بررسی عدم استفاده از stale DashboardShell یا componentهای خارج از مسیر فعال.
+
+**فایل‌های شروع بررسی:** `src/config/dashboardNavigation.ts`, `src/components/navigation/DashboardSidebar.tsx`, `src/app/[locale]/dashboard/layout.tsx`, `tests/unit/navigation/dashboardNavigation.test.ts`.
+
+**معیار پذیرش:** تعداد و ترتیب گروه‌ها و آیتم‌ها دقیقاً مطابق DOC-98؛ مسیرهای تو در تو درست فعال شوند؛ account bottom ثابت باشد؛ Agent/Analysis state مستقل باشد؛ تست navigation و accessibility پاس شود.
+
+**وابستگی:** مراحل 0 و 1.
+
+### مرحله 3 — مدل دامنه و پایه داده چندمستاجری
+
+**هدف:** تثبیت مدل چندمستاجری با محوریت Workspace، Brand و Project؛ در این برنامه Project نماینده وب‌سایت/دامنه‌ای است که مشتری تحت مدیریت و بهینه‌سازی قرار می‌دهد. شناخت اولیه وب‌سایت نقطه شروع مشترک خدمات است و نباید به تعریف اجباری و زودهنگام تک‌تک محصولات یا خدمات وابسته باشد.
+
+**اصول دامنه**
+- **Workspace:** مرز مالکیت و دسترسی tenant.
+- **Brand:** هویت کسب‌وکار و اطلاعات پایدار و مشترک آن؛ وجود Brand به‌معنی الزام به تعریف جزئیات همه محصولات/خدمات در شروع نیست.
+- **Project:** واحد مدیریت وب‌سایت در Oxenn؛ هر Project به یک وب‌سایت/دامنه تحت مدیریت اشاره می‌کند. یک Workspace می‌تواند چند Project داشته باشد.
+- **Website / Pages:** وب‌سایت و صفحات کشف‌شده آن. ابتدا بررسی شود آیا مدل موجود `websites` و `pages` با روابط و قیود مناسب می‌تواند Project را نمایندگی کند؛ نام‌گذاری محصولی Project به‌تنهایی دلیل کافی برای ساخت جدول مستقل `projects` نیست.
+- **Optimization Scope:** محدوده هر اجرای مشخص درون Project؛ می‌تواند کل وب‌سایت، یک صفحه یا چند صفحه منتخب باشد. Scope متعلق به عملیات/اجرای خدمت است و نباید با خود Project یا تعداد Offerها یکی گرفته شود.
+- **Offer / Product / Service:** اطلاعات تخصصی محصول یا خدمت، در صورت نیاز یک خدمت یا جریان عمیق‌تر، به‌صورت اختیاری و متناسب با همان نیاز دریافت/مدل‌سازی می‌شود. تعریف Offer پیش‌شرط ساخت Project، شناخت اولیه سایت یا شروع بررسی عمومی SEO/AEO/GEO نیست.
+- **Evidence / Document:** شواهد و اسناد با مالکیت tenant/workspace و پیوند به منبع مرتبط؛ شواهد حاصل از crawl یا تحلیل AI از داده تأییدشده کاربر تفکیک می‌شوند.
+
+**کارها**
+- بررسی schema، جداول، روابط، repositoryها و مصرف‌کنندگان موجود پیش از افزودن هر جدول یا abstraction جدید.
+- ترسیم روابط واقعی User → Workspace → Brand و Workspace/Brand → Project/Website → Pages؛ سپس تعیین پیوندهای اختیاری Offer و Evidence/Document بر اساس شواهد و نیاز مصرف‌کننده.
+- بررسی اینکه آیا `websites` موجود با ارتقای قرارداد، رابطه یا لایه سازگاری می‌تواند Project را پوشش دهد؛ فقط در صورت اثبات gap معماری، موجودیت مستقل Project پیشنهاد شود.
+- تعریف امکان چند Project/وب‌سایت در یک Workspace و مالکیت/چرخه عمر هرکدام؛ یک Project معادل یک وب‌سایت است، نه یک محصول.
+- تعریف Optimization Scope به‌عنوان انتخاب پایدار و قابل ردیابی برای هر عملیات: کل سایت، یک صفحه یا مجموعه صفحات منتخب. Scope باید به Project و اجرای مربوط منتسب شود.
+- اطمینان از اینکه crawl و شناخت اولیه سایت می‌تواند در سطح وب‌سایت انجام شود، حتی اگر هدف تجاری بعدی کاربر فقط یک محصول یا چند صفحه باشد.
+- بررسی ارتباط Offer با صفحات/URLها فقط برای خدماتی که واقعاً به زمینه محصول یا خدمت نیاز دارند؛ از تحمیل مدل فیزیکی/دیجیتال/خدمت در intake اولیه پرهیز شود.
+- تعیین versioning برای Brand و اطلاعات تخصصی اختیاری؛ provenance برای داده دستی، import، crawl، provider و تحلیل AI؛ source freshness، confidence، evidence reference و audit trail.
+- تعیین tenant scoping، foreign keys، unique constraints و indexes برای Workspace، Brand، Project/Website، Pages، Scope و شواهد مرتبط.
+- بررسی compatibility با schema موجود، migrations، snapshots، journal و RLS؛ هیچ جدول موازی یا migration صرفاً برای هم‌نام‌سازی مفاهیم ایجاد نشود.
+- ثبت ownership و connection map دو DB مستقل: main tenant DB و Platform Admin DB؛ هیچ اتصال یا تغییر زنده‌ای در Stage 3 انجام نشود.
+
+**معیار پذیرش**
+1. هر Project به یک وب‌سایت/دامنه تحت مدیریت اشاره کند و چند Project در یک Workspace قابل پشتیبانی باشد.
+2. مدل موجود `websites/pages` از نظر قابلیت ایفای نقش Project با شواهد بررسی شده باشد؛ تصمیم ایجاد/عدم ایجاد entity مستقل مستدل و مستند باشد.
+3. Optimization Scope از Project جدا باشد و بتواند کل سایت، یک صفحه یا چند صفحه منتخب را برای یک عملیات مشخص کند.
+4. بررسی اولیه وب‌سایت به تعریف Offer یا تکمیل اطلاعات همه محصولات/خدمات وابسته نباشد.
+5. اطلاعات Offer فقط در جایی که مصرف‌کننده تخصصی نیاز دارد وارد رابطه شود؛ هیچ رابطه اجباری Product/Service → Project که یک محصول را به یک Project تبدیل کند ایجاد نشود.
+6. tenant isolation با آزمون مثبت و منفی اثبات شود؛ مالکیت صفحات، Scopeها و شواهد به Project/Workspace صحیح محدود باشد.
+7. schema/migration فقط در صورت اثبات gap و با مجوز مستقل انجام شود؛ در صورت نیاز، SQL، journal و snapshot همگام، قابل بازبینی و کنترل‌شده باشند.
+8. هیچ runtime اتصال DB یا RLS بدون evidence ادعا نشود و دو DB مستقل با هم اشتباه نشوند.
+
+**وابستگی:** مرحله 1.
+
+**خارج از محدوده مرحله 3:** طراحی/اجرای workflow ورود اطلاعات Brand، دریافت جزئیات محصولات و خدمات برای تولید محتوا، تحلیل تخصصی Offer، پیشنهاد رقبا، پلن و پرداخت؛ این موارد در مراحل بعدی و بر اساس برنامه مرجع همان مرحله بررسی می‌شوند.
+
+### مرحله 4 — برند شما و ورود مستندات
+
+**هدف:** تبدیل فرم برند به مرجع داده ساختاریافته و نسخه‌دار، بدون از دست دادن مسیر ingestion فعلی.
+
+**کارها**
+- بازطراحی/تکمیل `BrandProfileForm` بر مبنای Brand و Offerهای مرحله 3.
+- فرم‌های اطلاعات برند، محصول و خدمت و پشتیبانی چند Offer.
+- ثبت بازار هدف، مشتریان، value proposition، رقبا، قیمت، کانال و شواهد.
+- ادغام Content Ingestion به‌عنوان بخش مستندات همین صفحه.
+- اتصال سند به workspace، brand و Offer منتخب.
+- نمایش وضعیت upload، parsing، extraction، review، failed و processed.
+- نگهداری اصل فایل، metadata، checksum، منبع، زمان و نسخه مستند.
+- جداسازی ذخیره در knowledge store از ساخت/به‌روزرسانی PIP.
+- حذف استفاده از hard-coded brand/association در مسیر داده واقعی کاربر؛ seed صرفاً در test/demo واضح.
+- سازگاری با فایل‌های موجود و API `/api/v1/ingest/document` و DocumentIngestionService.
+
+**معیار پذیرش:** کاربر بتواند بدون ایجاد داده نمونه، برند و چند محصول/خدمت را ثبت کند؛ سند به مالک درست متصل باشد؛ PIP/پروفایل ساختاریافته قابل بازیابی باشد؛ tenant boundary و file validation تست شوند.
+
+**وابستگی:** مرحله 3.
+
+### مرحله 5 — زیرساخت مشاهده AI، Provider و قرارداد شواهد
+
+**هدف:** فراهم‌کردن داده معتبر برای AEO، تحقیقات پرامپت، گزارش‌ها و GEO.
+
+**کارها**
+- بررسی کامل AIVisibilityAuditEngine، Provider Registry، PromptIntelligence، Observation/Visibility/Citation services و repositoryها.
+- تعریف provider adapter contract و جداسازی provider واقعی از Mock.
+- تعیین providerهای مجاز و فعال، نیاز کلید/هزینه/محدودیت، retry، timeout، rate limit و provenance.
+- پیش‌فرض production نباید Mock باشد؛ اگر provider واقعی در دسترس نیست، وضعیت unavailable نشان داده شود، نه اینکه پاسخ ساختگی به‌عنوان واقعی ذخیره شود.
+- ذخیره model/provider، prompt version، execution time، response reference، raw/normalized response، status، cost/usage در صورت دسترسی و provenance.
+- طراحی مشاهده‌های visibility و position با تعریف روشن رتبه و نبود رتبه.
+- طراحی citation source/occurrence و استخراج دامنه/URL با evidence.
+- طراحی topic occurrence مرتبط با پاسخ و مدل.
+- طراحی perception score و historical snapshot مستقل از sentiment.
+- افزودن metadata جغرافیا با تعریف نوع جغرافیا و منبع؛ عدم استنتاج از زبان یا IP زیرساخت.
+- جداسازی داده seed و test از tenant production و افزودن guardrail در service/action.
+- استفاده مجدد از Inngest برای کارهای طولانی فقط پس از بررسی جریان و قابلیت موجود؛ ایجاد صف موازی ممنوع مگر توجیه شود.
+
+**معیار پذیرش:** provider mock و real قابل تشخیص و فیلتر باشند؛ هر مشاهده قابل ردیابی به prompt/model/time/source باشد؛ هیچ seed در production analytics شمرده نشود؛ تست provider unavailable، timeout، duplicate execution و tenant isolation پاس شود.
+
+**وابستگی:** مراحل 1 و 3؛ برای اتصال به برند و Offer، مرحله 4.
+
+### مرحله 6 — تحقیقات پرامپت
+
+**هدف:** تکمیل صفحه عملیاتی تحقیقات پرامپت با استفاده از Prompt Intelligence موجود.
+
+**کارها**
+- مقصد منو `/dashboard/aeo/playground`.
+- تکمیل کتابخانه prompt، create/edit/version/category، هدف و زبان.
+- انتخاب provider/model مجاز و نمایش وضعیت اتصال.
+- اجرای prompt، مقایسه مدل‌ها، ثبت پاسخ و شواهد.
+- مشاهده موقعیت برند و رقبا و جزئیات هر اجرا.
+- زمان‌بندی prompt و مدیریت وضعیت schedule.
+- شمارش usage واقعی و اتصال به workspace/brand/Offer.
+- تفکیک prompt template seed از prompt متعلق به کاربر.
+- حفظ `/dashboard/query` برای RAG؛ بررسی لینک‌های قدیمی و سازگاری route.
+
+**معیار پذیرش:** CRUD و اجرا tenant-scoped؛ تاریخچه از اجرای واقعی؛ عدم نمایش نمونه به‌عنوان کاربر؛ provider state و خطا روشن؛ تست action و UI کامل.
+
+**وابستگی:** مراحل 2، 4 و 5.
+
+### مرحله 7 — صفحه AEO شش‌تب
+
+**هدف:** تکمیل AEO دقیقاً مطابق DOC-98.
+
+**کارها**
+- جایگزینی ساختار هفت‌تب قدیمی `OwnerDefinedPage` با شش تب واقعی.
+- تب قابلیت مشاهده: trend درصد visibility، average position، audit run/history، evidence و تفکیک مدل.
+- تب ادراک: score 0–100، توصیف واقعی ابزار، historical perception trend، methodology/version.
+- تب منابع: citation-by-domain time series و top cited sources.
+- تب موضوعات: topic occurrence table، دسته‌بندی و ranking.
+- تب کوئری‌ها: query list و most-used executed queries؛ پیوند به تحقیقات پرامپت.
+- تب جغرافیا: نقشه جهانی بر اساس geo metadata واقعی و تفکیک provider.
+- اتصال AEO Audits، Brand Citations و LLM share/bias در جایگاه‌های مصوب؛ هیچ‌کدام صفحه اصلی مستقل در سایدبار نمی‌شوند.
+- اضافه‌کردن filterها و drill-down به شواهد.
+- حذف معنایی تب‌های قدیمی احساسات/اشاره‌ها/فن‌آوت/مباحث/مکان به‌عنوان تب مستقل، بدون حذف داده مفید آن‌ها.
+
+**معیار پذیرش:** دقیقاً شش تب با نام و ترتیب مصوب؛ هر KPI با فرمول و provenance؛ نمودارها از history واقعی؛ حالت empty برای جغرافیا/ادراک/موضوعات در نبود داده؛ عدم ورود Mock به KPIهای live؛ تست component, action, aggregation و accessibility.
+
+**وابستگی:** مراحل 1، 2، 4، 5 و 6.
+
+### مرحله 8 — SEO و منبع داده موتور جستجو
+
+**هدف:** تبدیل SEO به صفحه عملیاتی و جلوگیری از نمایش آمار جستجوی بدون منبع.
+
+**کارها**
+- تکمیل شش تب SEO: نمای کلی، صفحات موتورهای جستجو، خزش‌ها، بازدیدها، لاگ‌ها، تنظیمات.
+- اتصال یافته‌های Technical SEO و Keyword Intelligence موجود.
+- تعیین تفکیک داده crawl داخلی از impressions/clicks/CTR/position موتور جستجو.
+- بررسی دقیق Search Console و Analytics integrationهای موجود؛ اگر اتصال وجود ندارد، تعریف OAuth/permission/refresh فقط پس از مجوز مالک و بررسی هزینه/محدودیت.
+- داده‌های visits و search performance تنها از provider متصل‌شده.
+- حذف/جداکردن seed secure-site.com و صفحات نمونه از مسیر production.
+- SEO Schema در بخش داده ساختاریافته/Schema صفحه بهبود رتبه قرار می‌گیرد.
+- حفظ استقلال خدمت SEO و entitlement آن.
+
+**معیار پذیرش:** هر metric منبع مشخص؛ crawl data با Search Console data اشتباه نشود؛ اتصال نشده یعنی empty state؛ دامنه و URLها tenant-scoped؛ تست OAuth/permission فقط در صورت مجوز اتصال.
+
+**وابستگی:** مراحل 1، 2، 3؛ برای نمایش اطلاعات برند مرحله 4.
+
+### مرحله 9 — GEO و دانش برند
+
+**هدف:** تبدیل GEO به پنج بخش مشخص و اتصال آن به داده واقعی سایت، برند و AEO.
+
+**کارها**
+- تکمیل بخش تولید محتوای مبتنی بر پاسخ هوش مصنوعی با AEO Content Intelligence.
+- تکمیل ساختار استناد داخلی برند از روابط واقعی صفحات و منابع.
+- تجمیع مشکلات فنی از SEO و crawl بدون ساخت موتور تشخیصی موازی.
+- تکمیل Sitemap discovery/status/coverage.
+- تکمیل درک برند با Entities Graph و اتصال موجودیت‌ها به Brand/Offer/Evidence.
+- حذف fallbackهای secure-site.com و نمونه از داده production.
+- مشخص‌کردن تفاوت citation بیرونی AEO با ساختار استناد داخلی GEO.
+- حفظ دسترسی به قابلیت graph و content intelligence در صفحه GEO؛ صفحه‌های مستقل قدیمی صرفاً به دلیل عدم حضور در منو حذف نمی‌شوند.
+
+**معیار پذیرش:** پنج بخش مصوب؛ داده graph و content از tenant واقعی؛ evidence برای entity و رابطه؛ sitemap/crawl منبع واقعی؛ هیچ داده فرضی به‌عنوان سایت کاربر.
+
+**وابستگی:** مراحل 2، 3، 4، 5 و 8؛ AEO در بخش‌های مرتبط می‌تواند با خروجی مرحله 7 تکمیل شود.
+
+### مرحله 10 — تحلیل سریع و سلامت سایت
+
+**هدف:** اتصال ابزارهای بررسی موجود به UI و استانداردسازی نتایج.
+
+**کارها**
+- اتصال FreeAuditPanel به `POST /api/v1/audit/free` و حذف مسیر Mock از اجرای production.
+- حفظ URL validation، auth، quota، tenant scope و محدودیت‌های crawl.
+- تفکیک صریح single-page quick audit از whole-site premium audit.
+- بررسی PremiumAuditPanel و `/api/v1/audit/premium` برای ذخیره، تاریخچه، وضعیت اجرا، limits و tenant scope.
+- استانداردسازی finding schema: severity، category، URL، evidence، source، timestamp، remediation.
+- عدم حذف auditService تا زمان جست‌وجوی همه callerها و اثبات عدم استفاده.
+
+**معیار پذیرش:** Free Audit از API واقعی؛ Premium Audit از مسیر چندصفحه‌ای معتبر؛ خطا/timeout/quota درست؛ tenant isolation و SSRF validation تست؛ UI نتایج Mock را live نمی‌نامد.
+
+**وابستگی:** مراحل 2 و 3؛ مدل finding با مرحله 1 هماهنگ باشد.
+
+### مرحله 11 — استودیو محتوا
+
+**هدف:** تبدیل Content Studio به ابزار عملیاتی با API موجود.
+
+**کارها**
+- اتصال صفحه `/dashboard/content/studio` به `POST /api/v1/content/studio`.
+- ورودی URL یا متن، brand voice و target keywords با انتخاب Brand/Offer.
+- نمایش semantic health، terminology suggestions و generated content.
+- ذخیره نسخه محتوا، تاریخچه، وضعیت و ارتباط با Offer.
+- کنترل provider و جداکردن fallback نمونه از تولید واقعی.
+- اعتبارسنجی ورودی، tenant scope، rate/cost limits و خطاهای provider.
+- تمایز با GEO: اینجا ابزار تولید/اصلاح است؛ GEO تحلیل آمادگی صفحات برای پاسخ‌پذیری است.
+
+**معیار پذیرش:** صفحه از API واقعی استفاده کند؛ خروجی دارای provenance؛ عدم fallback پنهان؛ history و save/review؛ تست end-to-end.
+
+**وابستگی:** مراحل 2، 4 و 5.
+
+### مرحله 12 — گزارش‌ها و موتور گزارش دوره‌ای
+
+**هدف:** تبدیل چهار صفحه گزارش به آرشیو و خروجی معتبر از داده‌های تولیدشده.
+
+**کارها**
+- پیاده‌سازی گزارش SEO از crawl و Search Console data متصل، با تفکیک source.
+- پیاده‌سازی گزارش دوره‌ای شامل definition، schedule، run history، delivery، retry و export.
+- پیاده‌سازی گزارش AEO از AIVisibilityAudit، response, position, citation و perception.
+- پیاده‌سازی گزارش کوئری از PromptExecution، prompt version، response، model و evidence.
+- استفاده مجدد از repositoryها و job infrastructure موجود پس از بررسی؛ Prompt scheduling با Report scheduling یکی فرض نشود.
+- تعریف PDF/CSV export و کنترل tenant ownership.
+- تعریف retention و failure/retry؛ عدم ارسال ایمیل بدون تنظیمات و مجوز کاربر.
+- صفحه root گزارش‌ها و routeهای dynamic را از نظر route collision و نوع گزارش بررسی کن.
+
+**معیار پذیرش:** چهار route محتوای واقعی و قابل فیلتر؛ گزارش قابل بازتولید از داده منبع؛ زمان‌بندی و ارسال دارای history؛ export امن؛ نبود داده یعنی empty state؛ تست job retry و duplicate delivery.
+
+**وابستگی:** مرحله 8 برای SEO، مرحله 7 برای AEO، مرحله 6 برای Prompt reports، مرحله 3 برای tenant/report storage.
+
+### مرحله 13 — برنامه اجرایی
+
+**هدف:** تبدیل یافته‌ها و فرصت‌ها به کارهای قابل پیگیری.
+
+**کارها**
+- ساخت مدل Action/Plan/Task یا استفاده از ساختار موجود پس از بررسی.
+- تولید پیشنهاد از findings معتبر و نگهداری source/evidence.
+- اولویت‌بندی با معیار اثر، فوریت، effort، هزینه/منبع و وابستگی.
+- workflow وضعیت: backlog، ready، in progress، blocked، done و rejected/archived در صورت نیاز.
+- تعیین مسئول، موعد، dependency و acceptance criteria.
+- پیوند اقدام به Brand/Offer/Website/Finding/Report.
+- پیگیری تغییر وضعیت و تاریخچه؛ جلوگیری از duplicate recommendations.
+- تولید plan از SEO/AEO/GEO/Product Review بدون اجبار خرید بسته کامل.
+
+**معیار پذیرش:** هر اقدام قابل ردیابی به شواهد؛ dependency graph معتبر؛ وضعیت و مسئول پایدار؛ اقدام بدون evidence به‌عنوان یافته قطعی نمایش داده نشود؛ tenant isolation.
+
+**وابستگی:** مراحل 3، 7، 8، 9، 10 و 12؛ نسخه اولیه می‌تواند از یافته‌های آماده بدون انتظار گزارش‌های دوره‌ای ساخته شود، اما به منبع معتبر نیاز دارد.
+
+### مرحله 14 — بازاریابی و بازارچه خدمات
+
+**هدف:** تکمیل صفحه بازاریابی به‌عنوان محل کشف و استفاده مستقل از خدمات Oxenn.
+
+**کارها**
+- حفظ Service Marketplace فعلی و inventory ابزارهای موجود.
+- جایگزینی planهای hard-coded با entitlement/subscription service معتبر.
+- تعریف service catalog، category، eligibility، plan, quota، usage، activation و status.
+- حفظ انتخاب مستقل SEO، AEO و GEO و بسته‌های ترکیبی اختیاری.
+- بررسی تفاوت subscription service مبتنی بر TenantContext با داده‌های in-memory در dashboard-services.
+- تفکیک خرید/فعال‌سازی خدمت Oxenn از Offer/محصولی که مشتری در برند خود ثبت کرده است.
+- هیچ ادعای اجرای کمپین یا مدیریت تبلیغات در UI بدون موتور واقعی.
+
+**معیار پذیرش:** فهرست خدمت از منبع واحد؛ entitlement سمت سرور enforce شود؛ free service همچنان نیازمند authenticated session؛ هیچ UI state به‌تنهایی اشتراک را فعال نکند؛ quota و usage قابل تطبیق باشند.
+
+**وابستگی:** مراحل 2 و 3؛ داده‌های service مستقل از کامل‌شدن همه ابزارهاست، اما هر خدمت باید وضعیت readiness صحیح داشته باشد.
+
+### مرحله 15 — ابزارهای در صفحه: SEO فنی، سلامت و مشکلات
+
+**هدف:** کامل‌کردن ابزارهای تخصصی و جلوگیری از یافته‌های متناقض.
+
+**کارها**
+- تکمیل Technical SEO صفحه `/dashboard/seo/technical` با استفاده از TechnicalSeoAnalyzer موجود.
+- ادغام SEO Schema در بخش ساختاریافته همین صفحه.
+- تکمیل Site Health با Premium Audit موجود.
+- ساخت Technical Issues به‌عنوان نمای تجمیعی از findings، نه analyzer موازی.
+- تعریف finding identity و deduplication، status workflow و resolution history.
+- پیوند هر issue به صفحه/URL، audit run، evidence و remediation.
+- بررسی و حذف hard-coded secure-site.com از مسیر production؛ preserve fixtures for tests.
+- بررسی کامل crawl performance، concurrency، SSRF، rate limits و resource caps.
+
+**معیار پذیرش:** سه صفحه با هدف متفاوت و منبع روشن؛ issue تکراری بی‌دلیل ساخته نشود؛ رفع issue در منبع اصلی منعکس شود؛ داده نمونه به مشتری نمایش داده نشود؛ تست crawl و tenant boundary.
+
+**وابستگی:** مراحل 3، 8 و 10.
+
+### مرحله 16 — بررسی محصول و رقبا
+
+**هدف:** تکمیل بررسی محصول بر اساس Offer/PIP و داده معتبر رقابتی.
+
+**کارها**
+- ساخت ارزیابی محصول/خدمت بر مبنای Brand/Offer و evidence.
+- ارزیابی value proposition، customer fit، differentiation، market/geo fit، pricing context، claims و gaps.
+- تکمیل competitor discovery/radar با تفکیک competitor واقعی، substitute و alternative.
+- بررسی CompetitiveAnalysisPanel و `/api/v1/analysis/competitive`; خروجی score مبتنی بر URL یا fallback نمونه نباید ارزیابی محصول تلقی شود.
+- هر مقایسه باید criteria، source، date، evidence و confidence داشته باشد.
+- پیوند نتایج به برنامه اجرایی و گزارش محصول.
+- اگر داده رقبا در دسترس نیست، بخش خالی/نیازمند ورودی بماند؛ رقیب فرضی تولید نشود.
+
+**معیار پذیرش:** ارزیابی به Offer واقعی متصل؛ تفاوت رقابت وب‌سایت و رقابت محصول روشن؛ مقایسه قابل ردیابی و قابل بازبینی؛ findings قابل تبدیل به action؛ عدم تولید competitor جعلی.
+
+**وابستگی:** مراحل 3 و 4؛ برای plan و reports مراحل 12 و 13.
+
+### مرحله 17 — حساب کاربری و تب عامل
+
+**هدف:** یکپارچه‌سازی account menu و Agent در پوسته نهایی بدون افزودن آیتم به منوی ۱۷گانه.
+
+**کارها**
+- انتقال دسترسی Profile، Settings، Billing و Help به account menu پایین سایدبار.
+- بررسی صفحه‌های موجود و اتصال تنظیمات/صورت‌حساب به داده واقعی؛ حذف mock invoice/plan در مسیر production.
+- اطمینان از عدم افشای اطلاعات مالی/تنظیمات workspace بین tenantها.
+- سازمان‌دهی Agent tab با گفتگوی جدید، مهارت‌ها و تاریخچه در بخش پایین منو.
+- حفظ گفتگوها، skill selection و history؛ تعیین وضعیت خالی و خطا.
+- account menu در هر دو تب ثابت بماند.
+
+**معیار پذیرش:** account menu در پایین ثابت؛ چهار گزینه account و خروج درست؛ Agent دارای سه بخش تعیین‌شده؛ auth/session و tenant scope تست؛ داده مالی نمونه به‌عنوان واقعی نشان داده نشود.
+
+**وابستگی:** مرحله 2؛ اتصال گزارش مصرف/اشتراک به مرحله 14 در صورت نمایش.
+
+### مرحله 18 — یکپارچه‌سازی گردش‌های اصلی و آزمون پذیرش
+
+**هدف:** اطمینان از اینکه ۱۷ صفحه مجموعه‌ای از پوسته‌های جدا نیستند و گردش‌های اصلی کاربر به‌صورت واقعی کار می‌کنند.
+
+**گردش‌های الزامی**
+1. ثبت‌نام/ورود → ایجاد یا انتخاب workspace → تکمیل برند و Offer → بارگذاری سند → مشاهده وضعیت پردازش.
+2. Brand/Offer → اجرای تحقیقات پرامپت → دریافت پاسخ واقعی/علامت‌گذاری provider unavailable → مشاهده AEO visibility/perception/citations/topics/queries.
+3. ثبت دامنه → crawl → SEO/Technical SEO → Site Health → Technical Issues.
+4. داده برند/سایت → GEO content intelligence و entity understanding → evidence.
+5. یافته معتبر → گزارش → برنامه اجرایی → تغییر وضعیت اقدام → ارزیابی مجدد.
+6. انتخاب مستقل خدمت → entitlement و quota → ورود به ابزار مجاز.
+7. بررسی محصول → مقایسه رقبا با evidence → اقدام پیشنهادی.
+
+**آزمون‌ها**
+- Unit: محاسبات KPI، scoring، aggregation، query frequency، citation/topic deduplication، priority.
+- Integration: Actions، APIs، repositories، provider adapters، jobs و report delivery.
+- DB: migrations، foreign keys، tenant isolation، RLS و data ownership؛ آزمون هر DB با config و مالکیت خودش.
+- UI: navigation، tab switching، filters، tables/charts، empty/loading/error/stale، keyboard/accessibility.
+- E2E: گردش‌های هفت‌گانه بالا در fa و en.
+- Security: auth، IDOR، tenant isolation، SSRF، input validation، upload limits، rate limits، secret handling، provider callback.
+- Reliability: timeout، retry، duplicate jobs، idempotency، partial provider failure و stale data.
+- Performance: crawl concurrency، report queries، dashboard load، chart data volume و pagination.
+- Build: typecheck، lint، unit/integration/UI/E2E suites، production build و CI.
+
+**معیار پذیرش:** هیچ critical/high blocker باز نماند؛ تمام ۱۷ صفحه از navigation قابل دسترسی و دارای محتوای واقعی یا empty state صحیح باشند؛ ۱۳ قابلیت ادغام‌شده قابل دسترسی و قابل استفاده باشند؛ داده‌های Mock از KPI و گزارش واقعی جدا؛ fa/en و RTL/LTR پاس؛ تمام migrationها و DB connections با evidence تأیید شوند.
+
+### مرحله 19 — مستندات، انتشار و تحویل
+
+**هدف:** انتشار قابل بازگشت و handoff کامل.
+
+**کارها**
+- همگام‌سازی اسناد معماری، API، data dictionary، راهنمای هر صفحه، متغیرهای محیطی و runbook.
+- ثبت تغییرات schema/migration و مالکیت DB.
+- ثبت محدودیت Providerها، quota/cost، وضعیت integration و روش recovery.
+- اجرای آخرین CI و مرور diff از نظر scope.
+- آماده‌سازی release notes و rollback plan.
+- انتشار فقط پس از تأیید صریح مالک؛ deployment و merge جدا از تکمیل تست هستند.
+- پس از انتشار، smoke test، telemetry و بررسی داده واقعی انجام شود.
+
+**معیار پذیرش:** release candidate با evidence، CI سبز، migration status روشن، rollback plan آزموده/قابل اجرا، مستندات همگام و تأیید مالک.
+
+**وابستگی:** تمام مراحل 0 تا 18.
+
+---
+
+## 4. ماتریس وابستگی صفحه‌ها به مراحل
+
+| صفحه/قابلیت | مراحل اصلی | پیش‌نیازهای ضروری |
+|---|---|---|
+| سایدبار ۱۷ آیتمی و Agent tab | 2، 17 | قرارداد UX و route inventory |
+| حساب کاربری | 2، 17 | session و tenant/workspace |
+| برند شما + Content Ingestion | 3، 4 | مدل Brand/Offer/Evidence |
+| تحقیقات پرامپت | 5، 6 | Brand/Offer و provider/execution |
+| AEO شش‌تب + Audits + Citations + LLM share | 5، 7 | Brand/Offer، observation contract |
+| SEO main | 3، 8 | Website/Domain، crawl و search source |
+| GEO + AEO Content + Entities Graph | 3، 5، 9 | Brand/Offer، Website، evidence |
+| تحلیل سریع | 3، 10 | auth، quota و API crawl |
+| سلامت سایت | 3، 10، 15 | website و finding contract |
+| بهبود رتبه + SEO Schema | 3، 8، 15 | crawl/technical SEO |
+| مشکلات فنی | 10، 15 | unified finding model |
+| استودیو محتوا | 4، 5، 11 | Brand voice، Offer، provider |
+| گزارش‌های چهارگانه | 7، 8، 12 | داده معتبر هر حوزه |
+| برنامه اجرایی | 7 تا 16، 13 | findings و evidence |
+| بازاریابی | 3، 14 | catalog، subscription/entitlement |
+| بررسی محصول + Competitor Radar | 3، 4، 16 | Offer/PIP و competitor evidence |
+
+## 5. مدیریت ریسک و اصلاحات الزامی در طول اجرا
+
+| ریسک/نقص | اصلاح لازم | مرحله کنترل |
+|---|---|---|
+| provider پیش‌فرض AEO برابر Mock | جداسازی live/mock و منع نمایش Mock به‌عنوان live | 5، 7 |
+| seed برند/دامنه/صفحه در Actionها | حذف از production path؛ حفظ فقط در test/demo | 4، 5، 8، 9، 15 |
+| citation seed و محاسبه نادرست share | محاسبه پس از داده واقعی و test aggregation | 5، 7 |
+| نبود perception score | تعریف rubric، versioning و history | 1، 5، 7 |
+| نبود topic occurrences | مدل رخداد متصل به response/model/time | 5، 7 |
+| نبود geo metadata | تعریف geo semantics و capture source | 1، 5، 7 |
+| FreeAuditPanel از Mock استفاده می‌کند | اتصال به API واقعی و حفظ quota/auth | 10 |
+| Content Studio UI placeholder است | اتصال به API و برچسب fallback/provider | 11 |
+| SEO/GEO صفحات اصلی placeholder هستند | اتصال به سرویس‌های موجود و تکمیل missing contracts | 8، 9 |
+| گزارش‌ها placeholder هستند | report queries، archive، scheduler و delivery | 12 |
+| Prompt Research به RAG route اشتباه اشاره می‌کند | اصلاح route mapping و حفظ RAG route | 2، 6 |
+| Technical Issues placeholder است | unified finding aggregation بدون crawler موازی | 15 |
+| Product Review placeholder است | ایجاد Product Assessment؛ عدم اشتباه با web competitor score | 16 |
+| Marketplace از داده ایستا استفاده می‌کند | entitlement/subscription source of truth | 14 |
+| Settings/Billing داده نمونه دارند | اتصال به منابع واقعی و منع ادعای تراکنش موفق جعلی | 17 |
+| APIها بدون auth/tenant scope یا با check ناقص | server-side authz در هر action/route و negative tests | همه مراحل |
+| دو DB با هم اشتباه گرفته شوند | ثبت owner/config/connection/migration target مجزا | 0، 3، 18 |
+| تداخل PR/branch و claim | snapshot، overlap check و حفظ ownership | 0 و ابتدای هر مرحله |
+
+## 6. تعریف تکمیل هر مرحله و نحوه حرکت به مرحله بعد
+
+هر مرحله تنها با تمام موارد زیر Done می‌شود:
+- تغییرات در محدوده مصوب و diff تمیز باشد.
+- تست‌های مرتبط اجرا و نتیجه ثبت شود.
+- typecheck/lint مربوطه پاس شود.
+- هیچ داده جعلی در مسیر واقعی باقی نمانده یا اگر وجود دارد، صریحاً در scope مرحله بعد و UI علامت‌گذاری شده باشد.
+- auth، tenant scope و ownership برای داده تغییرکرده بررسی شده باشد.
+- migrationها (در صورت وجود) تولید، بازبینی، روی محیط غیرتولیدی اجرا و verify شده باشند؛ هیچ migration واقعی بدون مجوز اجرا نشود.
+- اسناد و Stele context به‌روزرسانی شوند.
+- وابستگی‌های مرحله بعد و blockers دقیق ثبت شوند.
+- مالک نتیجه را تأیید کند یا اصلاحات لازم را برگرداند.
+
+**قانون توقف:** شکست تست امنیتی/tenant isolation، migration نامطمئن، داده Mock در مسیر واقعی، تغییر خارج از محدوده، conflict با PR فعال یا نبود مجوز Provider/هزینه، مرحله را متوقف می‌کند. با workaround پنهان یا ادامه روی فرضیات از gate عبور نمی‌کنیم.
+
+## 7. ترتیب پیشنهادی اجرا و موازی‌سازی
+
+ترتیب پیش‌فرض: **0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19**.
+
+پس از تکمیل مرحله 3، برخی کارها می‌توانند با حفظ قرارداد مشترک موازی شوند:
+- مراحل 5 (AI data foundation) و 8 (SEO source foundation) می‌توانند تیم/Taskهای مستقل داشته باشند.
+- پس از آماده‌شدن مرحله 4، صفحه برند و بخش‌هایی از UIهای SEO/AEO می‌توانند بر اساس contract نهایی آماده شوند، ولی فعال‌سازی live وابسته به مرحله 5/8 است.
+- مراحل 10 و 11 می‌توانند بعد از مرحله 3 و با استفاده از APIهای موجود مستقل پیش بروند.
+- مرحله 12 برای هر نوع گزارش فقط پس از آماده‌شدن source همان نوع شروع می‌شود؛ ساخت skeleton مستقل مجاز است، اما گزارش live زودتر از منبع آن پذیرفته نیست.
+- مراحل 13 و 16 وابستگی مستقیم به evidence و Offer دارند و نباید پیش از آن‌ها با داده فرضی تکمیل شوند.
+- مرحله 18 و 19 موازی با توسعه اصلی نیستند و پس از تثبیت همه جریان‌ها اجرا می‌شوند.
+
+هیچ موازی‌سازی نباید به تغییر هم‌زمان یک schema، route یا component مشترک توسط دو Task بدون مالک مشخص منجر شود.
+
+## 8. معیار نهایی تکمیل داشبورد
+
+داشبورد زمانی کامل است که:
+1. سایدبار دقیقاً ۱۷ آیتم مصوب را با چهار دسته و ترتیب درست نشان دهد.
+2. تب عامل و حساب کاربری طبق نقشه عمل کنند.
+3. هر ۱۷ صفحه محتوای کاربردی، تعاملات و داده واقعی یا empty state صادقانه داشته باشند.
+4. ۱۳ قابلیت تأییدشده در مقصدهای تعیین‌شده قابل دسترسی باشند و حذف نشده باشند.
+5. AEO دقیقاً شش تب و GEO دقیقاً پنج بخش مصوب داشته باشد.
+6. SEO شش تب تعیین‌شده را ارائه کند.
+7. هر KPI و گزارش به منبع و فرمول مشخص متصل باشد.
+8. هیچ Mock/seed/fallback در نقش داده واقعی ظاهر نشود.
+9. استقلال خدمات SEO/AEO/GEO و کنترل entitlement حفظ شود.
+10. تمام عملیات با auth و tenant scope سمت سرور محافظت شوند.
+11. داده‌های هر دو DB در مرز مالکیت صحیح خود باقی بمانند.
+12. آزمون‌های unit/integration/DB/UI/E2E/security/performance و CI لازم پاس شوند.
+13. مستندات، migrationها، runbook و rollback plan همگام باشند.
+14. هیچ merge یا deployment بدون تأیید جداگانه مالک انجام نشود.
+
+## 9. نکات فنی مرجع برای پیاده‌سازی
+
+- Next.js 16 App Router: از Server Components برای خواندن امن داده در سرور و Server Actions/Route Handlers متناسب با قرارداد موجود استفاده شود. هر Server Action/Route Handler ورودی مستقل است و باید احراز هویت و مجوز مالکیت منبع را خودش بررسی کند؛ auth در page/layout به action منتقل نمی‌شود. برای mutationها، server-only data access layer و revalidation کنترل‌شده در نظر گرفته شود.
+- Drizzle ORM: schema changes با migrationهای قابل بازبینی، constraints و transactionهای لازم انجام شوند. جدول‌های tenant-owned باید با FK/unique/index و RLS/tenant checks سازگار باشند. migration journal/snapshot با SQL واقعی همگام بماند.
+- Charts: از Recharts موجود فقط برای نمودارهای مناسب استفاده شود؛ کتابخانه chart جدید بدون نیاز اثبات‌شده اضافه نشود.
+- Jobs: Inngest موجود برای کارهای زمان‌بر/زمان‌بندی پس از بررسی قابلیت موجود ترجیح داده شود؛ schedule پرامپت و schedule گزارش دو قرارداد مستقل‌اند.
+- Provider integration: provider registry فعلی حفظ و توسعه داده شود؛ fallback Mock باید صریح و محدود به تست/demo باشد.
+
+این نکات با مستندات جاری Next.js و Drizzle در Context7 تطبیق داده شده‌اند؛ در زمان اجرا نسخه مستندات باید با package.json و نسخه واقعی lockfile تطبیق داده شود.
+
+## 10. وضعیت مجوز و تحویل
+
+- این سند، برنامه و ترتیب اجرای کار را ثبت می‌کند؛ هیچ branch، commit، PR، فایل GitHub، migration، DB، integration، merge یا deployment در زمان ایجاد آن تغییر نکرده است.
+- ثبت DOC-98 و این سند در Stele، مجوز شروع تغییرات مخزن نیست.
+- شروع هر مرحله با اعلام مالک انجام می‌شود؛ در صورت مجوز کلی برای چند مرحله، محدوده دقیق آن مجوز باید ثبت شود.
+- قبل از اولین تغییر GitHub، TASK-21 و claim فعلی آن با این برنامه reconcile می‌شود تا کار موازی یا مالکیت متعارض ایجاد نشود.
+- هر مرحله با Taskهای کوچک و وابسته در Stele مدیریت می‌شود؛ Task بعدی تنها پس از پذیرش gate پیش‌نیاز فعال خواهد شد.
+
+
+## 11. استاندارد اجرایی سراسری: جداسازی ساختار UI از داده
+
+این بخش تکمیل‌کننده مراحل 1، 2 و 18 است و برای همه ۱۷ صفحه و قابلیت‌های ادغام‌شده اعمال می‌شود.
+
+### 11.1 مرحله 1 — قراردادهای صفحه و داده
+- برای هر صفحه، component inventory تهیه شود و هر جزء به‌صورت مستقل دارای component configuration، data contract و data state باشد.
+- data fetching، transformation/normalization و rendering از هم جدا شوند. شرطی‌سازی mount/unmount یا return کردن null صرفاً به علت خالی‌بودن داده ممنوع است.
+- stateهای loading، empty، error، partial، stale و restricted/unavailable با semantics مستقل تعریف شوند. پاسخ موفق با آرایه خالی، خطای API، عدم دسترسی و عدم اتصال منبع، یک وضعیت واحد نیستند.
+- برای هر component نوع رفتار empty و محل مجاز پیام خالی مشخص شود؛ پیام عمومی نباید ساختار component را جایگزین کند.
+
+### 11.2 قرارداد دقیق Empty Chart
+در همه نمودارهای داشبورد (از جمله نمودارهای Recharts 3.10.1):
+- همان chart component و chart container در همان محل و با همان ابعاد render می‌شوند.
+- title، subtitle، Legend و series labels/colors مبتنی بر config، XAxis/YAxis، tickها و axis labels، CartesianGrid، margins، responsive sizing، background، border و تمام stylingهای مصوب حفظ می‌شوند.
+- داده نمودار در حالت empty یک آرایه خالی است؛ هیچ Line، Area، Bar، Scatter point، dot، shape یا data label نمایش داده نمی‌شود.
+- هیچ متن «داده‌ای موجود نیست»، placeholder card یا تصویر جایگزین داخل plot area یا به‌جای کل نمودار نمایش داده نمی‌شود.
+- اگر محور categorical با آرایه خالی نتواند category tickها را محاسبه کند، محور و tickهای مورد انتظار باید از chart configuration یا domain/tickهای پایدار و معتبر تأمین شوند؛ افزودن رکورد یا مقدار ساختگی برای حفظ محور ممنوع است.
+- Legend در صورت تعریف series در configuration باید مستقل از وجود datapoint قابل نمایش باشد؛ اگر API کتابخانه برای یک Legend پیش‌فرض به data series متصل وابسته است، از configuration/Legend مناسب موجود استفاده شود، نه از داده ساختگی.
+- صفر واقعی باید به‌عنوان مقدار صفر معتبر نمایش داده شود و با empty یا null اشتباه نشود.
+
+### 11.3 رفتار empty برای سایر اجزا
+- Table: container، toolbar، filters، header، ستون‌ها و ترتیب آن‌ها باقی می‌مانند؛ rowها خالی‌اند و پیام احتمالی فقط در ناحیه body قرار می‌گیرد.
+- KPI card: کارت و label/واحد/جایگاه مقدار باقی می‌ماند؛ مقدار ناموجود با علامت خنثی مانند «—» مشخص می‌شود، نه صفر ساختگی.
+- Map: قاب، کنترل‌ها، legend و viewport حفظ می‌شوند؛ هیچ marker یا heatmap ساختگی نمایش داده نمی‌شود.
+- List/ranking/timeline: عنوان، فیلترها، header یا ساختار ردیف/محور مربوط باقی می‌ماند؛ فقط item/event واقعی نمایش داده نمی‌شود.
+- سایر componentها باید قرارداد متناسب با معنا و affordance خود داشته باشند؛ حذف component به علت empty data مجاز نیست.
+
+### 11.4 مرحله 2 — پیاده‌سازی در پوسته و Design System
+- الگوهای ساختاری مشترک برای chart/table/KPI/map و stateهای داده در design system موجود پیاده‌سازی شوند؛ کتابخانه یا موتور موازی ایجاد نشود.
+- configuration بصری component از payload داده مستقل نگه داشته شود.
+- loading و error نباید باعث layout shift یا unmount کل component شوند.
+- حالت empty باید با همان DOM/component hierarchy و styling پایه حالت populated نمایش داده شود؛ تفاوت فقط در بخش داده‌ای باشد.
+
+### 11.5 مرحله 18 — آزمون و معیار پذیرش
+برای هر component type و هر state آزمون لازم است. حداقل معیارها:
+1. Empty data باعث حذف یا unmount شدن component یا container نمی‌شود.
+2. Chart در حالت empty همان title، legend configuration، axes، ticks/labels، grid، margins، dimensions و background را حفظ می‌کند.
+3. در empty chart هیچ data mark، خط، نقطه، ستون، area، scatter symbol یا data label وجود ندارد و هیچ empty message داخل نمودار درج نشده است.
+4. تست ثابت می‌کند payload خالی واقعاً خالی است و هیچ seed/mock/fake point برای پرکردن نمودار تزریق نشده است.
+5. صفر واقعی، null، empty array، loading، error، partial، stale و restricted/unavailable با هم اشتباه نمی‌شوند.
+6. Table در حالت empty header و columns را نگه می‌دارد؛ KPI card قاب و label را نگه می‌دارد؛ Map قاب و controls را نگه می‌دارد.
+7. آزمون‌های visual در fa/en و RTL/LTR، حالت populated و empty را از نظر dimensions، spacing، typography و styling مقایسه می‌کنند.
+8. تست‌های unit/component و E2E بررسی می‌کنند که فیلترهای بدون نتیجه، نبود منبع داده و خطای API هرکدام state درست را بدون حذف ساختار نشان می‌دهند.
+
+**Gate:** مرحله 1 تا زمان تصویب این قراردادها کامل نیست؛ مرحله 2 باید الگوهای مشترک را پیاده کند؛ مرحله 18 باید شواهد آزمون را برای انواع component و state ارائه دهد. این استاندارد به‌تنهایی مجوز تغییر GitHub یا پیاده‌سازی نیست و تابع مجوزهای مرحله‌ای بخش 1 و 10 باقی می‌ماند.
+
+
+## 12. قرارداد سراسری زمینه مشترک برند و محصول
+
+**قاعده الزام‌آور:** صفحه «برند شما» محل دریافت و نگهداری اطلاعات پایدار و قابل استفاده مجدد کسب‌وکار است؛ اما شروع کار با Oxenn و شناخت اولیه هر Project بر ثبت جزئیات همه محصولات و خدمات متوقف نمی‌شود. زمینه مشترک پایه از Workspace و Brand تأمین می‌شود. اطلاعات تخصصی Offer/Product/Service و PIP فقط زمانی و به‌اندازه‌ای دریافت یا مصرف می‌شوند که خدمت مشخصی مانند تولید محتوا یا تحلیل محصول به آن نیاز داشته باشد. کاربر نباید اطلاعات مشترک را در هر ابزار دوباره وارد کند.
+
+قرارداد تفصیلی و ماتریس مصرف‌کنندگان در مخزن: `docs/architecture/SHARED_BRAND_PRODUCT_CONTEXT_CONTRACT.md`. این قرارداد مدل موازی جدیدی نیست؛ نحوه استفاده از مدل دامنه مصوب را الزام‌آور می‌کند.
+
+### 12.1 مرزبندی داده‌ها
+- **زمینه مشترک پایه:** هویت Brand، بازار و اطلاعات پایدار کسب‌وکار و شواهد تأییدشده؛ مالکیت و نگهداری در Workspace/Brand.
+- **زمینه تخصصی اختیاری:** اطلاعات Offer/Product/Service، مخاطب یا ارزش پیشنهادی اختصاصی یک محصول، لحن و claims؛ فقط در صورت نیاز مصرف‌کننده تخصصی دریافت/نگهداری می‌شود و نباید شرط شروع شناخت Project باشد.
+- **ورودی اختصاصی عملیات:** URL/صفحه، prompt/query، بازه زمانی، provider/model، crawl scope، نوع خروجی، فیلتر گزارش و دستور فعلی ویرایش؛ مالکیت در همان ابزار/اجرای عملیات.
+- **خروجی مشتق‌شده:** crawl، مشاهده جستجو، پاسخ AI، citation، entity match، تحلیل محتوا، finding، امتیاز، draft، recommendation و report؛ در دامنه تخصصی خود ذخیره و به نسخه PIP مصرف‌شده ارجاع داده می‌شود. خروجی مشتق‌شده نباید بی‌اجازه جایگزین داده تأییدشده مشتری شود.
+
+### 12.2 قرارداد resolve و نسخه
+- هویت tenant و Workspace از session/membership معتبر سمت سرور resolve شود؛ شناسه ارسالی کلاینت مرجع مجوز نیست.
+- Workspace، Brand و Project فعال در محدوده مجاز resolve شوند. انتخاب Offer فقط در عملیاتی لازم است که واقعاً به زمینه یک محصول/خدمت مشخص نیاز دارد؛ در صورت وجود چند گزینه، انتخاب صریح لازم است و سیستم نباید حدس بزند یا رکورد تکراری بسازد.
+- هر Project نماینده یک وب‌سایت/دامنه است؛ صفحات زیرمجموعه آن هستند و Optimization Scope برای هر اجرا کل سایت، یک صفحه یا چند صفحه منتخب را مشخص می‌کند.
+- هر اجرا فقط فیلدها و evidenceهای لازم را به‌صورت bounded retrieval دریافت کند و شناسه نسخه immutable پروفایل/snapshot مصرف‌شده را ثبت کند.
+- تغییر مهم پروفایل نسخه جدید می‌سازد؛ تاریخچه تحلیل‌ها ثابت می‌ماند و خروجی‌های وابسته فعلی در صورت نیاز stale می‌شوند.
+- provenance، actor، زمان، confidence، freshness، وضعیت تأیید و evidence reference فیلدهای مهم حفظ شوند. استخراج سند یا inference مدل به‌تنهایی fact تأییدشده نیست.
+- اشتراک زمینه مشترک به معنی اعطای entitlement، مجوز منبع خارجی یا دسترسی به سند محدودشده نیست.
+
+### 12.3 اصل عدم ورود مجدد و پروفایل ناقص
+هر ابزار باید از اطلاعات موجود استفاده کند و فقط ورودی اختصاصی عملیات یا فیلد مشترک واقعاً مفقود/مبهم/منقضی/تأییدنشده و ضروری را درخواست کند. تکمیل PIP جامع پیش‌نیاز عمومی SEO/AEO/GEO مستقل نیست؛ هر سرویس فقط حداقل زمینه مشترک مورد نیاز و ورودی‌های اختصاصی خودش را مطالبه می‌کند. اگر یک fact مشترک باید اصلاح شود، مقصد اصلاح Brand است، نه فرم تکراری در صفحه ابزار.
+
+### 12.4 نگاشت مصرف‌کنندگان و دروازه‌های اجرا
+- قرارداد تفصیلی، تمام ۱۷ صفحه اصلی و ۱۳ قابلیت ادغام‌شده را به فیلدهای مشترک و ورودی‌های اختصاصی نگاشت می‌کند؛ وضعیت اتصال هر مصرف‌کننده باید VERIFIED/PARTIAL/INFERRED/UNKNOWN باشد.
+- **Stage 3 — Domain/Tenant Data Model:** مدل Workspace/Brand/Project(Website)/Pages/Optimization Scope/Evidence را با ساختار موجود reconcile کند؛ Project واحد وب‌سایت است و Offer پیش‌نیاز آن نیست. Offer/PIP فقط به‌عنوان زمینه تخصصی اختیاری و در صورت نیاز مصرف‌کننده حفظ می‌شود. schema/migration فقط در صورت اثبات gap و مجوز جداگانه.
+- **Stage 4 — Brand & Documents:** جریان website-first و صفحه Brand را مطابق DOC-107 اجرا کند؛ شناخت اولیه وب‌سایت از intake جزئیات محصولات/خدمات جداست. ingestion و اطلاعات تخصصی فقط پس از نیاز مشخص، به facts بازبینی‌شده و نسخه‌دار متصل شوند؛ متن استخراج‌شده خودکار تأیید نشود.
+- **Stage 5:** هر AI observation نسخه PIP و purpose/field selection را ثبت کند.
+- **Stages 6–10:** Prompt Research، AEO، GEO، SEO و Audit از زمینه مشترک استفاده کنند، بدون تکرار intake و با حفظ ورودی و entitlement مستقل.
+- **Stage 11 — Content Studio:** در صورت نیاز، اطلاعات تخصصی Offer/Product/Service، لحن، مخاطب، claims و evidence را برای محتوای منتخب دریافت کند؛ این نیاز تخصصی نباید به intake اجباری همه محصولات در شروع کار تبدیل شود. AEO Content Intelligence در مقصد مصوب GEO باقی بماند.
+- **Stages 12–17:** گزارش‌ها، برنامه اجرایی، بازاریابی، ابزارهای فنی، Product Review و Account/Agent بر اساس ماتریس مصرف‌کننده از همان زمینه استفاده کنند.
+- **Stage 18:** آزمون عدم ورود مجدد، نسخه‌بندی، tenant isolation، provenance، stale invalidation، پروفایل ناقص و انتخاب چند Brand/Offer در fa/en و RTL/LTR الزامی است.
+
+### 12.5 معیار پذیرش سراسری
+1. اطلاعات قابل استفاده مجدد در Brand یک‌بار ثبت و در همه مصرف‌کنندگان مجاز قابل استفاده باشد.
+2. هیچ ابزار فیلد مشترک موجود را دوباره مطالبه یا در مدل مستقل خود کپی نکند.
+3. هر اجرا نسخه PIP و فیلدهای مصرف‌شده را ثبت کند.
+4. ورودی اختصاصی ابزار از زمینه مشترک جدا بماند.
+5. پروفایل ناقص برای سرویس مستقل در صورت تأمین حداقل نیاز همان سرویس قابل استفاده باشد.
+6. دسترسی cross-tenant، استفاده بدون entitlement یا استفاده خارج از مجوز evidence رد شود.
+7. داده استخراج‌شده/استنباطی/نمونه به‌عنوان fact تأییدشده نمایش داده نشود.
+8. تغییر پروفایل خروجی‌های وابسته را stale کند، بدون دست‌کاری تاریخچه.
+
+این بخش قرارداد و ترتیب اجرا را تکمیل می‌کند و به‌تنهایی مجوز تغییر schema، migration، دیتابیس، provider، پیاده‌سازی کد یا deployment نیست.
