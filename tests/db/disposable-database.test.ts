@@ -59,10 +59,15 @@ describe("disposable PostgreSQL isolation target guard", () => {
     expect(() =>
       resolveIsolationDatabaseConfig({ ...validEnvironment, GITHUB_RUN_ID: "../main" }),
     ).toThrow(/malformed GitHub run metadata/);
-    expect(() => {
-      const { OXENN_ISOLATION_ADMIN_DATABASE_URL: _ignored, ...missing } = validEnvironment;
-      resolveIsolationDatabaseConfig(missing);
-    }).toThrow(/OXENN_ISOLATION_ADMIN_DATABASE_URL/);
+    expect(() =>
+      resolveIsolationDatabaseConfig({
+        ...validEnvironment,
+        OXENN_ISOLATION_ADMIN_DATABASE_URL: undefined,
+      }),
+    ).toThrow(/OXENN_ISOLATION_ADMIN_DATABASE_URL/);
+    expect(() =>
+      resolveIsolationDatabaseConfig({ ...validEnvironment, GITHUB_REPOSITORY: " " }),
+    ).toThrow(/restricted to a GitHub Actions job/);
   });
 
   it("uses a dedicated server-side marker in addition to environment checks", () => {
