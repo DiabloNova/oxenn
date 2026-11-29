@@ -9,35 +9,53 @@ import {
 } from "../../../../scripts/database/data-lifecycle-metrics";
 
 describe("database lifecycle audit safety", () => {
-  const localUrl = "postgresql://postgres:postgres@localhost:5432/isolation_test_db";
+  const runEnvironment = {
+    CI: "true",
+    GITHUB_ACTIONS: "true",
+    GITHUB_REPOSITORY: "DiabloNova/oxenn",
+    GITHUB_RUN_ID: "123456789",
+    GITHUB_RUN_ATTEMPT: "2",
+    OXENN_ISOLATION_ADMIN_DATABASE_URL:
+      "postgresql://postgres:postgres@localhost:5432/postgres",
+  };
+  const localUrl = "postgresql://postgres:postgres@localhost:5432/oxenn_isolation_123456789_2";
 
-  it("accepts only the explicit local isolation database target", () => {
-    expect(assertLocalLifecycleAuditUrl(localUrl).hostname).toBe("localhost");
+  it("accepts only the current GitHub Actions disposable database target", () => {
+    expect(assertLocalLifecycleAuditUrl(localUrl, runEnvironment).hostname).toBe("localhost");
     expect(() =>
       assertLocalLifecycleAuditUrl(
-        "postgresql://postgres:secret@remote.example:5432/isolation_test_db"
+        "postgresql://postgres:secret@remote.example:5432/oxenn_isolation_123456789_2",
+        runEnvironment,
       )
     ).toThrow("Refusing lifecycle audit outside");
     expect(() =>
-      assertLocalLifecycleAuditUrl(localUrl + "?host=remote.example&port=5433")
+      assertLocalLifecycleAuditUrl(localUrl + "?host=remote.example&port=5433", runEnvironment)
     ).toThrow("Refusing lifecycle audit outside");
     expect(() =>
       assertLocalLifecycleAuditUrl(
-        "postgresql://postgres:postgres@localhost:5432/production"
+        "postgresql://postgres:postgres@localhost:5432/production",
+        runEnvironment,
       )
     ).toThrow("Refusing lifecycle audit outside");
     expect(() =>
-      assertLocalLifecycleAuditUrl(localUrl, { PGHOST: "remote.example" })
+      assertLocalLifecycleAuditUrl(localUrl, { ...runEnvironment, PGHOST: "remote.example" })
     ).toThrow("Refusing lifecycle audit outside");
     expect(() =>
-      assertLocalLifecycleAuditUrl(localUrl, { PGPORT: "5433" })
+      assertLocalLifecycleAuditUrl(localUrl, { ...runEnvironment, PGPORT: "5433" })
     ).toThrow("Refusing lifecycle audit outside");
     expect(() =>
-      assertLocalLifecycleAuditUrl(localUrl, { PGDATABASE: "production" })
+      assertLocalLifecycleAuditUrl(localUrl, { ...runEnvironment, PGDATABASE: "production" })
     ).toThrow("Refusing lifecycle audit outside");
     expect(() =>
-      assertLocalLifecycleAuditUrl(localUrl, { PGSERVICE: "production" })
+      assertLocalLifecycleAuditUrl(localUrl, { ...runEnvironment, PGSERVICE: "production" })
     ).toThrow("Refusing lifecycle audit outside");
+    expect(() =>
+      assertLocalLifecycleAuditUrl(localUrl, { ...runEnvironment, PGHOSTADDR: "192.0.2.10" })
+    ).toThrow("Refusing lifecycle audit outside");
+    expect(() =>
+      assertLocalLifecycleAuditUrl(localUrl, { ...runEnvironment, PGHOSTADDR: "192.0.2.10" })
+    ).toThrow("Refusing lifecycle audit outside");
+    expect(() => assertLocalLifecycleAuditUrl(localUrl)).toThrow("Refusing lifecycle audit outside");
   });
 
   it("summarizes table and index footprint without mutating source rows", () => {
