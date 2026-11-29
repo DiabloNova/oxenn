@@ -96,15 +96,20 @@ jobs:
       - name: Run UI tests
         run: pnpm test:ui
 
+      - name: Run database guard tests (must discover at least one test)
+        run: pnpm test:db
+
   isolation-suite:
     name: Isolation Suite
     runs-on: ubuntu-latest
+    env:
+      OXENN_ISOLATION_ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     services:
       postgres:
         image: pgvector/pgvector:pg16
         env:
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: isolation_test_db
+          POSTGRES_DB: postgres
         ports:
           - 5432:5432
         options: >-
@@ -129,8 +134,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Mark the job-local PostgreSQL service as disposable
+        run: |
+          psql "$OXENN_ISOLATION_ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TABLE public.oxenn_isolation_disposable_marker (
+            marker text PRIMARY KEY,
+            created_at timestamptz NOT NULL DEFAULT now()
+          );
+          INSERT INTO public.oxenn_isolation_disposable_marker (marker)
+          VALUES ('github-actions-ephemeral-postgres-v1');
+          SQL
+
       - name: Run isolation suite
         run: pnpm run test:isolation
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/isolation_test_db
-          MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/isolation_test_db
