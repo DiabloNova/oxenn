@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { useTheme } from "@/components/ThemeProvider";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/Card";
 import {
@@ -168,12 +169,12 @@ export default function BrandMonitoringPage() {
               </select>
             </label>
           )}
-          <a
+          <Link
             href="/dashboard/brand"
             className="inline-flex items-center rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--muted-surface)]"
           >
             {isRtl ? "تکمیل و تأیید پروفایل برند" : "Complete and review Brand profile"}
-          </a>
+          </Link>
         </section>
       )}
 
