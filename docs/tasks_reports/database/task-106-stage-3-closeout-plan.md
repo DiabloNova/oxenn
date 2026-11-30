@@ -253,3 +253,18 @@ Before authoring migration 0020:
 ## 5. Evidence boundary for this branch
 
 This plan was prepared from read-only GitHub and Stele inspection at the stated baseline. The new branch was created from `main`. This document does not assert that any tests were executed, that any live database was inspected, or that any migration/runtime behavior was exercised. The only repository change in this planning step is this document.
+
+
+## Owner decision correction and current Stage 3 blockers — 2026-11-30
+
+The owner has confirmed that OXENN has no Project domain entity. The target model is User membership → Workspace → exactly one Website → Pages. Workspace is the strict tenant/data boundary; no data may be exposed or transferred to another Workspace. Website-scoped operations and Optimization Scope reference the Website directly.
+
+The current main baseline was re-inspected. The following blockers are now explicitly part of the Stage 3 closeout gate:
+
+1. The current partial unique index on (organization_id, domain) for active Website rows does not enforce one Website per Workspace. It permits different domains in the same Workspace and permits a replacement after soft deletion.
+2. The current createWorkspaceAction(name) creates an Organization and membership without a Website. Workspace provisioning must become Website-first and atomic; an incomplete onboarding draft belongs to the User, not an empty Workspace.
+3. The current pages.website_id foreign key references websites.id only. PostgreSQL does not yet prove that the Page and Website have the same organization_id. Add an appropriate composite ownership constraint only after inventory and disposable-database rehearsal.
+4. Brand and Website both carry organization_id, but the schema does not define a direct Brand→Website foreign key. The URL-based Brand association must be specified without claiming an unimplemented relationship.
+5. Every tenant-owned writer, background worker, cache, report, evidence record, and API must enforce the originating Workspace boundary. No cross-Workspace transfer is permitted, even for the same User.
+
+Stage 3 is **not accepted** until these contracts are implemented and verified with positive and negative tests in a disposable PostgreSQL environment. The repository documentation branch does not change main and does not authorize an operational migration, backfill, DDL/DML, deployment, or Production action.
