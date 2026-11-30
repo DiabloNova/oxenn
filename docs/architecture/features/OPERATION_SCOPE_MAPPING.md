@@ -2,19 +2,19 @@
 
 **Status:** Stage 3 inventory and domain mapping — owner-aligned revision, 2026-11-30  
 **Canonical contract:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)  
-**Baseline:** \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`
+**Baseline:** `main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee`
 
 This document maps the operation and result shapes that exist in the repository. It distinguishes Website-scoped work from Brand-scoped intelligence, infrastructure jobs, source ingestion, and derived outputs. A name that sounds like an operation is not enough to make a record an OperationRun.
 
 ## 1. Decisions
 
-1. OXENN has no Project domain entity. \`websites\` is the direct managed Website model.
+1. OXENN has no Project domain entity. `websites` is the direct managed Website model.
 2. Every persisted Workspace owns exactly one Website. Each Website belongs to exactly one Workspace. Pages remain children of that Website.
 3. Website-scoped OperationRun v1 targets one verified Website and exactly one immutable Optimization Scope.
 4. Brand is a distinct business-context entity owned by the same Workspace. Brand-only operations remain outside Website/Page scope unless their verified consumer explicitly targets the managed Website or Page.
 5. Preserve capability-specific execution and result records. A shared run identity may connect them; it must not erase specialized payloads, provider details, worker leases, state machines, or provenance.
 6. A retry is an attempt of the same accepted job/run. A user-requested re-run is a new invocation.
-7. \`documentId\` remains a server-owned source-document identity. It is not an OperationRun ID, Page ID, or Website ID.
+7. `documentId` remains a server-owned source-document identity. It is not an OperationRun ID, Page ID, or Website ID.
 8. No schema, migration, runtime, database, provider, or UI change is authorized by this mapping.
 
 ## 2. Classification rules
@@ -33,18 +33,18 @@ This document maps the operation and result shapes that exist in the repository.
 
 | Candidate operation | Existing execution / entry point | Existing result and provenance path | Website / Page binding today | Scope v1 decision | Mapping status |
 |---|---|---|---|---|---|
-| \`website_discovery\` | \`POST /api/v1/crawl\` → \`CrawlOrchestrator.submit/execute\` → \`crawl_jobs\` | \`crawl_results\` belongs to \`crawl_jobs\`; normalized provider result contains crawled documents | Request and \`CrawlRequest\` contain tenant + URL, not canonical \`websiteId\` or Page IDs. Result is not materialized as canonical \`pages\` records in this path. | \`whole_website\` only after submitted URL resolves to the Workspace's sole managed Website. | First integration candidate. Durable job exists, but Website ownership and canonical Page materialization are not wired. |
-| \`site_architecture_analysis\` | \`SiteArchitectureAnalyzerService.analyzeArchitecture(organizationId, websiteId, input)\` | Returns findings and crawl-depth metrics; finding domain type includes \`websiteId\` | Service receives Website ID and a Page array, but does not prove every Page belongs to that Website or that the array is the complete eligible inventory. | \`whole_website\` only when server resolves the authoritative Website and complete eligible Page inventory. | Website-aware domain service; input validation and durable attribution remain blockers. |
-| \`aeo_page_analysis\` | \`AeoContentIntelligenceService.executeAnalysis(organizationId, pageId)\` | Intended AEO analysis plus Page-associated FAQ opportunities and KG alignments | Explicit Page ID; the Page's Website is available through the Page model, but the invocation does not retain shared run/scope identity. | \`single_page\`. A future batch operation may use \`selected_pages\` after validating and freezing the full unique Page set. | Strongest single-Page fit; persistence contract mismatch must be resolved first. |
-| \`technical_audit\` | \`POST /api/v1/optimization/technical\` accepts \`url\` and \`pagesToAnalyze\` | \`technical_audits\` stores summary scores, issues, and metrics | Raw URL and Workspace only; no Website or Page IDs. \`pagesToAnalyze\` is a processing budget, not a declared Scope. | Initially \`whole_website\` after URL → managed Website resolution. Partial processing belongs in the resolved target manifest. | Not yet Website-bound or durably represented as a run. |
-| \`premium_audit\` | \`POST /api/v1/audit/premium\` accepts \`url\` and \`depth\` | \`premium_audits\` stores a completed summary | Raw URL and Workspace only; no Website or Page IDs. Depth is a work limit, not a Scope declaration. | Initially \`whole_website\` after URL → managed Website resolution. Page modes require Page IDs, not URL-only inference. | Not yet Website-bound; route persistence SQL also disagrees with canonical schema. |
-| \`competitive_analysis\` | \`POST /api/v1/analysis/competitive\` accepts \`userUrl\` plus external \`competitorUrls\` | \`competitive_analyses\` stores comparison, gap, advantage, and opportunity payloads | Customer URL is not resolved to a Website ID. Competitor URLs are external benchmark inputs, not customer Pages. | \`whole_website\` for the customer's managed Website after resolution. Competitor URLs remain external comparison inputs and never enter the customer's Page target set. | Conditional Website-scoped candidate; no durable execution record or Website link today. |
+| `website_discovery` | `POST /api/v1/crawl` → `CrawlOrchestrator.submit/execute` → `crawl_jobs` | `crawl_results` belongs to `crawl_jobs`; normalized provider result contains crawled documents | Request and `CrawlRequest` contain tenant + URL, not canonical `websiteId` or Page IDs. Result is not materialized as canonical `pages` records in this path. | `whole_website` only after submitted URL resolves to the Workspace's sole managed Website. | First integration candidate. Durable job exists, but Website ownership and canonical Page materialization are not wired. |
+| `site_architecture_analysis` | `SiteArchitectureAnalyzerService.analyzeArchitecture(organizationId, websiteId, input)` | Returns findings and crawl-depth metrics; finding domain type includes `websiteId` | Service receives Website ID and a Page array, but does not prove every Page belongs to that Website or that the array is the complete eligible inventory. | `whole_website` only when server resolves the authoritative Website and complete eligible Page inventory. | Website-aware domain service; input validation and durable attribution remain blockers. |
+| `aeo_page_analysis` | `AeoContentIntelligenceService.executeAnalysis(organizationId, pageId)` | Intended AEO analysis plus Page-associated FAQ opportunities and KG alignments | Explicit Page ID; the Page's Website is available through the Page model, but the invocation does not retain shared run/scope identity. | `single_page`. A future batch operation may use `selected_pages` after validating and freezing the full unique Page set. | Strongest single-Page fit; persistence contract mismatch must be resolved first. |
+| `technical_audit` | `POST /api/v1/optimization/technical` accepts `url` and `pagesToAnalyze` | `technical_audits` stores summary scores, issues, and metrics | Raw URL and Workspace only; no Website or Page IDs. `pagesToAnalyze` is a processing budget, not a declared Scope. | Initially `whole_website` after URL → managed Website resolution. Partial processing belongs in the resolved target manifest. | Not yet Website-bound or durably represented as a run. |
+| `premium_audit` | `POST /api/v1/audit/premium` accepts `url` and `depth` | `premium_audits` stores a completed summary | Raw URL and Workspace only; no Website or Page IDs. Depth is a work limit, not a Scope declaration. | Initially `whole_website` after URL → managed Website resolution. Page modes require Page IDs, not URL-only inference. | Not yet Website-bound; route persistence SQL also disagrees with canonical schema. |
+| `competitive_analysis` | `POST /api/v1/analysis/competitive` accepts `userUrl` plus external `competitorUrls` | `competitive_analyses` stores comparison, gap, advantage, and opportunity payloads | Customer URL is not resolved to a Website ID. Competitor URLs are external benchmark inputs, not customer Pages. | `whole_website` for the customer's managed Website after resolution. Competitor URLs remain external comparison inputs and never enter the customer's Page target set. | Conditional Website-scoped candidate; no durable execution record or Website link today. |
 
 ### Scope constraints
 
-- \`whole_website\` is the natural initial-discovery scope. Crawl limits, time budgets, and actual fetched Page count do not silently narrow the authorized scope; actual work belongs in the resolved target manifest.
-- \`single_page\` requires one existing \`pages.id\` owned by the same Website and Workspace.
-- \`selected_pages\` requires an explicit unique set of existing Page IDs from the same Website and Workspace. A one-Page set normalizes to \`single_page\`.
+- `whole_website` is the natural initial-discovery scope. Crawl limits, time budgets, and actual fetched Page count do not silently narrow the authorized scope; actual work belongs in the resolved target manifest.
+- `single_page` requires one existing `pages.id` owned by the same Website and Workspace.
+- `selected_pages` requires an explicit unique set of existing Page IDs from the same Website and Workspace. A one-Page set normalizes to `single_page`.
 - A URL is not a Page identity. URL-only endpoints must resolve the URL to the Workspace's canonical managed Website before creating a Website-scoped run.
 - A Website-scoped run cannot span Workspaces or Websites.
 
@@ -52,10 +52,10 @@ This document maps the operation and result shapes that exist in the repository.
 
 | Operation / capability | Existing execution or source records | Related outputs | Why no Page Scope is assigned |
 |---|---|---|---|
-| \`prompt_execution\` | \`prompt_definitions\` is a reusable Brand-linked definition; \`prompt_schedules\` is recurring configuration; \`prompt_executions\` is an actual prompt/model execution | \`position_observations\` and related evidence | The prompt is Brand/Workspace context. Keep it tenant-isolated; do not invent a Page target. |
-| \`brand_visibility_audit\` | \`AIVisibilityAuditEngine.executeAudit(organizationId, brandId)\`; intended aggregate in \`ai_visibility_audits\` with child audit prompts | Audit responses, analysis, and evidence summary | The target is a Brand identity. |
-| \`brand_observation\` | \`ObservationService.processObservation\` uses a Prompt and AI Engine | \`ai_observations\`, \`brand_mentions\`, and \`citations\` | These are Brand/Prompt observations and extracted evidence. |
-| \`aeo_brand_insight\` | \`POST /api/v1/audit/aeo-insight\` accepts a brand/entity name and reads KG/embedding context | Returns recommendations; no corresponding durable run/result record is established by this route | It is Brand/Entity intelligence rather than a Page operation. |
+| `prompt_execution` | `prompt_definitions` is a reusable Brand-linked definition; `prompt_schedules` is recurring configuration; `prompt_executions` is an actual prompt/model execution | `position_observations` and related evidence | The prompt is Brand/Workspace context. Keep it tenant-isolated; do not invent a Page target. |
+| `brand_visibility_audit` | `AIVisibilityAuditEngine.executeAudit(organizationId, brandId)`; intended aggregate in `ai_visibility_audits` with child audit prompts | Audit responses, analysis, and evidence summary | The target is a Brand identity. |
+| `brand_observation` | `ObservationService.processObservation` uses a Prompt and AI Engine | `ai_observations`, `brand_mentions`, and `citations` | These are Brand/Prompt observations and extracted evidence. |
+| `aeo_brand_insight` | `POST /api/v1/audit/aeo-insight` accepts a brand/entity name and reads KG/embedding context | Returns recommendations; no corresponding durable run/result record is established by this route | It is Brand/Entity intelligence rather than a Page operation. |
 | Brand intelligence / recommendations | Services consume Brand, Entity, AI observation, and competitor context | Brand associations, recommendation observations, visibility scores, and related records | These are Brand-level intelligence. The data remains owned by the same Workspace. |
 
 **Decision:** Do not add a nullable or fabricated Page ID to Brand-only records merely to make them fit a Website-scoped run. If durable shared run identity is later required for Brand-only operations, define it separately. The records remain within the Workspace boundary.
@@ -64,12 +64,12 @@ This document maps the operation and result shapes that exist in the repository.
 
 | Existing family | Classification | Required treatment |
 |---|---|---|
-| \`crawl_jobs.attempts\`, leases, heartbeats, provider fallback | Execution detail | Keep under the same accepted Crawl Job / future OperationRun. Do not count retries as new user runs. |
-| \`monitoring_configs\` | Definition / schedule | A recurring Website monitoring definition, not a run. |
-| \`crawl_snapshots\`, \`monitoring_alerts\` | Result / evidence | Attribute to the Website and the monitoring execution/configuration that produced them. |
-| \`diagnostic_findings\`, \`faq_opportunities\`, \`kg_alignments\`, \`historical_metrics\`, \`visibility_scores\`, \`recommendations\` | Findings and derived outputs | Preserve domain-specific identity and deduplication semantics; attach source run attribution where a verified run exists. |
-| \`DocumentIngestionService\`, \`document_embeddings\` | Supporting ingestion and evidence | Preserve \`documentId\` as stable source identity. Link ingestion to a run only when it is actually part of that run. |
-| \`src/services/jobs\` | Transient execution infrastructure | Its Map-backed repository is not a canonical durable run source. |
+| `crawl_jobs.attempts`, leases, heartbeats, provider fallback | Execution detail | Keep under the same accepted Crawl Job / future OperationRun. Do not count retries as new user runs. |
+| `monitoring_configs` | Definition / schedule | A recurring Website monitoring definition, not a run. |
+| `crawl_snapshots`, `monitoring_alerts` | Result / evidence | Attribute to the Website and the monitoring execution/configuration that produced them. |
+| `diagnostic_findings`, `faq_opportunities`, `kg_alignments`, `historical_metrics`, `visibility_scores`, `recommendations` | Findings and derived outputs | Preserve domain-specific identity and deduplication semantics; attach source run attribution where a verified run exists. |
+| `DocumentIngestionService`, `document_embeddings` | Supporting ingestion and evidence | Preserve `documentId` as stable source identity. Link ingestion to a run only when it is actually part of that run. |
+| `src/services/jobs` | Transient execution infrastructure | Its Map-backed repository is not a canonical durable run source. |
 | Dashboard Reports page | UI placeholder / sample schedule data | No durable report-generation operation or report result contract is established. Future reports must cite source run IDs and evidence. |
 | External competitor sources | External comparison inputs | Store only the required comparison references/results inside the customer's Workspace; never merge competitor Pages into the customer's Website inventory. |
 
@@ -80,7 +80,7 @@ The following findings from the reviewed mapping remain independent blockers and
 - AEO analysis schema and repository persistence do not currently agree on identifiers and result shape.
 - Diagnostic finding schema and repository SQL use different field contracts.
 - Website/Page ownership is checked in application code, but the schema lacks the required composite Page→Website FK.
-- The \`websites\` partial unique index on \`(organization_id, domain)\` does not enforce exactly one Website per Workspace.
+- The `websites` partial unique index on `(organization_id, domain)` does not enforce exactly one Website per Workspace.
 - Existing Workspace creation action creates an Organization without Website provisioning; this violates the target model unless onboarding owns the atomic Website-first flow.
 - Reports and some audit routes do not establish durable run identity and evidence provenance.
 
@@ -92,14 +92,14 @@ The following candidates have the strongest evidenced execution paths, subject t
 
 | Operation type | Initial scope | Gate before registry activation |
 |---|---|---|
-| \`website_discovery\` | \`whole_website\` | Resolve the submitted URL to the Workspace's sole Website; persist canonical Page inventory and target manifest. |
-| \`site_architecture_analysis\` | \`whole_website\` | Load authoritative Website Page inventory server-side; prove every Page matches the run's Workspace and Website; reconcile finding persistence. |
-| \`aeo_page_analysis\` | \`single_page\` | Validate Page ownership; reconcile AEO analysis and child-output schema contracts. |
-| \`technical_audit\` | \`whole_website\` initially | Resolve URL to Website; define the actual processed Page manifest. Do not infer Page scope from a URL string. |
-| \`premium_audit\` | \`whole_website\` initially | Resolve URL to Website; reconcile report persistence and identify the exact difference from technical audit. |
-| \`competitive_analysis\` | \`whole_website\` for the customer's site | Resolve customer URL to Website; keep competitor URLs as external comparison inputs. |
+| `website_discovery` | `whole_website` | Resolve the submitted URL to the Workspace's sole Website; persist canonical Page inventory and target manifest. |
+| `site_architecture_analysis` | `whole_website` | Load authoritative Website Page inventory server-side; prove every Page matches the run's Workspace and Website; reconcile finding persistence. |
+| `aeo_page_analysis` | `single_page` | Validate Page ownership; reconcile AEO analysis and child-output schema contracts. |
+| `technical_audit` | `whole_website` initially | Resolve URL to Website; define the actual processed Page manifest. Do not infer Page scope from a URL string. |
+| `premium_audit` | `whole_website` initially | Resolve URL to Website; reconcile report persistence and identify the exact difference from technical audit. |
+| `competitive_analysis` | `whole_website` for the customer's site | Resolve customer URL to Website; keep competitor URLs as external comparison inputs. |
 
-Do not activate \`monitoring_check\` until target semantics and schedule-to-run lifecycle are settled. Do not register Brand prompt execution, Brand visibility audit, Brand/Entity insight, generic document ingestion, report generation, or labels without a verified execution path and target contract as Website-scoped run types.
+Do not activate `monitoring_check` until target semantics and schedule-to-run lifecycle are settled. Do not register Brand prompt execution, Brand visibility audit, Brand/Entity insight, generic document ingestion, report generation, or labels without a verified execution path and target contract as Website-scoped run types.
 
 ## 8. Work required before Stage 3 closeout
 
@@ -107,7 +107,7 @@ Do not activate \`monitoring_check\` until target semantics and schedule-to-run 
 2. Resolve the Website-first Workspace provisioning flow and enforce exactly one Website per Workspace.
 3. Complete Website/Page composite ownership constraints and disposable PostgreSQL acceptance tests.
 4. Finalize the operation type registry and Scope compatibility using the Website-scoped candidates above.
-5. Settle \`monitoring_configs.targetUrl\` semantics and whether premium and technical audits are distinct capabilities.
+5. Settle `monitoring_configs.targetUrl` semantics and whether premium and technical audits are distinct capabilities.
 6. Implement or explicitly defer durable run identity without weakening existing capability-specific result contracts.
 7. Attribute results and evidence through a durable, Workspace-safe parent chain. Never accept a caller-supplied Website or Scope that conflicts with the run.
 8. Keep Brand-only operations, ingestion identity, and any future cross-Workspace aggregation separate until their own contracts are approved.
