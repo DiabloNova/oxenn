@@ -252,7 +252,8 @@ export async function loginAction(email: string, password: string): Promise<Logi
 
 /**
  * A newly registered account remains inactive until its email code is verified.
- * The user and workspace are provisioned atomically by the outer system-context transaction.
+ * Registration creates only the user identity; Workspace provisioning happens
+ * after Website onboarding in a separate atomic system-context transaction.
  */
 
 export type RegisterActionResult =
