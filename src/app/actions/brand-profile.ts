@@ -403,6 +403,7 @@ function getSectionValues(
         informationGaps: values.informationGaps,
       };
   }
+  throw new Error("Unsupported Brand profile section.");
 }
 
 function findModifiedSections(
