@@ -190,7 +190,7 @@ The order below is intentional. Each gate is independently reviewable; later ste
 
 | Order | Workstream | Required result | Gate before proceeding |
 |---|---|---|---|
-| 0 | Reconcile Brand profile (PR #176) and mock fallback (PR #177) | Brand profile remains at Brand scope; it no longer assumes one Workspace-wide Website. Brand Intelligence reads only explicitly selected persisted Brands and never seeds demo data. | Both PRs reviewed against this target; CI green; no production migration/deploy without separate approval. |
+| 0 | Contain current synthetic-data producers and reconcile the two Brand PRs | Review PR #177's Brand Intelligence guard; reconcile PR #176's single-Website Workspace assumption; fence Technical SEO, Site Architecture, and Competitive Analysis mock writers so they cannot persist or present simulations as measured customer results while their evidence pipelines are built. | Regression tests prove no demo Website/Page/association/analysis rows or fake scores are written; UI communicates unavailable/not-yet-measured states; CI green. No merge/deploy without separate approval. |
 | 1 | Project domain foundation | Project entity, canonical Drizzle table, repository/service/actions, Brand ownership checks, tenant RLS, indexes, and isolation tests. | Disposable DB migration rehearsal, data preflight, generated schema/migration parity, positive and negative isolation tests. |
 | 2 | Website-to-Project ownership | Website selector/listing scoped to Project; website registration/edit/archive and unique-origin rules; same-tenant composite FK. | Existing Websites are inventoried; ambiguous ownership remains unassigned for explicit reconciliation. |
 | 3 | Crawl-to-Website association | Reuse Acquisition; bind submitted crawl to the registered Website; persist job/result association; handle cache/dedup safely. | URL-origin boundary tests, tenant/project mismatch tests, partial/failure lifecycle tests. |
@@ -247,4 +247,4 @@ The historical Website/Page repository alignment note was also reviewed. Its rec
 
 ---
 
-**Decision requested at the next review:** approve the target ownership and evidence model before any Project/Website schema implementation is started. This design does not authorize a migration or production operation.
+**Owner-approved cardinality is treated as fixed:** Brand 1:N Project and Project 1:N Website. The next review should focus on the supporting design choices (Project fields/lifecycle, competitor identity versus Project membership, crawl/analysis retention, and Brand/Project document ownership), not reopen those relationships. This design does not authorize a migration or production operation.
