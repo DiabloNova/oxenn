@@ -118,7 +118,7 @@ const crypto = require("crypto");
 
   // 7. createWorkspaceAction
   await testFunction("createWorkspaceAction('New Workspace')", () =>
-    createWorkspaceAction("New Workspace")
+    createWorkspaceAction("New Workspace", "https://workspace-probe.invalid")
   );
 
   // 8. listWorkspacesAction
