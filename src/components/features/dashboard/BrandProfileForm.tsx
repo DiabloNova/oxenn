@@ -1085,7 +1085,7 @@ export function BrandProfileForm() {
                       {t("این بخش را بررسی کرده‌ام و اطلاعات فعلی آن را تأیید می‌کنم.", "I have reviewed this section and confirm its current information.")}
                     </span>
                     <span className="mt-1 block text-[10px] leading-5 text-[var(--text-muted)]">
-                      {t("تأیید فقط برای داده‌های ثبت‌شده توسط شما ذخیره می‌شود. هر تغییر بعدی، تأیید همین بخش را لغو می‌کند.", "Confirmation is recorded only for information you provided. Any later edit clears this section's confirmation.")}
+                      {t("این تأیید نشان می‌دهد اطلاعات فعلی را بررسی کرده‌اید؛ منشأ اولیه داده را تغییر نمی‌دهد. هر ویرایش بعدی، تأیید همین بخش را لغو می‌کند.", "This confirms that you reviewed the current information; it does not change the original data source. Any later edit clears this section's confirmation.")}
                     </span>
                   </span>
                 </label>
