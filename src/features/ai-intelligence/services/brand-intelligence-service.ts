@@ -80,7 +80,9 @@ export class BrandIntelligenceService {
     const text = execution.responseText || "";
     const lowerText = text.toLowerCase();
     const brandName = brand.name;
-    const aliases = [brandName, ...(brand.aliases ?? [])]\n      .map(alias => alias.trim().toLowerCase())\n      .filter(Boolean);
+    const aliases = [brandName, ...(brand.aliases ?? [])]
+      .map(alias => alias.trim().toLowerCase())
+      .filter(Boolean);
 
     // Check if brand is mentioned at all
     const isMentioned = aliases.some(alias => lowerText.includes(alias));
