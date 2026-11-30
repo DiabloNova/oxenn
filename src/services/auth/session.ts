@@ -131,7 +131,7 @@ export async function getSession(): Promise<Session | null> {
                m.role
         FROM sessions s
         JOIN users u ON s.user_id = u.id AND u.deleted_at IS NULL
-        JOIN organizations o ON o.id = s.workspace_id AND o.deleted_at IS NULL
+        LEFT JOIN organizations o ON o.id = s.workspace_id AND o.deleted_at IS NULL
         LEFT JOIN user_profiles up ON up.user_id = u.id
          LEFT JOIN organization_members m ON s.workspace_id = m.organization_id AND s.user_id = m.user_id
         WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
