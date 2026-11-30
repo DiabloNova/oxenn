@@ -59,6 +59,7 @@ interface WebsiteRow {
   id: string;
   domain: string;
   normalized_url: string;
+  status: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -170,9 +171,9 @@ async function getWorkspaceWebsite(
 ): Promise<{ status: "ready"; website: BrandProfileWebsite } | { status: "missing" | "ambiguous" | "inconsistent" }> {
   const lockClause = lockRows ? " FOR SHARE" : "";
   const result = await client.query(
-    `SELECT id, domain, normalized_url
+    `SELECT id, domain, normalized_url, status
      FROM websites
-     WHERE organization_id = $1 AND deleted_at IS NULL
+     WHERE organization_id = $1 AND deleted_at IS NULL AND status = 'active'
      ORDER BY created_at ASC, id ASC
      LIMIT 2${lockClause}`,
     [workspaceId],
@@ -336,15 +337,29 @@ function buildBrandProfileProperties(
 ): Record<string, unknown> {
   const currentProperties = existing ? { ...existing } : {};
   const existingBrandProfile = isRecord(currentProperties.brandProfile) ? currentProperties.brandProfile : {};
+  const existingSectionReviews = isRecord(existingBrandProfile.sectionReviews)
+    ? existingBrandProfile.sectionReviews
+    : {};
+  const allowedSources = new Set(["user-provided", "website-extracted", "inferred", "legacy-unknown"]);
+  const defaultSource = existingBrandProfile.schemaVersion === 1
+    ? normalizeString(existingBrandProfile.source, "legacy-unknown")
+    : existing ? "legacy-unknown" : "user-provided";
+  const profileSource = allowedSources.has(defaultSource) ? defaultSource : "legacy-unknown";
   const extractedFields = Array.isArray(existingBrandProfile.extractedFields) ? existingBrandProfile.extractedFields : [];
   const inferredFields = Array.isArray(existingBrandProfile.inferredFields) ? existingBrandProfile.inferredFields : [];
   const sectionReviews = Object.fromEntries(
-    BRAND_PROFILE_SECTION_IDS.map((section) => [
-      section,
-      reviewedSections.includes(section)
-        ? { source: "user-provided", status: "user-confirmed", confirmedAt: timestamp, confirmedBy: userId }
-        : { source: "user-provided", status: "pending-review", confirmedAt: null, confirmedBy: null },
-    ]),
+    BRAND_PROFILE_SECTION_IDS.map((section) => {
+      const previous = isRecord(existingSectionReviews[section]) ? existingSectionReviews[section] : {};
+      const previousSource = normalizeString(previous.source, profileSource);
+      const source = allowedSources.has(previousSource) ? previousSource : "legacy-unknown";
+      const isReviewed = reviewedSections.includes(section);
+      return [
+        section,
+        isReviewed
+          ? { source, status: "user-confirmed", confirmedAt: timestamp, confirmedBy: userId }
+          : { source, status: "pending-review", confirmedAt: null, confirmedBy: null },
+      ];
+    }),
   );
 
   return {
@@ -353,7 +368,7 @@ function buildBrandProfileProperties(
     brandProfile: {
       schemaVersion: 1,
       values,
-      source: "user-provided",
+      source: profileSource,
       savedAt: timestamp,
       savedBy: userId,
       reviewedSections,
@@ -507,7 +522,69 @@ export async function saveBrandProfileAction(input: {
               },
             };
 
-        const saved = await repository.save(nextBrand);
+        let saved: Brand;
+        if (currentBrand) {
+          if (parsed.data.expectedVersion === null) {
+            return {
+              success: false,
+              code: "VERSION_REQUIRED",
+              message: "Reload the saved Brand profile before editing it. The expected version is missing.",
+            };
+          }
+
+          // Compare-and-swap the version in the UPDATE itself. The row lock above
+          // serializes this action; the version predicate also protects against stale writers.
+          const update = await client.query(
+            `UPDATE brands
+             SET name = $1,
+                 canonical_domain = $2,
+                 aliases = $3,
+                 industry = $4,
+                 target_markets = $5,
+                 properties = $6::jsonb,
+                 updated_at = $7,
+                 updated_by = $8,
+                 version = $9
+             WHERE id = $10
+               AND organization_id = $11
+               AND deleted_at IS NULL
+               AND version = $12
+             RETURNING id`,
+            [
+              values.brandName,
+              websiteResult.website.domain,
+              values.aliases,
+              values.industry || null,
+              targetMarkets,
+              JSON.stringify(properties),
+              timestamp,
+              user.id,
+              currentBrand.audit.version + 1,
+              currentBrand.id,
+              workspaceId,
+              parsed.data.expectedVersion,
+            ],
+          );
+
+          if (!update.rowCount) {
+            const latest = await repository.findById(workspaceId, currentBrand.id);
+            return {
+              success: false,
+              code: "VERSION_CONFLICT",
+              currentVersion: latest?.audit.version,
+              message: "This Brand profile changed while you were editing it. Your draft has been kept; reload the saved profile before applying further changes.",
+            };
+          }
+
+          const reloaded = await repository.findById(workspaceId, currentBrand.id);
+          if (!reloaded) {
+            throw new Error("The saved Brand profile could not be reloaded after update.");
+          }
+          saved = reloaded;
+        } else {
+          saved = await repository.save(nextBrand);
+        }
+
         return {
           success: true,
           profile: toBrandProfileSnapshot(saved, websiteResult.website),
