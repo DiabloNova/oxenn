@@ -3,12 +3,12 @@
 **Status:** Stage 3 domain contract — owner-aligned revision, 2026-11-30  
 **Canonical domain:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)  
 **Applies to:** Website-scoped operations in the Workspace database  
-**Tenant root:** \`organizations\` (Workspace)  
+**Tenant root:** `organizations` (Workspace)  
 **Implementation note:** This is a contract, not evidence that OperationRun persistence or every database invariant is already implemented.
 
 ## 1. Decisions
 
-1. OXENN has no Project entity. The existing \`websites\` model is the direct Website identity; do not call it a Project.
+1. OXENN has no Project entity. The existing `websites` model is the direct Website identity; do not call it a Project.
 2. A persisted Workspace owns exactly one Website. A Website belongs to exactly one Workspace. Website identity includes soft-deleted history; soft deletion does not free the Workspace for a second Website.
 3. Pages are children of the Website and must have the same Workspace owner.
 4. An Operation is a registered capability. An **OperationRun** is one concrete invocation of that capability.
@@ -20,7 +20,7 @@
 
 ## 2. Domain vocabulary and cardinality
 
-\`\`\`
+```
 User
   1 ───── 0..N Workspace membership (organization_members)
 
@@ -33,11 +33,11 @@ Website
                     1 ───── 1 OptimizationScope (immutable run value)
 
 Brand-only capabilities and records remain inside the same Workspace boundary.
-\`\`\`
+```
 
 - **Workspace:** the tenant, authorization, and data-isolation boundary.
 - **Website:** the sole managed website identity owned by that Workspace.
-- **Page:** an existing \`pages.id\` owned by the same Website and Workspace as the run.
+- **Page:** an existing `pages.id` owned by the same Website and Workspace as the run.
 - **OperationRun:** the durable record of one invocation, its lifecycle, and attribution. Do not assume it exists in persistence until schema/runtime evidence proves it.
 - **OptimizationScope:** an immutable value object inside one OperationRun. It states which part of that run's Website is in scope.
 - **Target manifest:** the reproducible set of Website/Page targets actually resolved at execution time. Crawl limits and partial processing do not silently redefine the authorized scope.
@@ -48,13 +48,13 @@ Version 1 supports exactly three modes.
 
 ### 3.1 Whole website
 
-\`\`\`ts
+```ts
 type WholeWebsiteScope = {
   kind: "whole_website";
   websiteId: string;
   version: 1;
 };
-\`\`\`
+```
 
 - Targets the Workspace's canonical Website as a whole.
 - Caller-supplied Page IDs are not accepted in this mode.
@@ -63,45 +63,45 @@ type WholeWebsiteScope = {
 
 ### 3.2 Single page
 
-\`\`\`ts
+```ts
 type SinglePageScope = {
   kind: "single_page";
   websiteId: string;
   pageId: string;
   version: 1;
 };
-\`\`\`
+```
 
 - Targets exactly one existing Page.
-- The Page must be active and belong to the same \`websiteId\` and \`organizationId\` as the OperationRun.
-- A raw URL is not a substitute for \`pageId\`. Resolve/register the URL through the Website's discovery flow first.
+- The Page must be active and belong to the same `websiteId` and `organizationId` as the OperationRun.
+- A raw URL is not a substitute for `pageId`. Resolve/register the URL through the Website's discovery flow first.
 
 ### 3.3 Selected pages
 
-\`\`\`ts
+```ts
 type SelectedPagesScope = {
   kind: "selected_pages";
   websiteId: string;
   pageIds: readonly string[];
   version: 1;
 };
-\`\`\`
+```
 
 - Targets an explicit set of at least two distinct existing Pages.
 - Every Page must belong to the same Website and Workspace as the OperationRun.
 - Duplicate IDs are rejected or normalized before persistence; canonical fingerprints use sorted unique IDs.
-- If the caller selects exactly one Page, normalize to \`single_page\`, not an ambiguous one-element selected set.
+- If the caller selects exactly one Page, normalize to `single_page`, not an ambiguous one-element selected set.
 
 The discriminated union is:
 
-\`\`\`ts
+```ts
 type OptimizationScope =
   | WholeWebsiteScope
   | SinglePageScope
   | SelectedPagesScope;
-\`\`\`
+```
 
-The server derives \`organizationId\` from trusted authenticated tenant context. The caller must not provide authoritative tenant identity.
+The server derives `organizationId` from trusted authenticated tenant context. The caller must not provide authoritative tenant identity.
 
 ## 4. OperationRun contract
 
@@ -109,20 +109,20 @@ A Website-scoped invocation creates one OperationRun with, at minimum, these log
 
 | Field | Meaning / invariant |
 |---|---|
-| \`id\` | Stable UUID for this invocation |
-| \`organizationId\` | Derived from trusted Workspace context |
-| \`websiteId\` | Required reference to the Workspace's sole Website |
-| \`operationType\` | Stable registered capability key |
-| \`scope\` | Exactly one OptimizationScope validated against the Website and run |
-| \`status\` | \`queued\`, \`running\`, \`succeeded\`, \`partial\`, \`failed\`, or \`cancelled\`; reconcile with child state machines before implementation |
-| \`triggerType\` | \`user\`, \`schedule\`, or \`system\` |
-| \`requestedBy\` | Authenticated user ID for user-triggered work |
-| \`idempotencyKey\` | Stable key for deduplicating the same accepted invocation |
-| \`correlationId\`, \`requestId\`, \`traceId\` | Optional observability identifiers |
-| \`createdAt\`, \`startedAt\`, \`completedAt\` | Lifecycle timestamps |
-| \`attemptCount\`, \`version\` | Retry and optimistic-concurrency tracking |
+| `id` | Stable UUID for this invocation |
+| `organizationId` | Derived from trusted Workspace context |
+| `websiteId` | Required reference to the Workspace's sole Website |
+| `operationType` | Stable registered capability key |
+| `scope` | Exactly one OptimizationScope validated against the Website and run |
+| `status` | `queued`, `running`, `succeeded`, `partial`, `failed`, or `cancelled`; reconcile with child state machines before implementation |
+| `triggerType` | `user`, `schedule`, or `system` |
+| `requestedBy` | Authenticated user ID for user-triggered work |
+| `idempotencyKey` | Stable key for deduplicating the same accepted invocation |
+| `correlationId`, `requestId`, `traceId` | Optional observability identifiers |
+| `createdAt`, `startedAt`, `completedAt` | Lifecycle timestamps |
+| `attemptCount`, `version` | Retry and optimistic-concurrency tracking |
 
-Do not add an \`operation_runs\` table or migration solely because this logical contract exists. First reconcile the operation registry, existing job/result records, ownership constraints, lifecycle vocabulary, and retention requirements.
+Do not add an `operation_runs` table or migration solely because this logical contract exists. First reconcile the operation registry, existing job/result records, ownership constraints, lifecycle vocabulary, and retention requirements.
 
 ### Retry semantics
 
@@ -133,16 +133,16 @@ Do not add an \`operation_runs\` table or migration solely because this logical 
 
 ## 5. Persistence shape and relational integrity
 
-The logical minimum for a future tenant-owned \`operation_runs\` record is \`id\`, \`organization_id\`, \`website_id\`, \`operation_type\`, \`scope_kind\`, scope version/fingerprint, lifecycle fields, and observability fields.
+The logical minimum for a future tenant-owned `operation_runs` record is `id`, `organization_id`, `website_id`, `operation_type`, `scope_kind`, scope version/fingerprint, lifecycle fields, and observability fields.
 
-For explicit Page targets, a tenant-owned \`operation_run_scope_pages\` relation may contain:
+For explicit Page targets, a tenant-owned `operation_run_scope_pages` relation may contain:
 
-- \`operation_run_id\`
-- \`organization_id\`
-- \`website_id\`
-- \`page_id\`
+- `operation_run_id`
+- `organization_id`
+- `website_id`
+- `page_id`
 
-The table contains rows only for \`single_page\` and \`selected_pages\`; \`whole_website\` has no explicit Page rows. A single-page scope has exactly one row; selected-pages has at least two.
+The table contains rows only for `single_page` and `selected_pages`; `whole_website` has no explicit Page rows. A single-page scope has exactly one row; selected-pages has at least two.
 
 The canonical schema must provide matching composite keys and foreign keys so PostgreSQL proves same-Workspace, same-Website ownership. The current schema does not yet prove all of these relationships. The required Website uniqueness and Page→Website composite ownership constraints are Stage 3 acceptance gates described in the canonical domain contract.
 
@@ -152,12 +152,12 @@ Never weaken existing single-column foreign keys before replacement composite co
 
 | Existing record family | Relationship to this contract |
 |---|---|
-| \`crawl_jobs\`, \`crawl_results\` | Existing crawl execution/result lifecycle. The first Website-scoped integration candidate must resolve canonical Website ownership and preserve its durable job semantics. |
-| \`monitoring_configs\` | Recurring Website monitoring definition; not a run. |
-| \`crawl_snapshots\`, \`monitoring_alerts\` | Outputs attributable to a Website and the run/config that produced them. |
+| `crawl_jobs`, `crawl_results` | Existing crawl execution/result lifecycle. The first Website-scoped integration candidate must resolve canonical Website ownership and preserve its durable job semantics. |
+| `monitoring_configs` | Recurring Website monitoring definition; not a run. |
+| `crawl_snapshots`, `monitoring_alerts` | Outputs attributable to a Website and the run/config that produced them. |
 | Technical, premium, AEO, and site-architecture records | Preserve their specialized payloads and lifecycle; reconcile their Website/Page ownership before linking them to a shared run. |
 | Reports | Reference the source runs and evidence from which they were produced. Never infer scope from current Website state. |
-| Documents and embeddings | Preserve \`documentId\` as stable source-document identity. It is not a run, Website, or Page ID. Link ingestion to a run only when it is actually part of that invocation. |
+| Documents and embeddings | Preserve `documentId` as stable source-document identity. It is not a run, Website, or Page ID. Link ingestion to a run only when it is actually part of that invocation. |
 | Worker attempts, retries, provider fallbacks, leases, heartbeats | Execution details under the accepted job/run; they are not independent user-requested runs. |
 
 ## 7. Validation and failure behavior
@@ -177,7 +177,7 @@ Fail closed: do not queue if Workspace, Website, or Page validation fails; do no
 
 This contract does not:
 
-- create a Project entity or \`projects\` table;
+- create a Project entity or `projects` table;
 - permit multiple Websites inside one Workspace;
 - make a permanent Optimization Scope property on Website;
 - merge Brand-only intelligence into Website/Page scope by adding fake identifiers;
