@@ -83,7 +83,7 @@ export async function createWorkspaceAction(name: string, websiteUrl: string) {
     throw new AuthorizationError(400, "A valid absolute HTTP(S) Website URL is required.");
   }
 
-  const domain = parsedWebsiteUrl.hostname.toLowerCase().replace(/^www\\./, "");
+  const domain = parsedWebsiteUrl.hostname.toLowerCase().replace(/^www\./, "");
   const normalizedUrl = `${parsedWebsiteUrl.protocol}//${domain}${parsedWebsiteUrl.port ? `:${parsedWebsiteUrl.port}` : ""}`;
   const orgId = randomUUID();
   const websiteId = randomUUID();
