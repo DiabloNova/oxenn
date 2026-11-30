@@ -1,6 +1,6 @@
 vi.mock("pg");
 const lifecycleSession = vi.hoisted(() => ({
-  user: null as null | { id: string; name: string; email: string; role: "workspace_admin"; workspaceId: string },
+  user: null as null | { id: string; name: string; email: string; role: "workspace_admin" | null; workspaceId: string | null },
   registeredUserId: "",
 }));
 vi.mock("../../src/services/auth/session", async (importOriginal) => {
@@ -142,7 +142,20 @@ describe("Auth Lifecycle Tests", () => {
     expect(loggedInUser.id).toBe(lifecycleSession.user?.id);
     expect(loggedInUser.workspaceId).toBe(lifecycleSession.user?.workspaceId);
 
-    await requireWorkspaceMembership(loggedInUser.id, loggedInUser.workspaceId);
+    expect(loggedInUser.workspaceId).toBeNull();
+    expect(loggedInUser.role).toBeNull();
+    await expect(requireWorkspaceMembership(loggedInUser.id, "ws-not-yet-created"))
+      .rejects.toThrow("Complete Website onboarding");
+
+    // Existing workspace authorization remains available once the first-run
+    // onboarding transaction attaches a real Workspace to the session.
+    lifecycleSession.user = {
+      id: loggedInUser.id,
+      name: loggedInUser.name,
+      email: loggedInUser.email,
+      role: "workspace_admin",
+      workspaceId: "d4001873-8482-4977-b746-ab085a855012",
+    };
     const crossWorkspaceRole = await requireRole("workspace_admin", "ws-cross-workspace");
     expect(crossWorkspaceRole).toBe("workspace_admin");
   });
