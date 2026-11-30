@@ -116,7 +116,12 @@ function toBrandProfileSnapshot(brand: Brand, website: BrandProfileWebsite): Bra
       (BRAND_PROFILE_SECTION_IDS as readonly string[]).includes(section),
   );
   const sectionReviews = isRecord(storedProfile.sectionReviews) ? storedProfile.sectionReviews : {};
-  const hasUnknownProvenance = Object.values(sectionReviews).some(
+  const hasCompleteProvenance = BRAND_PROFILE_SECTION_IDS.every((section) => {
+    const review = sectionReviews[section];
+    return isRecord(review) &&
+      ["user-provided", "website-extracted", "inferred", "legacy-unknown"].includes(String(review.source));
+  });
+  const hasUnknownProvenance = !hasCompleteProvenance || Object.values(sectionReviews).some(
     (review): boolean => isRecord(review) && review.source === "legacy-unknown",
   );
 
@@ -489,6 +494,7 @@ export async function saveBrandProfileAction(input: {
           user.id,
           timestamp,
         );
+        properties.website = websiteResult.website.url;
 
         const nextBrand: Brand = currentBrand
           ? {
