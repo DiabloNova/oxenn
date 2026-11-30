@@ -1,3 +1,7 @@
+---
+visibility: internal
+---
+
 # Brand Evidence, Project, Crawl, and Supporting Document Architecture
 
 **Status:** Audit and design only  
