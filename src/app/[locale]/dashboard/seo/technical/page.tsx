@@ -77,6 +77,10 @@ export default function TechnicalSeoPage() {
       }
     } catch (err) {
       console.error("Failed to load Technical SEO dashboard data:", err);
+      setAuditUnavailable(true);
+      setPages([]);
+      setFindings([]);
+      setRecommendations([]);
     } finally {
       setLoading(false);
     }
@@ -144,7 +148,7 @@ export default function TechnicalSeoPage() {
 
         <button
           onClick={fetchData}
-          disabled={loading}
+          disabled={loading || auditUnavailable}
           className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-[var(--card)] hover:bg-[var(--sky-blue-500)]/10 text-[var(--text-primary)] border border-[var(--border)] rounded-lg transition-colors duration-150 self-start sm:self-auto cursor-pointer"
         >
           <RefreshCw size={14} className={loading ? "animate-spin text-[var(--sky-blue-500)]" : ""} />
