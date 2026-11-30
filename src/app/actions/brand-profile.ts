@@ -351,10 +351,77 @@ function splitTargetMarkets(value: string): string[] {
   return Array.from(new Set(value.split(/[\n,;]+/).map((part) => part.trim()).filter(Boolean)));
 }
 
+function getSectionValues(
+  values: BrandProfileValues,
+  section: BrandProfileSectionId,
+): Record<string, unknown> {
+  switch (section) {
+    case "identity":
+      return {
+        brandName: values.brandName,
+        aliases: values.aliases.filter(Boolean),
+        industry: values.industry,
+        originCountry: values.originCountry,
+      };
+    case "market":
+      return {
+        marketScope: values.marketScope,
+        targetMarkets: values.targetMarkets,
+        primaryLanguage: values.primaryLanguage,
+        additionalLanguages: values.additionalLanguages,
+      };
+    case "offer":
+      return {
+        offerName: values.offerName,
+        offerType: values.offerType,
+        offerDescription: values.offerDescription,
+        valueProposition: values.valueProposition,
+        differentiators: values.differentiators,
+      };
+    case "audience":
+      return {
+        customerGroups: values.customerGroups,
+        customerNeeds: values.customerNeeds,
+        purchaseCriteria: values.purchaseCriteria,
+      };
+    case "competitors":
+      return {
+        competitors: values.competitors,
+        competitorUrls: values.competitorUrls,
+      };
+    case "voice":
+      return {
+        brandTone: values.brandTone,
+        brandVoice: values.brandVoice,
+        keyMessages: values.keyMessages,
+        wordsToUse: values.wordsToUse,
+        wordsToAvoid: values.wordsToAvoid,
+      };
+    case "evidence":
+      return {
+        supportingEvidence: values.supportingEvidence,
+        informationGaps: values.informationGaps,
+      };
+  }
+}
+
+function findModifiedSections(
+  previous: BrandProfileValues | undefined,
+  next: BrandProfileFields,
+): BrandProfileSectionId[] {
+  if (!previous) return [];
+  const nextValues: BrandProfileValues = { ...next, website: previous.website };
+  return BRAND_PROFILE_SECTION_IDS.filter(
+    (section) => JSON.stringify(getSectionValues(previous, section)) !==
+      JSON.stringify(getSectionValues(nextValues, section)),
+  );
+}
+
 function buildBrandProfileProperties(
   existing: Record<string, unknown> | undefined,
   values: BrandProfileFields,
   reviewedSections: BrandProfileSectionId[],
+  modifiedSections: BrandProfileSectionId[],
   userId: string,
   timestamp: string,
 ): Record<string, unknown> {
@@ -374,7 +441,8 @@ function buildBrandProfileProperties(
     BRAND_PROFILE_SECTION_IDS.map((section) => {
       const previous = isRecord(existingSectionReviews[section]) ? existingSectionReviews[section] : {};
       const previousSource = normalizeString(previous.source, profileSource);
-      const source = allowedSources.has(previousSource) ? previousSource : "legacy-unknown";
+      const retainedSource = allowedSources.has(previousSource) ? previousSource : "legacy-unknown";
+      const source = modifiedSections.includes(section) ? "user-provided" : retainedSource;
       const isReviewed = reviewedSections.includes(section);
       return [
         section,
@@ -501,10 +569,15 @@ export async function saveBrandProfileAction(input: {
           aliases: Array.from(new Set(parsed.data.values.aliases.map((alias) => alias.trim()).filter(Boolean))),
         };
         const targetMarkets = splitTargetMarkets(values.targetMarkets);
+        const previousValues = currentBrand
+          ? toBrandProfileSnapshot(currentBrand, websiteResult.website).values
+          : undefined;
+        const modifiedSections = findModifiedSections(previousValues, values);
         const properties = buildBrandProfileProperties(
           currentBrand?.properties,
           values,
           parsed.data.reviewedSections,
+          modifiedSections,
           user.id,
           timestamp,
         );
