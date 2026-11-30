@@ -125,7 +125,12 @@ export async function runBrandIntelligenceTests() {
     await TenantContextManager.runWithTenantContext(tenantA, "usr-test-1", "ctx-authority", async () => {
       const metrics = await service.calculateAIBrandAuthority(tenantA, testBrand.id);
 
-      assert.strictEqual(metrics.overallAuthorityScore >= 0 && metrics.overallAuthorityScore <= 100, true);
+      assert.strictEqual(
+        metrics.overallAuthorityScore !== null &&
+        metrics.overallAuthorityScore >= 0 &&
+        metrics.overallAuthorityScore <= 100,
+        true
+      );
       assert.strictEqual(metrics.mentionCoverage, null);
       assert.strictEqual(metrics.modelCoverage, null);
       assert.strictEqual(metrics.citationSupportScore, null);
