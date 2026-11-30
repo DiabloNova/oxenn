@@ -77,7 +77,7 @@ const brand = {
   },
 };
 
-function brandList(data: typeof brand[], totalCount = data.length) {
+function brandList(data: (typeof brand)[], totalCount = data.length) {
   return { data, totalCount, limit: 500, offset: 0 };
 }
 
