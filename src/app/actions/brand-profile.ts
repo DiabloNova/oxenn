@@ -103,12 +103,6 @@ function normalizeString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
 }
 
-function normalizeStringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean)
-    : [];
-}
-
 function toBrandOption(brand: Brand): BrandProfileOption {
   return {
     id: brand.id,
@@ -174,7 +168,8 @@ function toBrandProfileSnapshot(brand: Brand, website: BrandProfileWebsite): Bra
   const updatedAt = brand.audit.updatedAt instanceof Date
     ? brand.audit.updatedAt.toISOString()
     : String(brand.audit.updatedAt);
-  const savedAt = normalizeString(storedProfile.savedAt, updatedAt);
+  const savedAtCandidate = normalizeString(storedProfile.savedAt, updatedAt);
+  const savedAt = Number.isFinite(Date.parse(savedAtCandidate)) ? savedAtCandidate : updatedAt;
 
   return {
     id: brand.id,
