@@ -64,6 +64,9 @@ async function lockWorkspaceAndVerifyAdmin(
 export async function createWorkspaceAction(name: string, websiteUrl: string) {
   const session = await requireSession();
   if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
+  if (!session.user.workspaceId) {
+    throw new AuthorizationError(409, "Use guided Website onboarding to create the first Workspace.");
+  }
 
   const normalizedName = name.trim();
   if (!normalizedName) throw new AuthorizationError(400, "Workspace name is required.");
