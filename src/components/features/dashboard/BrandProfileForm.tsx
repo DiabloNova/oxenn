@@ -757,7 +757,10 @@ export function BrandProfileForm() {
                 </span>
               </div>
 
-              <div className="space-y-6 p-5 md:p-7">
+              <fieldset
+                disabled={!canEdit || profileLoading || busy}
+                className="min-w-0 space-y-6 border-0 p-5 md:p-7"
+              >
                 {currentSection.id === "identity" && (
                   <>
                     <div className="grid gap-5 md:grid-cols-2">
@@ -1050,7 +1053,7 @@ export function BrandProfileForm() {
                     </section>
                   </div>
                 )}
-              </div>
+              </fieldset>
 
               <div className="border-t border-[var(--border)] bg-[var(--background)]/25 px-5 py-4 md:px-7">
                 <label className="flex cursor-pointer items-start gap-3">
