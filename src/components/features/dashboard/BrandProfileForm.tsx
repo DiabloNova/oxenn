@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent, typ
 import { useTheme } from "@/components/ThemeProvider";
 import { getBrandProfileAction, saveBrandProfileAction } from "@/app/actions/brand-profile";
 import {
-  BRAND_PROFILE_SECTION_IDS,
   EMPTY_BRAND_PROFILE_FIELDS,
   type BrandProfileLoadResult,
   type BrandProfileSectionId,
@@ -225,12 +224,6 @@ function SelectField({
   );
 }
 
-function currentSectionPlaceholder(sectionId: string): BrandProfileSectionId {
-  return (BRAND_PROFILE_SECTION_IDS as readonly string[]).includes(sectionId)
-    ? sectionId as BrandProfileSectionId
-    : "identity";
-}
-
 export function BrandProfileForm() {
   const { language, direction } = useTheme();
   const isFa = language === "fa";
@@ -242,6 +235,7 @@ export function BrandProfileForm() {
   const [selectedBrandId, setSelectedBrandId] = useState<string | null>(null);
   const [expectedVersion, setExpectedVersion] = useState<number | null>(null);
   const [reviewedSections, setReviewedSections] = useState<BrandProfileSectionId[]>([]);
+  const [savedReviewedSections, setSavedReviewedSections] = useState<BrandProfileSectionId[]>([]);
   const [profileSavedAt, setProfileSavedAt] = useState<string | null>(null);
   const [profileSourceStatus, setProfileSourceStatus] = useState<"structured" | "legacy" | null>(null);
   const [activeSection, setActiveSection] = useState(0);
@@ -263,6 +257,7 @@ export function BrandProfileForm() {
       setSelectedBrandId(result.profile.id);
       setExpectedVersion(result.profile.version);
       setReviewedSections(result.profile.reviewedSections);
+      setSavedReviewedSections(result.profile.reviewedSections);
       setProfileSavedAt(result.profile.savedAt);
       setProfileSourceStatus(result.profile.sourceStatus);
       return;
@@ -273,6 +268,7 @@ export function BrandProfileForm() {
     setSelectedBrandId(null);
     setExpectedVersion(null);
     setReviewedSections([]);
+    setSavedReviewedSections([]);
     setProfileSavedAt(null);
     setProfileSourceStatus(null);
   }, []);
@@ -298,7 +294,9 @@ export function BrandProfileForm() {
     void loadProfile();
   }, [loadProfile]);
 
-  const hasUnsavedChanges = JSON.stringify(values) !== JSON.stringify(savedValues);
+  const hasUnsavedChanges =
+    JSON.stringify(values) !== JSON.stringify(savedValues) ||
+    JSON.stringify(reviewedSections) !== JSON.stringify(savedReviewedSections);
   const currentSection = sections[activeSection];
   const currentSectionId = currentSection.id as BrandProfileSectionId;
   const reviewedCurrentSection = reviewedSections.includes(currentSectionId);
@@ -483,15 +481,27 @@ export function BrandProfileForm() {
       setSelectedBrandId(result.profile.id);
       setExpectedVersion(result.profile.version);
       setReviewedSections(result.profile.reviewedSections);
+      setSavedReviewedSections(result.profile.reviewedSections);
       setProfileSavedAt(result.profile.savedAt);
       setProfileSourceStatus(result.profile.sourceStatus);
-      setProfileLoadState({
-        success: true,
-        status: "ready",
-        canEdit: true,
-        website: { id: "", url: result.profile.values.website, domain: new URL(result.profile.values.website).hostname },
-        brands: [{ id: result.profile.id, name: result.profile.values.brandName, version: result.profile.version }],
-        profile: result.profile,
+      setProfileLoadState((current) => {
+        if (!current?.success || !current.website) return current;
+        const nextBrand = {
+          id: result.profile.id,
+          name: result.profile.values.brandName,
+          version: result.profile.version,
+        };
+        const existingBrandIndex = current.brands.findIndex((brand) => brand.id === result.profile.id);
+        const brands = existingBrandIndex === -1
+          ? [...current.brands, nextBrand]
+          : current.brands.map((brand, index) => index === existingBrandIndex ? nextBrand : brand);
+        return {
+          ...current,
+          status: "ready",
+          canEdit: true,
+          brands,
+          profile: result.profile,
+        };
       });
       setMessageKind("success");
       setMessage(
@@ -645,7 +655,7 @@ export function BrandProfileForm() {
                 <button
                   type="button"
                   onClick={() => void loadProfile(selectedBrandId)}
-                  disabled={profileLoading || busy}
+                  disabled={profileLoading || busy || hasUnsavedChanges}
                   className="rounded-lg border border-[var(--border)] px-3 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:bg-[var(--muted-surface)] disabled:opacity-40"
                 >
                   {t("بارگذاری مجدد", "Reload saved")}
@@ -654,6 +664,7 @@ export function BrandProfileForm() {
                   type="button"
                   onClick={() => {
                     setValues(savedValues);
+                    setReviewedSections(savedReviewedSections);
                     setMessage("");
                   }}
                   disabled={!hasUnsavedChanges || busy}
