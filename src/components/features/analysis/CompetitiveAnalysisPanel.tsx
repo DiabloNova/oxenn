@@ -159,6 +159,21 @@ export const CompetitiveAnalysisPanel: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <GlassCard hoverable={false} className="p-4 border-amber-500/30 bg-amber-500/[0.04]">
+        <div className="flex items-start gap-3">
+          <AlertTriangle className="text-amber-500 mt-0.5" size={18} />
+          <div className="space-y-1">
+            <p className="text-xs font-bold text-[var(--text-primary)]">
+              {isRtl ? "تحلیل رقابتی موقتاً غیرفعال است" : "Competitive analysis is temporarily unavailable"}
+            </p>
+            <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              {isRtl
+                ? "تا زمان اتصال وب‌سایت‌های ثبت‌شده به Crawl واقعی و انتخاب Project، امتیاز یا گزارش رقابتی تولید نمی‌شود. داده‌های نمونه به‌عنوان نتیجه واقعی نمایش داده نخواهند شد."
+                : "No competitive scores or reports are generated until registered Websites are connected to real crawl evidence and a Project is selected. Simulated data will not be presented as measured results."}
+            </p>
+          </div>
+        </div>
+      </GlassCard>
       {/* Configuration & Inputs Form */}
       <GlassCard hoverable={false} className="p-5">
         <form onSubmit={handleStartAnalysis} className="space-y-5">
@@ -261,7 +276,7 @@ export const CompetitiveAnalysisPanel: React.FC = () => {
           <div className="flex justify-end pt-3">
             <button
               type="submit"
-              disabled={isLoading || !userUrl.trim()}
+              disabled
               className="w-full md:w-auto px-8 py-3.5 text-xs font-black rounded-xl text-white cursor-pointer
                        bg-gradient-to-r from-[var(--sky-blue-500)] to-[var(--orange-500)]
                        hover:shadow-[0_0_20px_rgba(56,189,248,0.4)] transition-all duration-300
@@ -275,7 +290,7 @@ export const CompetitiveAnalysisPanel: React.FC = () => {
               ) : (
                 <>
                   <Zap size={14} className="animate-pulse" />
-                  <span>{isRtl ? "شروع تحلیل رقابتی هوشمند" : "Run AI Competitive Intelligence"}</span>
+                  <span>{isRtl ? "پس از اتصال Crawl واقعی فعال می‌شود" : "Available after real crawl integration"}</span>
                 </>
               )}
             </button>
