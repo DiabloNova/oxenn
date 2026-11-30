@@ -195,8 +195,10 @@ export function GuidedBrandOnboarding() {
       try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore storage cleanup errors */ }
       router.replace(`/${language}/dashboard/brand`);
       router.refresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : (isFa ? "راه‌اندازی برند انجام نشد." : "Brand setup failed."));
+    } catch {
+      setError(isFa
+        ? "ثبت اطلاعات انجام نشد. اتصال را بررسی کنید و دوباره تلاش کنید."
+        : "Your Brand setup could not be saved. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
