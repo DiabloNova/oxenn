@@ -275,6 +275,17 @@ export function BrandProfileForm() {
 
   const loadProfile = useCallback(async (brandId?: string | null) => {
     setProfileLoading(true);
+    setCanEdit(false);
+    setProfileLoadState(null);
+    setValues(initialValues);
+    setSavedValues(initialValues);
+    setSelectedBrandId(brandId ?? null);
+    setExpectedVersion(null);
+    setReviewedSections([]);
+    setSavedReviewedSections([]);
+    setProfileSavedAt(null);
+    setProfileSourceStatus(null);
+    setMessage("");
     try {
       const result = await getBrandProfileAction(brandId ?? undefined);
       applyLoadResult(result);
@@ -680,9 +691,14 @@ export function BrandProfileForm() {
                 <p className="text-xs font-bold text-[var(--text-primary)]">
                   {t("چند برند در این فضای کاری ثبت شده است. برند موردنظر را انتخاب کنید.", "Multiple Brands are registered in this Workspace. Choose the Brand you want to manage.")}
                 </p>
+                <label htmlFor="brand-profile-selector" className={labelClass}>
+                  {t("برند موردنظر را انتخاب کنید", "Choose the Brand to manage")}
+                </label>
                 <select
+                  id="brand-profile-selector"
                   className={inputClass}
                   value=""
+                  aria-label={t("برند موردنظر را انتخاب کنید", "Choose the Brand to manage")}
                   onChange={(event) => void loadProfile(event.target.value)}
                   disabled={profileLoading || busy}
                 >
