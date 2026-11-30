@@ -748,7 +748,9 @@ export function BrandProfileForm() {
               </div>
             )}
 
-            {profileLoadState?.success && profileLoadState.status === "ready" && !canEdit && (
+            {profileLoadState?.success &&
+              (profileLoadState.status === "ready" || profileLoadState.status === "empty") &&
+              !canEdit && (
               <p className="rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-3 text-[11px] leading-6 text-[var(--text-muted)]">
                 {t("دسترسی شما فقط مشاهده است. برای تغییر پروفایل باید مدیر فضای کاری باشید.", "Your access is read-only. A Workspace administrator is required to edit this profile.")}
               </p>
