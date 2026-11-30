@@ -261,7 +261,7 @@ describe("BrandProfileForm structured profile lifecycle", () => {
     render(<BrandProfileForm />);
     expect(await screen.findByText(/Multiple Brands are registered/)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "brand-2" } });
+    fireEvent.change(screen.getByRole("combobox", { name: /Choose the Brand to manage/ }), { target: { value: "brand-2" } });
 
     expect(await screen.findByDisplayValue("Oxenn Labs")).toBeInTheDocument();
     expect(brandActions.getBrandProfileAction).toHaveBeenLastCalledWith("brand-2");
