@@ -191,7 +191,12 @@ async function getWorkspaceWebsite(
   client: { query: (sql: string, values?: unknown[]) => Promise<{ rows: WebsiteRow[] }> },
   workspaceId: string,
   lockRows = false,
-): Promise<{ status: "ready"; website: BrandProfileWebsite } | { status: "missing" | "ambiguous" | "inconsistent" }> {
+): Promise<
+  | { status: "ready"; website: BrandProfileWebsite }
+  | { status: "missing" }
+  | { status: "ambiguous" }
+  | { status: "inconsistent" }
+> {
   const lockClause = lockRows ? " FOR SHARE" : "";
   const result = await client.query(
     `SELECT id, domain, normalized_url
