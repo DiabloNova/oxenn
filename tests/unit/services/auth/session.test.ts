@@ -120,6 +120,47 @@ describe("server session lifecycle and error handling", () => {
     );
   });
 
+  it("creates a user-only session before Workspace onboarding without setting a tenant cookie", async () => {
+    const onboardingUser: User = { ...user, role: null, workspaceId: null };
+
+    await createSession(onboardingUser);
+
+    expect(queryMock).toHaveBeenCalledTimes(2);
+    expect(queryMock.mock.calls[0][0]).toMatch(/SELECT\\s+id\\s+FROM\\s+users/i);
+    expect(queryMock.mock.calls[1][0]).toContain("INSERT INTO sessions");
+    expect(queryMock.mock.calls[1][1][2]).toBeNull();
+    expect(queryMock.mock.calls[1][1][3]).toBeNull();
+    expect(cookieStore.set).toHaveBeenCalledWith("oxenn_session", expect.any(String), expect.any(Object));
+    expect(cookieStore.set).toHaveBeenCalledWith("user_id", user.id, expect.any(Object));
+    expect(cookieStore.set).not.toHaveBeenCalledWith("tenant_id", expect.anything(), expect.anything());
+    expect(cookieStore.delete).toHaveBeenCalledWith("tenant_id");
+  });
+
+  it("parses an authenticated user-only session without inventing a Workspace or role", async () => {
+    const expiresAt = new Date("2027-01-01T00:00:00.000Z");
+    queryMock.mockResolvedValue({
+      rows: [{
+        id: "session-onboarding",
+        userId: user.id,
+        workspaceId: null,
+        expiresAt,
+        revokedAt: null,
+        replacedBy: null,
+        email: user.email,
+        name: user.name,
+        username: user.username,
+        role: null
+      }]
+    });
+
+    const session = await getSession();
+    expect(session).toMatchObject({
+      user: { id: user.id, role: null, workspaceId: null },
+      expiresAt: expiresAt.toISOString(),
+      status: "authenticated"
+    });
+  });
+
   it("refuses to create a session for an inactive account", async () => {
     queryMock.mockResolvedValue({ rows: [] });
 
