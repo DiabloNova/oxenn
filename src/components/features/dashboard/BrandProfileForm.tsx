@@ -324,7 +324,7 @@ export function BrandProfileForm() {
     return () => {
       active = false;
     };
-  }, [applyLoadResult, isFa]);
+  }, [applyLoadResult]);
 
   const hasUnsavedChanges =
     JSON.stringify(values) !== JSON.stringify(savedValues) ||
