@@ -53,13 +53,27 @@ const saveProfileSchema = z.object({
   expectedVersion: z.number().int().positive().nullable(),
   values: brandProfileFieldsSchema,
   reviewedSections: z.array(z.enum(BRAND_PROFILE_SECTION_IDS)).max(BRAND_PROFILE_SECTION_IDS.length),
+}).superRefine((input, context) => {
+  if (input.brandId === null && input.expectedVersion !== null) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["expectedVersion"],
+      message: "A new Brand profile cannot have an existing version.",
+    });
+  }
+  if (input.brandId !== null && input.expectedVersion === null) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["expectedVersion"],
+      message: "An existing Brand profile requires an expected version.",
+    });
+  }
 });
 
 interface WebsiteRow {
   id: string;
   domain: string;
   normalized_url: string;
-  status: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -180,7 +194,7 @@ async function getWorkspaceWebsite(
 ): Promise<{ status: "ready"; website: BrandProfileWebsite } | { status: "missing" | "ambiguous" | "inconsistent" }> {
   const lockClause = lockRows ? " FOR SHARE" : "";
   const result = await client.query(
-    `SELECT id, domain, normalized_url, status
+    `SELECT id, domain, normalized_url
      FROM websites
      WHERE organization_id = $1 AND deleted_at IS NULL AND status = 'active'
      ORDER BY created_at ASC, id ASC
@@ -229,7 +243,7 @@ export async function getBrandProfileAction(selectedBrandId?: string): Promise<B
             status: "website-missing",
             canEdit: role !== "viewer",
             brands: [],
-            message: "This Workspace does not have a registered website yet.",
+            message: "This Workspace does not have an active registered website yet.",
           };
         }
         if (websiteResult.status === "ambiguous") {
