@@ -248,12 +248,13 @@ function SelectField({
   onChange: (value: string) => void;
   options: Array<{ value: string; labelFa: string; labelEn: string }>;
   placeholder: string;
+  required?: boolean;
 }) {
   const { language } = useTheme();
   const isFa = language === "fa";
   return (
-    <Field label={label}>
-      <select className={inputClass} value={value} onChange={(event) => onChange(event.target.value)}>
+    <Field label={label + (required ? " *" : "")}>
+      <select required={required} className={inputClass} value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="">{placeholder}</option>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -353,9 +354,21 @@ export function BrandProfileForm() {
     setBusy(true);
     setMessage("");
     try {
-      if (!values.brandName.trim()) {
-        setActiveSection(0);
-        throw new Error(isFa ? "نام برند را وارد کنید." : "Enter the brand name.");
+      const requiredFields: Array<{ value: string; section: number; labelFa: string; labelEn: string }> = [
+        { value: values.brandName, section: 0, labelFa: "نام برند", labelEn: "Brand name" },
+        { value: values.website, section: 0, labelFa: "وب‌سایت اصلی", labelEn: "Primary website" },
+        { value: values.originCountry, section: 0, labelFa: "کشور محل تأسیس", labelEn: "Country of establishment" },
+        { value: values.marketScope, section: 1, labelFa: "محدوده بازار هدف", labelEn: "Target market scope" },
+        { value: values.primaryLanguage, section: 1, labelFa: "زبان اصلی برند", labelEn: "Primary brand language" },
+      ];
+      const missingField = requiredFields.find((field) => !field.value.trim());
+      if (missingField) {
+        setActiveSection(missingField.section);
+        throw new Error(
+          isFa
+            ? "لطفاً فیلد «" + missingField.labelFa + "» را تکمیل کنید."
+            : "Please complete the " + missingField.labelEn + " field.",
+        );
       }
 
       const entries: Array<[string, string]> = [
@@ -665,6 +678,7 @@ export function BrandProfileForm() {
                       onChange={(value) => setField("marketScope", value)}
                       placeholder={t("محدوده فعالیت را انتخاب کنید", "Choose your market scope")}
                       options={marketOptions}
+                      required
                     />
                     <SelectField
                       label={t("زبان اصلی برند", "Primary brand language")}
@@ -672,6 +686,7 @@ export function BrandProfileForm() {
                       onChange={(value) => setField("primaryLanguage", value)}
                       placeholder={t("زبان اصلی را انتخاب کنید", "Choose the primary language")}
                       options={languageOptions}
+                      required
                     />
                     <div className="md:col-span-2">
                       <TextArea
