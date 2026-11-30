@@ -5,8 +5,8 @@ export interface User {
   name: string;
   email: string;
   username?: string | null;
-  role: UserRole;
-  workspaceId: string;
+  role: UserRole | null;
+  workspaceId: string | null;
 }
 
 export interface Session {
