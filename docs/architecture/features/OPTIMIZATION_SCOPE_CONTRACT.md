@@ -89,7 +89,7 @@ type SelectedPagesScope = {
 
 - Targets an explicit set of at least two distinct existing Pages.
 - Every Page must belong to the same Website and Workspace as the OperationRun.
-- Duplicate IDs are rejected or normalized before persistence; canonical fingerprints use sorted unique IDs.
+- Duplicate IDs are rejected; canonical fingerprints use sorted unique IDs.
 - If the caller selects exactly one Page, normalize to `single_page`, not an ambiguous one-element selected set.
 
 The discriminated union is:
