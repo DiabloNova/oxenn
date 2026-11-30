@@ -2,6 +2,52 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { authorizeApiRequest } from "@/services/auth/authorization";
 
+export interface CompetitiveAnalysisResponse {
+  overallScore: number;
+  marketPosition: "leader" | "challenger" | "follower" | "niche";
+  competitorComparison: Array<{
+    competitorUrl: string;
+    competitorName: string;
+    overallScore: number;
+    winProbability: number;
+    strengths: string[];
+    weaknesses: string[];
+    headToHead: {
+      content: { user: number; competitor: number };
+      technical: { user: number; competitor: number };
+      seo: { user: number; competitor: number };
+      brand: { user: number; competitor: number };
+    };
+  }>;
+  competitiveAdvantages: Array<{
+    category: string;
+    advantage: string;
+    impact: "high" | "medium" | "low";
+    howToLeverage: string;
+  }>;
+  gapAnalysis: Array<{
+    category: string;
+    gap: string;
+    severity: "critical" | "warning" | "info";
+    recommendedAction: string;
+    estimatedEffort: "easy" | "medium" | "hard";
+  }>;
+  strategicOpportunities: Array<{
+    opportunity: string;
+    potential: "high" | "medium" | "low";
+    timeToImpact: string;
+    actionPlan: string;
+  }>;
+  marketInsights: {
+    totalCompetitorsAnalyzed: number;
+    avgIndustryScore: number;
+    userRanking: number;
+    topIndustryTrends: string[];
+  };
+  radar?: unknown;
+  radarUnavailableReason?: "brand_not_configured";
+}
+
 const competitiveRequestSchema = z.object({
   userUrl: z.string().url("لطفاً آدرس وب‌سایت خود را به صورت صحیح وارد کنید."),
   competitorUrls: z.array(z.string().url("لطفاً آدرس‌های معتبر برای رقبا وارد کنید."))
