@@ -6,6 +6,7 @@ import { TenantContextManager } from "@/core/database/tenant-context";
 import { requireSession } from "@/services/auth/session";
 import { requireWorkspaceMembership } from "@/services/auth/authorization";
 import { BrandIntelligenceService } from "@/features/ai-intelligence/services/brand-intelligence-service";
+import type { Brand } from "@/features/ai-intelligence/domain/types";
 import { BrandIntelligenceRepository, BrandRepository } from "@/features/ai-intelligence/repositories";
 
 /**
@@ -40,7 +41,7 @@ export async function getBrandIntelligenceOverviewAction(selectedBrandId?: strin
         offset: 0
       });
 
-      let brand = null;
+      let brand: Brand | null = null;
 
       if (selectedBrandId) {
         // findById is tenant-scoped; never trust a client-supplied Brand ID by itself.
@@ -79,7 +80,7 @@ export async function getBrandIntelligenceOverviewAction(selectedBrandId?: strin
       }
 
       if (!brand) {
-        // Defensive guard: do not run analytics without a verified persisted Brand.
+        // Defensive guard: do not run analytics without a persisted Brand.
         return {
           success: false,
           error: "BrandProfileRequired",
