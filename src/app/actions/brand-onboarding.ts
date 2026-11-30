@@ -117,11 +117,43 @@ export async function completeBrandOnboardingAction(input: BrandOnboardingInput)
     },
   };
 
-  await TenantContextManager.runWithSystemContext(user.id, "sys-create-workspace", async () => {
+  let provisioning: { workspaceId: string; alreadyCompleted: boolean };
+  try {
+    provisioning = await TenantContextManager.runWithSystemContext(user.id, "sys-create-workspace", async () => {
     const client = TenantContextManager.getDbClient();
     if (!client) throw new Error("Failed to get DB client in system context");
     if (!(await lockActiveUser(client, user.id))) {
       throw new AuthorizationError(401, "Unauthorized: Account is no longer active.");
+    }
+
+    const { rows: sessionRows } = await client.query(
+      `SELECT workspace_id AS "workspaceId"
+       FROM sessions
+       WHERE token_hash = $1
+         AND user_id = $2
+         AND revoked_at IS NULL
+         AND expires_at > NOW()
+       FOR UPDATE`,
+      [sessionTokenHash, user.id],
+    );
+    if (sessionRows.length !== 1) {
+      throw new AuthorizationError(401, "The authenticated onboarding session is no longer active.");
+    }
+    if (sessionRows[0].workspaceId) {
+      return { workspaceId: String(sessionRows[0].workspaceId), alreadyCompleted: true };
+    }
+
+    const { rows: existingMemberships } = await client.query(
+      `SELECT om.organization_id
+       FROM organization_members om
+       JOIN organizations o ON o.id = om.organization_id AND o.deleted_at IS NULL
+       WHERE om.user_id = $1
+       ORDER BY om.created_at ASC
+       LIMIT 1`,
+      [user.id],
+    );
+    if (existingMemberships.length > 0) {
+      throw new AuthorizationError(409, "This account already belongs to a Workspace. Refresh and select that Workspace.");
     }
 
     await client.query(
@@ -162,10 +194,16 @@ export async function completeBrandOnboardingAction(input: BrandOnboardingInput)
     if (attachedSessions.length !== 1) {
       throw new AuthorizationError(409, "The onboarding session changed. Refresh the page and try again.");
     }
-  });
+    return { workspaceId, alreadyCompleted: false };
+    });
+  } catch (error) {
+    if (error instanceof AuthorizationError) throw error;
+    console.error("Brand onboarding transaction failed.", error instanceof Error ? error.message : "Unknown database error");
+    throw new AuthorizationError(500, "Brand onboarding could not be completed. Please try again.");
+  }
 
   const expiresAt = session.expiresAt ? new Date(session.expiresAt) : new Date(Date.now() + 24 * 60 * 60 * 1000);
-  cookieStore.set("tenant_id", workspaceId, {
+  cookieStore.set("tenant_id", provisioning.workspaceId, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
@@ -173,5 +211,5 @@ export async function completeBrandOnboardingAction(input: BrandOnboardingInput)
     expires: expiresAt,
   });
 
-  return { success: true as const, workspaceId, websiteId, brandId, alreadyCompleted: false as const };
+  return { success: true as const, workspaceId: provisioning.workspaceId, websiteId: provisioning.alreadyCompleted ? null : websiteId, brandId: provisioning.alreadyCompleted ? null : brandId, alreadyCompleted: provisioning.alreadyCompleted };
 }
