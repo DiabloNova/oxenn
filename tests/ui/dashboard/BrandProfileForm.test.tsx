@@ -142,7 +142,7 @@ describe("BrandProfileForm structured profile lifecycle", () => {
     expect(screen.getByRole("checkbox", {
       name: /I have reviewed this section and confirm its current information/,
     })).toBeChecked();
-    expect(brandActions.getBrandProfileAction).toHaveBeenCalledWith(undefined);
+    expect(brandActions.getBrandProfileAction).toHaveBeenCalledWith();
   });
 
   it("saves a structured profile with the user's explicit section confirmation", async () => {
