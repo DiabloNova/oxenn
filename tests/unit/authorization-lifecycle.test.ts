@@ -107,7 +107,15 @@ describe("Auth Lifecycle Tests", () => {
         }
         if (sql.includes("UPDATE user_credentials") || sql.includes("DELETE FROM auth_rate_limits")) return { rows: [], rowCount: 1 };
         if (sql.includes("SELECT m.organization_id")) {
-          return { rows: [{ workspaceId: createdWorkspaceId, role: "workspace_admin", workspaceName: "Probe User's Workspace", username: "probeuser" }], rowCount: 1 };
+          return {
+            rows: [{
+              workspaceId: createdWorkspaceId || null,
+              role: createdWorkspaceId ? "workspace_admin" : null,
+              workspaceName: createdWorkspaceId ? "Probe User's Workspace" : null,
+              username: "probeuser"
+            }],
+            rowCount: 1
+          };
         }
         if (sql.includes("organization_members")) return { rows: [{ id: "1", role: "workspace_admin" }], rowCount: 1 };
         if (sql.includes("organizations")) return { rows: [{ id: createdWorkspaceId }], rowCount: 1 };
