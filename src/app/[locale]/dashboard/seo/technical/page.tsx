@@ -70,7 +70,8 @@ export default function TechnicalSeoPage() {
         setFindings(result.findings || []);
         setRecommendations(result.recommendations || []);
       } else {
-        setAuditUnavailable(false);
+        // A failed action is not evidence that the Website has zero findings.
+        setAuditUnavailable(true);
         setPages([]);
         setFindings([]);
         setRecommendations([]);
