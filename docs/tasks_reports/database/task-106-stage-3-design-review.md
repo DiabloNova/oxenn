@@ -194,7 +194,7 @@ Do not force all these reconciliations into one large migration.
 
 | Gate | Must be true before proceeding | Measurable acceptance |
 |---|---|---|
-| A — Contract freeze | Current Workspace/Website/Brand/Scope boundaries reviewed | 100% of operation candidates classified; every Project-scoped candidate has allowed scope and readiness status |
+| A — Contract freeze | Current Workspace/Website/Brand/Scope boundaries reviewed | 100% of operation candidates classified; every Website-scoped candidate has allowed scope and readiness status |
 | B — Website/Page integrity design | Current schema, snapshot, journal, migration chain and lifecycle reviewed | Written constraint map; all P1–P10 tests specified; preflight is read-only and fail-closed; no unresolved cascade decision |
 | C — Persistence drift inventory | AEO, findings, visibility, premium, crawl and monitoring paths traced | Each family has exact schema/repository/route/test file list and a canonical contract decision or explicit follow-up |
 | D — Scope domain design | Operation registry and Scope semantics agreed | Every supported operation has an allowed-scope set; all validator test cases above are specified; fingerprint inputs fixed |
@@ -215,3 +215,8 @@ A gate is not complete because a document exists. Each gate must have the listed
 - The only intended repository change from this review is this design addendum on the existing working branch.
 
 **Conclusion:** TASK-106 remains open. The next safe work product is a reviewed, source-backed implementation specification for Gate B and the Gate C/D file-level reconciliation—not a migration. After those designs are reviewed, implementation can be separately authorized and rehearsed in a disposable PostgreSQL environment.
+
+
+## Owner decision correction — verified repository gaps (2026-11-30)
+
+The current main baseline confirms three independent Stage 3 blockers: (1) the partial unique index on websites(organization_id, domain) for active rows does not enforce one Website per Workspace; (2) createWorkspaceAction(name) creates an Organization and membership without a Website; and (3) pages.website_id references websites.id without a composite foreign key proving organization_id equality. The current schema also stores Brand and Website under organization_id without a direct Brand→Website foreign key. These are repository/schema facts, not claims about the live database. Stage 3 remains unaccepted until the contracts and disposable-PostgreSQL evidence close these gaps. No live database change is authorized.
