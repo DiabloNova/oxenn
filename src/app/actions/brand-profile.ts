@@ -241,7 +241,7 @@ export async function getBrandProfileAction(selectedBrandId?: string): Promise<B
           return {
             success: true,
             status: "website-missing",
-            canEdit: role !== "viewer",
+            canEdit: false,
             brands: [],
             message: "This Workspace does not have an active registered website yet.",
           };
@@ -302,7 +302,7 @@ export async function getBrandProfileAction(selectedBrandId?: string): Promise<B
           return {
             success: true,
             status: "brand-selection-required",
-            canEdit: role !== "viewer",
+            canEdit: false,
             website: websiteResult.website,
             brands,
             message: "This Workspace contains more than one Brand. Select the Brand you want to manage.",
