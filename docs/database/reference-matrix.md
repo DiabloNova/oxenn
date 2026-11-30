@@ -2991,7 +2991,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
+- **Consumers:** `src/app/actions/workspace.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
 
 ### Columns
 
