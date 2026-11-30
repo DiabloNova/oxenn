@@ -11,8 +11,9 @@ This directory is the consolidated entry point for understanding the full OXENN 
 
 1. [Project Map](./architecture_map/project_map.md) — the complete OXENN portfolio, product lines, pillars, saleable services, bundles, shared capabilities, future extensions, customer segments, and boundaries.
 2. [MVP Map](./architecture_map/MVP_map.md) — the precise products, services, capabilities, user journeys, and exclusions included in the current MVP.
-3. [MVP Baseline](./roadmap_plan/MVP/MVP_baseline.md) — the ordered delivery programme, dependencies, phase gates, shared quality rules, and overall acceptance model.
-4. [Stage-by-stage roadmap](./roadmap_plan/MVP/roadmap/README.md) — self-contained execution briefs for every MVP development stage.
+3. [Workspace Ownership & Lifecycle Contract — Draft](./architecture_map/workspace_ownership_lifecycle_contract.md) — source-grounded architecture draft for Workspace ownership, lifecycle, payment boundaries, Brand ownership, tenant isolation, and owner decisions still required.
+4. [MVP Baseline](./roadmap_plan/MVP/MVP_baseline.md) — the ordered delivery programme, dependencies, phase gates, shared quality rules, and overall acceptance model.
+5. [Stage-by-stage roadmap](./roadmap_plan/MVP/roadmap/README.md) — self-contained execution briefs for every MVP development stage.
 
 ## Authority and conflict resolution
 
