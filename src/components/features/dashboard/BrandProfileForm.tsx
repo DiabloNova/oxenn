@@ -1,7 +1,15 @@
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent, type ReactNode, type ComponentType } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode, type ComponentType } from "react";
 import { useTheme } from "@/components/ThemeProvider";
+import { getBrandProfileAction, saveBrandProfileAction } from "@/app/actions/brand-profile";
+import {
+  BRAND_PROFILE_SECTION_IDS,
+  EMPTY_BRAND_PROFILE_FIELDS,
+  type BrandProfileLoadResult,
+  type BrandProfileSectionId,
+  type BrandProfileValues,
+} from "@/features/brand-profile/contracts";
 import {
   Building2,
   Globe2,
@@ -22,35 +30,6 @@ import {
   Clock3,
   Link2,
 } from "lucide-react";
-
-type BrandProfileValues = {
-  brandName: string;
-  aliases: string[];
-  website: string;
-  industry: string;
-  originCountry: string;
-  marketScope: string;
-  targetMarkets: string;
-  primaryLanguage: string;
-  additionalLanguages: string;
-  offerName: string;
-  offerType: string;
-  offerDescription: string;
-  valueProposition: string;
-  differentiators: string;
-  customerGroups: string;
-  customerNeeds: string;
-  purchaseCriteria: string;
-  competitors: string;
-  competitorUrls: string;
-  brandTone: string;
-  brandVoice: string;
-  keyMessages: string;
-  wordsToUse: string;
-  wordsToAvoid: string;
-  supportingEvidence: string;
-  informationGaps: string;
-};
 
 type StringFieldKey = Exclude<keyof BrandProfileValues, "aliases">;
 
@@ -123,32 +102,8 @@ const sections: SectionDefinition[] = [
 ];
 
 const initialValues: BrandProfileValues = {
-  brandName: "",
-  aliases: [""],
+  ...EMPTY_BRAND_PROFILE_FIELDS,
   website: "",
-  industry: "",
-  originCountry: "",
-  marketScope: "",
-  targetMarkets: "",
-  primaryLanguage: "",
-  additionalLanguages: "",
-  offerName: "",
-  offerType: "",
-  offerDescription: "",
-  valueProposition: "",
-  differentiators: "",
-  customerGroups: "",
-  customerNeeds: "",
-  purchaseCriteria: "",
-  competitors: "",
-  competitorUrls: "",
-  brandTone: "",
-  brandVoice: "",
-  keyMessages: "",
-  wordsToUse: "",
-  wordsToAvoid: "",
-  supportingEvidence: "",
-  informationGaps: "",
 };
 
 const MAX_TEXT_BYTES = 3 * 1024 * 1024;
@@ -184,6 +139,7 @@ function TextInput({
   required,
   hint,
   type = "text",
+  readOnly = false,
 }: {
   label: string;
   value: string;
@@ -192,16 +148,18 @@ function TextInput({
   required?: boolean;
   hint?: string;
   type?: "text" | "url";
+  readOnly?: boolean;
 }) {
   return (
     <Field label={label + (required ? " *" : "")} hint={hint}>
       <input
-        className={inputClass}
+        className={inputClass + (readOnly ? " cursor-not-allowed opacity-75" : "")}
         type={type}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         required={required}
+        readOnly={readOnly}
         autoComplete="off"
       />
     </Field>
@@ -267,19 +225,142 @@ function SelectField({
   );
 }
 
+function currentSectionPlaceholder(sectionId: string): BrandProfileSectionId {
+  return (BRAND_PROFILE_SECTION_IDS as readonly string[]).includes(sectionId)
+    ? sectionId as BrandProfileSectionId
+    : "identity";
+}
+
 export function BrandProfileForm() {
   const { language, direction } = useTheme();
   const isFa = language === "fa";
   const [values, setValues] = useState<BrandProfileValues>(initialValues);
+  const [savedValues, setSavedValues] = useState<BrandProfileValues>(initialValues);
+  const [profileLoadState, setProfileLoadState] = useState<BrandProfileLoadResult | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [canEdit, setCanEdit] = useState(false);
+  const [selectedBrandId, setSelectedBrandId] = useState<string | null>(null);
+  const [expectedVersion, setExpectedVersion] = useState<number | null>(null);
+  const [reviewedSections, setReviewedSections] = useState<BrandProfileSectionId[]>([]);
+  const [profileSavedAt, setProfileSavedAt] = useState<string | null>(null);
+  const [profileSourceStatus, setProfileSourceStatus] = useState<"structured" | "legacy" | null>(null);
   const [activeSection, setActiveSection] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [messageKind, setMessageKind] = useState<"success" | "error">("success");
   const [uploadedNames, setUploadedNames] = useState<string[]>([]);
 
+  const applyLoadResult = useCallback((result: BrandProfileLoadResult) => {
+    setProfileLoadState(result);
+    if (!result.success) {
+      setCanEdit(false);
+      return;
+    }
+    setCanEdit(result.canEdit);
+    if (result.profile) {
+      setValues(result.profile.values);
+      setSavedValues(result.profile.values);
+      setSelectedBrandId(result.profile.id);
+      setExpectedVersion(result.profile.version);
+      setReviewedSections(result.profile.reviewedSections);
+      setProfileSavedAt(result.profile.savedAt);
+      setProfileSourceStatus(result.profile.sourceStatus);
+      return;
+    }
+    const emptyWithWebsite = { ...initialValues, website: result.website?.url ?? "" };
+    setValues(emptyWithWebsite);
+    setSavedValues(emptyWithWebsite);
+    setSelectedBrandId(null);
+    setExpectedVersion(null);
+    setReviewedSections([]);
+    setProfileSavedAt(null);
+    setProfileSourceStatus(null);
+  }, []);
+
+  const loadProfile = useCallback(async (brandId?: string | null) => {
+    setProfileLoading(true);
+    try {
+      const result = await getBrandProfileAction(brandId ?? undefined);
+      applyLoadResult(result);
+    } catch {
+      setProfileLoadState({
+        success: false,
+        code: "LOAD_FAILED",
+        message: isFa ? "بارگذاری اطلاعات ذخیره‌شده انجام نشد." : "Saved profile information could not be loaded.",
+      });
+      setCanEdit(false);
+    } finally {
+      setProfileLoading(false);
+    }
+  }, [applyLoadResult, isFa]);
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
+
+  const hasUnsavedChanges = JSON.stringify(values) !== JSON.stringify(savedValues);
+  const currentSection = sections[activeSection];
+  const currentSectionId = currentSection.id as BrandProfileSectionId;
+  const reviewedCurrentSection = reviewedSections.includes(currentSectionId);
+
+  const sectionForField: Record<StringFieldKey, BrandProfileSectionId> = {
+    brandName: "identity",
+    website: "identity",
+    industry: "identity",
+    originCountry: "identity",
+    marketScope: "market",
+    targetMarkets: "market",
+    primaryLanguage: "market",
+    additionalLanguages: "market",
+    offerName: "offer",
+    offerType: "offer",
+    offerDescription: "offer",
+    valueProposition: "offer",
+    differentiators: "offer",
+    customerGroups: "audience",
+    customerNeeds: "audience",
+    purchaseCriteria: "audience",
+    competitors: "competitors",
+    competitorUrls: "competitors",
+    brandTone: "voice",
+    brandVoice: "voice",
+    keyMessages: "voice",
+    wordsToUse: "voice",
+    wordsToAvoid: "voice",
+    supportingEvidence: "evidence",
+    informationGaps: "evidence",
+  };
+
   const setField = (key: StringFieldKey, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
+    const sectionId = sectionForField[key];
+    setReviewedSections((current) => current.filter((section) => section !== sectionId));
     setMessage("");
+  };
+
+  const setAlias = (index: number, value: string) => {
+    setValues((current) => ({
+      ...current,
+      aliases: current.aliases.map((alias, aliasIndex) => aliasIndex === index ? value : alias),
+    }));
+    setReviewedSections((current) => current.filter((section) => section !== "identity"));
+    setMessage("");
+  };
+
+  const addAlias = () => {
+    setValues((current) => ({ ...current, aliases: [...current.aliases, ""] }));
+    setReviewedSections((current) => current.filter((section) => section !== "identity"));
+  };
+
+  const removeAlias = (index: number) => {
+    setValues((current) => ({ ...current, aliases: current.aliases.filter((_, aliasIndex) => aliasIndex !== index) }));
+    setReviewedSections((current) => current.filter((section) => section !== "identity"));
+  };
+
+  const toggleCurrentSectionReview = (checked: boolean) => {
+    setReviewedSections((current) => checked
+      ? Array.from(new Set([...current, currentSectionId]))
+      : current.filter((section) => section !== currentSectionId));
   };
 
   const requiredValues = [
@@ -291,8 +372,15 @@ export function BrandProfileForm() {
   ];
   const completedRequired = requiredValues.filter((value) => value.trim().length > 0).length;
   const completion = Math.round((completedRequired / requiredValues.length) * 100);
-  const currentSection = sections[activeSection];
   const CurrentIcon = currentSection.icon;
+  const canSave = !profileLoading && canEdit && Boolean(values.website) &&
+    profileLoadState?.success === true &&
+    profileLoadState.status !== "website-missing" &&
+    profileLoadState.status !== "website-ambiguous" &&
+    profileLoadState.status !== "website-inconsistent" &&
+    profileLoadState.status !== "brand-website-mismatch" &&
+    profileLoadState.status !== "brand-selection-required";
+  
 
   const ingestText = async (text: string, metadata: Record<string, unknown>) => {
     if (!text.trim()) {
@@ -352,6 +440,7 @@ export function BrandProfileForm() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!canSave || !hasUnsavedChanges) return;
     setBusy(true);
     setMessage("");
     try {
@@ -372,49 +461,43 @@ export function BrandProfileForm() {
         );
       }
 
-      const entries: Array<[string, string]> = [
-        [isFa ? "نام برند" : "Brand name", values.brandName],
-        [isFa ? "نام‌های جایگزین" : "Brand aliases", values.aliases.filter(Boolean).join("، ")],
-        [isFa ? "وب‌سایت اصلی" : "Primary website", values.website],
-        [isFa ? "حوزه فعالیت" : "Industry", values.industry],
-        [isFa ? "کشور محل تأسیس" : "Country of establishment", values.originCountry],
-        [isFa ? "محدوده بازار هدف" : "Target market scope", values.marketScope],
-        [isFa ? "بازارهای هدف" : "Target markets", values.targetMarkets],
-        [isFa ? "زبان اصلی" : "Primary language", values.primaryLanguage],
-        [isFa ? "زبان‌های دیگر" : "Additional languages", values.additionalLanguages],
-        [isFa ? "نام محصول یا خدمت" : "Product or service name", values.offerName],
-        [isFa ? "نوع محصول یا خدمت" : "Offer type", values.offerType],
-        [isFa ? "شرح محصول یا خدمت" : "Offer description", values.offerDescription],
-        [isFa ? "ارزش پیشنهادی" : "Value proposition", values.valueProposition],
-        [isFa ? "تمایزها و مزیت‌ها" : "Differentiators", values.differentiators],
-        [isFa ? "گروه‌های مشتریان" : "Customer groups", values.customerGroups],
-        [isFa ? "نیازهای مشتریان" : "Customer needs", values.customerNeeds],
-        [isFa ? "معیارهای تصمیم‌گیری" : "Purchase criteria", values.purchaseCriteria],
-        [isFa ? "رقبا" : "Competitors", values.competitors],
-        [isFa ? "وب‌سایت رقبا" : "Competitor websites", values.competitorUrls],
-        [isFa ? "لحن برند" : "Brand tone", values.brandTone],
-        [isFa ? "راهنمای لحن برند" : "Brand voice guidance", values.brandVoice],
-        [isFa ? "پیام‌های کلیدی" : "Key messages", values.keyMessages],
-        [isFa ? "واژگان پیشنهادی" : "Preferred words", values.wordsToUse],
-        [isFa ? "واژگان نامطلوب" : "Words to avoid", values.wordsToAvoid],
-        [isFa ? "شواهد پشتیبان" : "Supporting evidence", values.supportingEvidence],
-        [isFa ? "شکاف‌های اطلاعاتی" : "Information gaps", values.informationGaps],
-      ];
-      const content = entries
-        .filter(([, value]) => value.trim().length > 0)
-        .map(([label, value]) => label + ": " + value.trim())
-        .join("\n\n");
-
-      await ingestText(content, {
-        source: "brand-profile",
-        documentType: "brand-context",
+      const { website: _workspaceWebsite, ...profileFields } = values;
+      const result = await saveBrandProfileAction({
+        brandId: selectedBrandId,
+        expectedVersion,
+        values: {
+          ...profileFields,
+          aliases: profileFields.aliases.map((alias) => alias.trim()).filter(Boolean),
+        },
+        reviewedSections,
       });
 
+      if (!result.success) {
+        setMessageKind("error");
+        setMessage(result.message);
+        return;
+      }
+
+      setValues(result.profile.values);
+      setSavedValues(result.profile.values);
+      setSelectedBrandId(result.profile.id);
+      setExpectedVersion(result.profile.version);
+      setReviewedSections(result.profile.reviewedSections);
+      setProfileSavedAt(result.profile.savedAt);
+      setProfileSourceStatus(result.profile.sourceStatus);
+      setProfileLoadState({
+        success: true,
+        status: "ready",
+        canEdit: true,
+        website: { id: "", url: result.profile.values.website, domain: new URL(result.profile.values.website).hostname },
+        brands: [{ id: result.profile.id, name: result.profile.values.brandName, version: result.profile.version }],
+        profile: result.profile,
+      });
       setMessageKind("success");
       setMessage(
         isFa
-          ? "اطلاعات واردشده به مخزن دانش فضای کاری فرستاده شد. این عملیات هنوز نسخه رسمی و نسخه‌دار پروفایل برند ایجاد نمی‌کند."
-          : "Your entered information was sent to the workspace knowledge store. This operation does not yet create an official versioned Brand Profile.",
+          ? "پروفایل برند با موفقیت ذخیره شد. وضعیت تأیید بخش‌ها نیز ثبت شد."
+          : "The Brand profile was saved. Your section review confirmations were recorded.",
       );
     } catch (error) {
       setMessageKind("error");
@@ -461,17 +544,6 @@ export function BrandProfileForm() {
       event.target.value = "";
     }
   };
-
-  const updateAlias = (index: number, value: string) => {
-    setValues((current) => ({
-      ...current,
-      aliases: current.aliases.map((alias, aliasIndex) => (aliasIndex === index ? value : alias)),
-    }));
-  };
-
-  const addAlias = () => setValues((current) => ({ ...current, aliases: [...current.aliases, ""] }));
-  const removeAlias = (index: number) =>
-    setValues((current) => ({ ...current, aliases: current.aliases.filter((_, aliasIndex) => aliasIndex !== index) }));
 
   const marketOptions = [
     { value: "global", labelFa: "جهانی", labelEn: "Global" },
@@ -550,6 +622,79 @@ export function BrandProfileForm() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
         <main className="min-w-0">
           <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--card)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-[var(--text-primary)]">
+                  {profileLoading
+                    ? t("در حال بارگذاری اطلاعات ذخیره‌شده...", "Loading saved profile...")
+                    : hasUnsavedChanges
+                      ? t("تغییرات ذخیره‌نشده", "Unsaved changes")
+                      : profileSourceStatus === "legacy"
+                        ? t("اطلاعات قبلی بارگذاری شد؛ منشأ برخی فیلدها ثبت نشده است", "Existing profile loaded; some field provenance is unavailable")
+                        : expectedVersion !== null
+                          ? t("نسخه ذخیره‌شده " + expectedVersion, "Saved version " + expectedVersion)
+                          : t("هنوز پروفایل برندی ثبت نشده است", "No Brand profile saved yet")}
+                </p>
+                <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                  {profileSavedAt
+                    ? t("آخرین ذخیره: " + new Date(profileSavedAt).toLocaleString("fa-IR"), "Last saved: " + new Date(profileSavedAt).toLocaleString("en-US"))
+                    : t("پس از تکمیل اطلاعات پایه، می‌توانید اولین نسخه را ثبت کنید.", "Complete the required fields to create the first saved profile.")}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void loadProfile(selectedBrandId)}
+                  disabled={profileLoading || busy}
+                  className="rounded-lg border border-[var(--border)] px-3 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:bg-[var(--muted-surface)] disabled:opacity-40"
+                >
+                  {t("بارگذاری مجدد", "Reload saved")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setValues(savedValues);
+                    setMessage("");
+                  }}
+                  disabled={!hasUnsavedChanges || busy}
+                  className="rounded-lg border border-[var(--border)] px-3 py-2 text-[10px] font-bold text-[var(--text-secondary)] hover:bg-[var(--muted-surface)] disabled:opacity-40"
+                >
+                  {t("لغو تغییرات", "Discard changes")}
+                </button>
+              </div>
+            </div>
+
+            {profileLoadState?.success && profileLoadState.status === "brand-selection-required" && (
+              <section className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
+                <p className="text-xs font-bold text-[var(--text-primary)]">
+                  {t("چند برند در این فضای کاری ثبت شده است. برند موردنظر را انتخاب کنید.", "Multiple Brands are registered in this Workspace. Choose the Brand you want to manage.")}
+                </p>
+                <select
+                  className={inputClass}
+                  value=""
+                  onChange={(event) => void loadProfile(event.target.value)}
+                  disabled={profileLoading || busy}
+                >
+                  <option value="">{t("انتخاب برند", "Select a Brand")}</option>
+                  {profileLoadState.brands.map((brand) => (
+                    <option key={brand.id} value={brand.id}>{brand.name}</option>
+                  ))}
+                </select>
+              </section>
+            )}
+
+            {profileLoadState && (!profileLoadState.success || profileLoadState.status !== "ready" && profileLoadState.status !== "empty") && (
+              <div role="status" className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs leading-6 text-[var(--text-secondary)]">
+                {profileLoadState.message || (profileLoadState.success ? profileLoadState.status : profileLoadState.message)}
+              </div>
+            )}
+
+            {profileLoadState?.success && profileLoadState.status === "ready" && !canEdit && (
+              <p className="rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-3 text-[11px] leading-6 text-[var(--text-muted)]">
+                {t("دسترسی شما فقط مشاهده است. برای تغییر پروفایل باید مدیر فضای کاری باشید.", "Your access is read-only. A Workspace administrator is required to edit this profile.")}
+              </p>
+            )}
+
             <nav aria-label={t("بخش‌های پروفایل برند", "Brand profile sections")} className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-4">
               {sections.map((section, index) => {
                 const Icon = section.icon;
@@ -619,7 +764,8 @@ export function BrandProfileForm() {
                         placeholder="https://example.com"
                         type="url"
                         required
-                        hint={t("وب‌سایت متعلق به همین فضای کاری است؛ وب‌سایت دوم در این صفحه تعریف نمی‌شود.", "This is the website owned by this workspace; this page does not define a second website.")}
+                        readOnly
+                        hint={t("نشانی از وب‌سایت ثبت‌شده همین فضای کاری خوانده می‌شود و در این صفحه قابل تغییر نیست.", "This address comes from the website registered to this Workspace and cannot be changed here.")}
                       />
                       <TextInput
                         label={t("حوزه یا صنعت فعالیت", "Industry or category")}
@@ -655,7 +801,7 @@ export function BrandProfileForm() {
                             <input
                               className={inputClass}
                               value={alias}
-                              onChange={(event) => updateAlias(index, event.target.value)}
+                              onChange={(event) => setAlias(index, event.target.value)}
                               placeholder={t("نام جایگزین برند", "Alternate brand name")}
                             />
                             {values.aliases.length > 1 ? (
@@ -895,6 +1041,26 @@ export function BrandProfileForm() {
                 )}
               </div>
 
+              <div className="border-t border-[var(--border)] bg-[var(--background)]/25 px-5 py-4 md:px-7">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={reviewedCurrentSection}
+                    onChange={(event) => toggleCurrentSectionReview(event.target.checked)}
+                    disabled={!canEdit || profileLoading || busy}
+                    className="mt-0.5 h-4 w-4 accent-[var(--sky-blue-500)]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-bold text-[var(--text-primary)]">
+                      {t("این بخش را بررسی کرده‌ام و اطلاعات فعلی آن را تأیید می‌کنم.", "I have reviewed this section and confirm its current information.")}
+                    </span>
+                    <span className="mt-1 block text-[10px] leading-5 text-[var(--text-muted)]">
+                      {t("تأیید فقط برای داده‌های ثبت‌شده توسط شما ذخیره می‌شود. هر تغییر بعدی، تأیید همین بخش را لغو می‌کند.", "Confirmation is recorded only for information you provided. Any later edit clears this section's confirmation.")}
+                    </span>
+                  </span>
+                </label>
+              </div>
+
               <div className="flex flex-col-reverse gap-3 border-t border-[var(--border)] bg-[var(--background)]/35 px-5 py-4 sm:flex-row sm:items-center sm:justify-between md:px-7">
                 <div className="flex items-center gap-2">
                   <button
@@ -918,10 +1084,10 @@ export function BrandProfileForm() {
                 </div>
                 <button
                   type="submit"
-                  disabled={busy}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-[var(--sky-blue-500)]/15 transition hover:brightness-110 disabled:cursor-wait disabled:opacity-50"
+                  disabled={busy || !canSave || !hasUnsavedChanges}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-xs font-extrabold text-white shadow-lg shadow-[var(--sky-blue-500)]/15 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  {busy ? t("در حال ثبت...", "Saving...") : t("ثبت اطلاعات در مخزن دانش", "Save information to knowledge store")}
+                  {busy ? t("در حال ذخیره...", "Saving...") : t("ذخیره پروفایل برند", "Save Brand profile")}
                 </button>
               </div>
             </section>
@@ -952,6 +1118,14 @@ export function BrandProfileForm() {
             <p className="mt-2 text-[11px] leading-6 text-[var(--text-muted)]">
               {t("منشأ هر داده باید روشن باشد. واردکردن اطلاعات توسط شما به‌معنای تأیید خودکار داده‌های استخراجی یا استنباطی نیست.", "Every fact needs a clear source. Your input does not automatically verify extracted or inferred information.")}
             </p>
+            <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--background)]/50 p-3">
+              <p className="text-[11px] font-bold text-[var(--text-primary)]">
+                {t(reviewedSections.length + " بخش از ۷ بخش تأیید شده است", reviewedSections.length + " of 7 sections confirmed")}
+              </p>
+              <p className="mt-1 text-[10px] leading-5 text-[var(--text-muted)]">
+                {t("تأیید شما در کنار نسخه ذخیره‌شده ثبت می‌شود و با تغییر اطلاعات همان بخش از اعتبار می‌افتد.", "Your confirmation is stored with the saved version and becomes stale when that section changes.")}
+              </p>
+            </div>
             <div className="mt-4 space-y-3">
               <div className="flex items-start gap-3">
                 <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--sky-blue-500)]" />
@@ -978,7 +1152,7 @@ export function BrandProfileForm() {
                 <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full border-2 border-emerald-500" />
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[var(--text-primary)]">{t("تأییدشده توسط شما", "User-confirmed")}</p>
-                  <p className="mt-1 text-[10px] leading-5 text-[var(--text-muted)]">{t("گردش‌کار تأیید و نسخه‌سازی رسمی هنوز به این صفحه متصل نیست.", "The formal review and versioning workflow is not connected to this page yet.")}</p>
+                  <p className="mt-1 text-[10px] leading-5 text-[var(--text-muted)]">{t("بخش‌هایی که صریحاً بررسی و ذخیره می‌کنید، با شماره نسخه پروفایل به‌عنوان تأیید کاربر ثبت می‌شوند.", "Sections you explicitly review and save are recorded as user-confirmed with the profile version.")}</p>
                 </div>
               </div>
             </div>
@@ -994,7 +1168,7 @@ export function BrandProfileForm() {
             </p>
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--background)]/60 p-3 text-[10px] leading-5 text-[var(--text-muted)]">
               <Info size={14} className="shrink-0 text-[var(--sky-blue-500)]" aria-hidden="true" />
-              {t("ذخیره فعلی در مخزن دانش انجام می‌شود و هنوز رکورد رسمی و نسخه‌دار Brand Profile ایجاد نمی‌کند.", "The current save action writes to the knowledge store; it does not create an official versioned Brand Profile record.")}
+              {t("اطلاعات ساختاریافته در رکورد Brand همین فضای کاری ذخیره می‌شود. فایل‌های پشتیبان همچنان جداگانه به مخزن دانش ارسال می‌شوند.", "Structured profile data is stored in this Workspace's Brand record. Supporting files are still sent separately to the knowledge store.")}
             </div>
           </section>
 
