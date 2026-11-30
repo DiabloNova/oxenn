@@ -1,0 +1,344 @@
+"use client";
+
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, LoaderCircle, Plus, X } from "lucide-react";
+import { useTheme } from "@/components/ThemeProvider";
+import { useAuth } from "@/components/AuthProvider";
+import { completeBrandOnboardingAction, type BrandOnboardingInput } from "@/app/actions/brand-onboarding";
+
+type MarketScope = BrandOnboardingInput["marketScope"];
+type OrganizationType = "brand" | "agency";
+
+type Draft = {
+  organizationType: OrganizationType;
+  websiteUrl: string;
+  brandName: string;
+  aliases: string[];
+  aliasInput: string;
+  marketScope: MarketScope;
+  country: string;
+  primaryLanguage: string;
+};
+
+const STORAGE_KEY = "oxenn:guided-brand-onboarding:v1";
+
+const marketOptions: Array<{ value: MarketScope; fa: string; en: string; detailFa: string; detailEn: string }> = [
+  { value: "global", fa: "جهانی", en: "Global", detailFa: "مشتریانی از سراسر دنیا، بدون یک بازار اصلی.", detailEn: "Customers worldwide, without one primary market." },
+  { value: "primary_plus_international", fa: "بازار اصلی + مشتریان بین‌المللی", en: "Primary + international", detailFa: "بازار داخلی قوی در کنار مشتریان بین‌المللی.", detailEn: "A strong home market alongside international customers." },
+  { value: "countrywide", fa: "کشوری", en: "Countrywide", detailFa: "فعالیت در تمام نقاط یک کشور.", detailEn: "Operating throughout one country." },
+  { value: "regional", fa: "منطقه‌ای", en: "Regional", detailFa: "فعالیت در یک منطقه، استان یا بخش مشخص.", detailEn: "Operating in a defined region, province or area." },
+  { value: "local", fa: "محلی", en: "Local", detailFa: "فعالیت در یک شهر یا محدوده محلی مشخص.", detailEn: "Operating in one city or a defined local area." },
+];
+
+const languages = [
+  { value: "fa", fa: "فارسی", en: "Persian" },
+  { value: "en", fa: "انگلیسی", en: "English" },
+  { value: "ar", fa: "عربی", en: "Arabic" },
+  { value: "de", fa: "آلمانی", en: "German" },
+  { value: "fr", fa: "فرانسوی", en: "French" },
+  { value: "es", fa: "اسپانیایی", en: "Spanish" },
+  { value: "tr", fa: "ترکی", en: "Turkish" },
+  { value: "other", fa: "سایر", en: "Other" },
+];
+
+function suggestedNameFromUrl(value: string): string {
+  try {
+    const parsed = new URL(value.includes("://") ? value : `https://${value}`);
+    return parsed.hostname.toLowerCase().replace(/^www\./, "").split(".")[0] || "";
+  } catch {
+    return "";
+  }
+}
+
+function validWebsiteUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value.trim());
+    return (
+      (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+      Boolean(parsed.hostname) &&
+      !parsed.username &&
+      !parsed.password &&
+      parsed.hostname !== "localhost" &&
+      !parsed.hostname.endsWith(".localhost") &&
+      !parsed.hostname.endsWith(".local")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function GuidedBrandOnboarding() {
+  const { language, direction } = useTheme();
+  const { refreshSession } = useAuth();
+  const router = useRouter();
+  const isFa = language === "fa";
+  const [step, setStep] = useState(0);
+  const [restored, setRestored] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [draft, setDraft] = useState<Draft>({
+    organizationType: "brand",
+    websiteUrl: "",
+    brandName: "",
+    aliases: [],
+    aliasInput: "",
+    marketScope: "global",
+    country: "",
+    primaryLanguage: language === "fa" ? "fa" : "en",
+  });
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<Draft>;
+        setDraft((current) => ({
+          ...current,
+          ...saved,
+          aliases: Array.isArray(saved.aliases) ? saved.aliases.filter((value): value is string => typeof value === "string").slice(0, 20) : [],
+        }));
+      }
+    } catch {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } finally {
+      setRestored(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+    } catch {
+      // Browser storage is best-effort; server validation remains authoritative.
+    }
+  }, [draft, restored]);
+
+  const suggestedName = useMemo(() => suggestedNameFromUrl(draft.websiteUrl), [draft.websiteUrl]);
+  const title = isFa ? "راه‌اندازی برند شما" : "Set up your brand";
+  const subtitle = isFa
+    ? "چند مرحله کوتاه برای شناخت دقیق برند، وب‌سایت و بازار هدف شما."
+    : "A few guided steps to understand your brand, website and target market.";
+
+  const update = <K extends keyof Draft>(key: K, value: Draft[K]) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
+
+  const addAlias = () => {
+    const value = draft.aliasInput.trim();
+    if (!value) return;
+    if (draft.aliases.some((alias) => alias.toLocaleLowerCase() === value.toLocaleLowerCase())) {
+      update("aliasInput", "");
+      return;
+    }
+    if (draft.aliases.length >= 20) {
+      setError(isFa ? "حداکثر ۲۰ نام جایگزین می‌توانید ثبت کنید." : "You can add up to 20 aliases.");
+      return;
+    }
+    setDraft((current) => ({ ...current, aliases: [...current.aliases, value], aliasInput: "" }));
+    setError("");
+  };
+
+  const onAliasKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter" || event.key === "Tab") {
+      if (event.key === "Enter") event.preventDefault();
+      if (draft.aliasInput.trim()) addAlias();
+    }
+  };
+
+  const next = () => {
+    setError("");
+    if (step === 0 && draft.organizationType === "agency") {
+      setError(isFa
+        ? "مسیر آژانس به مدل مستقل مدیریت چند مشتری نیاز دارد و هنوز برای اجرا فعال نشده است. فعلاً مسیر برند را انتخاب کنید."
+        : "Agency onboarding requires a separate multi-client model and is not enabled yet. Please use the Brand path for now.");
+      return;
+    }
+    if (step === 1 && !validWebsiteUrl(draft.websiteUrl)) {
+      setError(isFa ? "آدرس کامل وب‌سایت را با http:// یا https:// وارد کنید." : "Enter a complete Website URL beginning with http:// or https://.");
+      return;
+    }
+    if (step === 2 && !draft.brandName.trim()) {
+      setError(isFa ? "نام برند را وارد کنید." : "Enter your brand name.");
+      return;
+    }
+    if (step < 3) setStep((current) => current + 1);
+  };
+
+  const back = () => {
+    setError("");
+    setStep((current) => Math.max(0, current - 1));
+  };
+
+  const finish = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    if (!draft.country.trim() || !draft.primaryLanguage) {
+      setError(isFa ? "کشور و زبان اصلی را مشخص کنید." : "Choose your country and primary language.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const input: BrandOnboardingInput = {
+        organizationType: "brand",
+        websiteUrl: draft.websiteUrl.trim(),
+        brandName: draft.brandName.trim(),
+        aliases: draft.aliases,
+        marketScope: draft.marketScope,
+        country: draft.country.trim(),
+        primaryLanguage: draft.primaryLanguage,
+      };
+      const result = await completeBrandOnboardingAction(input);
+      if (!result.success) throw new Error("ONBOARDING_FAILED");
+      await refreshSession();
+      try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore storage cleanup errors */ }
+      router.replace(`/${language}/dashboard/brand`);
+      router.refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : (isFa ? "راه‌اندازی برند انجام نشد." : "Brand setup failed."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cardClass = "rounded-2xl border p-4 text-start transition-colors";
+  const inputClass = "w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--sky-blue-500)] focus:ring-2 focus:ring-[var(--sky-blue-500)]/15";
+
+  if (!restored) {
+    return <div className="flex min-h-[50vh] items-center justify-center text-sm text-[var(--text-muted)]">{isFa ? "در حال بازیابی فرم..." : "Restoring your form..."}</div>;
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-7" dir={direction}>
+      <header className="space-y-2">
+        <div className="flex items-center gap-3 text-[var(--sky-blue-500)]">
+          <Globe2 size={22} />
+          <span className="text-xs font-black uppercase tracking-[0.18em]">OXENN · {isFa ? "راه‌اندازی اولیه" : "FIRST-RUN SETUP"}</span>
+        </div>
+        <h1 className="text-2xl font-black text-[var(--text-primary)] md:text-3xl">{title}</h1>
+        <p className="text-sm leading-7 text-[var(--text-muted)]">{subtitle}</p>
+      </header>
+
+      <section className="space-y-3" aria-label={isFa ? "پیشرفت راه‌اندازی" : "Onboarding progress"}>
+        <div className="flex items-center justify-between text-xs font-bold text-[var(--text-muted)]">
+          <span>{isFa ? `مرحله ${step + 1} از ۴` : `Step ${step + 1} of 4`}</span>
+          <span>{Math.round(((step + 1) / 4) * 100)}%</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-[var(--muted-surface)]">
+          <div className="h-full rounded-full bg-[var(--sky-blue-500)] transition-all" style={{ width: `${((step + 1) / 4) * 100}%` }} />
+        </div>
+      </section>
+
+      <form onSubmit={finish} className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm md:p-8">
+        {step === 0 && (
+          <div className="space-y-5">
+            <div className="space-y-1">
+              <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "نوع سازمان خود را مشخص کنید" : "What type of organization are you setting up?"}</h2>
+              <p className="text-sm text-[var(--text-muted)]">{isFa ? "این انتخاب، زمینه تحلیل و پیشنهادهای OXENN را مشخص می‌کند." : "This determines the context for OXENN's analysis and recommendations."}</p>
+            </div>
+            <button type="button" onClick={() => update("organizationType", "brand")} className={cardClass + (draft.organizationType === "brand" ? " border-[var(--sky-blue-500)] bg-[var(--sky-blue-500)]/5" : " border-[var(--border)]")}>
+              <span className="block font-extrabold text-[var(--text-primary)]">{isFa ? "برند" : "Brand"}</span>
+              <span className="mt-1 block text-sm leading-6 text-[var(--text-muted)]">{isFa ? "تحلیل شرکت، کسب‌وکار یا محصول خودتان." : "Analyze your own company, business or product."}</span>
+            </button>
+            <button type="button" onClick={() => update("organizationType", "agency")} className={cardClass + (draft.organizationType === "agency" ? " border-amber-500 bg-amber-500/5" : " border-[var(--border)]")}>
+              <span className="block font-extrabold text-[var(--text-primary)]">{isFa ? "آژانس" : "Agency"}</span>
+              <span className="mt-1 block text-sm leading-6 text-[var(--text-muted)]">{isFa ? "تحلیل و مدیریت چند مشتری؛ مسیر مستقل آژانس هنوز در حال طراحی است." : "Analyze and manage multiple clients; the dedicated Agency flow is still being designed."}</span>
+            </button>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="space-y-5">
+            <div className="space-y-1">
+              <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "آدرس وب‌سایت شما چیست؟" : "What is your Website URL?"}</h2>
+              <p className="text-sm text-[var(--text-muted)]">{isFa ? "وب‌سایت اصلی را وارد کنید؛ ایجاد فضای کاری تا ثبت همین وب‌سایت انجام نمی‌شود." : "Enter your primary Website. Your Workspace will not be created until this Website can be registered with it."}</p>
+            </div>
+            <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-2">
+              <Globe2 className="ms-2 shrink-0 text-[var(--text-muted)]" size={20} />
+              <input className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none" type="url" inputMode="url" autoComplete="url" placeholder="https://example.com" value={draft.websiteUrl} onChange={(event) => update("websiteUrl", event.target.value)} />
+              {validWebsiteUrl(draft.websiteUrl) && <CheckCircle2 className="me-2 shrink-0 text-emerald-500" size={19} />}
+            </div>
+            <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "در مرحله بعد نام برند را تأیید می‌کنید. هیچ خزش یا ارسال داده به سرویس بیرونی در این مرحله انجام نمی‌شود." : "You will confirm the Brand name next. No crawl or external data transfer happens at this step."}</p>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-5">
+            <div className="space-y-1">
+              <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "نام برند شما چیست؟" : "What is your Brand name?"}</h2>
+              <p className="text-sm text-[var(--text-muted)]">{isFa ? "نام اصلی و نام‌های جایگزین را ثبت کنید؛ نام‌های جایگزین برند مستقل ایجاد نمی‌کنند." : "Add the canonical name and any aliases. Aliases do not create separate Brands."}</p>
+            </div>
+            <label className="block space-y-2">
+              <span className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "نام اصلی برند" : "Canonical Brand name"}</span>
+              <div className="flex gap-2">
+                <input className={inputClass} value={draft.brandName} onChange={(event) => update("brandName", event.target.value)} maxLength={160} required />
+                <button type="button" onClick={() => update("brandName", suggestedName)} disabled={!suggestedName} className="shrink-0 rounded-xl border border-[var(--border)] px-3 text-xs font-bold text-[var(--text-secondary)] disabled:opacity-40" title={isFa ? "استفاده از نام پیشنهادی وب‌سایت" : "Use Website name suggestion"}>↵</button>
+              </div>
+              {suggestedName && <p className="text-xs text-[var(--text-muted)]">{isFa ? "پیشنهاد بر اساس دامنه:" : "Suggested from domain:"} {suggestedName}</p>}
+            </label>
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-[var(--text-secondary)]" htmlFor="brand-alias">{isFa ? "نام‌های دیگر برند (اختیاری)" : "Other Brand names (optional)"}</label>
+              <div className="flex gap-2">
+                <input id="brand-alias" className={inputClass} value={draft.aliasInput} onChange={(event) => update("aliasInput", event.target.value)} onKeyDown={onAliasKeyDown} placeholder={isFa ? "نام جایگزین را وارد کنید" : "Enter an alias"} />
+                <button type="button" onClick={addAlias} className="flex shrink-0 items-center gap-1 rounded-xl border border-[var(--border)] px-3 text-xs font-bold text-[var(--text-secondary)]"><Plus size={15} />{isFa ? "افزودن" : "Add"}</button>
+              </div>
+              {draft.aliases.length > 0 && <ul className="flex flex-wrap gap-2">{draft.aliases.map((alias) => <li key={alias} className="flex items-center gap-2 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-primary)]">{alias}<button type="button" onClick={() => update("aliases", draft.aliases.filter((value) => value !== alias))} aria-label={isFa ? `حذف ${alias}` : `Remove ${alias}`}><X size={13} /></button></li>)}</ul>}
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-5">
+            <div className="space-y-1">
+              <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "جزئیات بیشتری درباره برند شما" : "A little more about your Brand"}</h2>
+              <p className="text-sm text-[var(--text-muted)]">{isFa ? "ما از این اطلاعات برای شناخت بازار، یافتن رقبا و پیشنهادهای مرتبط استفاده می‌کنیم." : "We use this information to understand your market, discover competitors and make relevant recommendations."}</p>
+            </div>
+            <fieldset className="space-y-3">
+              <legend className="text-xs font-extrabold text-[var(--text-secondary)]">{isFa ? "بازار هدف" : "Target market"}</legend>
+              <div className="grid gap-2">
+                {marketOptions.map((option) => (
+                  <button key={option.value} type="button" onClick={() => update("marketScope", option.value)} className={cardClass + (draft.marketScope === option.value ? " border-[var(--sky-blue-500)] bg-[var(--sky-blue-500)]/5" : " border-[var(--border)]")}>
+                    <span className="block text-sm font-bold text-[var(--text-primary)]">{isFa ? option.fa : option.en}</span>
+                    <span className="mt-1 block text-xs leading-5 text-[var(--text-muted)]">{isFa ? option.detailFa : option.detailEn}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className="space-y-2">
+                <span className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "کشور محل تأسیس" : "Country of establishment"}</span>
+                <input className={inputClass} value={draft.country} onChange={(event) => update("country", event.target.value)} maxLength={120} required />
+              </label>
+              <label className="space-y-2">
+                <span className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "زبان اصلی" : "Primary language"}</span>
+                <select className={inputClass} value={draft.primaryLanguage} onChange={(event) => update("primaryLanguage", event.target.value)}>
+                  {languages.map((item) => <option key={item.value} value={item.value}>{isFa ? item.fa : item.en}</option>)}
+                </select>
+              </label>
+            </div>
+          </div>
+        )}
+
+        {error && <p role="alert" aria-live="assertive" className="mt-5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm leading-6 text-rose-500">{error}</p>}
+
+        <div className="mt-8 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-5">
+          <button type="button" onClick={back} disabled={step === 0 || busy} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold text-[var(--text-secondary)] disabled:invisible">
+            {isFa ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{isFa ? "قبلی" : "Back"}
+          </button>
+          {step < 3 ? (
+            <button type="button" onClick={next} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white">
+              {isFa ? "بعدی" : "Continue"}{isFa ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
+            </button>
+          ) : (
+            <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-60">
+              {busy ? <LoaderCircle size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+              {busy ? (isFa ? "در حال ثبت..." : "Saving...") : (isFa ? "ثبت برند و ایجاد فضای کاری" : "Save Brand and create Workspace")}
+            </button>
+          )}
+        </div>
+      </form>
+      <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "اطلاعات فرم تا زمان تکمیل، فقط در همین مرورگر به‌صورت پیش‌نویس نگهداری می‌شود. فضای کاری تنها همراه با وب‌سایت و برند اولیه ساخته خواهد شد." : "Until completion, this draft is kept in this browser only. The Workspace is created together with its Website and initial Brand."}</p>
+    </div>
+  );
+}
