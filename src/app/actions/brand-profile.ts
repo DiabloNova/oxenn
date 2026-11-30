@@ -115,6 +115,10 @@ function toBrandProfileSnapshot(brand: Brand, website: BrandProfileWebsite): Bra
       typeof section === "string" &&
       (BRAND_PROFILE_SECTION_IDS as readonly string[]).includes(section),
   );
+  const sectionReviews = isRecord(storedProfile.sectionReviews) ? storedProfile.sectionReviews : {};
+  const hasUnknownProvenance = Object.values(sectionReviews).some(
+    (review): boolean => isRecord(review) && review.source === "legacy-unknown",
+  );
 
   const values: BrandProfileValues = {
     ...EMPTY_BRAND_PROFILE_FIELDS,
@@ -158,7 +162,7 @@ function toBrandProfileSnapshot(brand: Brand, website: BrandProfileWebsite): Bra
     version: brand.audit.version,
     updatedAt,
     savedAt,
-    sourceStatus: storedProfile.schemaVersion === 1 ? "structured" : "legacy",
+    sourceStatus: storedProfile.schemaVersion === 1 && !hasUnknownProvenance ? "structured" : "legacy",
     values,
     reviewedSections,
   };
