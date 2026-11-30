@@ -55,8 +55,11 @@ export async function createSession(user: User): Promise<void> {
          LIMIT 1`,
         [user.workspaceId, user.id]
       );
-      if (memberships.length === 0 || !user.role) {
-        throw new Error("Cannot create a workspace session without an active membership and role.");
+      if (memberships.length === 0) {
+        throw new Error("Cannot create a session without an active workspace membership.");
+      }
+      if (!user.role) {
+        throw new Error("Cannot create a workspace session without an active role.");
       }
     } else if (user.role !== null) {
       throw new Error("A user without a Workspace cannot have a workspace role.");
