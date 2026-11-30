@@ -1,24 +1,24 @@
 # OXENN Workspace–Website Domain Contract
 
 **Status:** Owner-approved domain direction; documentation baseline updated 2026-11-30  
-**Repository baseline reviewed:** \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`  
-**Related records:** Stele \`KNOW-139\`, \`DOC-99\`, \`TASK-106\`, \`DOC-140\`  
+**Repository baseline reviewed:** `main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee`  
+**Related records:** Stele `KNOW-139`, `DOC-99`, `TASK-106`, `DOC-140`  
 **Implementation status:** Contract only. This document does not assert that every invariant is already enforced by the current schema or runtime.
 
 ## 1. Canonical decision
 
-OXENN has no Project domain entity. Do not introduce a \`projects\` table, model, API resource, selector, scope identifier, quota dimension, or separate purchase unit called Project.
+OXENN has no Project domain entity. Do not introduce a `projects` table, model, API resource, selector, scope identifier, quota dimension, or separate purchase unit called Project.
 
 The canonical website ownership chain is:
 
-\`\`\`
+```
 User
   └── Workspace (organizations; tenant and data-isolation boundary)
         └── exactly one Website
               └── Pages
-\`\`\`
+```
 
-A user may participate in more than one Workspace through \`organization_members\`. That does not merge their data. Each Workspace remains an independent tenant and data silo.
+A user may participate in more than one Workspace through `organization_members`. That does not merge their data. Each Workspace remains an independent tenant and data silo.
 
 ## 2. Onboarding and entity meaning
 
@@ -32,7 +32,7 @@ A Workspace must never be created as a general-purpose container for multiple we
 
 ### Brand relationship — implementation boundary
 
-Brand remains a business-identity and intelligence context. The current schema stores \`brands.organization_id\` and \`brands.canonical_domain\`; Website stores \`websites.organization_id\`, \`domain\`, and \`normalized_url\`. Both are tenant-owned, but the reviewed schema does not define a direct Brand-to-Website foreign key.
+Brand remains a business-identity and intelligence context. The current schema stores `brands.organization_id` and `brands.canonical_domain`; Website stores `websites.organization_id`, `domain`, and `normalized_url`. Both are tenant-owned, but the reviewed schema does not define a direct Brand-to-Website foreign key.
 
 The onboarding flow selects or establishes the primary Brand context from the entered Website URL. The exact relational enforcement of that association (for example, an explicit Website reference versus a validated canonical-domain association) remains a Stage 3 design item. Do not claim a database relationship that the current schema does not implement, and do not invent additional Brand/Website cardinalities without an owner-approved decision.
 
@@ -40,7 +40,7 @@ The onboarding flow selects or establishes the primary Brand context from the en
 
 | Relationship | Required invariant |
 |---|---|
-| User ↔ Workspace | Membership is explicit and role-authorized through \`organization_members\`. |
+| User ↔ Workspace | Membership is explicit and role-authorized through `organization_members`. |
 | Workspace ↔ Website | One-to-one. Every persisted Workspace has exactly one Website; a Website belongs to exactly one Workspace. |
 | Website → Pages | One Website may have many Pages. Every Page belongs to that Website and the same Workspace. |
 | Workspace → Brand context | Brand records are tenant-owned by the Workspace. The active onboarding path resolves one primary Brand context for its Website; direct FK/cardinality enforcement remains a Stage 3 design item. |
@@ -75,9 +75,9 @@ An Operation is a capability. An OperationRun is one concrete invocation, if and
 
 Website-scoped runs target exactly one Workspace and its one Website. Supported scope forms remain:
 
-- \`whole_website\`: targets the canonical Website; caller-supplied Page IDs are not accepted as a substitute for the Website target.
-- \`single_page\`: targets exactly one existing Page belonging to the run's Website and Workspace.
-- \`selected_pages\`: targets an explicit, normalized set of existing Pages, all belonging to the same Website and Workspace. A one-Page set normalizes to \`single_page\`.
+- `whole_website`: targets the canonical Website; caller-supplied Page IDs are not accepted as a substitute for the Website target.
+- `single_page`: targets exactly one existing Page belonging to the run's Website and Workspace.
+- `selected_pages`: targets an explicit, normalized set of existing Pages, all belonging to the same Website and Workspace. A one-Page set normalizes to `single_page`.
 
 The server resolves the Workspace and Website from trusted context. A raw URL is not a Page identity. A scope is immutable once a run is accepted/queued; changing the target creates a new run. Retries of the same accepted invocation remain attempts of that run.
 
@@ -85,14 +85,14 @@ Brand-only intelligence remains Brand/Workspace-scoped and must not receive a fa
 
 ## 6. Current repository facts and Stage 3 gaps
 
-The following were verified against \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`:
+The following were verified against `main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee`:
 
-1. No Project domain model or Project-named path exists under \`src/\`, \`database/\`, or \`tests/\`. \`database/schema/index.ts\` contains no Project definition or reference.
-2. \`organizations\` is the current Workspace/tenant root. \`organization_members\` links users to Workspaces.
-3. \`brands\` and \`websites\` both carry \`organization_id\`; the current schema has no direct Brand-to-Website FK.
-4. \`websites\` currently has a partial unique index on \`(organization_id, domain)\` where \`deleted_at IS NULL\`. This prevents a duplicate active domain, but it does not prevent two different Websites in one Workspace or a replacement after soft deletion.
-5. \`pages.website_id\` currently references only \`websites.id\`. The reviewed schema does not prove that the Page and Website have the same \`organization_id\` at the database level. The repository has an application-level same-Workspace check; that does not protect direct SQL writers.
-6. \`createWorkspaceAction(name)\` currently creates an \`organizations\` row and membership without a Website URL or Website row. That creation path is incompatible with the invariant that every persisted Workspace has exactly one Website.
+1. No Project domain model or Project-named path exists under `src/`, `database/`, or `tests/`. `database/schema/index.ts` contains no Project definition or reference.
+2. `organizations` is the current Workspace/tenant root. `organization_members` links users to Workspaces.
+3. `brands` and `websites` both carry `organization_id`; the current schema has no direct Brand-to-Website FK.
+4. `websites` currently has a partial unique index on `(organization_id, domain)` where `deleted_at IS NULL`. This prevents a duplicate active domain, but it does not prevent two different Websites in one Workspace or a replacement after soft deletion.
+5. `pages.website_id` currently references only `websites.id`. The reviewed schema does not prove that the Page and Website have the same `organization_id` at the database level. The repository has an application-level same-Workspace check; that does not protect direct SQL writers.
+6. `createWorkspaceAction(name)` currently creates an `organizations` row and membership without a Website URL or Website row. That creation path is incompatible with the invariant that every persisted Workspace has exactly one Website.
 
 These are repository/schema observations, not statements about the live operational database.
 
