@@ -24,10 +24,10 @@ const brandProfileFieldsSchema = z.object({
   brandName: z.string().trim().min(1).max(180),
   aliases: z.array(z.string().trim().max(180)).max(20),
   industry: z.string().trim().max(180),
-  originCountry: z.string().trim().max(120),
-  marketScope: z.enum(["", "global", "domestic-international", "national", "regional", "local"]),
+  originCountry: z.string().trim().min(1).max(120),
+  marketScope: z.enum(["global", "domestic-international", "national", "regional", "local"]),
   targetMarkets: z.string().max(3000),
-  primaryLanguage: z.string().trim().max(80),
+  primaryLanguage: z.string().trim().min(1).max(80),
   additionalLanguages: z.string().max(300),
   offerName: z.string().trim().max(180),
   offerType: z.enum(["", "physical", "digital", "service", "mixed"]),
@@ -335,6 +335,9 @@ function buildBrandProfileProperties(
   timestamp: string,
 ): Record<string, unknown> {
   const currentProperties = existing ? { ...existing } : {};
+  const existingBrandProfile = isRecord(currentProperties.brandProfile) ? currentProperties.brandProfile : {};
+  const extractedFields = Array.isArray(existingBrandProfile.extractedFields) ? existingBrandProfile.extractedFields : [];
+  const inferredFields = Array.isArray(existingBrandProfile.inferredFields) ? existingBrandProfile.inferredFields : [];
   const sectionReviews = Object.fromEntries(
     BRAND_PROFILE_SECTION_IDS.map((section) => [
       section,
@@ -355,8 +358,8 @@ function buildBrandProfileProperties(
       savedBy: userId,
       reviewedSections,
       sectionReviews,
-      extractedFields: [],
-      inferredFields: [],
+      extractedFields,
+      inferredFields,
     },
   };
 }
