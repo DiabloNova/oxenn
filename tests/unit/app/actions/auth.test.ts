@@ -125,8 +125,6 @@ describe("Authentication Actions", () => {
         .mockResolvedValueOnce({ rows: [] }) // insert user
         .mockResolvedValueOnce({ rows: [] }) // insert profile
         .mockResolvedValueOnce({ rows: [] }) // insert credentials
-        .mockResolvedValueOnce({ rows: [] }) // insert organization
-        .mockResolvedValueOnce({ rows: [] }) // insert membership
         .mockResolvedValueOnce({ rows: [{ attempts: 1 }] }) // verification send IP limit
         .mockResolvedValueOnce({ rows: [{ attempts: 1 }] }) // resend minute limit
         .mockResolvedValueOnce({ rows: [{ attempts: 1 }] }) // resend hour limit
@@ -144,7 +142,7 @@ describe("Authentication Actions", () => {
       );
     });
 
-    it("creates user, profile, credentials, workspace and requests verification without creating a session", async () => {
+    it("creates only the user identity and requests verification without provisioning a Workspace or session", async () => {
       mocks.query
         .mockResolvedValueOnce({ rows: [{ attempts: 1 }] }) // registration IP limit
         .mockResolvedValueOnce({ rows: [{ attempts: 1 }] }) // registration account/IP limit
@@ -153,8 +151,6 @@ describe("Authentication Actions", () => {
         .mockResolvedValueOnce({ rows: [] }) // insert user
         .mockResolvedValueOnce({ rows: [] }) // insert profile
         .mockResolvedValueOnce({ rows: [] }) // insert credentials
-        .mockResolvedValueOnce({ rows: [] }) // insert organization
-        .mockResolvedValueOnce({ rows: [] }) // insert membership
         .mockResolvedValueOnce({ rows: [{ attempts: 1 }] }) // verification send IP limit
         .mockResolvedValueOnce({ rows: [{ attempts: 1 }] }) // resend minute limit
         .mockResolvedValueOnce({ rows: [{ attempts: 1 }] }) // resend hour limit
@@ -167,13 +163,13 @@ describe("Authentication Actions", () => {
       const insertUser = mocks.query.mock.calls.find(([query]) => String(query).includes("INSERT INTO users"));
       const insertProfile = mocks.query.mock.calls.find(([query]) => String(query).includes("INSERT INTO user_profiles"));
       const insertCredentials = mocks.query.mock.calls.find(([query]) => String(query).includes("INSERT INTO user_credentials"));
-      const insertMembership = mocks.query.mock.calls.find(([query]) => String(query).includes("INSERT INTO organization_members"));
       const generatedUserId = insertUser?.[1]?.[0];
 
       expect(generatedUserId).toMatch(/^usr-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
       expect(insertProfile?.[1]?.[0]).toBe(generatedUserId);
       expect(insertCredentials?.[1]?.[1]).toBe(generatedUserId);
-      expect(insertMembership?.[1]?.[1]).toBe(generatedUserId);
+      expect(mocks.query.mock.calls.some(([query]) => String(query).includes("INSERT INTO organizations"))).toBe(false);
+      expect(mocks.query.mock.calls.some(([query]) => String(query).includes("INSERT INTO organization_members"))).toBe(false);
       expect(mocks.createSession).not.toHaveBeenCalled();
       expect(mocks.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
         to: "john@doe.com",
