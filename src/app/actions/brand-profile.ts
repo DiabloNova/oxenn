@@ -84,6 +84,20 @@ function normalizeDomain(value: string): string {
   return value.trim().toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
 }
 
+function getBrandWebsiteDomain(value: string): string | null {
+  try {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : "https://" + trimmed;
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    const domain = normalizeDomain(parsed.hostname);
+    return domain || null;
+  } catch {
+    return null;
+  }
+}
+
 function resolveWorkspaceWebsite(row: WebsiteRow): BrandProfileWebsite | null {
   try {
     const rawUrl = row.normalized_url?.trim() || row.domain?.trim();
@@ -278,7 +292,8 @@ export async function getBrandProfileAction(selectedBrandId?: string): Promise<B
               message: "The selected Brand is not available in this Workspace. Reload the page.",
             };
           }
-          if (normalizeDomain(new URL(brand.website).hostname) !== websiteResult.website.domain) {
+          const brandDomain = getBrandWebsiteDomain(brand.website);
+          if (!brandDomain || brandDomain !== websiteResult.website.domain) {
             return {
               success: true,
               status: "brand-website-mismatch",
@@ -320,7 +335,8 @@ export async function getBrandProfileAction(selectedBrandId?: string): Promise<B
         }
 
         const brand = result.data[0];
-        if (normalizeDomain(new URL(brand.website).hostname) !== websiteResult.website.domain) {
+        const brandDomain = getBrandWebsiteDomain(brand.website);
+        if (!brandDomain || brandDomain !== websiteResult.website.domain) {
           return {
             success: true,
             status: "brand-website-mismatch",
@@ -552,7 +568,8 @@ export async function saveBrandProfileAction(input: {
               message: "This Brand profile was changed elsewhere. Your draft has been kept; reload the saved profile before applying further changes.",
             };
           }
-          if (normalizeDomain(new URL(currentBrand.website).hostname) !== websiteResult.website.domain) {
+          const currentBrandDomain = getBrandWebsiteDomain(currentBrand.website);
+          if (!currentBrandDomain || currentBrandDomain !== websiteResult.website.domain) {
             return { success: false, code: "BRAND_WEBSITE_MISMATCH", message: "The selected Brand is linked to a different website. No changes were saved." };
           }
         } else if (result.data.length > 0) {
