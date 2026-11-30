@@ -26,6 +26,9 @@ export async function requireWorkspaceMembership(userId: string, workspaceId: st
   if (session.user!.id !== userId) {
       throw new AuthorizationError(403, "Forbidden: User ID mismatch.");
   }
+  if (!session.user.workspaceId) {
+    throw new AuthorizationError(409, "Complete Website onboarding before accessing Workspace data.");
+  }
 
   // Authoritatively verify membership against the database using system context
   const hasAccess = await TenantContextManager.runWithSystemContext(session.user!.id, "sys-auth-check", async () => {
@@ -67,6 +70,9 @@ export async function requireRole(requiredRole: UserRole, targetWorkspaceId?: st
   const session = await requireSession();
   if (!session.user) {
     throw new AuthorizationError(401, "Unauthorized: No active session user.");
+  }
+  if (!session.user.workspaceId) {
+    throw new AuthorizationError(409, "Complete Website onboarding before requesting Workspace permissions.");
   }
 
   // Authoritatively fetch role from database instead of trusting session snapshot
@@ -132,6 +138,9 @@ export async function authorizeApiRequest(_req: NextRequest): Promise<{ userId: 
 
   if (!session?.user) {
     throw new AuthorizationError(401, "Unauthorized: A valid authenticated session is required.");
+  }
+  if (!session.user.workspaceId) {
+    throw new AuthorizationError(409, "Complete Website onboarding before using Workspace APIs.");
   }
 
   return {
