@@ -94,7 +94,20 @@ export class CitationIntelligenceService {
 
     // Load active brand and competitor domains for classification
     const brandsRes = await this.brandRepo.findByOrganizationId(organizationId);
-    const activeBrand = brandsRes.data[0] || null;
+    const onlyBrand = brandsRes.data.length === 1 ? brandsRes.data[0] : null;
+    const profileValue = onlyBrand?.properties?.brandProfile;
+    const profile = profileValue && typeof profileValue === "object"
+      ? profileValue as Record<string, unknown>
+      : null;
+    const sectionReviewsValue = profile?.sectionReviews;
+    const sectionReviews = sectionReviewsValue && typeof sectionReviewsValue === "object"
+      ? sectionReviewsValue as Record<string, unknown>
+      : null;
+    const identityReviewValue = sectionReviews?.identity;
+    const identityReview = identityReviewValue && typeof identityReviewValue === "object"
+      ? identityReviewValue as Record<string, unknown>
+      : null;
+    const activeBrand = identityReview?.status === "user-confirmed" ? onlyBrand : null;
 
     const compsRes = await this.compRepo.findByOrganizationId(organizationId);
     const competitors = compsRes.data;
@@ -305,9 +318,7 @@ export class CitationIntelligenceService {
       if (responseText.toLowerCase().includes(brandNameLower)) {
         score += 35;
       }
-    } else {
-      score += 20; // default baseline relevance
-    }
+    } // Unverified or ambiguous Brand context earns no relevance points.
 
     // 3. Complete URL string structure: +30 points
     try {
@@ -377,23 +388,26 @@ export class CitationIntelligenceService {
     const competitorSources = sources.filter(s => s.classification === "competitor" && s.authorityScore >= 60);
 
     for (const compSource of competitorSources) {
-      // Check if we also have an owned citation source for this domain (overlap check)
-      const hasOwnedOverlap = occurrences.some(occ => {
-        const src = sources.find(s => s.id === occ.sourceId);
-        return src && src.domain === compSource.domain && src.classification === "owned";
+      // Check if we also have an owned citation source for this domain (overlap check).
+      const hasOwnedOverlap = occurrences.some((occurrence) => {
+        const source = sources.find((item) => item.id === occurrence.sourceId);
+        return source && source.domain === compSource.domain && source.classification === "owned";
       });
+      if (hasOwnedOverlap) continue;
 
-      if (!hasOwnedOverlap) {
-        // Find evidence excerpt of the competitor's citation
-        const compOcc = occurrences.find(o => o.sourceId === compSource.id);
+      // A gap must have a real occurrence and a known competitor record; do not
+      // invent a competitor identity or an evidence excerpt to fill missing data.
+      const competitorOccurrence = occurrences.find((occurrence) => occurrence.sourceId === compSource.id);
+      if (!competitorOccurrence) continue;
+      const competitor = await this.compRepo.findByDomain(organizationId, compSource.domain);
+      if (!competitor) continue;
 
-        gaps.push({
-          domain: compSource.domain,
-          competitorName: "Rival Competitor",
-          authorityScore: compSource.authorityScore,
-          evidenceSnippet: compOcc?.snippet || "برند رقیب در این مرجع استناد شده است."
-        });
-      }
+      gaps.push({
+        domain: compSource.domain,
+        competitorName: competitor.name,
+        authorityScore: compSource.authorityScore,
+        evidenceSnippet: competitorOccurrence.snippet || competitorOccurrence.url,
+      });
     }
 
     return gaps;

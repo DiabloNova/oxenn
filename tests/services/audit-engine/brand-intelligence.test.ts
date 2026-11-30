@@ -126,9 +126,12 @@ export async function runBrandIntelligenceTests() {
       const metrics = await service.calculateAIBrandAuthority(tenantA, testBrand.id);
 
       assert.strictEqual(metrics.overallAuthorityScore >= 0 && metrics.overallAuthorityScore <= 100, true);
-      assert.strictEqual(metrics.mentionCoverage > 0, true);
-      assert.strictEqual(metrics.citationSupportScore > 0, true);
-      assert.strictEqual(metrics.associationStrength > 0, true);
+      assert.strictEqual(metrics.mentionCoverage, null);
+      assert.strictEqual(metrics.modelCoverage, null);
+      assert.strictEqual(metrics.citationSupportScore, null);
+      assert.strictEqual(metrics.recommendationPresenceScore !== null, true);
+      assert.strictEqual(metrics.associationStrength !== null && metrics.associationStrength > 0, true);
+      assert.notStrictEqual(metrics.overallAuthorityScore, null);
 
       console.log(`  ✅ Overall Brand Authority Score: ${metrics.overallAuthorityScore}/100`);
     });

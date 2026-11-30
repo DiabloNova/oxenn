@@ -4,7 +4,6 @@ import {
   BrandAssociation,
   RecommendationObservation,
   RecommendationStatusType,
-  AuditMetadata,
   PromptExecution
 } from "../domain/types";
 import type { IBrandRepository } from "../repositories/interfaces";
@@ -16,13 +15,38 @@ import {
 } from "../repositories";
 
 export interface AIBrandAuthorityMetrics {
-  overallAuthorityScore: number;
-  mentionCoverage: number; // percentage of prompts containing mentions
-  modelCoverage: number; // percentage of models citing
-  recommendationPresenceScore: number; // rating based on positive recommendations
-  positiveContextRatio: number; // positive vs negative sentiment ratio
-  citationSupportScore: number; // integrated with Task 5.2 citation sources
-  associationStrength: number;
+  overallAuthorityScore: number | null;
+  mentionCoverage: number | null;
+  modelCoverage: number | null;
+  recommendationPresenceScore: number | null;
+  positiveContextRatio: number | null;
+  citationSupportScore: number | null;
+  associationStrength: number | null;
+  measurementStatus: "measured" | "insufficient-data";
+  evidenceCounts: {
+    recommendationObservations: number;
+    ownedCitationSources: number;
+    brandAssociations: number;
+  };
+}
+
+const LEGACY_SEEDED_ASSOCIATION_CONTEXTS = new Set([
+  "رشا گستر راهکارهای جامعی در سئو معنایی ارائه می‌دهد.",
+  "سرویس‌های رشا گستر پایداری استناد بالایی در AEO ایجاد می‌کنند.",
+  "این ابزار پایش با تحلیل‌های دقیق خود یک انتخاب ممتاز است.",
+]);
+
+function isLegacySeededAssociation(association: BrandAssociation): boolean {
+  return LEGACY_SEEDED_ASSOCIATION_CONTEXTS.has(association.supportingContext);
+}
+
+function getCanonicalHostname(value: string): string | null {
+  try {
+    const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+    return new URL(candidate).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return null;
+  }
 }
 
 export class BrandIntelligenceService {
@@ -80,7 +104,9 @@ export class BrandIntelligenceService {
     const text = execution.responseText || "";
     const lowerText = text.toLowerCase();
     const brandName = brand.name;
-    const aliases = [brandName.toLowerCase(), "رشا گستر", "رشا", "rasha"];
+    const aliases = Array.from(new Set([brandName, ...(brand.aliases || [])]
+      .map((alias) => alias.trim().toLowerCase())
+      .filter(Boolean)));
 
     // Check if brand is mentioned at all
     const isMentioned = aliases.some(alias => lowerText.includes(alias));
@@ -162,14 +188,19 @@ export class BrandIntelligenceService {
     const text = execution.responseText || "";
     const lowerText = text.toLowerCase();
     const associations: BrandAssociation[] = [];
+    const brandAliases = [brand.name, ...(brand.aliases || [])]
+      .map((alias) => alias.trim().toLowerCase())
+      .filter(Boolean);
+
+    // Do not attach concepts from unrelated model responses to this Brand.
+    if (!brandAliases.some((alias) => lowerText.includes(alias))) return associations;
 
     // Define dictionary of potential semantic associations
     const candidateAssociations = [
       { name: "سئو معنایی (Semantic SEO)", type: "industry_category", triggers: ["semantic seo", "سئو معنایی", "گراف دانش", "knowledge graph"] },
       { name: "بهینه‌سازی هوش مصنوعی (AEO)", type: "industry_category", triggers: ["aeo", "بهینه‌سازی هوش مصنوعی", "conversational search"] },
       { name: "تهران (Tehran)", type: "location", triggers: ["tehran", "تهران", "ایران", "iran"] },
-      { name: "پایش رویت‌پذیری هوش مصنوعی", type: "product", triggers: ["سنجش رویت‌پذیری", "visibility score", "پایش"] },
-      { name: "CompetitorX", type: "competitor", triggers: ["competitorx", "رقیب", "سئوکار قدیمی"] }
+      { name: "پایش رویت‌پذیری هوش مصنوعی", type: "product", triggers: ["سنجش رویت‌پذیری", "visibility score", "پایش"] }
     ];
 
     for (const candidate of candidateAssociations) {
@@ -224,69 +255,75 @@ export class BrandIntelligenceService {
     const brand = await this.brandRepo.findById(organizationId, brandId);
     if (!brand) throw new Error("Brand not found");
 
-    // Load recommendation history
+    // Load only data that is attributable to this exact Brand.
     const recs = await this.repo.findRecommendationsByBrandId(organizationId, brandId);
-
-    // Load citation sources (Task 5.2 Integration)
     const sourcesRes = await this.citationRepo.findSources(organizationId);
-    const sources = sourcesRes.data;
+    const associations = (await this.repo.findAssociationsByBrandId(organizationId, brandId))
+      .filter((association) => !isLegacySeededAssociation(association));
 
-    // 1. Model & Query coverage: count unique prompts and models
-    const totalPrompts = 7; // baseline
-    const totalModels = 3; // baseline
+    const brandHostname = getCanonicalHostname(brand.website);
+    const ownedSources = brandHostname
+      ? sourcesRes.data.filter((source) => {
+          if (source.classification !== "owned") return false;
+          const sourceHostname = getCanonicalHostname(source.domain);
+          return Boolean(
+            sourceHostname &&
+            (sourceHostname === brandHostname || sourceHostname.endsWith(`.${brandHostname}`))
+          );
+        })
+      : [];
 
-    const uniqueExecs = Array.from(new Set(recs.map(r => r.executionId).filter(Boolean)));
-    const uniquePrompts = Array.from(new Set(recs.map(r => r.promptId).filter(Boolean)));
+    // Only emit metrics when the corresponding evidence exists. Prompt/model
+    // coverage and sentiment are not yet backed by a complete denominator or
+    // a structured sentiment observation pipeline, so they remain unavailable.
+    const recommendationPresenceScore = recs.length > 0
+      ? Math.round(
+          recs.reduce((score, item) => {
+            if (item.recommendationStatus === "strong_recommendation") return score + 1;
+            if (item.recommendationStatus === "recommendation") return score + 0.7;
+            return score;
+          }, 0) / recs.length * 100,
+        )
+      : null;
 
-    const mentionCoverage = Math.min(100, Math.round((uniquePrompts.length / totalPrompts) * 100)) || 55; // default initial onboarding baselines
-    const modelCoverage = 100; // standard mock provider coverage
+    const citationSupportScore = ownedSources.length > 0
+      ? Math.round(ownedSources.reduce((sum, source) => sum + source.authorityScore, 0) / ownedSources.length)
+      : null;
 
-    // 2. Recommendation Presence Score
-    const strongRecs = recs.filter(r => r.recommendationStatus === "strong_recommendation").length;
-    const standardRecs = recs.filter(r => r.recommendationStatus === "recommendation").length;
-    const totalRecs = recs.length;
+    const associationStrength = associations.length > 0
+      ? Math.min(
+          100,
+          Math.round(associations.reduce((sum, association) => sum + association.occurrenceCount, 0) / associations.length * 10),
+        )
+      : null;
 
-    const recommendationPresenceScore = totalRecs > 0
-      ? Math.round(((strongRecs * 1.0 + standardRecs * 0.7) / totalRecs) * 100)
-      : 65; // default baseline
+    // Renormalize weights over measured components only; missing data never
+    // contributes a synthetic score or silently lowers/raises the result.
+    const measuredComponents = [
+      { value: recommendationPresenceScore, weight: 0.25 },
+      { value: citationSupportScore, weight: 0.20 },
+      { value: associationStrength, weight: 0.15 },
+    ].filter((component): component is { value: number; weight: number } => component.value !== null);
 
-    // 3. Positive context ratio (sentiment)
-    // We assume 80% default positive baseline context ratio
-    const positiveContextRatio = 80;
-
-    // 4. Citation support score (integrates with Task 5.2 Citation domain)
-    // We calculate average authority score of owned citation sources!
-    const ownedSources = sources.filter(s => s.classification === "owned");
-    const avgOwnedAuthority = ownedSources.length > 0
-      ? Math.round(ownedSources.reduce((sum, s) => sum + s.authorityScore, 0) / ownedSources.length)
-      : 0;
-
-    const citationSupportScore = avgOwnedAuthority > 0 ? avgOwnedAuthority : 72; // default benchmark
-
-    // 5. Association Strength
-    const assocs = await this.repo.findAssociationsByBrandId(organizationId, brandId);
-    const avgAssocsCount = assocs.length > 0
-      ? Math.min(100, Math.round(assocs.reduce((sum, s) => sum + s.occurrenceCount, 0) / assocs.length * 10))
-      : 60;
-
-    // Aggregate overall authority score
-    const overallAuthorityScore = Math.round(
-      mentionCoverage * 0.15 +
-      modelCoverage * 0.10 +
-      recommendationPresenceScore * 0.25 +
-      positiveContextRatio * 0.15 +
-      citationSupportScore * 0.20 +
-      avgAssocsCount * 0.15
-    );
+    const measuredWeight = measuredComponents.reduce((sum, component) => sum + component.weight, 0);
+    const overallAuthorityScore = measuredWeight > 0
+      ? Math.round(measuredComponents.reduce((sum, component) => sum + component.value * component.weight, 0) / measuredWeight)
+      : null;
 
     return {
-      overallAuthorityScore: Math.min(100, overallAuthorityScore),
-      mentionCoverage,
-      modelCoverage,
+      overallAuthorityScore,
+      mentionCoverage: null,
+      modelCoverage: null,
       recommendationPresenceScore,
-      positiveContextRatio,
+      positiveContextRatio: null,
       citationSupportScore,
-      associationStrength: avgAssocsCount
+      associationStrength,
+      measurementStatus: measuredWeight > 0 ? "measured" : "insufficient-data",
+      evidenceCounts: {
+        recommendationObservations: recs.length,
+        ownedCitationSources: ownedSources.length,
+        brandAssociations: associations.length,
+      },
     };
   }
 
@@ -303,8 +340,8 @@ export class BrandIntelligenceService {
 
     const alerts: Array<{ code: string; level: "warning" | "opportunity"; message: string }> = [];
 
-    // Trigger alert if authority score falls below critical baseline
-    if (metrics.overallAuthorityScore < 70) {
+    // Do not infer a healthy or unhealthy state when no measurement exists.
+    if (metrics.overallAuthorityScore !== null && metrics.overallAuthorityScore < 70) {
       alerts.push({
         code: "ALERT_BRAND_AUTHORITY_DECLINE",
         level: "warning",
@@ -313,11 +350,11 @@ export class BrandIntelligenceService {
     }
 
     // Trigger opportunity if recommendation presence score is low
-    if (metrics.recommendationPresenceScore < 75) {
+    if (metrics.recommendationPresenceScore !== null && metrics.recommendationPresenceScore < 75) {
       alerts.push({
         code: "OPPORTUNITY_BOOST_RECOMMENDATION",
         level: "opportunity",
-        message: "فرصت ارتقای دیده شدن: با اضافه کردن گواهی‌های رضایت مشتری، احتمال گرفتن پیشنهاد قوی (Strong Recommendation) را ۳۵٪ افزایش دهید."
+        message: "فرصت بهبود: محتوای مرتبط با موضوع این پاسخ‌ها را بازبینی کنید و شواهد روشن‌تری از ارزش پیشنهادی برند ارائه دهید."
       });
     }
 
