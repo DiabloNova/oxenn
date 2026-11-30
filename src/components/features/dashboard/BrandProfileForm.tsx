@@ -302,8 +302,29 @@ export function BrandProfileForm() {
   }, [applyLoadResult, isFa]);
 
   useEffect(() => {
-    void loadProfile();
-  }, [loadProfile]);
+    let active = true;
+
+    void getBrandProfileAction()
+      .then((result) => {
+        if (active) applyLoadResult(result);
+      })
+      .catch(() => {
+        if (!active) return;
+        setProfileLoadState({
+          success: false,
+          code: "LOAD_FAILED",
+          message: isFa ? "بارگذاری اطلاعات ذخیره‌شده انجام نشد." : "Saved profile information could not be loaded.",
+        });
+        setCanEdit(false);
+      })
+      .finally(() => {
+        if (active) setProfileLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [applyLoadResult, isFa]);
 
   const hasUnsavedChanges =
     JSON.stringify(values) !== JSON.stringify(savedValues) ||
@@ -470,7 +491,18 @@ export function BrandProfileForm() {
         );
       }
 
-      const { website: _workspaceWebsite, ...profileFields } = values;
+      const { website, ...profileFields } = values;
+      if (
+        !profileLoadState?.success ||
+        !profileLoadState.website ||
+        website !== profileLoadState.website.url
+      ) {
+        throw new Error(
+          isFa
+            ? "وب‌سایت فضای کاری تغییر کرده است. صفحه را تازه‌سازی کنید و دوباره تلاش کنید."
+            : "The Workspace website context changed. Reload this page before saving.",
+        );
+      }
       const result = await saveBrandProfileAction({
         brandId: selectedBrandId,
         expectedVersion,
