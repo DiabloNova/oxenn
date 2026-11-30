@@ -299,7 +299,7 @@ export function BrandProfileForm() {
     } finally {
       setProfileLoading(false);
     }
-  }, [applyLoadResult, isFa]);
+  }, [applyLoadResult]);
 
   useEffect(() => {
     let active = true;
@@ -313,7 +313,7 @@ export function BrandProfileForm() {
         setProfileLoadState({
           success: false,
           code: "LOAD_FAILED",
-          message: isFa ? "بارگذاری اطلاعات ذخیره‌شده انجام نشد." : "Saved profile information could not be loaded.",
+          message: "بارگذاری اطلاعات ذخیره‌شده انجام نشد. / Saved profile information could not be loaded.",
         });
         setCanEdit(false);
       })
