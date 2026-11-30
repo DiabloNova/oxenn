@@ -5,7 +5,7 @@ import { requireSession, createSession, getCookieStore } from "@/services/auth/s
 import { requireWorkspaceMembership, requireRole } from "@/services/auth/authorization";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { users, organizations, organizationMembers, organizationInvitations } from "../../../database/schema";
+import { users, organizations, organizationMembers, organizationInvitations, websites } from "../../../database/schema";
 import { eq, and, isNull } from "drizzle-orm";
 import { randomUUID, createHash } from "crypto";
 import crypto from "crypto";
@@ -61,13 +61,36 @@ async function lockWorkspaceAndVerifyAdmin(
   return true;
 }
 
-export async function createWorkspaceAction(name: string) {
+export async function createWorkspaceAction(name: string, websiteUrl: string) {
   const session = await requireSession();
   if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
 
-  const orgId = randomUUID();
-  const orgSlug = `${name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${randomUUID().slice(0,4)}`;
+  const normalizedName = name.trim();
+  if (!normalizedName) throw new AuthorizationError(400, "Workspace name is required.");
 
+  let parsedWebsiteUrl: URL;
+  try {
+    parsedWebsiteUrl = new URL(websiteUrl.trim());
+    if (
+      (parsedWebsiteUrl.protocol !== "http:" && parsedWebsiteUrl.protocol !== "https:") ||
+      !parsedWebsiteUrl.hostname ||
+      parsedWebsiteUrl.username ||
+      parsedWebsiteUrl.password
+    ) {
+      throw new Error("Unsupported Website URL.");
+    }
+  } catch {
+    throw new AuthorizationError(400, "A valid absolute HTTP(S) Website URL is required.");
+  }
+
+  const domain = parsedWebsiteUrl.hostname.toLowerCase().replace(/^www\\./, "");
+  const normalizedUrl = `${parsedWebsiteUrl.protocol}//${domain}${parsedWebsiteUrl.port ? `:${parsedWebsiteUrl.port}` : ""}`;
+  const orgId = randomUUID();
+  const websiteId = randomUUID();
+  const orgSlug = `${normalizedName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${randomUUID().slice(0, 4)}`;
+
+  // runWithSystemContext owns one PostgreSQL transaction. Workspace, its sole
+  // Website, and the initial administrator membership commit or roll back together.
   await TenantContextManager.runWithSystemContext(session.user.id, "sys-create-workspace", async () => {
     const client = TenantContextManager.getDbClient();
     if (!client) throw new Error("Failed to get DB client in system context");
@@ -78,19 +101,34 @@ export async function createWorkspaceAction(name: string) {
     const db = drizzle(client);
 
     await db.insert(organizations).values({
-        id: orgId,
-        name,
-        slug: orgSlug
+      id: orgId,
+      name: normalizedName,
+      slug: orgSlug
+    });
+
+    await db.insert(websites).values({
+      id: websiteId,
+      organizationId: orgId,
+      domain,
+      normalizedUrl,
+      status: "active",
+      createdBy: session.user!.id,
+      updatedBy: session.user!.id
     });
 
     await db.insert(organizationMembers).values({
-        organizationId: orgId,
-        userId: session.user!.id,
-        role: "workspace_admin"
+      organizationId: orgId,
+      userId: session.user!.id,
+      role: "workspace_admin"
     });
   });
 
-  return { id: orgId, name, slug: orgSlug };
+  return {
+    id: orgId,
+    name: normalizedName,
+    slug: orgSlug,
+    website: { id: websiteId, domain, normalizedUrl }
+  };
 }
 
 export async function listWorkspacesAction() {
