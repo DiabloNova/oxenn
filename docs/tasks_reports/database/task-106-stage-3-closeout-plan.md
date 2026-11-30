@@ -1,3 +1,5 @@
+> **Owner decision correction — 2026-11-30:** OXENN has no Project domain entity. The canonical ownership model is User membership → Workspace → exactly one Website → Pages. This correction supersedes the earlier Website-as-Project and multiple-Websites-per-Workspace wording below. Operation targets and Optimization Scope now reference Website directly. The current repository baseline was rechecked at `main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee`. This is a documentation/domain correction only; no operational database was changed.
+
 # TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates
 
 **Date:** 2026-11-29  
@@ -14,14 +16,14 @@ TASK-106 is not ready to close solely because Stage 3 PR #153 was merged. The cu
 This closeout plan keeps the owner-approved domain boundaries:
 
 - `organizations` is the Workspace/tenant root.
-- `websites` is the canonical Project identity: one managed website/domain per Project; multiple websites may belong to one Workspace.
+- `websites` is the canonical Website identity. Each persisted Workspace owns exactly one Website, and each Website belongs to exactly one Workspace.
 - `pages` belong to one Website and the same Workspace.
 - Brand is a separate reusable business-context root; Brand-only operations do not receive fabricated Website IDs.
 - Offer/Product/Service remains optional and is not a prerequisite for initial website discovery.
-- Optimization Scope belongs to a concrete Project-scoped operation run, not permanently to a Project.
+- Optimization Scope belongs to a concrete Website-scoped OperationRun, not permanently to the Website.
 - The Workspace tenant database and Platform Admin database remain separate.
 
-No parallel `projects` table, new generic workflow engine, or premature OperationRun schema is proposed.
+No Project entity or `projects` table is part of the domain model. No generic workflow engine or premature OperationRun schema is proposed.
 
 ## 2. Verified baseline and blockers
 
@@ -70,22 +72,22 @@ Do not:
 - `docs/tasks_reports/database/website-page-repository-alignment.md`
 
 **Required decisions**
-1. Keep the existing Website-as-Project mapping; no `projects` table.
+1. Use the existing `websites` entity directly; do not introduce a Project abstraction or `projects` table.
 2. Preserve the three scope variants and immutable-after-acceptance semantics.
 3. Keep `selected_pages` in the contract, but do not claim any operation is batch-ready unless a concrete execution path and durable child outputs exist.
-4. Keep Brand-only prompt research, visibility audits, Entity/KG insight and document ingestion outside Project-scoped runs unless a verified Project target is part of that operation.
+4. Keep Brand-only prompt research, visibility audits, Entity/KG insight and document ingestion outside Website-scoped runs unless a verified Website target is part of that operation.
 5. Explicitly resolve or defer `monitoring_configs.targetUrl` semantics and distinguish recurring schedule/configuration from each actual check.
 6. Preserve retries as attempts of one accepted invocation; an explicit rerun is a new invocation.
 
 **Acceptance**
-- 100% of candidate operation types in the mapping have exactly one classification: Project-scoped, Brand-scoped, schedule/definition, execution detail, result/evidence, infrastructure, or not-yet-durable.
-- Every Project-scoped candidate has an explicit allowed-scope set and a documented readiness gate.
+- 100% of candidate operation types in the mapping have exactly one classification: Website-scoped, Brand-scoped, schedule/definition, execution detail, result/evidence, infrastructure, or not-yet-durable.
+- Every Website-scoped candidate has an explicit allowed-scope set and a documented readiness gate.
 - No operation is marked implemented merely because a TypeScript contract or documentation exists.
 - No schema/runtime change is included in this gate.
 
 ### Gate B — Database-enforced Website/Page ownership
 
-**Purpose:** make the tenant + Project relationship authoritative in PostgreSQL, not merely in application code.
+**Purpose:** make the tenant + Website relationship authoritative in PostgreSQL, not merely in application code.
 
 **Proposed target files (confirm exact declarations before editing)**
 - `database/schema/index.ts`
@@ -195,7 +197,7 @@ Do not:
 
 **Design guardrails**
 - One run belongs to exactly one Workspace and one Website.
-- Exactly one immutable scope per Project-scoped run.
+- Exactly one immutable scope per Website-scoped run.
 - Use composite keys to prove run→Website and run-scope-page→Page ownership.
 - Keep capability-specific records, payloads, attempts, leases and status machines.
 - Retry of the same accepted invocation remains the same run; explicit rerun gets a new run.
@@ -212,7 +214,7 @@ Do not:
 - A whole-website crawl can be submitted without Product/Service/Offer records.
 - Run, scope and initial child execution are persisted atomically where applicable.
 - A result can be traced to one run and the immutable scope/target manifest that produced it.
-- No generic workflow engine or multi-Project run is introduced.
+- No generic workflow engine or cross-Website run is introduced.
 
 ### Gate F — Final TASK-106 verification and closeout
 
