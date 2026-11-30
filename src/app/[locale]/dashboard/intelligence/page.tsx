@@ -1,213 +1,266 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useTheme } from "@/components/ThemeProvider";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/Card";
 import { Badge } from "@/components/Badge";
-import { Tabs } from "@/components/Tabs";
 import { Button } from "@/components/Button";
-import {
-  RefreshCw
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck } from "lucide-react";
+import { getBrandIntelligenceOverviewAction } from "@/app/actions/brand-intelligence";
+import type { AIBrandAuthorityMetrics } from "@/features/ai-intelligence/services/brand-intelligence-service";
+import type { BrandProfileOption } from "@/features/brand-profile/contracts";
 
-/**
- * Renders a localized dashboard for evaluating brand representation across AI engines.
- */
+interface IntelligenceResponse {
+  success: boolean;
+  error?: string;
+  result?: {
+    status: string;
+    message?: string;
+    brands?: BrandProfileOption[];
+    authorityMetrics?: AIBrandAuthorityMetrics;
+    alerts?: Array<{ code: string; message: string }>;
+  };
+}
+
+function formatMetric(value: number | null | undefined, suffix = "%"): string {
+  return value === null || value === undefined ? "—" : `${value}${suffix}`;
+}
+
 export default function IntelligencePage() {
   const { language } = useTheme();
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const isRtl = language === "fa";
+  const [loading, setLoading] = useState(true);
+  const [reloadVersion, setReloadVersion] = useState(0);
+  const [selectedBrandId, setSelectedBrandId] = useState("");
+  const [brands, setBrands] = useState<BrandProfileOption[]>([]);
+  const [status, setStatus] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [metrics, setMetrics] = useState<AIBrandAuthorityMetrics | null>(null);
+  const [alerts, setAlerts] = useState<Array<{ code: string; message: string }>>([]);
+  const [error, setError] = useState<string | null>(null);
 
-  const brandFactors = [
-    { name: language === "fa" ? "اعتبار استنادات (Citation Authority)" : "Citation Authority", score: 85, weight: "High", desc: "Outbound linked anchors on domain references." },
-    { name: language === "fa" ? "تراکم اطلاعاتی (Information Density)" : "Information Density", score: 72, weight: "Medium", desc: "Unique entity claims per 1,000 words index." },
-    { name: language === "fa" ? "شاخص پایداری مدل (Model Trust Score)" : "Model Trust Score", score: 80, weight: "High", desc: "Persistence of brand recommendations across chat sessions." },
-    { name: language === "fa" ? "تطابق معنایی بردار (RAG Alignment)" : "RAG Cosine Alignment", score: 75, weight: "Medium", desc: "Similarity index score within semantic vector stores." }
-  ];
+  useEffect(() => {
+    let active = true;
 
-  const aiInsights = [
-    {
-      id: "ins-1",
-      engine: "Perplexity",
-      title: language === "fa" ? "ارجاع کور در پرسش‌های با هدف خرید" : "Unlinked reference on shopping query",
-      desc: "Your enterprise CRM suite is listed as a top regional recommendation but lacks standard anchor citation redirection.",
-      impact: "High",
-      category: "citations"
-    },
-    {
-      id: "ins-2",
-      engine: "ChatGPT",
-      title: language === "fa" ? "انحراف واقعیت در پاسخ‌های مدل GPT-4" : "Incorrect claim regarding service availability",
-      desc: "An outdated source caused GPT-4 model instances to state that same-day delivery is not supported in Tehran.",
-      impact: "Critical",
-      category: "hallucination"
-    },
-    {
-      id: "ins-3",
-      engine: "Claude",
-      title: language === "fa" ? "هم‌وقوعی معنایی با رقبای سطح یک" : "High co-occurrence index in enterprise lists",
-      desc: "Successfully listed within comparative grids matching international competitors for logistics queries.",
-      impact: "Positive",
-      category: "positioning"
+    async function load() {
+      setLoading(true);
+      setError(null);
+      setMetrics(null);
+      setAlerts([]);
+
+      try {
+        const response = await getBrandIntelligenceOverviewAction(selectedBrandId || undefined) as IntelligenceResponse;
+        if (!active) return;
+
+        if (response.success && response.result) {
+          setBrands(response.result.brands || []);
+          setStatus(response.result.status);
+          setStatusMessage(response.result.message || "");
+          if (response.result.status === "ready" && response.result.authorityMetrics) {
+            setMetrics(response.result.authorityMetrics);
+            setAlerts(response.result.alerts || []);
+          }
+        } else {
+          setStatus(null);
+          setError(response.error || (isRtl
+            ? "بارگذاری داده‌های هوشمندی برند با مشکل مواجه شد."
+            : "Brand Intelligence data could not be loaded."));
+        }
+      } catch {
+        if (!active) return;
+        setStatus(null);
+        setError(isRtl
+          ? "بارگذاری داده‌های هوشمندی برند با مشکل مواجه شد."
+          : "Brand Intelligence data could not be loaded.");
+      } finally {
+        if (active) setLoading(false);
+      }
     }
-  ];
 
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    setTimeout(() => setIsRefreshing(false), 1200);
-  };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [isRtl, selectedBrandId, reloadVersion]);
 
-  const insightsTabs = [
-    {
-      id: "all",
-      label: language === "fa" ? "همه بینش‌ها" : "All Insights",
-      content: (
-        <div className="space-y-4">
-          {aiInsights.map((insight) => (
-            <div key={insight.id} className="p-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--background)] flex items-start gap-4 transition-all duration-150 hover:shadow-xs">
-              <div className="p-2 bg-[var(--card)] border border-[var(--border)] rounded-[var(--radius-sm)] text-xs font-bold uppercase tracking-wider text-[var(--color-accent-600)]">
-                {insight.engine}
-              </div>
-              <div className="flex-1 space-y-1">
-                <div className="flex items-center gap-2">
-                  <h4 className="font-bold text-sm text-[var(--text-primary)]">{insight.title}</h4>
-                  <Badge variant={insight.impact === "Critical" ? "error" : insight.impact === "High" ? "warning" : "success"}>
-                    {insight.impact}
-                  </Badge>
-                </div>
-                <p className="text-xs text-[var(--text-secondary)]">{insight.desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )
-    },
-    {
-      id: "critical",
-      label: language === "fa" ? "هشدارهای امنیتی" : "Brand Defense (Hallucinations)",
-      content: (
-        <div className="space-y-4">
-          {aiInsights.filter(i => i.category === "hallucination").map((insight) => (
-            <div key={insight.id} className="p-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--background)] flex items-start gap-4">
-              <div className="p-2 bg-red-500/10 border border-red-500/20 rounded-[var(--radius-sm)] text-xs font-bold uppercase tracking-wider text-[var(--color-error)]">
-                {insight.engine}
-              </div>
-              <div className="flex-1 space-y-1">
-                <div className="flex items-center gap-2">
-                  <h4 className="font-bold text-sm text-[var(--text-primary)]">{insight.title}</h4>
-                  <Badge variant="error">{insight.impact}</Badge>
-                </div>
-                <p className="text-xs text-[var(--text-secondary)]">{insight.desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )
-    }
+  const metricRows = [
+    { key: "mentionCoverage", label: isRtl ? "پوشش اشاره به برند" : "Brand mention coverage", value: metrics?.mentionCoverage },
+    { key: "modelCoverage", label: isRtl ? "پوشش مدل‌ها" : "Model coverage", value: metrics?.modelCoverage },
+    { key: "recommendationPresenceScore", label: isRtl ? "حضور در پیشنهادها" : "Recommendation presence", value: metrics?.recommendationPresenceScore },
+    { key: "positiveContextRatio", label: isRtl ? "نسبت زمینه مثبت" : "Positive context ratio", value: metrics?.positiveContextRatio },
+    { key: "citationSupportScore", label: isRtl ? "پشتیبانی استنادی" : "Citation support", value: metrics?.citationSupportScore },
+    { key: "associationStrength", label: isRtl ? "قدرت ارتباط معنایی" : "Semantic association strength", value: metrics?.associationStrength },
   ];
 
   return (
     <div className="space-y-6">
-      {/* Title block */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            {language === "fa" ? "هوشمندی برند و تحلیل معنایی" : "Brand Intelligence Analyzer"}
+            {isRtl ? "هوشمندی برند و تحلیل معنایی" : "Brand Intelligence Analyzer"}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            {language === "fa"
-              ? "تحلیل ارزیابی‌های پیشرفته بر روی ساختارهای متنی مدل‌های زبانی."
-              : "Analytical evaluations of brand representations and sentiment contexts in model outputs."}
+            {isRtl
+              ? "این صفحه فقط شاخص‌هایی را نمایش می‌دهد که از شواهد ثبت‌شده و قابل انتساب به برند محاسبه شده‌اند."
+              : "Only metrics backed by recorded evidence attributable to the selected Brand are displayed."}
           </p>
         </div>
-
-        <Button
-          variant="outline"
-          onClick={handleRefresh}
-          className="flex items-center gap-2 self-start sm:self-auto"
-          disabled={isRefreshing}
-        >
-          <RefreshCw size={14} className={isRefreshing ? "animate-spin" : ""} />
-          <span>{isRefreshing ? (language === "fa" ? "به‌روزرسانی..." : "Analyzing...") : (language === "fa" ? "بررسی مجدد" : "Re-analyze Engines")}</span>
+        <Button variant="outline" onClick={() => setReloadVersion((value) => value + 1)} disabled={loading} className="flex items-center gap-2">
+          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+          <span>{isRtl ? "وضعیت داده‌ها" : "Evidence status"}</span>
         </Button>
       </div>
 
-      {/* Main Score panel & Factor card layout */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Large Score Card */}
-        <Card className="flex flex-col justify-between">
-          <CardHeader>
-            <CardTitle>{language === "fa" ? "امتیاز جامع هوشمندی برند" : "Brand Intelligence Score"}</CardTitle>
-            <CardDescription>
-              {language === "fa"
-                ? "ارزیابی یکپارچه شده شاخص‌های چهارگانه معنایی"
-                : "Aggregated index tracking representation quality across key metrics"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col items-center justify-center py-8">
-            <div className="relative flex items-center justify-center">
-              {/* Outer dial layout */}
-              <div className="w-36 h-36 rounded-full border-4 border-[var(--border)] border-t-[var(--color-accent-600)] animate-spin duration-1000 absolute" style={{ animationDuration: "3s" }} />
-              <div className="w-32 h-32 rounded-full bg-[var(--background)] border border-[var(--border)] flex flex-col items-center justify-center shadow-[var(--shadow-sm)]">
-                <span className="text-4xl font-black text-[var(--text-primary)]">78</span>
-                <span className="text-xs font-bold text-[var(--text-muted)] mt-1 uppercase tracking-wider">GRADE B</span>
-              </div>
-            </div>
+      {brands.length > 1 && (
+        <div className="max-w-lg space-y-2">
+          <label htmlFor="brand-intelligence-brand" className="text-xs font-bold text-[var(--text-secondary)]">
+            {isRtl ? "برند مورد تحلیل" : "Brand to analyze"}
+          </label>
+          <select
+            id="brand-intelligence-brand"
+            value={selectedBrandId}
+            onChange={(event) => setSelectedBrandId(event.target.value)}
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--text-primary)]"
+            disabled={loading}
+          >
+            <option value="">{isRtl ? "انتخاب برند" : "Select a Brand"}</option>
+            {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
+          </select>
+        </div>
+      )}
 
-            <div className="mt-8 text-center space-y-1">
-              <Badge variant="success">
-                {language === "fa" ? "رشد +۲.۴٪ این ماه" : "+2.4% MoM Growth"}
-              </Badge>
-              <p className="text-xs text-[var(--text-muted)] mt-2">
-                {language === "fa" ? "بالاتر از متوسط رقبای صنعت (۶۴)" : "Above the industry segment average of 64"}
-              </p>
-            </div>
+      {error && (
+        <Card className="border border-red-500/30 bg-[var(--card)]">
+          <CardContent className="p-4 flex items-start gap-3 text-sm text-red-500">
+            <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+            <span>{error}</span>
           </CardContent>
         </Card>
+      )}
 
-        {/* Detailed factors metrics block */}
-        <Card className="lg:col-span-2">
+      {loading ? (
+        <Card>
+          <CardContent className="p-10 flex items-center justify-center gap-3 text-sm text-[var(--text-secondary)]">
+            <RefreshCw size={18} className="animate-spin" />
+            {isRtl ? "در حال بررسی شواهد برند..." : "Checking Brand evidence..."}
+          </CardContent>
+        </Card>
+      ) : status && status !== "ready" ? (
+        <Card className="border border-[var(--border)] bg-[var(--card)]">
           <CardHeader>
-            <CardTitle>{language === "fa" ? "شاخص‌های چهارگانه بهینه‌سازی معنایی" : "Semantic Optimization Factors"}</CardTitle>
-            <CardDescription>
-              {language === "fa"
-                ? "ارزیابی عمیق‌تر بر روی فاکتورهای فنی بازیابی و تولید محتوا."
-                : "Performance of your semantic presence across distinct retrieval metrics."}
-            </CardDescription>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldCheck size={18} className="text-amber-500" />
+              {isRtl ? "تحلیل هنوز آماده نیست" : "Analysis is not ready yet"}
+            </CardTitle>
+            <CardDescription>{statusMessage}</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5">
-            {brandFactors.map((factor, idx) => (
-              <div key={idx} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-[var(--text-primary)]">{factor.name}</span>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="neutral">{factor.weight}</Badge>
-                    <span className="font-black text-[var(--text-primary)]">{factor.score} / 100</span>
+          <CardContent className="flex flex-wrap gap-3">
+            <Link href="/dashboard/brand" className="text-sm font-semibold text-[var(--sky-blue-500)] hover:underline">
+              {isRtl ? "تکمیل و تأیید هویت برند" : "Complete and review Brand identity"}
+            </Link>
+            {brands.length > 1 && (
+              <span className="text-xs text-[var(--text-muted)]">
+                {isRtl ? "برای هر تحلیل، یک برند را صریحاً انتخاب کنید." : "Select one Brand explicitly for each analysis."}
+              </span>
+            )}
+          </CardContent>
+        </Card>
+      ) : metrics ? (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <Card className="flex flex-col justify-between">
+              <CardHeader>
+                <CardTitle>{isRtl ? "اعتبار برند بر اساس شواهد" : "Evidence-backed Brand authority"}</CardTitle>
+                <CardDescription>
+                  {isRtl ? "امتیاز کلی فقط در صورت وجود مؤلفه‌های قابل اندازه‌گیری محاسبه می‌شود." : "The aggregate is calculated only when measurable evidence is available."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col items-center justify-center py-8">
+                <div className="w-36 h-36 rounded-full border-4 border-[var(--border)] flex flex-col items-center justify-center">
+                  <span className="text-4xl font-black text-[var(--text-primary)]">
+                    {formatMetric(metrics.overallAuthorityScore, "")}
+                  </span>
+                  <span className="text-xs text-[var(--text-muted)] mt-1">/ 100</span>
+                </div>
+                <Badge variant={metrics.measurementStatus === "measured" ? "success" : "neutral"} className="mt-5">
+                  {metrics.measurementStatus === "measured"
+                    ? (isRtl ? "دارای اندازه‌گیری" : "Measured")
+                    : (isRtl ? "شواهد ناکافی" : "Insufficient evidence")}
+                </Badge>
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle>{isRtl ? "شاخص‌ها و وضعیت اندازه‌گیری" : "Metrics and measurement status"}</CardTitle>
+                <CardDescription>
+                  {isRtl ? "خط تیره به معنی نبود شواهد کافی است، نه امتیاز صفر." : "A dash means evidence is unavailable, not that the score is zero."}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {metricRows.map((metric) => (
+                  <div key={metric.key} className="rounded-lg border border-[var(--border)] p-3">
+                    <div className="text-xs text-[var(--text-secondary)]">{metric.label}</div>
+                    <div className="mt-1 text-xl font-bold text-[var(--text-primary)]">{formatMetric(metric.value)}</div>
                   </div>
-                </div>
-                <div className="h-2 w-full bg-[var(--background)] border border-[var(--border)] rounded-full overflow-hidden">
-                  <div className="h-full bg-[var(--color-accent-600)] rounded-full" style={{ width: `${factor.score}%` }} />
-                </div>
-                <span className="text-[10px] text-[var(--text-muted)] block">{factor.desc}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
 
-      {/* Dynamic Tabs containing AI Insights */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{language === "fa" ? "تحلیل سیگنال‌ها و اصلاحات متنی" : "AI Sentiment & Contextual Insights"}</CardTitle>
-          <CardDescription>
-            {language === "fa"
-              ? "بینش‌های تولید شده با پایش هوشمند تضادهای اطلاعاتی مدل‌ها."
-              : "Actionable points pinpointing inaccuracies or optimization gaps."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Tabs tabs={insightsTabs} />
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>{isRtl ? "حجم شواهد ثبت‌شده" : "Recorded evidence volume"}</CardTitle>
+              <CardDescription>{isRtl ? "تعداد مشاهدات موجود در منبع دادهٔ هر شاخص" : "Observation counts available to the measurement pipeline"}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="rounded-lg bg-[var(--background)] p-4">
+                <div className="text-xs text-[var(--text-secondary)]">{isRtl ? "مشاهدات پیشنهاد مدل" : "Recommendation observations"}</div>
+                <div className="text-2xl font-black text-[var(--text-primary)]">{metrics.evidenceCounts.recommendationObservations}</div>
+              </div>
+              <div className="rounded-lg bg-[var(--background)] p-4">
+                <div className="text-xs text-[var(--text-secondary)]">{isRtl ? "منابع استنادی متعلق به دامنه" : "Owned-domain citation sources"}</div>
+                <div className="text-2xl font-black text-[var(--text-primary)]">{metrics.evidenceCounts.ownedCitationSources}</div>
+              </div>
+              <div className="rounded-lg bg-[var(--background)] p-4">
+                <div className="text-xs text-[var(--text-secondary)]">{isRtl ? "ارتباطات برند" : "Brand associations"}</div>
+                <div className="text-2xl font-black text-[var(--text-primary)]">{metrics.evidenceCounts.brandAssociations}</div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{isRtl ? "هشدارهای مبتنی بر شواهد" : "Evidence-based alerts"}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {alerts.length === 0 ? (
+                <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+                  <CheckCircle2 size={16} />
+                  {metrics.overallAuthorityScore === null
+                    ? (isRtl ? "برای ارزیابی وضعیت برند هنوز شواهد کافی وجود ندارد." : "There is not enough evidence to assess Brand status.")
+                    : (isRtl ? "در شواهد ثبت‌شده هشدار فعالی شناسایی نشد." : "No active alerts were found in recorded evidence.")}
+                </div>
+              ) : alerts.map((alert) => (
+                <div key={alert.code} className="rounded-lg border border-[var(--border)] p-3">
+                  <div className="font-semibold text-sm text-[var(--text-primary)]">{alert.code}</div>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1">{alert.message}</p>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </>
+      ) : null}
+
+      <div className="flex flex-wrap gap-4 text-sm">
+        <Link href="/dashboard/brand" className="font-semibold text-[var(--sky-blue-500)] hover:underline">
+          {isRtl ? "مشاهده پروفایل برند" : "View Brand profile"}
+        </Link>
+        <Link href="/dashboard/brand-monitoring" className="font-semibold text-[var(--sky-blue-500)] hover:underline">
+          {isRtl ? "مشاهده جزئیات پایش برند" : "Open Brand monitoring"}
+        </Link>
+      </div>
     </div>
   );
 }
