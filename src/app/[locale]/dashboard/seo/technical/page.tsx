@@ -51,6 +51,7 @@ export default function TechnicalSeoPage() {
   const [pages, setPages] = useState<unknown[]>([]);
   const [findings, setFindings] = useState<FindingItem[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
+  const [auditUnavailable, setAuditUnavailable] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
   const fetchData = React.useCallback(async () => {
@@ -58,9 +59,21 @@ export default function TechnicalSeoPage() {
     try {
       const res = await getTechnicalSeoDashboardAction();
       if (res.success && "result" in res && res.result) {
-        setPages(res.result.pages || []);
-        setFindings((res.result.findings as unknown as FindingItem[]) || []);
-        setRecommendations((res.result.recommendations as unknown as RecommendationItem[]) || []);
+        const result = res.result as {
+          status?: string;
+          pages?: unknown[];
+          findings?: FindingItem[];
+          recommendations?: RecommendationItem[];
+        };
+        setAuditUnavailable(result.status === "unavailable");
+        setPages(result.pages || []);
+        setFindings(result.findings || []);
+        setRecommendations(result.recommendations || []);
+      } else {
+        setAuditUnavailable(false);
+        setPages([]);
+        setFindings([]);
+        setRecommendations([]);
       }
     } catch (err) {
       console.error("Failed to load Technical SEO dashboard data:", err);
@@ -139,6 +152,24 @@ export default function TechnicalSeoPage() {
         </button>
       </div>
 
+      {!loading && auditUnavailable && (
+        <Card className="border border-amber-500/30 bg-amber-500/5">
+          <CardContent className="p-6 space-y-2">
+            <div className="flex items-center gap-2 text-amber-600 font-bold">
+              <Info size={18} />
+              <span>{isRtl ? "ارزیابی تکنیکال هنوز آماده نیست" : "Technical audit is not available yet"}</span>
+            </div>
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              {isRtl
+                ? "برای ارائه نتیجه معتبر، ابتدا باید یک وب‌سایت ثبت‌شده انتخاب و داده‌های واقعی خزش (Crawl) آن دریافت شود. تا آن زمان هیچ امتیاز، خطا یا نتیجه نمونه‌ای نمایش داده یا ذخیره نمی‌شود."
+                : "A registered Website and real crawl evidence are required before this audit can report findings. No sample scores, findings, or placeholder pages are displayed or stored."}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {!auditUnavailable && (
+        <>
       {/* Overview Stat Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="border border-[var(--border)] bg-[var(--card)]">
@@ -316,6 +347,8 @@ export default function TechnicalSeoPage() {
           })
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }
