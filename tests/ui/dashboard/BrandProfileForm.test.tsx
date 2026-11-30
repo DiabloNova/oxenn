@@ -107,12 +107,15 @@ function fillRequiredFields(brandName = "Oxenn") {
   fireEvent.change(screen.getByLabelText(/Country of establishment or primary base/), {
     target: { value: "Germany" },
   });
+
+  fireEvent.click(screen.getByRole("button", { name: "Next section" }));
   fireEvent.change(screen.getByLabelText(/Target market scope/), {
     target: { value: "global" },
   });
   fireEvent.change(screen.getByLabelText(/Primary brand language/), {
     target: { value: "en" },
   });
+  fireEvent.click(screen.getByRole("button", { name: "Previous" }));
 }
 
 describe("BrandProfileForm structured profile lifecycle", () => {
@@ -233,7 +236,10 @@ describe("BrandProfileForm structured profile lifecycle", () => {
     await screen.findByDisplayValue("Oxenn");
 
     expect(screen.getByLabelText(/Primary brand name/)).toBeDisabled();
-    expect(screen.getByLabelText(/Supporting files|Choose text files/)).toBeDisabled();
+    for (let index = 0; index < 6; index += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Next section" }));
+    }
+    expect(screen.getByLabelText(/Choose text files/)).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save Brand profile" })).toBeDisabled();
     expect(screen.getByText("Your access is read-only. A Workspace administrator is required to edit this profile.")).toBeInTheDocument();
   });
