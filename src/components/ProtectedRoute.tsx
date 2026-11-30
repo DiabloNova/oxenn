@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import { UserRole } from "@/types/auth";
 
@@ -16,15 +16,34 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 }) => {
   const { session, hasPermission } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+
+  const locale = pathname.split("/")[1] || "en";
+  const onboardingPath = `/${locale}/dashboard/brand/onboarding`;
+  const isOnboardingRoute = pathname === onboardingPath;
 
   useEffect(() => {
     if (session.status === "unauthenticated") {
-      router.push("/");
-    } else if (session.status === "authenticated" && requiredRole && !hasPermission(requiredRole)) {
-      // Forbidden: Redirect back to main dashboard
-      router.push("/dashboard");
+      router.replace("/");
+      return;
     }
-  }, [session.status, requiredRole, hasPermission, router]);
+    if (session.status !== "authenticated" || !session.user) return;
+
+    if (!session.user.workspaceId) {
+      if (!isOnboardingRoute) router.replace(onboardingPath);
+      return;
+    }
+
+    if (isOnboardingRoute) {
+      router.replace(`/${locale}/dashboard/brand`);
+      return;
+    }
+
+    if (requiredRole && !hasPermission(requiredRole)) {
+      // Forbidden: Redirect back to main dashboard
+      router.replace(`/${locale}/dashboard`);
+    }
+  }, [session.status, session.user, requiredRole, hasPermission, router, pathname, locale, onboardingPath, isOnboardingRoute]);
 
   if (session.status === "loading") {
     return (
@@ -38,6 +57,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   }
 
   if (session.status === "unauthenticated") {
+    return null;
+  }
+
+  if (session.status === "authenticated" && session.user && !session.user.workspaceId && !isOnboardingRoute) {
     return null;
   }
 
