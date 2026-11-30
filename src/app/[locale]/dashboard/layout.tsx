@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "@/components/ThemeProvider";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
@@ -10,6 +11,7 @@ import { HelpCircle, Mail, BookOpen, X } from "lucide-react";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { direction, language } = useTheme();
+  const pathname = usePathname();
   const isRtl = language === "fa";
 
   const [collapsed, setCollapsed] = useState(false);
@@ -29,6 +31,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setCollapsed(val);
     localStorage.setItem("sidebar-collapsed", JSON.stringify(val));
   };
+
+  // The first-run user has no Workspace yet; keep the onboarding flow isolated
+  // from sidebar components that assume a tenant-scoped Workspace context.
+  if (pathname.endsWith("/dashboard/brand/onboarding")) {
+    return (
+      <ProtectedRoute>
+        <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]" dir={direction}>
+          <main className="mx-auto min-h-screen w-full max-w-[1600px] px-4 py-8 md:px-8 md:py-12">
+            {children}
+          </main>
+        </div>
+      </ProtectedRoute>
+    );
+  }
 
   return (
     <ProtectedRoute>
