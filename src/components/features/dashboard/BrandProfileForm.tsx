@@ -242,6 +242,7 @@ function SelectField({
   onChange,
   options,
   placeholder,
+  required,
 }: {
   label: string;
   value: string;
