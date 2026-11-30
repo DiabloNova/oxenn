@@ -50,9 +50,9 @@ export const PRIVILEGED_PATHS_REGISTRY: Record<PrivilegedPurposeTag, PrivilegedP
     "Shared authentication and account-security context for credentials, rate limits, verification/reset tokens, session lifecycle, workspace identity resolution, and account-deactivation audit writes."
   ),
   "sys-register": definePath(
-    ["users", "user_profiles", "user_credentials", "organizations", "organization_members", "auth_rate_limits"],
+    ["users", "user_profiles", "user_credentials", "auth_rate_limits", "email_verification_tokens"],
     ["src/app/actions/auth.ts"],
-    "Applies registration rate limits and creates the initial user, credentials, organization, and membership."
+    "Applies registration rate limits and creates the user identity, credentials, and email-verification state. Workspace provisioning is deferred until Website onboarding."
   ),
   "sys-auth-check": definePath(
     ["sessions", "users", "user_profiles", "organizations", "organization_members"],
