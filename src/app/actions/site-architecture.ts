@@ -17,7 +17,7 @@ import { SiteArchitectureAnalyzerService } from "@/features/ai-intelligence/serv
  * Calculates deterministic crawl depth, identifies orphan pages, checks internal link distribution,
  * evaluates URL hierarchy, and returns standardized findings and metrics.
  */
-export async function getSiteArchitectureAction(websiteDomain = "secure-site.com") {
+export async function getSiteArchitectureAction(websiteDomain?: string) {
   let session;
   try {
     session = await requireSession();
@@ -39,74 +39,45 @@ export async function getSiteArchitectureAction(websiteDomain = "secure-site.com
       const findingRepo = new PostgresDiagnosticFindingRepository();
       const analyzer = new SiteArchitectureAnalyzerService();
 
-      // 1. Fetch website for active tenant
-      let website = await websiteRepo.findByDomain(tenantId, websiteDomain);
+      // Resolve only a Website explicitly registered in this Workspace. Never create
+      // a synthetic Website or sample Pages as a side effect of reading an analysis.
+      const requestedDomain = websiteDomain?.trim();
+      if (!requestedDomain) {
+        return {
+          success: false,
+          error: "A registered Website domain is required for site architecture analysis."
+        };
+      }
+
+      const website = await websiteRepo.findByDomain(tenantId, requestedDomain);
       if (!website) {
-        website = await websiteRepo.save({
-          id: crypto.randomUUID(),
-          organizationId: tenantId,
-          domain: websiteDomain,
-          normalizedUrl: `https://${websiteDomain}`,
-          status: "active",
-          audit: {
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            createdBy: userId,
-            updatedBy: userId,
-            version: 1
-          }
-        });
+        return {
+          success: false,
+          error: "The requested Website is not registered in the active Workspace."
+        };
       }
 
-      // 2. Fetch pages for website
+      // Analyze only the persisted Page inventory. An empty inventory is an explicit
+      // unavailable state, not permission to manufacture homepage/blog fixtures.
       const pagesRes = await pageRepo.findByWebsiteId(tenantId, website.id);
-      let pages = pagesRes.data;
-
+      const pages = pagesRes.data;
       if (pages.length === 0) {
-        const home = await pageRepo.save({
-          id: crypto.randomUUID(),
-          organizationId: tenantId,
-          websiteId: website.id,
-          url: `https://${websiteDomain}/`,
-          normalizedUrl: `https://${websiteDomain}/`,
-          path: "/",
-          statusCode: 200,
-          indexability: "indexable",
-          title: "Homepage",
-          audit: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), createdBy: userId, updatedBy: userId, version: 1 }
-        });
-
-        const blog = await pageRepo.save({
-          id: crypto.randomUUID(),
-          organizationId: tenantId,
-          websiteId: website.id,
-          url: `https://${websiteDomain}/blog`,
-          normalizedUrl: `https://${websiteDomain}/blog`,
-          path: "/blog",
-          statusCode: 200,
-          indexability: "indexable",
-          title: "Blog",
-          audit: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), createdBy: userId, updatedBy: userId, version: 1 }
-        });
-
-        pages = [home, blog];
+        return {
+          success: false,
+          error: "No persisted Pages are available for this Website yet."
+        };
       }
 
-      // 3. Construct links from pages
-      const links: Array<{ sourceUrl: string; targetUrl: string; normalizedTargetUrl: string; anchorText?: string }> = [
-        {
-          sourceUrl: `https://${websiteDomain}/`,
-          targetUrl: `https://${websiteDomain}/blog`,
-          normalizedTargetUrl: `https://${websiteDomain}/blog`,
-          anchorText: "Blog Hub"
-        }
-      ];
+      // The current repository does not expose a canonical internal-link inventory.
+      // Keep this empty rather than inventing edges that could be presented as evidence.
+      const links: Array<{ sourceUrl: string; targetUrl: string; normalizedTargetUrl: string; anchorText?: string }> = [];
+      const rootUrl = new URL(website.normalizedUrl).origin + "/";
 
       // 4. Run Analysis
       const result = analyzer.analyzeArchitecture(tenantId, website.id, {
         pages,
         links,
-        rootUrl: `https://${websiteDomain}/`
+        rootUrl
       });
 
       // 5. Persist findings to diagnostic repository
