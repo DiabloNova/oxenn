@@ -441,15 +441,15 @@ export const websites = pgTable("websites", {
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
 }, (table) => [
-  index("idx_websites_organization").on(table.organizationId),
-  uniqueIndex("idx_websites_domain_org").on(table.organizationId, table.domain).where(sql`deleted_at IS NULL`),
+  uniqueIndex("idx_websites_organization").on(table.organizationId),
+  uniqueIndex("idx_websites_id_organization_id_fk").on(table.id, table.organizationId),
   ...tenantPolicy("organization_id")
 ]);
 
 export const pages = pgTable("pages", {
   id: uuid("id").primaryKey().default(defaultUuid),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  websiteId: uuid("website_id").notNull().references(() => websites.id, { onDelete: "cascade" }),
+  websiteId: uuid("website_id").notNull(),
   url: text("url").notNull(),
   normalizedUrl: text("normalized_url").notNull(),
   path: text("path").notNull(),
@@ -474,6 +474,11 @@ export const pages = pgTable("pages", {
   index("idx_pages_organization").on(table.organizationId),
   index("idx_pages_website").on(table.websiteId),
   uniqueIndex("idx_pages_id_organization_id_fk").on(table.id, table.organizationId),
+  foreignKey({
+    name: "pages_website_id_organization_id_websites_id_organization_id_fk",
+    columns: [table.websiteId, table.organizationId],
+    foreignColumns: [websites.id, websites.organizationId]
+  }).onDelete("cascade"),
   uniqueIndex("idx_pages_url_org").on(table.organizationId, table.normalizedUrl).where(sql`deleted_at IS NULL`),
   ...tenantPolicy("organization_id")
 ]);
@@ -1328,7 +1333,7 @@ export const crawlCache = pgTable("crawl_cache", {
 export const monitoringConfigs = pgTable("monitoring_configs", {
   id: uuid("id").default(defaultUuid).primaryKey(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  websiteId: uuid("website_id").notNull().references(() => websites.id, { onDelete: "cascade" }),
+  websiteId: uuid("website_id").notNull(),
   targetUrl: text("target_url").notNull(),
   enabled: boolean("enabled").notNull().default(true),
   crawlPolicy: jsonb("crawl_policy").notNull(),
@@ -1338,6 +1343,11 @@ export const monitoringConfigs = pgTable("monitoring_configs", {
   return [
     index("idx_monitoring_configs_org").on(t.organizationId),
     index("idx_monitoring_configs_website").on(t.websiteId),
+    foreignKey({
+      name: "monitoring_configs_website_id_organization_id_websites_id_organization_id_fk",
+      columns: [t.websiteId, t.organizationId],
+      foreignColumns: [websites.id, websites.organizationId]
+    }).onDelete("cascade"),
     ...tenantPolicy("organization_id")
   ];
 });
