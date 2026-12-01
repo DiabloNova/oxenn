@@ -10,7 +10,7 @@ This document maps the operation and result shapes that actually exist in the re
 ## 1. Decisions
 
 1. **Project remains the existing `websites` entity.** A Workspace (`organizations`) may have zero or one Website identity; once created, that Website belongs to exactly one Workspace. Pages remain children of that Website. Do not introduce a parallel `projects` table.
-2. **Website identity is permanent once created.** Soft-deleting the Website does not release the Workspace's unique Website slot; a second or replacement Website cannot be created for that Workspace. The Website domain is immutable: updating a Website cannot change its domain, and domain replacement is not supported.
+2. **Website identity is permanent once created.** Soft-deleting the Website does not release the Workspace's unique Website slot; a second or replacement Website cannot be created for that Workspace. The Website `domain` and `normalized_url` are immutable: updating a Website cannot change either value, and domain replacement is not supported.
 3. **OperationRun v1 is for operations that have a verified Project target.** Every such run has one Website and exactly one immutable Optimization Scope. Do not invent a Page or Website target for Brand-only operations.
 4. **Brand is a separate domain root.** Prompt research, brand visibility measurement, entity/knowledge-graph analysis, and brand profile intelligence remain Brand/Workspace scoped unless a consumer explicitly accepts a managed Website or Page as its target.
 5. **Keep capability-specific records.** A shared run identity must connect existing durable execution and result records; it must not erase their specialized payloads, provider details, worker leases, state machines, or provenance.
