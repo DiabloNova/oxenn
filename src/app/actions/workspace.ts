@@ -14,6 +14,7 @@ import { getEmailSender } from "@/services/email/adapters";
 import { lockActiveUser, lockActiveWorkspace } from "@/services/auth/workspace-locks";
 import { canChangeWorkspaceMember } from "@/services/auth/workspace-admin-invariant";
 import type { UserRole } from "@/types/auth";
+import { normalizeWebsiteUrl } from "@/core/utils/website-url";
 
 
 /**
@@ -68,23 +69,13 @@ export async function createWorkspaceAction(name: string, websiteUrl: string) {
   const normalizedName = name.trim();
   if (!normalizedName) throw new AuthorizationError(400, "Workspace name is required.");
 
-  let parsedWebsiteUrl: URL;
-  try {
-    parsedWebsiteUrl = new URL(websiteUrl.trim());
-    if (
-      (parsedWebsiteUrl.protocol !== "http:" && parsedWebsiteUrl.protocol !== "https:") ||
-      !parsedWebsiteUrl.hostname ||
-      parsedWebsiteUrl.username ||
-      parsedWebsiteUrl.password
-    ) {
-      throw new Error("Unsupported Website URL.");
-    }
-  } catch {
-    throw new AuthorizationError(400, "A valid absolute HTTP(S) Website URL is required.");
+  const normalizedWebsite = normalizeWebsiteUrl(websiteUrl);
+  if (!normalizedWebsite) {
+    throw new AuthorizationError(400, "A valid Website domain or absolute HTTP(S) URL is required.");
   }
 
-  const domain = parsedWebsiteUrl.hostname.toLowerCase().replace(/^www\./, "");
-  const normalizedUrl = `${parsedWebsiteUrl.protocol}//${domain}${parsedWebsiteUrl.port ? `:${parsedWebsiteUrl.port}` : ""}`;
+  const { domain, normalizedUrl } = normalizedWebsite;
+
   const orgId = randomUUID();
   const websiteId = randomUUID();
   const orgSlug = `${normalizedName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${randomUUID().slice(0, 4)}`;
