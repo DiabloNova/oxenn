@@ -717,8 +717,8 @@
 - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE)
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
-- **Status:** `WIRED`
-- **Consumers:** `src/app/api/v1/analysis/competitive/route.ts`
+- **Status:** `ORPHAN-TABLE` (LEGACY-CANDIDATE)
+- **Consumers:** -
 
 ### Columns
 
@@ -3030,5 +3030,5 @@
 
 ## Summary
 - Total Tables: 72
-- WIRED Tables: 62
-- ORPHAN-TABLE (LEGACY-CANDIDATE) Tables: 10
+- WIRED Tables: 61
+- ORPHAN-TABLE (LEGACY-CANDIDATE) Tables: 11
