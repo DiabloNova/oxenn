@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireSessionMock, requireWorkspaceMembershipMock, runWithTenantContextMock, executeComparisonMock } = vi.hoisted(() => ({
+const { requireSessionMock, requireWorkspaceMembershipMock, requireWorkspaceSessionMock, runWithTenantContextMock, executeComparisonMock } = vi.hoisted(() => ({
   requireSessionMock: vi.fn(),
   requireWorkspaceMembershipMock: vi.fn(),
+  requireWorkspaceSessionMock: vi.fn(),
   runWithTenantContextMock: vi.fn(),
   executeComparisonMock: vi.fn(),
 }));
@@ -12,6 +13,7 @@ vi.mock("@/services/auth/authorization", () => ({
     constructor(_status: number, message: string) { super(message); }
   },
   requireWorkspaceMembership: requireWorkspaceMembershipMock,
+  requireWorkspaceSession: requireWorkspaceSessionMock,
 }));
 vi.mock("@/core/database/tenant-context", () => ({
   TenantContextManager: { runWithTenantContext: runWithTenantContextMock },
@@ -52,6 +54,7 @@ describe("Prompt Intelligence bounded input contracts", () => {
     executeComparisonMock.mockReset();
     requireSessionMock.mockResolvedValue({ user: { id: "user-test", workspaceId: "tenant-test" } });
     requireWorkspaceMembershipMock.mockResolvedValue(undefined);
+    requireWorkspaceSessionMock.mockResolvedValue({ user: { id: "user-test", role: "workspace_admin", workspaceId: "tenant-test" }, expiresAt: null, status: "authenticated" });
     runWithTenantContextMock.mockImplementation((...args: unknown[]) => {
       const callback = args[args.length - 1];
       return (callback as () => unknown)();

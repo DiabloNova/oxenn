@@ -27,7 +27,7 @@ import { CRAWL_POLICY_CEILINGS } from "@/features/acquisition/domain/policy";
 describe("Crawl API policy bounds", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getSessionMock.mockResolvedValue({ user: { id: "user-test", workspaceId: "tenant-test" } });
+    getSessionMock.mockResolvedValue({ user: { id: "user-test", role: "workspace_admin", workspaceId: "tenant-test" } });
     getEffectiveSubscriptionMock.mockResolvedValue({ effectivePlan: { id: "free" } });
     runWithTenantContextMock.mockImplementation((
       _tenantId: string,

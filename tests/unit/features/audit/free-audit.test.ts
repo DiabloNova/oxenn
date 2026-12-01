@@ -53,7 +53,7 @@ function crawlResult() {
 describe("Free audit API", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getSession.mockResolvedValue({ user: { id: "user-1", workspaceId: "workspace-1" } });
+    mocks.getSession.mockResolvedValue({ user: { id: "user-1", role: "workspace_admin", workspaceId: "workspace-1" } });
     mocks.runWithSystemContext.mockImplementation(async (_userId: string, _purpose: string, work: () => Promise<unknown>) => work());
     mocks.query.mockResolvedValue({ rows: [{ attempts: 1 }] });
     mocks.execute.mockResolvedValue(crawlResult());
