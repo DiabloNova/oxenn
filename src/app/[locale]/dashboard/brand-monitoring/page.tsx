@@ -79,6 +79,9 @@ export default function BrandMonitoringPage() {
             ? "برای شروع تحلیل، ابتدا پروفایل برند را تکمیل و تأیید کنید."
             : "Complete and review the Brand profile before starting analysis."));
           setBrandOptions(response.result.brands || []);
+          setMetrics(null);
+          setAssociations([]);
+          setAlerts(response.result.alerts ?? []);
         } else if (response.details?.code === "BRAND_SELECTION_REQUIRED") {
           // Support the no-fallback response contract from the dedicated
           // Brand Intelligence action as well as the profile-resolver contract.
@@ -87,6 +90,9 @@ export default function BrandMonitoringPage() {
             ? "این فضای کاری چند برند دارد؛ برای جلوگیری از ترکیب شواهد، یک برند را انتخاب کنید."
             : "This Workspace has multiple Brands. Select one to keep its evidence isolated."));
           setBrandOptions(response.details.brands || []);
+          setMetrics(null);
+          setAssociations([]);
+          setAlerts([]);
           setErrorMsg(null);
         } else {
           setOverviewStatus(null);
@@ -166,6 +172,7 @@ export default function BrandMonitoringPage() {
             {isRtl ? "انتخاب برند" : "Select a Brand"}
           </span>
           <select
+            aria-label={isRtl ? "انتخاب برند" : "Select a Brand"}
             value={selectedBrandId}
             onChange={(event) => setSelectedBrandId(event.target.value)}
             className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--text-primary)]"
