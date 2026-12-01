@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "crypto";
 import { AuthorizationError } from "@/services/auth/authorization";
 import { requireSession, getCookieStore } from "@/services/auth/session";
 import { TenantContextManager } from "@/core/database/tenant-context";
-import { lockActiveUser } from "@/services/auth/workspace-locks";
+import { lockActiveUser, lockActiveWorkspace } from "@/services/auth/workspace-locks";
 import { normalizeWebsiteUrl as normalizeWebsiteAddress } from "@/core/utils/website-url";
 
 export type BrandOnboardingInput = {
@@ -130,16 +130,42 @@ export async function completeBrandOnboardingAction(input: BrandOnboardingInput)
     }
 
     const { rows: existingMemberships } = await client.query(
-      `SELECT om.organization_id
+      `SELECT om.organization_id, om.role
        FROM organization_members om
        JOIN organizations o ON o.id = om.organization_id AND o.deleted_at IS NULL
        WHERE om.user_id = $1
-       ORDER BY om.created_at ASC
+       ORDER BY om.created_at ASC, om.organization_id ASC
        LIMIT 1`,
       [user.id],
     );
     if (existingMemberships.length > 0) {
-      throw new AuthorizationError(409, "This account already belongs to a Workspace. Refresh and select that Workspace.");
+      const existingWorkspaceId = String(existingMemberships[0].organization_id);
+      if (!(await lockActiveWorkspace(client, existingWorkspaceId))) {
+        throw new AuthorizationError(409, "Your existing Workspace is no longer active. Please contact its administrator.");
+      }
+
+      // A user-only session may be left behind when another device completed
+      // onboarding first. Reattach it to the same deterministic default
+      // membership used by login and email verification instead of trapping
+      // the user in an unrecoverable 409 loop.
+      const { rows: attachedSessions } = await client.query(
+        `UPDATE sessions s
+         SET workspace_id = $1, role_snapshot = m.role
+         FROM organization_members m
+         WHERE m.organization_id = $1
+           AND m.user_id = $3
+           AND s.token_hash = $2
+           AND s.user_id = $3
+           AND s.workspace_id IS NULL
+           AND s.revoked_at IS NULL
+           AND s.expires_at > NOW()
+         RETURNING s.id`,
+        [existingWorkspaceId, sessionTokenHash, user.id],
+      );
+      if (attachedSessions.length !== 1) {
+        throw new AuthorizationError(409, "The onboarding session could not be attached. Please sign in again.");
+      }
+      return { workspaceId: existingWorkspaceId, alreadyCompleted: true };
     }
 
     await client.query(
