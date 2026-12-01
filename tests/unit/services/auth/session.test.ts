@@ -126,7 +126,7 @@ describe("server session lifecycle and error handling", () => {
     await createSession(onboardingUser);
 
     expect(queryMock).toHaveBeenCalledTimes(2);
-    expect(queryMock.mock.calls[0][0]).toMatch(/SELECT\\s+id\\s+FROM\\s+users/i);
+    expect(queryMock.mock.calls[0][0]).toMatch(/SELECT\s+id\s+FROM\s+users/i);
     expect(queryMock.mock.calls[1][0]).toContain("INSERT INTO sessions");
     expect(queryMock.mock.calls[1][1][2]).toBeNull();
     expect(queryMock.mock.calls[1][1][3]).toBeNull();
