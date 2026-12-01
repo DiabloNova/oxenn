@@ -76,9 +76,11 @@ Do not:
 4. Keep Brand-only prompt research, visibility audits, Entity/KG insight and document ingestion outside Project-scoped runs unless a verified Project target is part of that operation.
 5. Explicitly resolve or defer `monitoring_configs.targetUrl` semantics and distinguish recurring schedule/configuration from each actual check.
 6. Preserve retries as attempts of one accepted invocation; an explicit rerun is a new invocation.
+7. Define Website soft delete as reversible only through restoring the same Website identity. Restore is explicit, authorized, Workspace-scoped and idempotent; it preserves `id`, `organization_id`, `domain`, and `normalized_url`, does not create a replacement, and does not automatically restore independently soft-deleted Pages. Do not enable a deletion flow that can strand the Workspace before this recovery path exists.
 
 **Acceptance**
-- The Workspace–Website cardinality is documented as 0..1; Workspace without a Website is valid; after first creation, soft delete does not release the Workspace slot; Website domain is immutable; no second Website or replacement is allowed.
+- The Workspace–Website cardinality is documented as 0..1; Workspace without a Website is valid; after first creation, soft delete does not release the Workspace slot; Website domain and normalized URL are immutable; no second Website or replacement is allowed.
+- The lifecycle contract defines restoring the same soft-deleted Website row, with Workspace authorization, idempotency, immutable identity, and no implicit Page restoration.
 - 100% of candidate operation types in the mapping have exactly one classification: Project-scoped, Brand-scoped, schedule/definition, execution detail, result/evidence, infrastructure, or not-yet-durable.
 - Every Project-scoped candidate has an explicit allowed-scope set and a documented readiness gate.
 - No operation is marked implemented merely because a TypeScript contract or documentation exists.
@@ -86,7 +88,7 @@ Do not:
 
 ### Gate B — Database-enforced Website/Page ownership
 
-**Purpose:** make the tenant + Project relationship authoritative in PostgreSQL, not merely in application code. This gate must also account for the Workspace–Website 0..1 lifecycle invariant: the unique key must be on `organization_id` alone and must include soft-deleted Website rows; a partial active-row index or `(organization_id, domain)` uniqueness is insufficient. That unique key enforces the required at-most-one relationship; it must not impose a minimum-one Website requirement. Workspace creation during registration remains independent of Website creation. The first Website is connected later through **My Brand** and its creation/required initialization must be atomic against the already-existing Workspace; failure must leave the Workspace intact. Domain immutability must be enforced at the repository/API boundary and, if direct SQL writes are in scope, by a database-level guard.
+**Purpose:** make the tenant + Project relationship authoritative in PostgreSQL, not merely in application code. This gate must also account for the Workspace–Website 0..1 lifecycle invariant: the unique key must be on `organization_id` alone and must include soft-deleted Website rows; a partial active-row index or `(organization_id, domain)` uniqueness is insufficient. That unique key enforces the required at-most-one relationship; it must not impose a minimum-one Website requirement. Workspace creation during registration remains independent of Website creation. The first Website is connected later through **My Brand** and its creation/required initialization must be atomic against the already-existing Workspace; failure must leave the Workspace intact. Domain and normalized-URL immutability must be enforced at the repository/API boundary and by a database-level guard unconditionally, regardless of whether direct SQL writes are considered an in-scope caller. The database guard must reject direct SQL attempts to change either field while allowing permitted metadata updates.
 
 **Proposed target files (confirm exact declarations before editing)**
 - `database/schema/index.ts`
@@ -105,7 +107,7 @@ Do not:
 3. Add the composite Page→Website FK `(website_id, organization_id) → websites(id, organization_id)` with delete/update behavior reviewed against existing lifecycle semantics.
 4. Only after the composite FK is validated, remove the old single-column Page→Website FK if it is redundant. Do not weaken integrity during transition.
 5. Keep RLS policy behavior unchanged. A composite FK is relational integrity, not a replacement for RLS.
-6. Enforce Website domain immutability through a narrow, explicit update contract; reject attempts to change `domain`/`normalized_url` after creation. Do not invent a domain migration, Website replacement, or delete-and-recreate workaround.
+6. Enforce Website domain and normalized-URL immutability through both a narrow repository/API update contract and a mandatory PostgreSQL guard (for example, a narrowly scoped trigger). Reject attempts to change either field after creation; do not make database enforcement conditional on direct SQL being in scope. Do not invent a domain migration, Website replacement, or delete-and-recreate workaround.
 7. Generate migration, snapshot, and journal using the repository's pinned Drizzle workflow. Review SQL manually and compare generated schema metadata.
 8. Evaluate index/constraint lock impact and table size before choosing a blocking index build or a staged concurrent-index strategy; do not assume a migration is operationally safe from syntax alone.
 
@@ -122,7 +124,10 @@ Do not:
 - First Website creation is performed in a transaction against the already-existing Workspace; if Website creation or required initial Website setup fails, Website-related writes roll back and the Workspace remains intact.
 - A Workspace may have zero or one Website row across active and soft-deleted states; direct SQL attempts to insert a second Website for the same Workspace are rejected.
 - Soft-deleting the Website does not permit creating a replacement Website; a Workspace with no Website because it has not yet been connected remains valid.
-- Website domain/normalized URL updates are rejected while permitted non-domain metadata updates remain valid.
+- Direct SQL UPDATE attempts to change Website `domain` or `normalized_url` are rejected by PostgreSQL; the same changes are rejected through repository/API paths.
+- Permitted non-domain Website metadata updates remain valid.
+- Restore of a soft-deleted Website revives the same row for the same Workspace, preserves its immutable identity/domain, is idempotent, and does not implicitly restore Pages. A cross-Workspace restore is rejected.
+- Project-scoped operations reject a soft-deleted Website and accept it again after successful restore.
 - PostgreSQL accepts a Page with matching Website and Workspace.
 - PostgreSQL rejects a Page whose Website belongs to a different Workspace, including a direct SQL insert that bypasses repositories.
 - PostgreSQL rejects a Page update that changes `organization_id` or `website_id` into a mismatched pair.
