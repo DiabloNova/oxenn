@@ -72,6 +72,17 @@ describe("Free audit API", () => {
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
+  it("returns 409 for an authenticated user-only session before reserving quota", async () => {
+    mocks.getSession.mockResolvedValue({
+      user: { id: "user-1", role: null, workspaceId: null },
+    });
+
+    const response = await POST(makeRequest());
+    expect(response.status).toBe(409);
+    expect(mocks.runWithSystemContext).not.toHaveBeenCalled();
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
   it("runs one live internal page audit for an authenticated user", async () => {
     const response = await POST(makeRequest());
     const payload = await response.json() as FreeAuditResponse;

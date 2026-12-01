@@ -62,6 +62,17 @@ describe("Crawl API policy bounds", () => {
     expect(submitMock).not.toHaveBeenCalled();
   });
 
+  it("returns 409 for an authenticated user-only session before entering tenant context", async () => {
+    getSessionMock.mockResolvedValue({
+      user: { id: "user-test", role: null, workspaceId: null },
+    });
+
+    const response = await post({});
+    expect(response.status).toBe(409);
+    expect(runWithTenantContextMock).not.toHaveBeenCalled();
+    expect(submitMock).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["more than eight allowed schemes", { allowedSchemes: Array.from({ length: 9 }, () => "https") }],
     ["an allowed scheme longer than 16 characters", { allowedSchemes: ["s".repeat(17)] }],
