@@ -139,7 +139,7 @@ E بالاتر همیشه جایگزین E پایین‌تر نیست. برای 
 - [AP: Internet shutdown squeezes Iranian businesses، ژانویه ۲۰۲۶](https://apnews.com/article/a0bd2df1d13355dcc28f46e5b5b3c893)
 - [Iran International: No clicks, no revenue، ۲۹ ژانویه ۲۰۲۶](https://www.iranintl.com/en/202601295582)
 - [Iran International: Iran's digital economy battered by prolonged blackout، ۱۴ آوریل ۲۰۲۶](https://www.iranintl.com/en/202604149190)
-- [دستورالعمل حفاظت از حریم خصوصی کاربران](https://hemayatonline.ir/%D8%AF%D8%B3%D8%AA%D9%88%D8%B1%D8%A7%D9%84%D8%B9%D9%85%D9%84-%D8%A7%D8%AC%D8%B1%D8%A7%DB%8C%DB%8C-%D8%A8%D9%87%D8%A8%D9%88%D8%AF-%D8%AD%D9%81%D8%A7%D8%B8%D8%AA-%D8%A7%D8%B2-%D8%AD%D8%B1%DB%8C%D9%85/)
+- [دستورالعمل حفاظت از حریم خصوصی کاربران](https://www.ekhtebar.ir/%D8%AF%D8%B3%D8%AA%D9%88%D8%B1%D8%A7%D9%84%D8%B9%D9%85%D9%84-%D8%A7%D8%AC%D8%B1%D8%A7%DB%8C%DB%8C-%D8%A8%D9%87%D8%A8%D9%88%D8%AF-%D8%AD%D9%81%D8%A7%D8%B8%D8%AA-%D8%A7%D8%B2-%D8%AD%D8%B1%DB%8C%D9%85/amp/)
 
 ## ۸. چرخه تأیید ادعا
 
