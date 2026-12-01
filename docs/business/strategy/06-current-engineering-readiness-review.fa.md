@@ -225,3 +225,4 @@ authorizeApiRequest در src/services/auth/authorization.ts هویت را از g
 - deploy یا عملیات production: انجام نشد.
 - تست/build محلی: اجرا نشد؛ محیط اجرا در این بازبینی در دسترس نبود.
 - نتیجه: بازبینی ایستای repository تکمیل شد؛ Release Readiness هنوز تأیید نشده است.
+- گزارش تحویل کار: [docs/tasks_reports/business/pr-187-business-preseed-phase-0.md](../../tasks_reports/business/pr-187-business-preseed-phase-0.md)
