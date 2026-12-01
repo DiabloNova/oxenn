@@ -5,6 +5,7 @@ import { AuthorizationError } from "@/services/auth/authorization";
 import { requireSession, getCookieStore } from "@/services/auth/session";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import { lockActiveUser } from "@/services/auth/workspace-locks";
+import { normalizeWebsiteUrl as normalizeWebsiteAddress } from "@/core/utils/website-url";
 
 export type BrandOnboardingInput = {
   organizationType: "brand";
@@ -24,31 +25,6 @@ const MARKET_SCOPES = new Set<BrandOnboardingInput["marketScope"]>([
   "local",
 ]);
 
-function normalizeWebsiteUrl(input: string): { domain: string; normalizedUrl: string } {
-  let parsed: URL;
-  try {
-    parsed = new URL(input.trim());
-  } catch {
-    throw new AuthorizationError(400, "Enter a valid absolute Website URL.");
-  }
-
-  if (
-    (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
-    !parsed.hostname ||
-    parsed.username ||
-    parsed.password
-  ) {
-    throw new AuthorizationError(400, "Only absolute HTTP(S) Website URLs without credentials are accepted.");
-  }
-
-  const domain = parsed.hostname.toLowerCase().replace(/^www\./, "");
-  if (!domain || domain === "localhost" || domain.endsWith(".localhost") || domain.endsWith(".local")) {
-    throw new AuthorizationError(400, "Enter a public Website domain.");
-  }
-
-  const normalizedUrl = `${parsed.protocol}//${domain}${parsed.port ? `:${parsed.port}` : ""}`;
-  return { domain, normalizedUrl };
-}
 
 /**
  * Completes the first-run Brand onboarding in one transaction.
@@ -89,7 +65,17 @@ export async function completeBrandOnboardingAction(input: BrandOnboardingInput)
         .map((value) => [value.toLocaleLowerCase(), value])).values()].slice(0, 20)
     : [];
 
-  const { domain, normalizedUrl } = normalizeWebsiteUrl(input.websiteUrl);
+  const normalizedWebsite = normalizeWebsiteAddress(input.websiteUrl);
+  const domain = normalizedWebsite?.domain ?? "";
+  if (
+    !normalizedWebsite ||
+    domain === "localhost" ||
+    domain.endsWith(".localhost") ||
+    domain.endsWith(".local")
+  ) {
+    throw new AuthorizationError(400, "Enter a public HTTP(S) Website domain.");
+  }
+  const { normalizedUrl } = normalizedWebsite;
   const cookieStore = await getCookieStore();
   const rawSessionToken = cookieStore.get("oxenn_session")?.value;
   if (!rawSessionToken) throw new AuthorizationError(401, "The authenticated session could not be verified.");
