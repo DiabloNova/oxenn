@@ -10,6 +10,7 @@ import {
   DISPOSABLE_POSTGRES_MARKER,
   resolveIsolationDatabaseConfig,
 } from "./disposable-database";
+import { verifyWorkspaceWebsiteIntegrity } from "./workspace-website-integrity";
 
 const GLOBAL_TABLES = [
   "users",
@@ -603,8 +604,11 @@ async function runTest() {
     await client.query("SET session_replication_role = 'origin'");
     console.log("Fixtures inserted successfully.");
 
+    const websiteIntegrityAssertions = await verifyWorkspaceWebsiteIntegrity(client);
+    console.log(`Workspace website integrity checks passed (${websiteIntegrityAssertions} assertions).`);
+
     let success = true;
-    let assertionsCount = 0;
+    let assertionsCount = websiteIntegrityAssertions;
 
     for (const tableName of REGULAR_TENANT_TABLES) {
       await client.query("SET ROLE app_runtime");
