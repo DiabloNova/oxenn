@@ -225,7 +225,8 @@ Failure behavior is fail-closed: no run is queued if Project or Page validation 
 
 - The OperationRun and its scope are immutable after acceptance. Correcting a selection means creating a new run.
 - A Workspace may remain without a Website until the user connects one through **My Brand**; this is a valid lifecycle state, not incomplete or corrupt data. Once created, soft-deleting a Website does not release the Workspace's unique Website slot and must not permit a replacement Website. Its soft-deleted row continues to be the sole Website identity for that Workspace.
-- A Website domain is immutable after creation; update operations must reject domain/normalized-URL changes. Domain changes and Website replacement are unsupported.
+- Recovery from a Website soft delete is a restore of that same Website identity: clearing `deleted_at` on the existing row while keeping its `id`, `organization_id`, `domain` and normalized URL unchanged. Restore is the only path back to Project-scoped runs for that Workspace. Until a tenant-scoped restore operation exists in the repository/API, user-facing Website soft deletion must not be exposed, because it would leave the Workspace permanently unable to start Project-scoped runs.
+- A Website domain is immutable after creation; update operations must reject domain/normalized-URL changes, and PostgreSQL must also reject them for direct SQL writes. Domain changes and Website replacement are unsupported.
 - Soft-deleting a Website or Page must not rewrite historical runs or their target manifests.
 - Historical OperationRuns and their results must not be cascade-deleted merely because a Project is soft-deleted.
 - Hard deletion, if ever required by retention/privacy policy, needs a separately designed archival/redaction policy. Do not add broad `ON DELETE CASCADE` from Website/Page to historical execution records by default.

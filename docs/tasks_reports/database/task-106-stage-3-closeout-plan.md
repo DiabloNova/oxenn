@@ -86,7 +86,7 @@ Do not:
 
 ### Gate B — Database-enforced Website/Page ownership
 
-**Purpose:** make the tenant + Project relationship authoritative in PostgreSQL, not merely in application code. This gate must also account for the Workspace–Website 0..1 lifecycle invariant: the unique key must be on `organization_id` alone and must include soft-deleted Website rows; a partial active-row index or `(organization_id, domain)` uniqueness is insufficient. That unique key enforces the required at-most-one relationship; it must not impose a minimum-one Website requirement. Workspace creation during registration remains independent of Website creation. The first Website is connected later through **My Brand** and its creation/required initialization must be atomic against the already-existing Workspace; failure must leave the Workspace intact. Domain immutability must be enforced at the repository/API boundary and, if direct SQL writes are in scope, by a database-level guard.
+**Purpose:** make the tenant + Project relationship authoritative in PostgreSQL, not merely in application code. This gate must also account for the Workspace–Website 0..1 lifecycle invariant: the unique key must be on `organization_id` alone and must include soft-deleted Website rows; a partial active-row index or `(organization_id, domain)` uniqueness is insufficient. That unique key enforces the required at-most-one relationship; it must not impose a minimum-one Website requirement. Workspace creation during registration remains independent of Website creation. The first Website is connected later through **My Brand** and its creation/required initialization must be atomic against the already-existing Workspace; failure must leave the Workspace intact. Domain immutability must be enforced both at the repository/API boundary and by a mandatory database-level guard that rejects direct SQL changes to `domain`/`normalized_url`. Recovery from a Website soft delete must restore the same Website row rather than create a replacement.
 
 **Proposed target files (confirm exact declarations before editing)**
 - `database/schema/index.ts`
@@ -105,9 +105,10 @@ Do not:
 3. Add the composite Page→Website FK `(website_id, organization_id) → websites(id, organization_id)` with delete/update behavior reviewed against existing lifecycle semantics.
 4. Only after the composite FK is validated, remove the old single-column Page→Website FK if it is redundant. Do not weaken integrity during transition.
 5. Keep RLS policy behavior unchanged. A composite FK is relational integrity, not a replacement for RLS.
-6. Enforce Website domain immutability through a narrow, explicit update contract; reject attempts to change `domain`/`normalized_url` after creation. Do not invent a domain migration, Website replacement, or delete-and-recreate workaround.
-7. Generate migration, snapshot, and journal using the repository's pinned Drizzle workflow. Review SQL manually and compare generated schema metadata.
-8. Evaluate index/constraint lock impact and table size before choosing a blocking index build or a staged concurrent-index strategy; do not assume a migration is operationally safe from syntax alone.
+6. Enforce Website domain immutability both through a narrow, explicit update contract and through a PostgreSQL guard (for example a `BEFORE UPDATE` trigger) that rejects any change to `domain`/`normalized_url` after creation, including direct SQL updates that bypass repositories. Do not invent a domain migration, Website replacement, or delete-and-recreate workaround.
+7. Add a tenant-scoped restore operation to the Website repository/API that clears `deleted_at` on the existing soft-deleted row without changing its `id`, `organization_id`, `domain` or normalized URL. Until restore exists, do not expose user-facing Website soft deletion.
+8. Generate migration, snapshot, and journal using the repository's pinned Drizzle workflow. Review SQL manually and compare generated schema metadata.
+9. Evaluate index/constraint lock impact and table size before choosing a blocking index build or a staged concurrent-index strategy; do not assume a migration is operationally safe from syntax alone.
 
 **Dependencies**
 - Gate A domain boundary frozen.
@@ -122,7 +123,8 @@ Do not:
 - First Website creation is performed in a transaction against the already-existing Workspace; if Website creation or required initial Website setup fails, Website-related writes roll back and the Workspace remains intact.
 - A Workspace may have zero or one Website row across active and soft-deleted states; direct SQL attempts to insert a second Website for the same Workspace are rejected.
 - Soft-deleting the Website does not permit creating a replacement Website; a Workspace with no Website because it has not yet been connected remains valid.
-- Website domain/normalized URL updates are rejected while permitted non-domain metadata updates remain valid.
+- Website domain/normalized URL updates are rejected by both the repository/API and PostgreSQL, including a direct SQL `UPDATE websites SET domain = ...` that bypasses repositories, while permitted non-domain metadata updates remain valid through both paths.
+- Restoring a soft-deleted Website clears `deleted_at` on the same row, keeps its `id`, `organization_id`, `domain` and normalized URL unchanged, and makes it resolvable for Project-scoped runs again; restoring another Workspace's Website is rejected.
 - PostgreSQL accepts a Page with matching Website and Workspace.
 - PostgreSQL rejects a Page whose Website belongs to a different Workspace, including a direct SQL insert that bypasses repositories.
 - PostgreSQL rejects a Page update that changes `organization_id` or `website_id` into a mismatched pair.
