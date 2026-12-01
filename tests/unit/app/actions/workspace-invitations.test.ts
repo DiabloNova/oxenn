@@ -1,9 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { inviteUserAction } from "@/app/actions/workspace";
+import { acceptInvitationAction, inviteUserAction } from "@/app/actions/workspace";
+import { createHash } from "crypto";
 import { CaptureEmailSender } from "@/services/email/adapters";
 
+const { queryMock, cookieStore } = vi.hoisted(() => ({
+  queryMock: vi.fn(),
+  cookieStore: { get: vi.fn(() => ({ value: "raw-session-token" })) },
+}));
+
 vi.mock("@/services/auth/session", () => ({
-  requireSession: vi.fn().mockResolvedValue({ user: { id: "user-1", name: "Alice" } }),
+  requireSession: vi.fn().mockResolvedValue({
+    user: { id: "user-1", name: "Alice", email: "alice@example.com", workspaceId: null },
+  }),
+  getCookieStore: vi.fn(async () => cookieStore),
 }));
 
 vi.mock("@/services/auth/authorization", async (importOriginal) => {
@@ -15,16 +24,22 @@ vi.mock("@/services/auth/authorization", async (importOriginal) => {
   };
 });
 
-const { queryMock } = vi.hoisted(() => ({ queryMock: vi.fn() }));
+
 
 const mockInsert = vi.fn().mockReturnValue({ values: vi.fn() });
 const mockWhere = vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([]) });
 const mockFrom = vi.fn().mockReturnValue({ innerJoin: vi.fn().mockReturnValue({ where: mockWhere }), where: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([{ name: "Test Org" }]) }) });
 const mockSelect = vi.fn().mockReturnValue({ from: mockFrom });
+const mockUpdateWhere = vi.fn().mockResolvedValue([]);
+const mockUpdateSet = vi.fn().mockReturnValue({ where: mockUpdateWhere });
+const mockUpdate = vi.fn().mockReturnValue({ set: mockUpdateSet });
 
 vi.mock("@/core/database/tenant-context", () => ({
   TenantContextManager: {
     runWithTenantContext: vi.fn(async (tenantId, userId, purpose, callback) => {
+      return await callback();
+    }),
+    runWithSystemContext: vi.fn(async (userId, purpose, callback) => {
       return await callback();
     }),
     getDbClient: vi.fn(() => ({ query: queryMock })),
@@ -44,6 +59,7 @@ vi.mock("drizzle-orm/node-postgres", () => ({
   drizzle: vi.fn(() => ({
     select: mockSelect,
     insert: mockInsert,
+    update: mockUpdate,
   })),
 }));
 
@@ -59,6 +75,9 @@ describe("inviteUserAction", () => {
       if (sql.includes("FROM organizations") && sql.includes("FOR UPDATE")) {
         return { rows: [{ id: "org-1" }], rowCount: 1 };
       }
+      if (sql.includes("UPDATE sessions")) {
+        return { rows: [{ id: "session-1" }], rowCount: 1 };
+      }
       if (sql.includes("FROM organization_members m")) {
         return { rows: [{ organization_id: "org-1", role: "workspace_admin" }], rowCount: 1 };
       }
@@ -66,6 +85,32 @@ describe("inviteUserAction", () => {
     });
     CaptureEmailSender.clear();
 
+  });
+
+  it("attaches a user-only session to the invited Workspace in the same transaction", async () => {
+    const invitation = {
+      id: "invitation-1",
+      organizationId: "invited-workspace",
+      email: "alice@example.com",
+      role: "viewer",
+      expiresAt: new Date(Date.now() + 60_000),
+    };
+    mockWhere.mockReturnValueOnce({
+      limit: vi.fn().mockResolvedValue([invitation]),
+    });
+
+    const result = await acceptInvitationAction("invite-token");
+
+    expect(result).toEqual({ success: true, workspaceId: "invited-workspace" });
+    const attachCall = queryMock.mock.calls.find(([sql]) => String(sql).includes("UPDATE sessions"));
+    expect(attachCall?.[0]).toContain("workspace_id = $1");
+    expect(attachCall?.[0]).toContain("role_snapshot = $2");
+    expect(attachCall?.[1]).toEqual([
+      "invited-workspace",
+      "viewer",
+      createHash("sha256").update("raw-session-token").digest("hex"),
+      "user-1",
+    ]);
   });
 
   it("rejects invalid workspace roles before creating an invitation", async () => {
