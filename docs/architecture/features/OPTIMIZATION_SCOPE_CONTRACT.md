@@ -2,17 +2,17 @@
 
 **Status:** Stage 3 domain contract — defined; persistence and runtime enforcement are not yet implemented.
 **Applies to:** Project-scoped operations in the Workspace database.
-**Canonical Project model:** `websites` (exactly one immutable Website identity per Workspace).
+**Canonical Project model:** `websites` (zero or one Website identity per Workspace; the identity is permanent once created).
 **Tenant root:** `organizations` (Workspace).
 
 This contract defines how an operation identifies the Project it acts on and the exact subset of that Project it is allowed to process. It is a domain contract, not evidence that the current database already implements it.
 
-**Workspace–Website enforcement gap:** the current `websites` schema has a partial unique index on `(organization_id, domain)` for non-deleted rows. That is not the required unconditional unique constraint on `organization_id`: it permits multiple Website rows for one Workspace and permits creating another after soft delete. The current declaration also does not make `domain` immutable. An unconditional unique key on `organization_id` would enforce at most one Website but not at least one; Workspace provisioning must create the Workspace and Website atomically (or use an equivalent database-level guarantee if direct SQL creation is supported). The 1:1 lifecycle and immutable-domain rules below are target contract only until separately authorized schema, repository/API, migration, and regression-test work proves enforcement.
+**Workspace–Website enforcement gap:** the current `websites` schema has a partial unique index on `(organization_id, domain)` for non-deleted rows. That is not the required unconditional unique constraint on `organization_id`: it permits multiple Website rows for one Workspace and permits creating another after soft delete. The current declaration also does not make `domain` immutable. The product lifecycle is **zero or one Website per Workspace**: Workspace is created during registration, while Website connection is deferred until after registration completion and email verification, dashboard entry, Workspace-information completion, and the user's first entry into **My Brand**. An unconditional unique key on `organization_id` across all Website rows enforces the required at-most-one relationship; no minimum-one constraint or Workspace+Website provisioning transaction is appropriate. The first Website creation and its required initialization must instead be atomic against the already-existing Workspace, and a failure must leave that Workspace intact. These cardinality and immutable-domain rules remain target contract only until separately authorized schema, repository/API, migration, and regression-test work proves enforcement.
 
 ## 1. Decisions
 
 1. A Project is one managed website/domain and is represented by the existing `websites` model. Do not add a parallel `projects` table.
-2. Each Workspace owns exactly one Project/Website identity, and a Project belongs to exactly one Workspace. Soft deletion does not release this unique slot; no second or replacement Website may be created. The Website domain is immutable and cannot be changed by updating the Website.
+2. A Workspace may own zero or one Project/Website identity; a Project belongs to exactly one Workspace. A Workspace without a Website is valid. Once the first Website is created, soft deletion does not release its unique slot and no second or replacement Website may be created. The Website domain is immutable and cannot be changed by updating the Website.
 3. An Operation is the logical capability/action (for example, website discovery or technical analysis). An **OperationRun** is one concrete invocation of that capability.
 4. Every Project-scoped OperationRun belongs to exactly one Workspace and exactly one Project.
 5. Every Project-scoped OperationRun has exactly one Optimization Scope. The scope belongs to that run, not to the Project.
@@ -25,7 +25,7 @@ This contract defines how an operation identifies the Project it acts on and the
 
 ```
 Workspace (organizations)
-  1 ───── 1 Project (websites)
+  1 ───── 0..1 Project (websites)
                  1 ───── 0..N Page (pages)
 
 Project
@@ -34,7 +34,7 @@ Project
                                 0..N explicit Page targets
 ```
 
-- **Project:** the sole Website boundary for its Workspace. Its identity is `websiteId`; `organizationId` is the owner/tenant boundary. The Website row retains this identity and unique slot after soft delete; its domain is immutable.
+- **Project:** the Website boundary for a Workspace that has connected one. Its identity is `websiteId`; `organizationId` is the owner/tenant boundary. A Workspace may have no Project yet. Once created, the Website row retains its identity and unique slot after soft delete; its domain is immutable.
 - **Operation:** a capability/action type. It is not itself a run and does not own results.
 - **OperationRun:** the durable record of one invocation, its lifecycle and attribution.
 - **OptimizationScope:** an immutable value object inside one OperationRun. It states which part of that run's Project is in scope.
@@ -212,7 +212,7 @@ A scope fingerprint is deterministic over `organizationId`, `websiteId`, scope k
 Before a run is accepted:
 
 1. Resolve the active Workspace from trusted session/tenant context.
-2. Resolve the Workspace's sole Website using both `websiteId` and the active `organizationId`; reject absent, deleted or foreign Projects. The Workspace must never resolve to a second Website identity.
+2. For an operation that requires a Project, resolve the Workspace's Website using both `websiteId` and the active `organizationId`; reject an absent, deleted or foreign Project. A Workspace without a Website remains valid, but cannot start a Project-scoped run until its Website is connected. The Workspace must never resolve to a second Website identity.
 3. Validate each selected Page under the same `organizationId` and `websiteId`; reject foreign, deleted, duplicate or nonexistent IDs.
 4. Validate scope cardinality and operation-type compatibility.
 5. Persist the OperationRun, explicit Page targets, and initial child execution records in one transaction where applicable.
@@ -224,7 +224,7 @@ Failure behavior is fail-closed: no run is queued if Project or Page validation 
 ## 9. Lifecycle and deletion
 
 - The OperationRun and its scope are immutable after acceptance. Correcting a selection means creating a new run.
-- Soft-deleting a Website does not release the Workspace's unique Website slot and must not permit a replacement Website. Its soft-deleted row continues to be the sole Website identity for that Workspace.
+- A Workspace may remain without a Website until the user connects one through **My Brand**; this is a valid lifecycle state, not incomplete or corrupt data. Once created, soft-deleting a Website does not release the Workspace's unique Website slot and must not permit a replacement Website. Its soft-deleted row continues to be the sole Website identity for that Workspace.
 - A Website domain is immutable after creation; update operations must reject domain/normalized-URL changes. Domain changes and Website replacement are unsupported.
 - Soft-deleting a Website or Page must not rewrite historical runs or their target manifests.
 - Historical OperationRuns and their results must not be cascade-deleted merely because a Project is soft-deleted.
@@ -236,6 +236,7 @@ Failure behavior is fail-closed: no run is queued if Project or Page validation 
 This contract does not:
 
 - Create a `projects` table or duplicate `websites`.
+- Require a Website to exist when a Workspace is created, or make Workspace registration and first Website connection one transaction.
 - Make Product/Service/Offer mandatory.
 - Turn a Project into a single permanent scope.
 - Replace `crawl_jobs`, `prompt_executions`, MonitoringConfig or capability-specific state machines.

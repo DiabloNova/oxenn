@@ -9,8 +9,8 @@ This document maps the operation and result shapes that actually exist in the re
 
 ## 1. Decisions
 
-1. **Project remains the existing `websites` entity.** Each Workspace (`organizations`) has exactly one Website identity, and each Website belongs to exactly one Workspace. Pages remain children of that Website. Do not introduce a parallel `projects` table.
-2. **Website identity is permanent within the Workspace lifecycle.** Soft-deleting the Website does not release the Workspace's unique Website slot; a second Website cannot be created for that Workspace. The Website domain is immutable: updating a Website cannot change its domain, and domain replacement is not supported.
+1. **Project remains the existing `websites` entity.** A Workspace (`organizations`) may have zero or one Website identity; once created, that Website belongs to exactly one Workspace. Pages remain children of that Website. Do not introduce a parallel `projects` table.
+2. **Website identity is permanent once created.** Soft-deleting the Website does not release the Workspace's unique Website slot; a second or replacement Website cannot be created for that Workspace. The Website domain is immutable: updating a Website cannot change its domain, and domain replacement is not supported.
 3. **OperationRun v1 is for operations that have a verified Project target.** Every such run has one Website and exactly one immutable Optimization Scope. Do not invent a Page or Website target for Brand-only operations.
 4. **Brand is a separate domain root.** Prompt research, brand visibility measurement, entity/knowledge-graph analysis, and brand profile intelligence remain Brand/Workspace scoped unless a consumer explicitly accepts a managed Website or Page as its target.
 5. **Keep capability-specific records.** A shared run identity must connect existing durable execution and result records; it must not erase their specialized payloads, provider details, worker leases, state machines, or provenance.
@@ -21,10 +21,11 @@ This document maps the operation and result shapes that actually exist in the re
 
 ### Workspace–Website lifecycle contract
 
-- The cardinality is **exactly one Website identity per Workspace** (`organizations` → `websites`), not one active Website at a time and not zero-to-many. Workspace provisioning must create the Workspace and its sole Website atomically; a uniqueness constraint alone enforces at most one, not the required minimum of one.
-- A Website soft delete is a lifecycle/status change only. Its row continues to occupy the Workspace's one Website slot; the Workspace cannot create a replacement Website.
+- The cardinality is **zero or one Website identity per Workspace** (`organizations` → `websites`). A Workspace is created during user registration and is valid without a Website. Website creation is intentionally deferred: after registration and email verification, the user enters the dashboard, completes Workspace information, and connects the Website the first time they enter **My Brand**. The contract is therefore at-most-one, not exactly-one from Workspace creation.
+- Creating the first Website must atomically create the Website row and perform any required initial Website setup while associating it with the already-existing Workspace. If that operation fails, all Website-related writes roll back; the pre-existing Workspace remains valid and intact. Workspace creation and Website creation are not one transaction and are not required to happen together.
+- A Website soft delete is a lifecycle/status change only. Its row continues to occupy the Workspace's one Website slot; the Workspace cannot create a replacement Website. A Workspace with no Website is valid; a Workspace whose Website was soft-deleted remains without an available Website slot.
 - `domain` is immutable after Website creation. Website update operations may change other permitted metadata but must reject any attempted domain change. There is no supported domain-change or Website-replacement workflow.
-- If direct SQL creation of Workspace rows is supported, the minimum-one side must also be enforced at the database boundary (for example, with a carefully designed deferred constraint mechanism); otherwise all Workspace creation must go through the atomic provisioning transaction.
+- An unconditional unique constraint/index on `websites(organization_id)` across all rows, including soft-deleted rows, enforces the required **at-most-one** relationship. No minimum-one constraint or deferred trigger is required; direct SQL creation of a Workspace without a Website remains valid.
 - These are target domain invariants. The current canonical schema still has only a partial unique index on `(organization_id, domain)` where `deleted_at IS NULL`; that permits multiple different active domains per Workspace and releases the same-domain key after soft delete. Documentation does not make the runtime enforce these invariants. A separately reviewed schema/repository/API implementation and migration are required before claiming enforcement.
 
 ## 2. Classification rules
