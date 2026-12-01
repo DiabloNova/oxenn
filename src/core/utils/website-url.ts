@@ -45,7 +45,7 @@ export function normalizeWebsiteUrl(value: string): NormalizedWebsiteAddress | n
 
   const hostname = canonicalHostname(parsed.hostname);
   const domain = hostname.replace(/^www\./, "");
-  if (!domain) return null;
+  if (!domain || domain === "www") return null;
 
   return {
     domain,
@@ -62,5 +62,5 @@ export function normalizeWebsiteDomain(value: string): string | null {
   if (!parsed) return null;
 
   const domain = canonicalHostname(parsed.hostname).replace(/^www\./, "");
-  return domain || null;
+  return !domain || domain === "www" ? null : domain;
 }
