@@ -216,7 +216,7 @@ export async function loginAction(email: string, password: string): Promise<Logi
           FROM organization_members om
           JOIN organizations o ON o.id = om.organization_id AND o.deleted_at IS NULL
           WHERE om.user_id = u.id
-          ORDER BY om.created_at ASC
+          ORDER BY om.created_at ASC, om.organization_id ASC
           LIMIT 1
         ) m ON TRUE
         LEFT JOIN user_profiles p ON p.user_id = u.id
@@ -482,7 +482,7 @@ async function completeEmailVerification(client: PoolClient, userId: string): Pr
       FROM organization_members om
       JOIN organizations o ON o.id = om.organization_id AND o.deleted_at IS NULL
       WHERE om.user_id = u.id
-      ORDER BY om.created_at ASC
+      ORDER BY om.created_at ASC, om.organization_id ASC
       LIMIT 1
     ) m ON TRUE
     LEFT JOIN user_profiles p ON p.user_id = u.id
