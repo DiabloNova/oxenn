@@ -38,6 +38,7 @@ export async function verifyWorkspaceWebsiteIntegrity(
 ): Promise<number> {
   const organizationAId = randomUUID();
   const organizationBId = randomUUID();
+  const organizationCId = randomUUID();
   const websiteAId = randomUUID();
   const websiteBId = randomUUID();
   const pageAId = randomUUID();
@@ -47,8 +48,11 @@ export async function verifyWorkspaceWebsiteIntegrity(
   try {
     await client.query(
       `INSERT INTO organizations (id, name, slug)
-       VALUES ($1, 'Website integrity A', $2), ($3, 'Website integrity B', $4)`,
-      [organizationAId, `website-integrity-a-${suffix}`, organizationBId, `website-integrity-b-${suffix}`],
+       VALUES
+         ($1, 'Website integrity A', $2),
+         ($3, 'Website integrity B', $4),
+         ($5, 'Website integrity C', $6)`,
+      [organizationAId, `website-integrity-a-${suffix}`, organizationBId, `website-integrity-b-${suffix}`, organizationCId, `website-integrity-c-${suffix}`],
     );
 
     // A soft-deleted website still consumes the workspace's permanent slot.
@@ -119,13 +123,13 @@ export async function verifyWorkspaceWebsiteIntegrity(
       "website ownership changed while tenant-owned children still reference it",
       "23503",
       "UPDATE websites SET organization_id = $1 WHERE id = $2",
-      [organizationBId, websiteAId],
+      [organizationCId, websiteAId],
     );
 
     return 6;
   } finally {
     await client.query("DELETE FROM organizations WHERE id = ANY($1::uuid[])", [
-      [organizationAId, organizationBId],
+      [organizationAId, organizationBId, organizationCId],
     ]);
   }
 }
