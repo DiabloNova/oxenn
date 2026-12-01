@@ -9,6 +9,11 @@ export interface User {
   workspaceId: string | null;
 }
 
+export interface WorkspaceUser extends User {
+  role: UserRole;
+  workspaceId: string;
+}
+
 export interface Session {
   user: User | null;
   expiresAt: string | null;

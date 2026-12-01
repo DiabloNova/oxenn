@@ -1,9 +1,8 @@
 "use server";
 
-import { AuthorizationError } from "@/services/auth/authorization";
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { mapErrorToResult } from "@/services/auth/error-mapping";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership } from "@/services/auth/authorization";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import { PageRepository, WebsiteRepository, PostgresDiagnosticFindingRepository } from "@/features/ai-intelligence/repositories";
 import { TechnicalSeoAnalyzerService, getDeterministicRecommendation } from "../../services/technical-seo-analyzer";
@@ -143,11 +142,9 @@ function createMockPageSeoSignals(url: string, title: string, desc: string, isHe
  * Performs deterministic audits, executes rules over crawl models, and persists findings idempotently.
  */
 export async function getTechnicalSeoDashboardAction() {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }

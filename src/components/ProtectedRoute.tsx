@@ -24,7 +24,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   useEffect(() => {
     if (session.status === "unauthenticated") {
-      router.replace("/");
+      router.replace(`/${locale}/login`);
       return;
     }
     if (session.status !== "authenticated" || !session.user) return;

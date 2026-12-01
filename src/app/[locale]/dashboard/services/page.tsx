@@ -1,5 +1,7 @@
 import React from "react";
 import { getSession } from "@/services/auth/session";
+import { assertWorkspaceUser } from "@/services/auth/authorization";
+import { redirect } from "next/navigation";
 import { getMarketplaceData, getWorkspacePlan } from "@/services/dashboard-services";
 import ServiceMarketplaceClient from "@/components/features/dashboard-services/ServiceMarketplaceClient";
 
@@ -16,7 +18,10 @@ export default async function ServicesPage({ params }: ServicesPageProps) {
 
   // 1. Resolve session on the server
   const session = await getSession();
-  const workspaceId = session?.user?.workspaceId || "ws-default";
+  if (!session?.user) redirect(`/${locale}/login`);
+  if (!session.user.workspaceId) redirect(`/${locale}/dashboard/brand/onboarding`);
+  const user = assertWorkspaceUser(session.user);
+  const workspaceId = user.workspaceId;
 
   // 2. Fetch data-driven marketplace items mapping catalog config, entitlements, and limits
   const items = getMarketplaceData(workspaceId);
@@ -25,7 +30,7 @@ export default async function ServicesPage({ params }: ServicesPageProps) {
   return (
     <ServiceMarketplaceClient
       initialItems={items}
-      user={session ? session.user : null}
+      user={user}
       activePlan={activePlan}
     />
   );
