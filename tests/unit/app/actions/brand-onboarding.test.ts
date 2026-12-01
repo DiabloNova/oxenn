@@ -15,6 +15,7 @@ const state = vi.hoisted(() => {
     runWithSystemContext: vi.fn(),
     getDbClient: vi.fn(() => client),
     lockActiveUser: vi.fn(),
+    lockActiveWorkspace: vi.fn(),
   };
 });
 
@@ -30,6 +31,7 @@ vi.mock("@/core/database/tenant-context", () => ({
 }));
 vi.mock("@/services/auth/workspace-locks", () => ({
   lockActiveUser: state.lockActiveUser,
+  lockActiveWorkspace: state.lockActiveWorkspace,
 }));
 
 import { AuthorizationError } from "@/services/auth/authorization";
@@ -54,6 +56,7 @@ describe("completeBrandOnboardingAction", () => {
       status: "authenticated",
     });
     state.lockActiveUser.mockResolvedValue(true);
+    state.lockActiveWorkspace.mockResolvedValue(true);
     state.runWithSystemContext.mockImplementation(async (_userId, _purpose, work) => work());
     state.client.query.mockImplementation(async (sql: string) => {
       if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
@@ -87,7 +90,7 @@ describe("completeBrandOnboardingAction", () => {
       result.websiteId,
       result.workspaceId,
       "example.com",
-      "https://example.com",
+      "https://www.example.com",
       "user-1",
     ]);
     expect(state.cookieStore.set).toHaveBeenCalledWith(
@@ -120,19 +123,34 @@ describe("completeBrandOnboardingAction", () => {
     );
   });
 
-  it("fails closed if the account already has a Workspace but this session is not attached", async () => {
+  it("reattaches a user-only session to the deterministic existing Workspace instead of looping", async () => {
     state.client.query.mockImplementation(async (sql: string) => {
       if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
-      if (sql.includes("SELECT om.organization_id")) return { rows: [{ organization_id: "workspace-existing" }] };
+      if (sql.includes("SELECT om.organization_id")) {
+        return { rows: [{ organization_id: "workspace-existing", role: "viewer" }] };
+      }
+      if (sql.includes("UPDATE sessions s") && sql.includes("FROM organization_members")) {
+        return { rows: [{ id: "session-1" }] };
+      }
       return { rows: [] };
     });
 
-    await expect(completeBrandOnboardingAction(validInput)).rejects.toMatchObject({
-      statusCode: 409,
-      message: expect.stringContaining("already belongs to a Workspace"),
+    const result = await completeBrandOnboardingAction(validInput);
+
+    expect(result).toEqual({
+      success: true,
+      workspaceId: "workspace-existing",
+      websiteId: null,
+      brandId: null,
+      alreadyCompleted: true,
     });
+    expect(state.lockActiveWorkspace).toHaveBeenCalledWith(state.client, "workspace-existing");
+    const attach = state.client.query.mock.calls.find(([sql]) => String(sql).includes("UPDATE sessions s"));
+    expect(attach?.[0]).toContain("role_snapshot = m.role");
+    expect(attach?.[0]).toContain("s.workspace_id IS NULL");
+    expect(attach?.[1]).toEqual(["workspace-existing", expect.any(String), "user-1"]);
     expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO organizations"))).toBe(false);
-    expect(state.cookieStore.set).not.toHaveBeenCalledWith("tenant_id", expect.anything(), expect.anything());
+    expect(state.cookieStore.set).toHaveBeenCalledWith("tenant_id", "workspace-existing", expect.anything());
   });
 
   it("rejects invalid Website URLs before entering privileged database context", async () => {
