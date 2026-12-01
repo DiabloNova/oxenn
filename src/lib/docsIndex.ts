@@ -283,11 +283,11 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "OPERATION_SCOPE_MAPPING",
-    titleEn: "Project Operation and Optimization Scope Mapping",
-    titleFa: "Project Operation and Optimization Scope Mapping",
+    titleEn: "Website Operation and Optimization Scope Mapping",
+    titleFa: "Website Operation and Optimization Scope Mapping",
     category: "architecture",
     categoryFa: "Architecture",
-    snippet: `# Project Operation and Optimization Scope Mapping  **Status:** Stage 3 inventory and domain mapping — documented; runtime linkage is not implemented or verified.   **Baseline:** \`main\` at \`4105d7af7371fcd7dd70e85a08991af883181332\`; this branch contains the Stage 3 documentation commits and no application-code divergence from that baseline.   **Related contract:** [Optimization Scope and Operation Run Contract](./OPTIMIZATION_SCOPE_CONTRACT.md)   **Authority:** DOC-99 Stage 3 / TASK-106 owner-ap`
+    snippet: `# Website Operation and Optimization Scope Mapping  **Status:** Stage 3 inventory and domain mapping — owner-aligned revision, 2026-11-30   **Canonical contract:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)   **Baseline:** \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`  This document maps the operation and result shapes that exist in the repository. It distinguishes Website-scoped work from Brand-scoped intelligence, infrastructure jobs, source ingestion, and de`
   },
   {
     slug: "OPTIMIZATION_SCOPE_CONTRACT",
@@ -295,7 +295,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "Optimization Scope and Operation Run Contract",
     category: "architecture",
     categoryFa: "Architecture",
-    snippet: `# Optimization Scope and Operation Run Contract  **Status:** Stage 3 domain contract — defined; persistence and runtime enforcement are not yet implemented. **Applies to:** Project-scoped operations in the Workspace database. **Canonical Project model:** \`websites\` (one managed website/domain per Project). **Tenant root:** \`organizations\` (Workspace).  This contract defines how an operation identifies the Project it acts on and the exact subset of that Project it is allowed to process. It is a d`
+    snippet: `# Optimization Scope and Operation Run Contract  **Status:** Stage 3 domain contract — owner-aligned revision, 2026-11-30   **Canonical domain:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)   **Applies to:** Website-scoped operations in the Workspace database   **Tenant root:** \`organizations\` (Workspace)   **Implementation note:** This is a contract, not evidence that OperationRun persistence or every database invariant is already implemented.  ## 1. Decisions  1.`
   },
   {
     slug: "PERSISTENCE_MODEL",
@@ -319,7 +319,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "Feature Architectures",
     category: "architecture",
     categoryFa: "Architecture",
-    snippet: `# Feature Architectures  This directory contains architectural documentation specific to feature domains and services, originally co-located with the source code.  These documents outline domain models, service boundaries, event pipelines, and AI intelligence pipeline structures.  ## Cross-cutting domain contracts  - [Optimization Scope and Operation Run Contract](./OPTIMIZATION_SCOPE_CONTRACT.md) — Stage 3 contract for Project-scoped operation runs, whole-website/single-page/selected-pages targ`
+    snippet: `# Feature Architectures  This directory contains architectural documentation specific to feature domains and services, originally co-located with the source code.  These documents outline domain models, service boundaries, event pipelines, and AI intelligence pipeline structures.  ## Cross-cutting domain contracts  - [Optimization Scope and Operation Run Contract](./OPTIMIZATION_SCOPE_CONTRACT.md) — Stage 3 contract for Website-scoped operation runs, whole-website/single-page/selected-pages targ`
   },
   {
     slug: "SERVICE_BOUNDARIES",
@@ -336,6 +336,14 @@ export const DOCS_INDEX: DocMeta[] = [
     category: "architecture",
     categoryFa: "Architecture",
     snippet: `# Tenant Operations Guide  This document describes the administrative operations supporting multi-tenant lifecycle states, limits, and quotas.  ## Lifecycle States  - **Active**: The tenant runs normal crawl jobs, executes prompts, and accesses standard features. - **Suspended**: The tenant cannot process new crawl jobs or access features, but their database schemas and configurations are kept intact. - **Archived**: The tenant is soft-deleted, removing active schedules and preparing records for`
+  },
+  {
+    slug: "WORKSPACE_WEBSITE_DOMAIN_CONTRACT",
+    titleEn: "OXENN Workspace–Website Domain Contract",
+    titleFa: "OXENN Workspace–Website Domain Contract",
+    category: "architecture",
+    categoryFa: "Architecture",
+    snippet: `# OXENN Workspace–Website Domain Contract  **Status:** Owner-approved domain direction; documentation baseline updated 2026-11-30   **Repository baseline reviewed:** \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`   **Related records:** Stele \`KNOW-139\`, \`DOC-99\`, \`TASK-106\`, \`DOC-140\`   **Implementation status:** Contract only. This document does not assert that every invariant is already enforced by the current schema or runtime.  ## 1. Canonical decision  OXENN has no Project domain entity. D`
   },
   {
     slug: "canonical-data-contract",
@@ -511,7 +519,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
     category: "tasks_reports",
     categoryFa: "tasks_reports",
-    snippet: `# TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates  **Date:** 2026-11-29   **Repository:** \`DiabloNova/oxenn\`   **Base:** \`main\` at \`d55cdf453d98f38aacf041fd1de72f6fe04ec3b1\`   **Work branch:** \`feat/task-106-stage-3-closeout-2026-11-29\`   **Stele:** \`TASK-106\` / \`DOC-99\` v6   **Status:** Execution plan only; no application code, schema, migration, live database, or deployment changed by this document.  ## 1. Decision and scope  TASK-106 is not ready to close solely because Stage 3 PR #`
+    snippet: `> **Owner decision correction — 2026-11-30:** OXENN has no Project domain entity. The canonical ownership model is User membership → Workspace → exactly one Website → Pages. This correction supersedes the earlier Website-as-Project and multiple-Websites-per-Workspace wording below. Operation targets and Optimization Scope now reference Website directly. The current repository baseline was rechecked at \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`. This is a documentation/domain correction only`
   },
   {
     slug: "task-106-stage-3-design-review",
@@ -519,7 +527,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "TASK-106 Stage 3 — Design-Only Review Addendum",
     category: "tasks_reports",
     categoryFa: "tasks_reports",
-    snippet: `# TASK-106 Stage 3 — Design-Only Review Addendum  **Date:** 2026-11-29   **Repository baseline:** \`main\` at \`d55cdf453d98f38aacf041fd1de72f6fe04ec3b1\`   **Working branch:** \`feat/task-106-stage-3-closeout-2026-11-29\`   **Related plan:** \`docs/tasks_reports/database/task-106-stage-3-closeout-plan.md\`   **Authorization boundary:** review and design only. No migration authoring, migration generation, database connection, database inspection, backfill, test execution, deployment, or merge was perfor`
+    snippet: `> **Owner decision correction — 2026-11-30:** OXENN has no Project domain entity. The current canonical model is User membership → Workspace → exactly one Website → Pages. All earlier uses of “Project-scoped” in this review are superseded by “Website-scoped”; “DB test project” refers only to the Vitest test project and is unrelated. The current main baseline is \`a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`. This addendum does not authorize a migration or operational database change.  # TASK-106 Sta`
   },
   {
     slug: "website-page-repository-alignment",
