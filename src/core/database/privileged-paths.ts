@@ -76,9 +76,9 @@ export const PRIVILEGED_PATHS_REGISTRY: Record<PrivilegedPurposeTag, PrivilegedP
     "unreferenced"
   ),
   "sys-create-workspace": definePath(
-    ["users", "organizations", "organization_members"],
+    ["users", "organizations", "websites", "organization_members"],
     ["src/app/actions/workspace.ts"],
-    "Creates a workspace (organizations) and its initial membership (organization_members)."
+    "Locks and verifies the active user, then atomically creates a Workspace (organizations), its initial Website (websites), and the initial administrator membership (organization_members)."
   ),
   "sys-list-workspaces": definePath(
     ["organizations", "organization_members"],
