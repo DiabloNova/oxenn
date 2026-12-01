@@ -51,6 +51,11 @@ export default function BrandMonitoringPage() {
         const response = res as unknown as {
           success: boolean;
           error?: string;
+          details?: {
+            code?: string;
+            message?: string;
+            brands?: BrandProfileOption[];
+          };
           result?: {
             status: string;
             message?: string;
@@ -74,6 +79,15 @@ export default function BrandMonitoringPage() {
             ? "برای شروع تحلیل، ابتدا پروفایل برند را تکمیل و تأیید کنید."
             : "Complete and review the Brand profile before starting analysis."));
           setBrandOptions(response.result.brands || []);
+        } else if (response.details?.code === "BRAND_SELECTION_REQUIRED") {
+          // Support the no-fallback response contract from the dedicated
+          // Brand Intelligence action as well as the profile-resolver contract.
+          setOverviewStatus("brand-selection-required");
+          setStatusMessage(response.details.message || (isRtl
+            ? "این فضای کاری چند برند دارد؛ برای جلوگیری از ترکیب شواهد، یک برند را انتخاب کنید."
+            : "This Workspace has multiple Brands. Select one to keep its evidence isolated."));
+          setBrandOptions(response.details.brands || []);
+          setErrorMsg(null);
         } else {
           setOverviewStatus(null);
           setErrorMsg(response.error || (isRtl
@@ -146,29 +160,30 @@ export default function BrandMonitoringPage() {
         </div>
       )}
 
+      {!isLoading && brandOptions.length > 1 && (
+        <label className="block max-w-lg space-y-2">
+          <span className="block text-xs font-bold text-[var(--text-primary)]">
+            {isRtl ? "انتخاب برند" : "Select a Brand"}
+          </span>
+          <select
+            value={selectedBrandId}
+            onChange={(event) => setSelectedBrandId(event.target.value)}
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--text-primary)]"
+          >
+            <option value="">{isRtl ? "یک برند را انتخاب کنید" : "Choose a Brand"}</option>
+            {brandOptions.map((brand) => (
+              <option key={brand.id} value={brand.id}>{brand.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+
       {!isLoading && overviewStatus && overviewStatus !== "ready" && (
         <section className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4">
           <div className="flex items-start gap-3">
             <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-500" />
             <p className="text-sm text-[var(--text-secondary)] leading-6">{statusMessage}</p>
           </div>
-          {brandOptions.length > 1 && (
-            <label className="block max-w-lg space-y-2">
-              <span className="block text-xs font-bold text-[var(--text-primary)]">
-                {isRtl ? "انتخاب برند" : "Select a Brand"}
-              </span>
-              <select
-                value={selectedBrandId}
-                onChange={(event) => setSelectedBrandId(event.target.value)}
-                className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--text-primary)]"
-              >
-                <option value="">{isRtl ? "یک برند را انتخاب کنید" : "Choose a Brand"}</option>
-                {brandOptions.map((brand) => (
-                  <option key={brand.id} value={brand.id}>{brand.name}</option>
-                ))}
-              </select>
-            </label>
-          )}
           <Link
             href="/dashboard/brand"
             className="inline-flex items-center rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--muted-surface)]"
