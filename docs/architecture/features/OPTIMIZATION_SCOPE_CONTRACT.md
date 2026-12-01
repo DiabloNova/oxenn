@@ -7,7 +7,7 @@
 
 This contract defines how an operation identifies the Project it acts on and the exact subset of that Project it is allowed to process. It is a domain contract, not evidence that the current database already implements it.
 
-**Workspace–Website enforcement gap:** the current `websites` schema has a partial unique index on `(organization_id, domain)` for non-deleted rows. That is not the required unconditional unique constraint on `organization_id`: it permits multiple Website rows for one Workspace and permits creating another after soft delete. The current declaration also does not make `domain` immutable. The 1:1 lifecycle and immutable-domain rules below are target contract only until separately authorized schema, repository/API, migration, and regression-test work proves enforcement.
+**Workspace–Website enforcement gap:** the current `websites` schema has a partial unique index on `(organization_id, domain)` for non-deleted rows. That is not the required unconditional unique constraint on `organization_id`: it permits multiple Website rows for one Workspace and permits creating another after soft delete. The current declaration also does not make `domain` immutable. An unconditional unique key on `organization_id` would enforce at most one Website but not at least one; Workspace provisioning must create the Workspace and Website atomically (or use an equivalent database-level guarantee if direct SQL creation is supported). The 1:1 lifecycle and immutable-domain rules below are target contract only until separately authorized schema, repository/API, migration, and regression-test work proves enforcement.
 
 ## 1. Decisions
 

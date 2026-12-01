@@ -21,9 +21,10 @@ This document maps the operation and result shapes that actually exist in the re
 
 ### Workspace–Website lifecycle contract
 
-- The cardinality is **exactly one Website identity per Workspace** (`organizations` → `websites`), not one active Website at a time and not zero-to-many.
+- The cardinality is **exactly one Website identity per Workspace** (`organizations` → `websites`), not one active Website at a time and not zero-to-many. Workspace provisioning must create the Workspace and its sole Website atomically; a uniqueness constraint alone enforces at most one, not the required minimum of one.
 - A Website soft delete is a lifecycle/status change only. Its row continues to occupy the Workspace's one Website slot; the Workspace cannot create a replacement Website.
 - `domain` is immutable after Website creation. Website update operations may change other permitted metadata but must reject any attempted domain change. There is no supported domain-change or Website-replacement workflow.
+- If direct SQL creation of Workspace rows is supported, the minimum-one side must also be enforced at the database boundary (for example, with a carefully designed deferred constraint mechanism); otherwise all Workspace creation must go through the atomic provisioning transaction.
 - These are target domain invariants. The current canonical schema still has only a partial unique index on `(organization_id, domain)` where `deleted_at IS NULL`; that permits multiple different active domains per Workspace and releases the same-domain key after soft delete. Documentation does not make the runtime enforce these invariants. A separately reviewed schema/repository/API implementation and migration are required before claiming enforcement.
 
 ## 2. Classification rules

@@ -86,7 +86,7 @@ Do not:
 
 ### Gate B — Database-enforced Website/Page ownership
 
-**Purpose:** make the tenant + Project relationship authoritative in PostgreSQL, not merely in application code. This gate must also account for the Workspace–Website 1:1 lifecycle invariant: the unique key must be on `organization_id` alone and must include soft-deleted Website rows; a partial active-row index or `(organization_id, domain)` uniqueness is insufficient. Domain immutability must be enforced at the repository/API boundary (and, if direct SQL writes are in scope, by a database-level guard).
+**Purpose:** make the tenant + Project relationship authoritative in PostgreSQL, not merely in application code. This gate must also account for the Workspace–Website 1:1 lifecycle invariant: the unique key must be on `organization_id` alone and must include soft-deleted Website rows; a partial active-row index or `(organization_id, domain)` uniqueness is insufficient. That unique key enforces at most one Website, not at least one: Workspace provisioning must create the Workspace and its sole Website atomically, and direct SQL Workspace creation (if supported) needs an equivalent database-level minimum-one guarantee. Domain immutability must be enforced at the repository/API boundary (and, if direct SQL writes are in scope, by a database-level guard).
 
 **Proposed target files (confirm exact declarations before editing)**
 - `database/schema/index.ts`
@@ -118,6 +118,7 @@ Do not:
 
 **Acceptance**
 - Preflight reports exactly zero orphan/mismatched Page→Website rows in the disposable fixture dataset; any injected mismatch causes a non-zero/failing preflight and no repair side effect.
+- Workspace provisioning creates exactly one Website in the same transaction; a failed Website creation leaves no orphan Workspace. If direct SQL Workspace creation is supported, it cannot commit a Workspace without its Website.
 - Every Workspace has exactly one Website row across active and soft-deleted states; direct SQL attempts to insert a second Website for the same Workspace are rejected.
 - Soft-deleting the Website does not permit creating a replacement Website.
 - Website domain/normalized URL updates are rejected while permitted non-domain metadata updates remain valid.
