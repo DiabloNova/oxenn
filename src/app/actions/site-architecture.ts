@@ -11,6 +11,7 @@ import {
   PostgresDiagnosticFindingRepository
 } from "@/features/ai-intelligence/repositories";
 import { SiteArchitectureAnalyzerService } from "@/features/ai-intelligence/services/site-architecture-analyzer-service";
+import { normalizeWebsiteDomain } from "@/core/utils/website-url";
 
 /**
  * Server Action: Analyzes site architecture intelligence for the active tenant context.
@@ -41,11 +42,13 @@ export async function getSiteArchitectureAction(websiteDomain?: string) {
 
       // Resolve only a Website explicitly registered in this Workspace. Never create
       // a synthetic Website or sample Pages as a side effect of reading an analysis.
-      const requestedDomain = websiteDomain?.trim();
+      const requestedDomain = websiteDomain
+        ? normalizeWebsiteDomain(websiteDomain)
+        : null;
       if (!requestedDomain) {
         return {
           success: false,
-          error: "A registered Website domain is required for site architecture analysis."
+          error: "A valid registered Website domain is required for site architecture analysis."
         };
       }
 
