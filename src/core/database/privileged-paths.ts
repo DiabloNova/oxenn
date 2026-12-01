@@ -86,9 +86,9 @@ export const PRIVILEGED_PATHS_REGISTRY: Record<PrivilegedPurposeTag, PrivilegedP
     "Lists a user's workspace memberships and associated organization details."
   ),
   "sys-accept-invitation": definePath(
-    ["users", "organization_invitations", "organization_members", "organizations"],
+    ["users", "organization_invitations", "organization_members", "organizations", "sessions"],
     ["src/app/actions/workspace.ts"],
-    "Resolves a pending organization invitation and creates the accepted user's membership."
+    "Locks and verifies the active user and target Workspace, accepts the invitation, and attaches a user-only session to the accepted Workspace in the same transaction."
   ),
   "sys-switch-workspace": definePath(
     ["users", "organizations", "organization_members", "sessions"],
