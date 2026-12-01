@@ -257,6 +257,6 @@ This contract does not:
 7. Add unit tests for the scope union, normalization, cardinality, immutability and operation compatibility.
 8. Add PostgreSQL isolation tests for foreign Workspace, foreign Project, foreign Page, deleted Page, mismatched website/page pairs, and scope cardinality. Use only the disposable isolated database; never a live database.
 9. Add Website lifecycle tests proving: soft delete retains the unconditional Workspace unique slot; restore revives the same row and immutable identity; restore is Workspace-scoped and idempotent; restore does not revive independently deleted Pages; and Project-scoped operations reject the Website while deleted but accept it after successful restore.
-9. Verify positive cases for whole-site discovery, one-page analysis, multi-page analysis, repeated runs with different scopes, retries preserving scope, and explicit reruns creating new run identities.
+10. Verify positive cases for whole-site discovery, one-page analysis, multi-page analysis, repeated runs with different scopes, retries preserving scope, and explicit reruns creating new run identities.
 
 **Completion state:** The domain contract is defined in this document. The runtime contract is **not yet implemented or verified**. No database schema, migration, snapshot, journal, generated ownership inventory, application code or live database was changed as part of defining this contract.
