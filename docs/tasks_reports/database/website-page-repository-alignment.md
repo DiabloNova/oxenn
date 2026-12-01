@@ -26,3 +26,10 @@ The canonical pages table has no standalone indexability column. Values are deri
 The application layer now checks same-Workspace Website/Page relationships, but direct SQL writers are not yet protected: the active schema has a single-column pages.website_id -> websites.id foreign key and does not enforce pages.organization_id = websites.organization_id. The composite database invariant requires a separately authorized, generated Drizzle migration, a clean preflight of existing data and positive/negative disposable PostgreSQL isolation tests. It is not claimed implemented here.
 
 The PageRepository keyword/topic/entity association helpers remain outside this repair and still require independent domain/persistence reconciliation.
+
+## Workspace–Website cardinality contract (follow-up gap)
+
+The partial unique index described above is only a same-domain uniqueness rule for non-deleted rows. It does **not** enforce the product contract that each Workspace has exactly one Website identity: it permits multiple different active Websites for one Workspace and permits another Website row after the existing one is soft-deleted. The index must not be treated as proof of Workspace-level 1:1 cardinality.
+
+The target lifecycle contract is stricter: a Workspace's one Website row continues to occupy its unique slot after soft delete, a second/replacement Website is forbidden, and the Website domain is immutable after creation (an update must reject a domain change). The current schema declaration does not enforce those rules. They require a separately authorized migration and narrowly scoped repository/API enforcement, with preflight for existing zero/multiple Website rows and regression tests. No runtime enforcement is claimed by this report.
+

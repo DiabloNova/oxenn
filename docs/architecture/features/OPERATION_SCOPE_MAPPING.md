@@ -9,14 +9,22 @@ This document maps the operation and result shapes that actually exist in the re
 
 ## 1. Decisions
 
-1. **Project remains the existing `websites` entity.** A Workspace (`organizations`) may own multiple Websites; each Website is one Project. Pages remain children of Websites. Do not introduce a parallel `projects` table.
-2. **OperationRun v1 is for operations that have a verified Project target.** Every such run has one Website and exactly one immutable Optimization Scope. Do not invent a Page or Website target for Brand-only operations.
-3. **Brand is a separate domain root.** Prompt research, brand visibility measurement, entity/knowledge-graph analysis, and brand profile intelligence remain Brand/Workspace scoped unless a consumer explicitly accepts a managed Website or Page as its target.
-4. **Keep capability-specific records.** A shared run identity must connect existing durable execution and result records; it must not erase their specialized payloads, provider details, worker leases, state machines, or provenance.
-5. **Do not treat retries as new runs.** A Crawl Job's attempts, provider fallbacks, heartbeats, and lease recoveries are details of that accepted crawl execution.
-6. **Do not treat schedules, caches, snapshots, evidence, or reports as interchangeable with runs.** Each has a separate lifecycle and purpose.
-7. **Preserve document identity.** `documentId` is a server-owned source-document identity used by document replacement and provenance logic. It is not an OperationRun ID, Page ID, or Project ID.
-8. **No schema, migration, runtime, database, provider, or UI changes are authorized by this mapping.** Existing persistence inconsistencies below must be reconciled before linking their outputs to a shared run.
+1. **Project remains the existing `websites` entity.** Each Workspace (`organizations`) has exactly one Website identity, and each Website belongs to exactly one Workspace. Pages remain children of that Website. Do not introduce a parallel `projects` table.
+2. **Website identity is permanent within the Workspace lifecycle.** Soft-deleting the Website does not release the Workspace's unique Website slot; a second Website cannot be created for that Workspace. The Website domain is immutable: updating a Website cannot change its domain, and domain replacement is not supported.
+3. **OperationRun v1 is for operations that have a verified Project target.** Every such run has one Website and exactly one immutable Optimization Scope. Do not invent a Page or Website target for Brand-only operations.
+4. **Brand is a separate domain root.** Prompt research, brand visibility measurement, entity/knowledge-graph analysis, and brand profile intelligence remain Brand/Workspace scoped unless a consumer explicitly accepts a managed Website or Page as its target.
+5. **Keep capability-specific records.** A shared run identity must connect existing durable execution and result records; it must not erase their specialized payloads, provider details, worker leases, state machines, or provenance.
+6. **Do not treat retries as new runs.** A Crawl Job's attempts, provider fallbacks, heartbeats, and lease recoveries are details of that accepted crawl execution.
+7. **Do not treat schedules, caches, snapshots, evidence, or reports as interchangeable with runs.** Each has a separate lifecycle and purpose.
+8. **Preserve document identity.** `documentId` is a server-owned source-document identity used by document replacement and provenance logic. It is not an OperationRun ID, Page ID, or Project ID.
+9. **No schema, migration, runtime, database, provider, or UI changes are authorized by this mapping.** Existing persistence inconsistencies below must be reconciled before linking their outputs to a shared run.
+
+### Workspace–Website lifecycle contract
+
+- The cardinality is **exactly one Website identity per Workspace** (`organizations` → `websites`), not one active Website at a time and not zero-to-many.
+- A Website soft delete is a lifecycle/status change only. Its row continues to occupy the Workspace's one Website slot; the Workspace cannot create a replacement Website.
+- `domain` is immutable after Website creation. Website update operations may change other permitted metadata but must reject any attempted domain change. There is no supported domain-change or Website-replacement workflow.
+- These are target domain invariants. The current canonical schema still has only a partial unique index on `(organization_id, domain)` where `deleted_at IS NULL`; that permits multiple different active domains per Workspace and releases the same-domain key after soft delete. Documentation does not make the runtime enforce these invariants. A separately reviewed schema/repository/API implementation and migration are required before claiming enforcement.
 
 ## 2. Classification rules
 
