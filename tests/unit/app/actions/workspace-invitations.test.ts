@@ -28,7 +28,8 @@ vi.mock("@/services/auth/authorization", async (importOriginal) => {
 
 const mockInsert = vi.fn().mockReturnValue({ values: vi.fn() });
 const mockWhere = vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([]) });
-const mockFrom = vi.fn().mockReturnValue({ innerJoin: vi.fn().mockReturnValue({ where: mockWhere }), where: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([{ name: "Test Org" }]) }) });
+const mockDirectWhere = vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([{ name: "Test Org" }]) });
+const mockFrom = vi.fn().mockReturnValue({ innerJoin: vi.fn().mockReturnValue({ where: mockWhere }), where: mockDirectWhere });
 const mockSelect = vi.fn().mockReturnValue({ from: mockFrom });
 const mockUpdateWhere = vi.fn().mockResolvedValue([]);
 const mockUpdateSet = vi.fn().mockReturnValue({ where: mockUpdateWhere });
@@ -95,7 +96,7 @@ describe("inviteUserAction", () => {
       role: "viewer",
       expiresAt: new Date(Date.now() + 60_000),
     };
-    mockWhere.mockReturnValueOnce({
+    mockDirectWhere.mockReturnValueOnce({
       limit: vi.fn().mockResolvedValue([invitation]),
     });
 
