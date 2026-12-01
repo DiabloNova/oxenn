@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useTransition } from "react";
+import React, { useState, useEffect } from "react";
 import { useTheme } from "@/components/ThemeProvider";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/Card";
 import {
@@ -22,29 +22,84 @@ export default function BrandMonitoringPage() {
   const [metrics, setMetrics] = useState<Record<string, number> | null>(null);
   const [associations, setAssociations] = useState<BrandAssociation[]>([]);
   const [alerts, setAlerts] = useState<Array<{ code: string; message: string }>>([]);
+  const [brandOptions, setBrandOptions] = useState<Array<{ id: string; name: string }>>([]);
+  const [selectedBrandId, setSelectedBrandId] = useState("");
+  const [selectionMessage, setSelectionMessage] = useState("");
 
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Load brand intelligence data
+  // Resolve only a persisted Brand explicitly selected in the active Workspace.
   useEffect(() => {
+    let isCurrent = true;
+
     async function loadData() {
       setIsLoading(true);
       setErrorMsg(null);
+      setMetrics(null);
+      setAssociations([]);
+      setAlerts([]);
 
-      const res = await getBrandIntelligenceOverviewAction();
-      if (res.success && (res as unknown as { result?: { authorityMetrics: Record<string, number>; associations: BrandAssociation[]; alerts: Array<{ code: string; message: string }> } }).result) {
-        const data = (res as unknown as { result: { authorityMetrics: Record<string, number>; associations: BrandAssociation[]; alerts: Array<{ code: string; message: string }> } }).result;
-        setMetrics(data.authorityMetrics);
-        setAssociations(data.associations);
-        setAlerts(data.alerts);
-      } else {
-        setErrorMsg(isRtl ? "خطا در بارگذاری دیتابیس پایش برند." : "Failed to load brand monitoring intelligence.");
+      try {
+        const res = await getBrandIntelligenceOverviewAction(selectedBrandId || undefined);
+        if (!isCurrent) return;
+
+        const response = res as unknown as {
+          success: boolean;
+          error?: string;
+          details?: {
+            code?: string;
+            message?: string;
+            brands?: Array<{ id: string; name: string }>;
+          };
+          result?: {
+            brand?: { id: string; name: string };
+            brands?: Array<{ id: string; name: string }>;
+            authorityMetrics?: Record<string, number>;
+            associations?: BrandAssociation[];
+            alerts?: Array<{ code: string; message: string }>;
+          };
+        };
+
+        if (response.success && response.result) {
+          setBrandOptions(response.result.brands || brandOptions);
+          setSelectionMessage("");
+          setMetrics(response.result.authorityMetrics || null);
+          setAssociations(response.result.associations || []);
+          setAlerts(response.result.alerts || []);
+        } else if (response.details?.code === "BRAND_SELECTION_REQUIRED") {
+          setBrandOptions(response.details.brands || []);
+          setSelectionMessage(response.details.message || (isRtl
+            ? "این فضای کاری چند برند دارد؛ یک برند را برای مشاهده شواهد آن انتخاب کنید."
+            : "This Workspace has multiple Brands. Select one to view its evidence."));
+          setErrorMsg(null);
+        } else if (response.details?.code === "BRAND_PROFILE_REQUIRED") {
+          setSelectionMessage("");
+          setErrorMsg(response.details.message || (isRtl
+            ? "ابتدا یک پروفایل برند ذخیره کنید."
+            : "Create and save a Brand profile first."));
+        } else {
+          setSelectionMessage("");
+          setErrorMsg(response.details?.message || response.error || (isRtl
+            ? "خطا در بارگذاری دیتابیس پایش برند."
+            : "Failed to load Brand Intelligence data."));
+        }
+      } catch {
+        if (!isCurrent) return;
+        setSelectionMessage("");
+        setErrorMsg(isRtl
+          ? "خطا در بارگذاری دیتابیس پایش برند."
+          : "Failed to load Brand Intelligence data.");
+      } finally {
+        if (isCurrent) setIsLoading(false);
       }
-      setIsLoading(false);
     }
-    loadData();
-  }, [isRtl]);
+
+    void loadData();
+    return () => {
+      isCurrent = false;
+    };
+  }, [isRtl, selectedBrandId]);
 
   const getAssociationBadgeColor = (type: string): string => {
     switch (type) {
@@ -93,6 +148,25 @@ export default function BrandMonitoringPage() {
           <AlertTriangle size={16} />
           <span>{errorMsg}</span>
         </div>
+      )}
+
+      {!isLoading && brandOptions.length > 1 && (
+        <label className="block max-w-lg space-y-2">
+          <span className="block text-xs font-bold text-[var(--text-primary)]">
+            {isRtl ? "انتخاب برند" : "Select a Brand"}
+          </span>
+          <select
+            value={selectedBrandId}
+            onChange={(event) => setSelectedBrandId(event.target.value)}
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--text-primary)]"
+          >
+            <option value="">{isRtl ? "یک برند را انتخاب کنید" : "Choose a Brand"}</option>
+            {brandOptions.map((brand) => (
+              <option key={brand.id} value={brand.id}>{brand.name}</option>
+            ))}
+          </select>
+          {selectionMessage && <span className="block text-xs text-[var(--text-muted)]">{selectionMessage}</span>}
+        </label>
       )}
 
       {isLoading ? (
