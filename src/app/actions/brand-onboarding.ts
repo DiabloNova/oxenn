@@ -41,13 +41,6 @@ export async function completeBrandOnboardingAction(input: unknown) {
   const user = session.user;
   if (!user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
 
-  // Idempotent retry: a previous request may have committed even if the client
-  // did not receive its response.
-  if (user.workspaceId) {
-    await setTenantCookie(user.workspaceId, session.expiresAt ? new Date(session.expiresAt) : new Date(Date.now() + 24 * 60 * 60 * 1000));
-    return { success: true as const, workspaceId: user.workspaceId, alreadyCompleted: true as const, outcome: "already_provisioned" as const };
-  }
-
   const { brandName, country, primaryLanguage } = validInput;
   const normalizedWebsite = normalizeWebsiteUrl(validInput.websiteUrl);
   if (!normalizedWebsite) {
@@ -109,7 +102,35 @@ export async function completeBrandOnboardingAction(input: unknown) {
         throw new AuthorizationError(401, "The authenticated onboarding session is no longer active.");
       }
       if (sessionRows[0].workspaceId) {
-        return { workspaceId: String(sessionRows[0].workspaceId), alreadyCompleted: true, outcome: "already_provisioned" };
+        const attachedWorkspaceId = String(sessionRows[0].workspaceId);
+        // A session can be attached by invitation acceptance (or another tab)
+        // without this onboarding having provisioned anything. Treat it as a
+        // completed retry only when the exact Website + Brand payload created
+        // by this action is present in that Workspace.
+        const { rows: provisionedRows } = await client.query(
+          `SELECT 1
+           FROM websites w
+           INNER JOIN brands b
+             ON b.organization_id = w.organization_id
+            AND b.canonical_domain = w.domain
+            AND b.properties->>'websiteId' = w.id::text
+           WHERE w.organization_id = $1
+             AND w.domain = $2
+             AND w.created_by = $3
+             AND b.created_by = $3
+             AND b.name = $4
+             AND b.aliases = $5::text[]
+             AND b.properties->>'marketScope' = $6
+             AND b.properties->>'country' = $7
+             AND b.properties->>'primaryLanguage' = $8
+           LIMIT 1`,
+          [attachedWorkspaceId, domain, user.id, brandName, aliases, validInput.marketScope, country, primaryLanguage],
+        );
+        return {
+          workspaceId: attachedWorkspaceId,
+          alreadyCompleted: true,
+          outcome: provisionedRows.length > 0 ? "already_provisioned" : "existing_workspace",
+        };
       }
 
       const { rows: existingMemberships } = await client.query(
