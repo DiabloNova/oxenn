@@ -463,7 +463,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "Privileged Database Paths",
     category: "security",
     categoryFa: "Security",
-    snippet: `# Privileged Database Paths  This document inventories the registered \`runWithSystemContext\` purpose tags, their verified direct call sites, and the database tables observed in those call paths. It is a documentation and audit-metadata inventory; the \`allowedTables\` field in the registry is recorded in the privileged-access audit event and is **not** a SQL table allowlist or an enforcement boundary. Each outer system-context lease also writes an \`audit_records\` entry after its transaction outcom`runWithSystemContext\` purpose tags, their verified direct call sites, and the database tables observed in those call paths. It is a documentation and audit-metadata inventory; the \`allowedTables\` field in the registry is recorded in the privileged-access audit event and is **not** a SQL table allowlist or an enforcement boundary.  The table names below use the canonical Drizzle schema names. Workspace membership and its autho`
+    snippet: `# Privileged Database Paths  This document inventories the registered \`runWithSystemContext\` purpose tags, their verified direct call sites, and the database tables observed in those call paths. It is a documentation and audit-metadata inventory; the \`allowedTables\` field in the registry is recorded in the privileged-access audit event and is **not** a SQL table allowlist or an enforcement boundary. Each outer system-context lease also writes an \`audit_records\` entry after its transaction outcom`
   },
   {
     slug: "services",
