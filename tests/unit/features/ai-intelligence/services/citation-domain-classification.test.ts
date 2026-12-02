@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { CitationIntelligenceService } from "@/features/ai-intelligence/services/citation-intelligence-service";
 import type { Brand, Competitor } from "@/features/ai-intelligence/domain/types";
+import type {
+  CitationIntelligenceRepository,
+  BrandRepository,
+  CompetitorRepository,
+  AIVisibilityAuditRepository,
+} from "@/features/ai-intelligence/repositories";
 
 describe("Citation domain classification", () => {
-  const service = new CitationIntelligenceService();
+  const service = new CitationIntelligenceService(
+    {} as CitationIntelligenceRepository,
+    {} as BrandRepository,
+    {} as CompetitorRepository,
+    {} as AIVisibilityAuditRepository,
+  );
 
   it("recognizes legacy bare Brand domains and their subdomains as owned", () => {
     const brand = { website: "www.example.com" } as Brand;
