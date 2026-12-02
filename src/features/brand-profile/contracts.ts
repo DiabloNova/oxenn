@@ -95,7 +95,7 @@ export interface BrandProfileSnapshot {
 export type BrandProfileLoadResult =
   | {
       success: true;
-      status: "ready" | "empty" | "brand-selection-required" | "website-missing" | "website-ambiguous" | "website-inconsistent" | "brand-website-mismatch";
+      status: "ready" | "empty" | "brand-data-inconsistent" | "website-missing" | "website-ambiguous" | "website-inconsistent" | "brand-website-mismatch";
       canEdit: boolean;
       website?: BrandProfileWebsite;
       brands: BrandProfileOption[];
