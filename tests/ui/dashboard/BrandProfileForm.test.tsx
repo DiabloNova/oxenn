@@ -244,90 +244,25 @@ describe("BrandProfileForm structured profile lifecycle", () => {
     expect(screen.getByText("Your access is read-only. A Workspace administrator is required to edit this profile.")).toBeInTheDocument();
   });
 
-  it("keeps the Brand selector available after a profile is loaded and switches to the selected Brand", async () => {
-    const secondProfile = {
-      ...savedProfile(),
-      id: "brand-2",
-      version: 2,
-      values: { ...savedProfile().values, brandName: "Oxenn Labs" },
-    };
-    brandActions.getBrandProfileAction
-      .mockResolvedValueOnce({
-        ...readyProfile(),
-        brands: [
-          { id: "brand-1", name: "Oxenn", version: 4 },
-          { id: "brand-2", name: "Oxenn Labs", version: 2 },
-        ],
-      })
-      .mockResolvedValueOnce(readyProfile(secondProfile));
-
-    render(<BrandProfileForm />);
-    const brandNameField = await screen.findByLabelText(/Primary brand name/);
-    expect(brandNameField).toHaveValue("Oxenn");
-
-    const selector = screen.getByRole("combobox", { name: /Choose the Brand to manage/ });
-    expect(selector).toHaveValue("brand-1");
-
-    fireEvent.change(selector, { target: { value: "brand-2" } });
-
-    expect(await screen.findByLabelText(/Primary brand name/)).toHaveValue("Oxenn Labs");
-    expect(brandActions.getBrandProfileAction).toHaveBeenLastCalledWith("brand-2");
-  });
-
-  it("does not discard an unsaved draft when the user cancels a Brand switch", async () => {
-    const confirmMock = vi.fn().mockReturnValue(false);
-    vi.stubGlobal("confirm", confirmMock);
+  it("fails closed and disables editing when legacy data contains multiple Brands", async () => {
     brandActions.getBrandProfileAction.mockResolvedValueOnce({
-      ...readyProfile(),
+      success: true,
+      status: "brand-data-inconsistent",
+      canEdit: false,
+      website: workspaceWebsite,
       brands: [
-        { id: "brand-1", name: "Oxenn", version: 4 },
+        { id: "brand-1", name: "Oxenn", version: 1 },
         { id: "brand-2", name: "Oxenn Labs", version: 2 },
       ],
+      message: "This Workspace contains multiple Brand records. Editing is paused until the data inconsistency is resolved.",
     });
 
     render(<BrandProfileForm />);
-    const brandNameField = await screen.findByLabelText(/Primary brand name/);
-    expect(brandNameField).toHaveValue("Oxenn");
-    fireEvent.change(screen.getByLabelText(/Industry or category/), {
-      target: { value: "Unsaved industry" },
-    });
 
-    const selector = screen.getByRole("combobox", { name: /Choose the Brand to manage/ });
-    fireEvent.change(selector, { target: { value: "brand-2" } });
-
-    expect(confirmMock).toHaveBeenCalledOnce();
-    expect(brandActions.getBrandProfileAction).toHaveBeenCalledOnce();
-    expect(selector).toHaveValue("brand-1");
-    expect(screen.getByDisplayValue("Unsaved industry")).toBeInTheDocument();
-    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    expect(await screen.findByText(/multiple Brand records/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Brand profile" })).toBeDisabled();
+    expect(screen.queryByRole("combobox", { name: /Choose the Brand to manage/ })).not.toBeInTheDocument();
+    expect(brandActions.getBrandProfileAction).toHaveBeenCalledWith();
   });
 
-  it("requires explicit selection when a Workspace contains multiple Brands", async () => {
-    brandActions.getBrandProfileAction
-      .mockResolvedValueOnce({
-        success: true,
-        status: "brand-selection-required",
-        canEdit: true,
-        website: workspaceWebsite,
-        brands: [
-          { id: "brand-1", name: "Oxenn", version: 1 },
-          { id: "brand-2", name: "Oxenn Labs", version: 2 },
-        ],
-        message: "Select a Brand.",
-      })
-      .mockResolvedValueOnce(readyProfile({
-        ...savedProfile(),
-        id: "brand-2",
-        version: 2,
-        values: { ...savedProfile().values, brandName: "Oxenn Labs" },
-      }));
-
-    render(<BrandProfileForm />);
-    expect(await screen.findByText(/Choose which Brand profile you want to manage/)).toBeInTheDocument();
-
-    fireEvent.change(screen.getByRole("combobox", { name: /Choose the Brand to manage/ }), { target: { value: "brand-2" } });
-
-    expect(await screen.findByLabelText(/Primary brand name/)).toHaveValue("Oxenn Labs");
-    expect(brandActions.getBrandProfileAction).toHaveBeenLastCalledWith("brand-2");
-  });
 });
