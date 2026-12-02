@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getOnboardingDraftStorageKey,
+  isValidCountryName,
   restoreOnboardingDraft,
 } from "@/components/features/dashboard/GuidedBrandOnboarding";
 
@@ -16,6 +17,14 @@ const fallback = {
 };
 
 describe("guided brand onboarding draft persistence", () => {
+  it("matches the server country length constraints", () => {
+    expect(isValidCountryName(" X ")).toBe(false);
+    expect(isValidCountryName("US")).toBe(true);
+    expect(isValidCountryName(" ".repeat(120))).toBe(false);
+    expect(isValidCountryName("A".repeat(120))).toBe(true);
+    expect(isValidCountryName("A".repeat(121))).toBe(false);
+  });
+
   it("uses a distinct storage key for each authenticated user", () => {
     expect(getOnboardingDraftStorageKey("user-a")).not.toBe(
       getOnboardingDraftStorageKey("user-b"),
