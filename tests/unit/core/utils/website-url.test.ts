@@ -83,6 +83,8 @@ describe("Website URL normalization", () => {
     "https://:@example.com",
     "https://www.",
     "https://example.com:99999",
+    "https://example.com:",
+    "https://example.com..",
     "https://-invalid-label.example",
     "https://invalid-label-.example",
     "https://example..com",
