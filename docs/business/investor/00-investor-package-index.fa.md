@@ -20,6 +20,7 @@
 - 10-customer-validation-and-traction-plan.fa.md — برنامه اعتبارسنجی و سنجش traction
 - 11-investor-data-room-index.fa.md — ساختار اتاق داده
 - 12-fundraising-outreach-plan.fa.md — برنامه ارتباط با سرمایه‌گذاران
+- 13-investor-target-shortlist.fa.md — فهرست اولیه سرمایه‌گذاران و شتاب‌دهنده‌های بالقوه؛ راستی‌آزمایی پیش از تماس الزامی است
 
 ## وضعیت مراحل
 | مرحله | وضعیت |
