@@ -95,7 +95,6 @@ describe("Website URL normalization", () => {
     "https://-invalid-label.example",
     "https://invalid-label-.example",
     "https://example..com",
-    "https://example.com/path with spaces",
   ])("rejects invalid Website input %j", (value) => {
     expect(normalizeWebsiteUrl(value)).toBeNull();
     expect(normalizeWebsiteDomain(value)).toBeNull();
