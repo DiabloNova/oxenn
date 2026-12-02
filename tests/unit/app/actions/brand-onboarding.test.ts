@@ -123,6 +123,8 @@ describe("completeBrandOnboardingAction", () => {
     expect(result).toEqual({
       success: true,
       workspaceId: "workspace-committed",
+      websiteId: null,
+      brandId: null,
       alreadyCompleted: true,
       outcome: "already_provisioned",
     });
