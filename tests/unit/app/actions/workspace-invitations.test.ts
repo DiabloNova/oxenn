@@ -5,7 +5,8 @@ import { CaptureEmailSender } from "@/services/email/adapters";
 
 const { queryMock, cookieStore } = vi.hoisted(() => ({
   queryMock: vi.fn(),
-  cookieStore: { get: vi.fn(() => ({ value: "raw-session-token" })) },
+  cookieStore: { get: vi.fn(() => ({ value: "raw-session-token" })), set: vi.fn() },
+  setTenantCookie: vi.fn(),
 }));
 
 vi.mock("@/services/auth/session", () => ({
@@ -13,6 +14,7 @@ vi.mock("@/services/auth/session", () => ({
     user: { id: "user-1", name: "Alice", email: "alice@example.com", workspaceId: null },
   }),
   getCookieStore: vi.fn(async () => cookieStore),
+  setTenantCookie: setTenantCookie,
 }));
 
 vi.mock("@/services/auth/authorization", async (importOriginal) => {
@@ -112,6 +114,34 @@ describe("inviteUserAction", () => {
       createHash("sha256").update("raw-session-token").digest("hex"),
       "user-1",
     ]);
+  });
+
+
+  it("updates tenant cookie only after a user-only invitation transaction succeeds", async () => {
+    mockDirectWhere.mockReturnValueOnce({ limit: vi.fn().mockResolvedValue([{
+      id: "invitation-1", organizationId: "invited-workspace", email: "alice@example.com",
+      role: "viewer", expiresAt: new Date(Date.now() + 60_000),
+    }]) });
+
+    await acceptInvitationAction("invite-token");
+
+    expect(setTenantCookie).toHaveBeenCalledWith("invited-workspace", expect.any(Date));
+  });
+
+  it("does not update tenant cookie when invitation session attachment fails", async () => {
+    queryMock.mockImplementation(async (sql: string) => {
+      if (sql.includes("FROM users") && sql.includes("FOR UPDATE")) return { rows: [{ id: "user-1" }], rowCount: 1 };
+      if (sql.includes("FROM organizations") && sql.includes("FOR UPDATE")) return { rows: [{ id: "invited-workspace" }], rowCount: 1 };
+      if (sql.includes("UPDATE sessions")) return { rows: [], rowCount: 0 };
+      return { rows: [], rowCount: 1 };
+    });
+    mockDirectWhere.mockReturnValueOnce({ limit: vi.fn().mockResolvedValue([{
+      id: "invitation-1", organizationId: "invited-workspace", email: "alice@example.com",
+      role: "viewer", expiresAt: new Date(Date.now() + 60_000),
+    }]) });
+
+    await expect(acceptInvitationAction("invite-token")).rejects.toThrow("session could not be attached");
+    expect(setTenantCookie).not.toHaveBeenCalled();
   });
 
   it("rejects invalid workspace roles before creating an invitation", async () => {
