@@ -79,6 +79,8 @@ describe("Website URL normalization", () => {
     "javascript:alert(1)",
     "https://user:pass@example.com",
     "https://user@example.com",
+    "https://@example.com",
+    "https://:@example.com",
     "https://www.",
     "https://example.com:99999",
     "https://-invalid-label.example",
