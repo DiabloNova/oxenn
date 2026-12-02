@@ -19,7 +19,7 @@ The existing Brand Profile work establishes a reviewed identity and a Workspace-
 
 ### 2.1 Brand Intelligence and Citation
 
-The previous onboarding paths could create a sample Brand, semantic associations, citation sources, and occurrences during dashboard reads. The current Brand Intelligence changes stop that write-on-read behavior, require a reviewed Brand identity, require explicit Brand selection in multi-Brand workspaces, and calculate only metrics supported by attributable observations.
+The previous onboarding paths could create a sample Brand, semantic associations, citation sources, and occurrences during dashboard reads. The current Brand Intelligence changes stop that write-on-read behavior, require a reviewed Brand identity, require explicit Brand selection in multi-Brand workspaces, and calculate only metrics supported by attributable observations. The Brand Profile selector remains available after a profile is loaded, and switching Brands requires confirmation before discarding an unsaved draft.
 
 Known old Rasha Gostar association rows are filtered from both the displayed association list and metric inputs through one shared predicate. They are not deleted because legacy rows do not contain trustworthy provenance that would prove they are safe to remove.
 
