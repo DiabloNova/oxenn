@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireSessionMock, requireWorkspaceMembershipMock, requireWorkspaceSessionMock, runWithTenantContextMock, executeComparisonMock } = vi.hoisted(() => ({
+const { requireSessionMock, requireWorkspaceMembershipMock, requireWorkspaceSessionMock, runWithTenantContextMock, executeComparisonMock, findDefinitionsMock, createPromptDefinitionMock } = vi.hoisted(() => ({
   requireSessionMock: vi.fn(),
   requireWorkspaceMembershipMock: vi.fn(),
   requireWorkspaceSessionMock: vi.fn(),
