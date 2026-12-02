@@ -59,6 +59,12 @@ function createDefaultDraft(language: string): Draft {
   };
 }
 
+/** Match the server-side country constraints before submitting the form. */
+export function isValidCountryName(value: string): boolean {
+  const country = value.trim();
+  return country.length >= 2 && country.length <= 120;
+}
+
 /** A draft is private to one authenticated account; no shared v1 key is read. */
 export function getOnboardingDraftStorageKey(userId: string): string {
   return `${STORAGE_KEY_PREFIX}${encodeURIComponent(userId)}`;
@@ -177,6 +183,7 @@ export function GuidedBrandOnboarding() {
   const [restoredForUser, setRestoredForUser] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [existingWorkspaceDetected, setExistingWorkspaceDetected] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => createDefaultDraft(language));
 
   useEffect(() => {
@@ -283,7 +290,7 @@ export function GuidedBrandOnboarding() {
   const finish = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
-    if (!draft.country.trim() || !draft.primaryLanguage) {
+    if (!isValidCountryName(draft.country) || !draft.primaryLanguage) {
       setError(isFa ? "کشور و زبان اصلی را مشخص کنید." : "Choose your country and primary language.");
       return;
     }
@@ -305,6 +312,12 @@ export function GuidedBrandOnboarding() {
       };
       const result = await completeBrandOnboardingAction(input);
       if (!result.success) throw new Error("ONBOARDING_FAILED");
+      if (result.alreadyCompleted) {
+        // Another device or an existing membership won the race. Keep the unsaved draft and make the non-application explicit.
+        setExistingWorkspaceDetected(true);
+        await refreshSession();
+        return;
+      }
       await refreshSession();
       if (draftStorageKey) {
         try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore storage cleanup errors */ }
@@ -348,6 +361,16 @@ export function GuidedBrandOnboarding() {
         </div>
       </section>
 
+      {existingWorkspaceDetected ? (
+        <section role="status" className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6">
+          <p className="text-sm leading-7 text-[var(--text-primary)]">{isFa
+            ? "یک فضای کاری موجود برای حساب شما پیدا شد. اطلاعات این فرم روی آن اعمال نشده و پیش‌نویس شما در همین مرورگر حفظ شده است."
+            : "An existing Workspace was found for your account. The information in this form was not applied, and your draft has been kept in this browser."}</p>
+          <button type="button" onClick={() => router.replace(`/${routeLocale}/dashboard/brand`)} className="rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white">
+            {isFa ? "رفتن به فضای کاری موجود" : "Continue to existing Workspace"}
+          </button>
+        </section>
+      ) : (
       <form onSubmit={finish} className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm md:p-8">
         {step === 0 && (
           <div className="space-y-5">
@@ -456,6 +479,7 @@ export function GuidedBrandOnboarding() {
           )}
         </div>
       </form>
+      )}
       <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "اطلاعات فرم تا زمان تکمیل، فقط در همین مرورگر به‌صورت پیش‌نویس نگهداری می‌شود. فضای کاری تنها همراه با وب‌سایت و برند اولیه ساخته خواهد شد." : "Until completion, this draft is kept in this browser only. The Workspace is created together with its Website and initial Brand."}</p>
     </div>
   );
