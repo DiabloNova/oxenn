@@ -6,24 +6,24 @@ import { requireSession, getCookieStore } from "@/services/auth/session";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import { lockActiveUser, lockActiveWorkspace } from "@/services/auth/workspace-locks";
 import { normalizeWebsiteUrl } from "@/core/utils/website-url";
+import { z } from "zod";
+import { setTenantCookie } from "@/services/auth/session";
 
-export type BrandOnboardingInput = {
-  organizationType: "brand";
-  websiteUrl: string;
-  brandName: string;
-  aliases: string[];
-  marketScope: "global" | "primary_plus_international" | "countrywide" | "regional" | "local";
-  country: string;
-  primaryLanguage: string;
-};
+const marketScopes = ["global", "primary_plus_international", "countrywide", "regional", "local"] as const;
+const supportedLanguages = ["fa", "en", "ar", "de", "fr", "es", "tr", "other"] as const;
 
-const MARKET_SCOPES = new Set<BrandOnboardingInput["marketScope"]>([
-  "global",
-  "primary_plus_international",
-  "countrywide",
-  "regional",
-  "local",
-]);
+const brandOnboardingSchema = z.object({
+  organizationType: z.literal("brand"),
+  websiteUrl: z.string().trim().min(1).max(2048),
+  brandName: z.string().trim().min(1).max(160),
+  aliases: z.array(z.string().trim().min(1).max(120)).max(20),
+  marketScope: z.enum(marketScopes),
+  country: z.string().trim().min(2).max(120),
+  primaryLanguage: z.enum(supportedLanguages),
+}).strict();
+
+export type BrandOnboardingInput = z.infer<typeof brandOnboardingSchema>;
+
 
 /**
  * Completes the first-run Brand onboarding in one transaction.
@@ -31,7 +31,13 @@ const MARKET_SCOPES = new Set<BrandOnboardingInput["marketScope"]>([
  * and owner membership. The current user-only session is attached to that
  * Workspace before the transaction commits.
  */
-export async function completeBrandOnboardingAction(input: BrandOnboardingInput) {
+export async function completeBrandOnboardingAction(input: unknown) {
+  const parsedInput = brandOnboardingSchema.safeParse(input);
+  if (!parsedInput.success) {
+    throw new AuthorizationError(400, "Brand onboarding details are invalid or incomplete.");
+  }
+  const validInput = parsedInput.data;
+
   const session = await requireSession();
   const user = session.user;
   if (!user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
@@ -39,36 +45,20 @@ export async function completeBrandOnboardingAction(input: BrandOnboardingInput)
   // Idempotent retry: a previous request may have committed even if the client
   // did not receive its response.
   if (user.workspaceId) {
+    await setTenantCookie(user.workspaceId, session.expiresAt ? new Date(session.expiresAt) : new Date(Date.now() + 24 * 60 * 60 * 1000));
     return { success: true as const, workspaceId: user.workspaceId, alreadyCompleted: true as const };
   }
 
-  if (!input || input.organizationType !== "brand") {
-    throw new AuthorizationError(400, "The Brand onboarding path is required. Agency onboarding has a separate domain design.");
-  }
-
-  const brandName = typeof input.brandName === "string" ? input.brandName.trim() : "";
-  const country = typeof input.country === "string" ? input.country.trim() : "";
-  const primaryLanguage = typeof input.primaryLanguage === "string" ? input.primaryLanguage.trim() : "";
-  if (!brandName || brandName.length > 160 || !country || country.length > 120 || !primaryLanguage || primaryLanguage.length > 64) {
-    throw new AuthorizationError(400, "Brand name, country, and primary language are required.");
-  }
-  if (!MARKET_SCOPES.has(input.marketScope)) {
-    throw new AuthorizationError(400, "Choose a valid target-market scope.");
-  }
-
-  const normalizedWebsite = normalizeWebsiteUrl(input.websiteUrl);
+  const { brandName, country, primaryLanguage } = validInput;
+  const normalizedWebsite = normalizeWebsiteUrl(validInput.websiteUrl);
   if (!normalizedWebsite) {
     throw new AuthorizationError(400, "Enter a public HTTP(S) Website domain.");
   }
   const { domain, normalizedUrl } = normalizedWebsite;
 
-  const aliases = Array.isArray(input.aliases)
-    ? [...new Map(input.aliases
-        .filter((value): value is string => typeof value === "string")
-        .map((value) => value.trim())
-        .filter((value) => value.length > 0 && value.length <= 120)
-        .map((value) => [value.toLocaleLowerCase(), value])).values()].slice(0, 20)
-    : [];
+  const aliases = [...new Map(validInput.aliases
+    .map((value) => value.trim())
+    .map((value) => [value.toLocaleLowerCase(), value])).values()];
 
   const cookieStore = await getCookieStore();
   const rawSessionToken = cookieStore.get("oxenn_session")?.value;
@@ -83,7 +73,7 @@ export async function completeBrandOnboardingAction(input: BrandOnboardingInput)
     organizationType: "brand",
     website: normalizedUrl,
     websiteId,
-    marketScope: input.marketScope,
+    marketScope: validInput.marketScope,
     country,
     primaryLanguage,
     provenance: {
@@ -178,7 +168,7 @@ export async function completeBrandOnboardingAction(input: BrandOnboardingInput)
         `INSERT INTO brands (
           id, organization_id, name, canonical_domain, aliases, target_markets, properties, created_by, updated_by
         ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $8)`,
-        [brandId, workspaceId, brandName, domain, aliases, [country], JSON.stringify(properties), user.id],
+        [brandId, workspaceId, brandName, domain, aliases, [], JSON.stringify(properties), user.id],
       );
 
       await client.query(
@@ -209,13 +199,7 @@ export async function completeBrandOnboardingAction(input: BrandOnboardingInput)
   }
 
   const expiresAt = session.expiresAt ? new Date(session.expiresAt) : new Date(Date.now() + 24 * 60 * 60 * 1000);
-  cookieStore.set("tenant_id", provisioning.workspaceId, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    expires: expiresAt,
-  });
+  await setTenantCookie(provisioning.workspaceId, expiresAt);
 
   return { success: true as const, workspaceId: provisioning.workspaceId, websiteId: provisioning.alreadyCompleted ? null : websiteId, brandId: provisioning.alreadyCompleted ? null : brandId, alreadyCompleted: provisioning.alreadyCompleted };
 }
