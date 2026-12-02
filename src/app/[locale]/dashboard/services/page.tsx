@@ -19,8 +19,8 @@ export default async function ServicesPage({ params }: ServicesPageProps) {
   // 1. Resolve session on the server
   const session = await getSession();
   if (session?.status !== "authenticated" || !session.user) redirect(`/${locale}/login`);
-  const workspaceId = session.user.workspaceId?.trim();
-  if (!workspaceId || workspaceId === "ws-default") {
+  const sessionWorkspaceId = session.user.workspaceId?.trim();
+  if (!sessionWorkspaceId || sessionWorkspaceId === "ws-default") {
     redirect(`/${locale}/dashboard/brand/onboarding`);
   }
   const user = assertWorkspaceUser(session.user);
