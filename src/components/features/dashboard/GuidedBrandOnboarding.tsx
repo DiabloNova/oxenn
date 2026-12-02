@@ -65,6 +65,16 @@ export function isValidCountryName(value: string): boolean {
   return country.length >= 2 && country.length <= 120;
 }
 
+/** Export the complete local draft so users can retain it when an existing Workspace wins onboarding. */
+export function serializeOnboardingDraft(draft: Draft): string {
+  return JSON.stringify({
+    format: "oxenn-guided-brand-onboarding",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: draft,
+  }, null, 2);
+}
+
 /** A draft is private to one authenticated account; no shared v1 key is read. */
 export function getOnboardingDraftStorageKey(userId: string): string {
   return `${STORAGE_KEY_PREFIX}${encodeURIComponent(userId)}`;
@@ -312,14 +322,17 @@ export function GuidedBrandOnboarding() {
       };
       const result = await completeBrandOnboardingAction(input);
       if (!result.success) throw new Error("ONBOARDING_FAILED");
-      if (result.alreadyCompleted) {
-        // Another device or an existing membership won the race. Keep the unsaved draft and make the non-application explicit.
+      if (result.outcome === "existing_workspace") {
+        // An existing membership won the race; the submitted details were not provisioned.
+        // Keep the draft available here and offer an explicit export before it is discarded.
         setExistingWorkspaceDetected(true);
         // Keep the client session user-only until the user acknowledges the
         // existing Workspace; ProtectedRoute would otherwise redirect away
         // before this explanation is visible.
         return;
       }
+      // A retry after a committed-but-lost response is successful completion,
+      // not an existing-workspace skip. Continue through the normal success path.
       await refreshSession();
       if (draftStorageKey) {
         try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore storage cleanup errors */ }
@@ -371,15 +384,41 @@ export function GuidedBrandOnboarding() {
       {existingWorkspaceDetected ? (
         <section role="status" className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6">
           <p className="text-sm leading-7 text-[var(--text-primary)]">{isFa
-            ? "یک فضای کاری موجود برای حساب شما پیدا شد. اطلاعات این فرم روی آن اعمال نشده و پیش‌نویس شما در همین مرورگر حفظ شده است."
-            : "An existing Workspace was found for your account. The information in this form was not applied, and your draft has been kept in this browser."}</p>
-          <button type="button" onClick={async () => {
-            await refreshSession();
-            router.replace(`/${routeLocale}/dashboard/brand`);
-            router.refresh();
-          }} className="rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white">
-            {isFa ? "رفتن به فضای کاری موجود" : "Continue to existing Workspace"}
-          </button>
+            ? "یک فضای کاری موجود برای حساب شما پیدا شد. اطلاعات این فرم روی آن اعمال نشده است. پیش از خروج می‌توانید پیش‌نویس کامل را دریافت کنید؛ ادامه به فضای کاری موجود، پیش‌نویس محلی را حذف خواهد کرد."
+            : "An existing Workspace was found for your account. The information in this form was not applied. You can export the complete draft before leaving; continuing to the existing Workspace will discard the local draft."}</p>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" onClick={() => {
+              const blob = new Blob([serializeOnboardingDraft(draft)], { type: "application/json;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = `oxenn-onboarding-draft-${new Date().toISOString().slice(0, 10)}.json`;
+              document.body.appendChild(link);
+              link.click();
+              link.remove();
+              URL.revokeObjectURL(url);
+            }} className="rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-bold text-[var(--text-primary)]">
+              {isFa ? "دریافت فایل پیش‌نویس" : "Download draft"}
+            </button>
+            <button type="button" onClick={async () => {
+              if (draftStorageKey) {
+                try {
+                  window.localStorage.removeItem(draftStorageKey);
+                } catch {
+                  setError(isFa
+                    ? "حذف پیش‌نویس از مرورگر ممکن نشد. ابتدا فایل پیش‌نویس را دریافت کنید و دوباره تلاش کنید."
+                    : "The local draft could not be removed. Download it first, then try again.");
+                  return;
+                }
+              }
+              await refreshSession();
+              router.replace(`/${routeLocale}/dashboard/brand`);
+              router.refresh();
+            }} className="rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white">
+              {isFa ? "حذف پیش‌نویس و رفتن به فضای کاری" : "Discard draft and continue"}
+            </button>
+          </div>
+          {error && <p role="alert" aria-live="assertive" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm leading-6 text-rose-500">{error}</p>}
         </section>
       ) : (
       <form onSubmit={finish} className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm md:p-8">
