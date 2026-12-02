@@ -229,7 +229,7 @@ function getSafeErrorMessage(error: unknown): string {
   return "The Brand profile could not be processed. Refresh the page and try again.";
 }
 
-export async function getBrandProfileAction(selectedBrandId?: string): Promise<BrandProfileLoadResult> {
+export async function getBrandProfileAction(): Promise<BrandProfileLoadResult> {
   try {
     const session = await requireSession();
     const user = session.user;
@@ -284,44 +284,14 @@ export async function getBrandProfileAction(selectedBrandId?: string): Promise<B
         const result = await repository.findByOrganizationId(workspaceId, { limit: 100, offset: 0 });
         const brands = result.data.map(toBrandOption);
 
-        if (selectedBrandId) {
-          const brand = result.data.find((item) => item.id === selectedBrandId);
-          if (!brand) {
-            return {
-              success: false,
-              code: "BRAND_NOT_FOUND",
-              message: "The selected Brand is not available in this Workspace. Reload the page.",
-            };
-          }
-          const brandDomain = getBrandWebsiteDomain(brand.website);
-          if (!brandDomain || brandDomain !== websiteResult.website.domain) {
-            return {
-              success: true,
-              status: "brand-website-mismatch",
-              canEdit: false,
-              website: websiteResult.website,
-              brands,
-              message: "The selected Brand is linked to a different website. Profile editing is paused to protect Workspace ownership.",
-            };
-          }
-          return {
-            success: true,
-            status: "ready",
-            canEdit: role !== "viewer",
-            website: websiteResult.website,
-            brands,
-            profile: toBrandProfileSnapshot(brand, websiteResult.website),
-          };
-        }
-
         if (result.data.length > 1) {
           return {
             success: true,
-            status: "brand-selection-required",
+            status: "brand-data-inconsistent",
             canEdit: false,
             website: websiteResult.website,
             brands,
-            message: "This Workspace contains more than one Brand. Select the Brand you want to manage.",
+            message: "This Workspace contains multiple Brand records. Editing is paused until the data inconsistency is resolved.",
           };
         }
 
@@ -329,7 +299,7 @@ export async function getBrandProfileAction(selectedBrandId?: string): Promise<B
           return {
             success: true,
             status: "empty",
-            canEdit: role !== "viewer",
+            canEdit: role === "workspace_admin",
             website: websiteResult.website,
             brands: [],
           };
@@ -351,7 +321,7 @@ export async function getBrandProfileAction(selectedBrandId?: string): Promise<B
         return {
           success: true,
           status: "ready",
-          canEdit: role !== "viewer",
+          canEdit: role === "workspace_admin",
           website: websiteResult.website,
           brands,
           profile: toBrandProfileSnapshot(brand, websiteResult.website),
@@ -559,6 +529,13 @@ export async function saveBrandProfileAction(input: {
 
         const repository = new BrandRepository();
         const result = await repository.findByOrganizationId(workspaceId, { limit: 100, offset: 0 });
+        if (result.data.length > 1) {
+          return {
+            success: false,
+            code: "BRAND_DATA_INCONSISTENT",
+            message: "This Workspace contains multiple Brand records. Saving is paused until the data inconsistency is resolved.",
+          };
+        }
         let currentBrand: Brand | null = null;
 
         if (parsed.data.brandId) {
@@ -578,11 +555,11 @@ export async function saveBrandProfileAction(input: {
           if (!currentBrandDomain || currentBrandDomain !== websiteResult.website.domain) {
             return { success: false, code: "BRAND_WEBSITE_MISMATCH", message: "The selected Brand is linked to a different website. No changes were saved." };
           }
-        } else if (result.data.length > 0) {
+        } else if (result.data.length === 1) {
           return {
             success: false,
-            code: result.data.length > 1 ? "BRAND_SELECTION_REQUIRED" : "PROFILE_CREATED_ELSEWHERE",
-            message: "A Brand profile already exists in this Workspace. Reload the page and select it before saving.",
+            code: "PROFILE_CREATED_ELSEWHERE",
+            message: "A Brand profile already exists in this Workspace. Reload the saved profile before editing it.",
           };
         }
 
