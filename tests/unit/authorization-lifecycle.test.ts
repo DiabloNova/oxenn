@@ -24,6 +24,7 @@ vi.mock("../../src/services/auth/session", async (importOriginal) => {
     };
 });
 
+import { randomBytes } from "node:crypto";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { registerAction, loginAction, verifyEmailAction } from "../../src/app/actions/auth";
 import { CaptureEmailSender } from "../../src/services/email/adapters";
@@ -40,7 +41,8 @@ describe("Auth Lifecycle Tests", () => {
 
 
   beforeEach(async () => {
-    process.env.SESSION_SECRET = "lifecycle-test-session-secret-with-32-chars";
+    // Use a per-test secret: stable throughout this test, never committed as a credential.
+    process.env.SESSION_SECRET = randomBytes(32).toString("base64url");
     lifecycleSession.user = null;
     lifecycleSession.registeredUserId = "";
     lifecycleSession.registrationWrites = [];
@@ -141,7 +143,7 @@ describe("Auth Lifecycle Tests", () => {
     expect(lifecycleSession.registrationWrites.some((sql) => /INSERT INTO (organizations|websites|brands|organization_members|sessions)/i.test(sql))).toBe(false);
 
     const verificationEmail = CaptureEmailSender.capturedEmails.find((message) => message.to === "probe@example.com");
-    expect(verificationEmail?.params.code).toMatch(/^\d{8}$/);
+    expect(verificationEmail?.params.code).toMatch(/^\\d{8}$/);
     expect(verificationEmail?.to).toBe("probe@example.com");
     const verificationResult = await verifyEmailAction("probe@example.com", verificationEmail!.params.code!);
     expect(verificationResult).toEqual({ success: true, sessionCreated: true });
