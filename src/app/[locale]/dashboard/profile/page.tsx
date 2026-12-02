@@ -7,17 +7,21 @@ export default async function DashboardProfilePage({ params }: { params: Promise
   const { locale } = await params;
   const isFa = locale === "fa";
   const session = await getSession();
-  if (!session?.user) redirect(`/${locale}/login`);
+  if (session?.status !== "authenticated" || !session.user) redirect(`/${locale}/login`);
   const user = session.user;
-  const roleLabel = isFa
-    ? ({ workspace_admin: "مدیر فضای کاری", super_admin: "مدیر ارشد سامانه", viewer: "مشاهده‌گر" } as const)[user.role] ?? "نامشخص"
-    : ({ workspace_admin: "Workspace administrator", super_admin: "System administrator", viewer: "Viewer" } as const)[user.role] ?? "Unknown";
+  const workspaceId = user.workspaceId?.trim();
+  const hasWorkspaceRole = Boolean(workspaceId && workspaceId !== "ws-default" && user.role);
+  const roleLabel = hasWorkspaceRole
+    ? (isFa
+      ? ({ workspace_admin: "مدیر فضای کاری", super_admin: "مدیر ارشد سامانه", viewer: "مشاهده‌گر" } as const)[user.role as "workspace_admin" | "super_admin" | "viewer"] ?? "نامشخص"
+      : ({ workspace_admin: "Workspace administrator", super_admin: "System administrator", viewer: "Viewer" } as const)[user.role as "workspace_admin" | "super_admin" | "viewer"] ?? "Unknown")
+    : (isFa ? "مالک حساب" : "Account owner");
   const rows = [
     [isFa ? "نام و نام خانوادگی" : "Full name", user.name],
     [isFa ? "نام کاربری" : "Username", user.username || (isFa ? "ثبت نشده" : "Not set")],
     [isFa ? "ایمیل" : "Email address", user.email],
     [isFa ? "نقش حساب" : "Account role", roleLabel],
-    [isFa ? "شناسه فضای کاری" : "Workspace ID", user.workspaceId],
+    [isFa ? "شناسه فضای کاری" : "Workspace ID", hasWorkspaceRole ? user.workspaceId || "" : (isFa ? "هنوز ایجاد نشده" : "Not created yet")],
   ];
   return (
     <section className="mx-auto max-w-3xl space-y-6 p-4 md:p-6" dir={isFa ? "rtl" : "ltr"}>

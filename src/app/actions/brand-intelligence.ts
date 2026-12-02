@@ -1,11 +1,9 @@
 "use server";
 
-import { AuthorizationError } from "@/services/auth/authorization";
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { mapErrorToResult } from "@/services/auth/error-mapping";
 import { TenantContextManager } from "@/core/database/tenant-context";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership } from "@/services/auth/authorization";
-import { getBrandProfileAction } from "./brand-profile";
 import { BrandIntelligenceService } from "@/features/ai-intelligence/services/brand-intelligence-service";
 import { BrandIntelligenceRepository, BrandRepository } from "@/features/ai-intelligence/repositories";
 
@@ -13,12 +11,10 @@ import { BrandIntelligenceRepository, BrandRepository } from "@/features/ai-inte
  * Returns evidence-backed Brand Intelligence for the explicitly scoped, reviewed
  * Brand profile. Read requests must never create Brand or association records.
  */
-export async function getBrandIntelligenceOverviewAction(selectedBrandId?: string) {
-  let session;
+export async function getBrandIntelligenceOverviewAction() {
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }

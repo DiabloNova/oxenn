@@ -1,9 +1,9 @@
 "use server";
 
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { z } from "zod";
 import { TenantContextManager } from "@/core/database/tenant-context";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership, AuthorizationError } from "@/services/auth/authorization";
 import { mapErrorToResult } from "@/services/auth/error-mapping";
 import { CitationIntelligenceService } from "@/features/ai-intelligence/services/citation-intelligence-service";
 import { CitationIntelligenceRepository } from "@/features/ai-intelligence/repositories";
@@ -12,11 +12,9 @@ import { CitationIntelligenceRepository } from "@/features/ai-intelligence/repos
  * Exposes aggregated citation intelligence and trends metrics for the active workspace.
  */
 export async function getCitationsDashboardDataAction() {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }

@@ -1,11 +1,11 @@
 "use server";
 
 import { AuthorizationError } from "@/services/auth/authorization";
-import { requireSession, createSession, getCookieStore } from "@/services/auth/session";
+import { requireSession, createSession, getCookieStore, setTenantCookie } from "@/services/auth/session";
 import { requireWorkspaceMembership, requireRole } from "@/services/auth/authorization";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { users, organizations, organizationMembers, organizationInvitations } from "../../../database/schema";
+import { users, organizations, organizationMembers, organizationInvitations, websites } from "../../../database/schema";
 import { eq, and, isNull } from "drizzle-orm";
 import { randomUUID, createHash } from "crypto";
 import crypto from "crypto";
@@ -14,6 +14,7 @@ import { getEmailSender } from "@/services/email/adapters";
 import { lockActiveUser, lockActiveWorkspace } from "@/services/auth/workspace-locks";
 import { canChangeWorkspaceMember } from "@/services/auth/workspace-admin-invariant";
 import type { UserRole } from "@/types/auth";
+import { normalizeWebsiteUrl } from "@/core/utils/website-url";
 
 
 /**
@@ -61,13 +62,28 @@ async function lockWorkspaceAndVerifyAdmin(
   return true;
 }
 
-export async function createWorkspaceAction(name: string) {
+export async function createWorkspaceAction(name: string, websiteUrl: unknown) {
   const session = await requireSession();
   if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
+  if (!session.user.workspaceId) {
+    throw new AuthorizationError(409, "Use guided Website onboarding to create the first Workspace.");
+  }
+
+  const normalizedName = name.trim();
+  if (!normalizedName) throw new AuthorizationError(400, "Workspace name is required.");
+
+  const normalizedWebsite = normalizeWebsiteUrl(websiteUrl);
+  if (!normalizedWebsite) {
+    throw new AuthorizationError(400, "A valid Website domain or absolute HTTP(S) URL is required.");
+  }
+  const { domain, normalizedUrl } = normalizedWebsite;
 
   const orgId = randomUUID();
-  const orgSlug = `${name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${randomUUID().slice(0,4)}`;
+  const orgSlug = `${normalizedName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${randomUUID().slice(0, 4)}`;
+  const websiteId = randomUUID();
 
+  // The system-context lease owns one transaction: no Workspace can commit without
+  // its initial Website and administrator membership.
   await TenantContextManager.runWithSystemContext(session.user.id, "sys-create-workspace", async () => {
     const client = TenantContextManager.getDbClient();
     if (!client) throw new Error("Failed to get DB client in system context");
@@ -76,21 +92,24 @@ export async function createWorkspaceAction(name: string) {
     }
 
     const db = drizzle(client);
-
-    await db.insert(organizations).values({
-        id: orgId,
-        name,
-        slug: orgSlug
+    await db.insert(organizations).values({ id: orgId, name: normalizedName, slug: orgSlug });
+    await db.insert(websites).values({
+      id: websiteId,
+      organizationId: orgId,
+      domain,
+      normalizedUrl,
+      status: "active",
+      createdBy: session.user!.id,
+      updatedBy: session.user!.id
     });
-
     await db.insert(organizationMembers).values({
-        organizationId: orgId,
-        userId: session.user!.id,
-        role: "workspace_admin"
+      organizationId: orgId,
+      userId: session.user!.id,
+      role: "workspace_admin"
     });
   });
 
-  return { id: orgId, name, slug: orgSlug };
+  return { id: orgId, name: normalizedName, slug: orgSlug, website: { id: websiteId, domain, normalizedUrl } };
 }
 
 export async function listWorkspacesAction() {
@@ -218,7 +237,17 @@ export async function acceptInvitationAction(token: string) {
   const session = await requireSession();
   if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
 
-  return await TenantContextManager.runWithSystemContext(session.user.id, "sys-accept-invitation", async () => {
+  const attachUserOnlySession = !session.user.workspaceId;
+  const cookieStore = attachUserOnlySession ? await getCookieStore() : null;
+  const rawSessionToken = cookieStore?.get("oxenn_session")?.value;
+  if (attachUserOnlySession && !rawSessionToken) {
+    throw new AuthorizationError(401, "The authenticated session could not be verified.");
+  }
+  const sessionTokenHash = rawSessionToken
+    ? crypto.createHash("sha256").update(rawSessionToken).digest("hex")
+    : null;
+
+  const result = await TenantContextManager.runWithSystemContext(session.user.id, "sys-accept-invitation", async () => {
     const client = TenantContextManager.getDbClient();
     if (!client) throw new Error("Failed to get DB client in system context");
     if (!(await lockActiveUser(client, session.user!.id))) {
@@ -226,25 +255,20 @@ export async function acceptInvitationAction(token: string) {
     }
 
     const db = drizzle(client);
+    const tokenHash = createHash("sha256").update(token).digest("hex");
 
-    const tokenHash = createHash('sha256').update(token).digest('hex');
-
-    // Find invitation
     const invites = await db
       .select()
       .from(organizationInvitations)
-      .where(
-        and(
-          eq(organizationInvitations.tokenHash, tokenHash),
-          eq(organizationInvitations.status, "pending")
-        )
-      )
+      .where(and(
+        eq(organizationInvitations.tokenHash, tokenHash),
+        eq(organizationInvitations.status, "pending")
+      ))
       .limit(1);
 
     if (invites.length === 0) throw new Error("Invalid or expired invitation");
 
     const invite = invites[0];
-
     if (new Date(invite.expiresAt) < new Date()) {
       await db.update(organizationInvitations).set({ status: "expired" }).where(eq(organizationInvitations.id, invite.id));
       throw new Error("Invitation expired");
@@ -254,13 +278,11 @@ export async function acceptInvitationAction(token: string) {
       throw new Error("Invitation email does not match authenticated user");
     }
 
-    // Serialize invitation acceptance with workspace closure and re-check
-    // active state after acquiring the same organization-row lock.
+    // Serialize acceptance with Workspace closure and re-check active state.
     if (!(await lockActiveWorkspace(client, invite.organizationId))) {
       throw new Error("Workspace is inactive");
     }
 
-    // Accept it
     await db.insert(organizationMembers).values({
       organizationId: invite.organizationId,
       userId: session.user!.id,
@@ -269,8 +291,37 @@ export async function acceptInvitationAction(token: string) {
 
     await db.update(organizationInvitations).set({ status: "accepted" }).where(eq(organizationInvitations.id, invite.id));
 
+    // An accepted invitation is an explicit Workspace choice. Attach a
+    // user-only session to that exact membership in the same transaction so
+    // the user can enter the dashboard without logout/login recovery.
+    if (attachUserOnlySession) {
+      const { rows: attachedSessions } = await client.query(
+        `UPDATE sessions
+         SET workspace_id = $1, role_snapshot = $2
+         WHERE token_hash = $3
+           AND user_id = $4
+           AND workspace_id IS NULL
+           AND revoked_at IS NULL
+           AND expires_at > NOW()
+         RETURNING id`,
+        [invite.organizationId, invite.role, sessionTokenHash, session.user!.id]
+      );
+      if (attachedSessions.length !== 1) {
+        throw new AuthorizationError(409, "The invitation was accepted but the session could not be attached. Please sign in again.");
+      }
+    }
+
     return { success: true, workspaceId: invite.organizationId };
   });
+
+  // Update the tenant cookie only after the system transaction has committed.
+  if (attachUserOnlySession) {
+    await setTenantCookie(
+      result.workspaceId,
+      session.expiresAt ? new Date(session.expiresAt) : new Date(Date.now() + 24 * 60 * 60 * 1000),
+    );
+  }
+  return result;
 }
 
 export async function removeMemberAction(workspaceId: string, memberId: string) {
