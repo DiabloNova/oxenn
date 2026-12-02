@@ -9,6 +9,7 @@ const state = vi.hoisted(() => {
   const client = { query: vi.fn() };
   return {
     cookieStore,
+    setTenantCookie: vi.fn(async (workspaceId: string, expiresAt: Date) => cookieStore.set("tenant_id", workspaceId, { httpOnly: true, sameSite: "strict", path: "/", expires: expiresAt })),
     client,
     requireSession: vi.fn(),
     getCookieStore: vi.fn(async () => cookieStore),
@@ -22,6 +23,7 @@ const state = vi.hoisted(() => {
 vi.mock("@/services/auth/session", () => ({
   requireSession: state.requireSession,
   getCookieStore: state.getCookieStore,
+  setTenantCookie: state.setTenantCookie,
 }));
 vi.mock("@/core/database/tenant-context", () => ({
   TenantContextManager: {
@@ -93,6 +95,9 @@ describe("completeBrandOnboardingAction", () => {
       "https://www.example.com",
       "user-1",
     ]);
+    const brandInsert = state.client.query.mock.calls.find(([sql]) => String(sql).includes("INSERT INTO brands"));
+    expect(brandInsert?.[1]?.[5]).toEqual([]); // Establishment country is not automatically a target market.
+    expect(brandInsert?.[1]?.[6]).toContain('"marketScope":"countrywide"');
     expect(state.cookieStore.set).toHaveBeenCalledWith(
       "tenant_id",
       result.workspaceId,
@@ -158,6 +163,55 @@ describe("completeBrandOnboardingAction", () => {
       .rejects.toBeInstanceOf(AuthorizationError);
     expect(state.runWithSystemContext).not.toHaveBeenCalled();
     expect(state.client.query).not.toHaveBeenCalled();
+  });
+
+
+  it.each([
+    [null, "null input"],
+    ["brand", "primitive input"],
+    [{ ...validInput, brandName: " ".repeat(2) }, "empty brand name"],
+    [{ ...validInput, brandName: "x".repeat(161) }, "overlong brand name"],
+    [{ ...validInput, aliases: ["x".repeat(121)] }, "overlong alias"],
+    [{ ...validInput, aliases: Array.from({ length: 21 }, (_, index) => `Alias ${index}`) }, "too many aliases"],
+    [{ ...validInput, country: "X" }, "short country"],
+    [{ ...validInput, primaryLanguage: "xx" }, "unsupported language"],
+    [{ ...validInput, marketScope: "continent" }, "unsupported market scope"],
+    [{ ...validInput, websiteUrl: 42 }, "non-string website URL"],
+    [{ ...validInput, unexpected: true }, "unknown input property"],
+  ])("rejects runtime-invalid onboarding data (%s)", async (input) => {
+    await expect(completeBrandOnboardingAction(input)).rejects.toBeInstanceOf(AuthorizationError);
+    expect(state.runWithSystemContext).not.toHaveBeenCalled();
+    expect(state.client.query).not.toHaveBeenCalled();
+  });
+
+  it("does not commit provisioning when the session attachment affects no active row", async () => {
+    state.client.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
+      if (sql.includes("SELECT om.organization_id")) return { rows: [] };
+      if (sql.includes("UPDATE sessions")) return { rows: [] };
+      return { rows: [] };
+    });
+
+    await expect(completeBrandOnboardingAction(validInput)).rejects.toMatchObject({ status: 409 });
+    const statements = state.client.query.mock.calls.map(([sql]) => String(sql));
+    expect(statements.some((sql) => sql.includes("INSERT INTO organizations"))).toBe(true);
+    expect(statements.some((sql) => sql.includes("INSERT INTO websites"))).toBe(true);
+    expect(statements.some((sql) => sql.includes("INSERT INTO brands"))).toBe(true);
+    expect(statements.some((sql) => sql.includes("INSERT INTO organization_members"))).toBe(true);
+    expect(state.cookieStore.set).not.toHaveBeenCalled();
+  });
+
+  it("reconciles a stale user-only session when another device has already created a membership", async () => {
+    state.client.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
+      if (sql.includes("SELECT om.organization_id")) return { rows: [{ organization_id: "workspace-from-other-device", role: "workspace_admin" }] };
+      if (sql.includes("UPDATE sessions s")) return { rows: [{ id: "session-1" }] };
+      return { rows: [] };
+    });
+
+    const result = await completeBrandOnboardingAction(validInput);
+    expect(result).toMatchObject({ success: true, workspaceId: "workspace-from-other-device", alreadyCompleted: true });
+    expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO organizations"))).toBe(false);
   });
 
   it("does not create a Workspace for the Agency path before its domain model is approved", async () => {
