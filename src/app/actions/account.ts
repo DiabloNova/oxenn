@@ -187,7 +187,7 @@ export async function deactivateAccountAction(password: string): Promise<{ succe
         [
           userId,
           session.user!.email,
-          session.user!.role,
+          session.user.role ?? "account_owner",
           "account-deactivation",
           "user_account",
           userId,
