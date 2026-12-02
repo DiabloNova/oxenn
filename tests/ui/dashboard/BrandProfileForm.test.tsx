@@ -262,14 +262,15 @@ describe("BrandProfileForm structured profile lifecycle", () => {
       .mockResolvedValueOnce(readyProfile(secondProfile));
 
     render(<BrandProfileForm />);
-    await screen.findByDisplayValue("Oxenn");
+    const brandNameField = await screen.findByLabelText(/Primary brand name/);
+    expect(brandNameField).toHaveValue("Oxenn");
 
     const selector = screen.getByRole("combobox", { name: /Choose the Brand to manage/ });
     expect(selector).toHaveValue("brand-1");
 
     fireEvent.change(selector, { target: { value: "brand-2" } });
 
-    expect(await screen.findByDisplayValue("Oxenn Labs")).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Primary brand name/)).toHaveValue("Oxenn Labs");
     expect(brandActions.getBrandProfileAction).toHaveBeenLastCalledWith("brand-2");
   });
 
@@ -285,7 +286,8 @@ describe("BrandProfileForm structured profile lifecycle", () => {
     });
 
     render(<BrandProfileForm />);
-    await screen.findByDisplayValue("Oxenn");
+    const brandNameField = await screen.findByLabelText(/Primary brand name/);
+    expect(brandNameField).toHaveValue("Oxenn");
     fireEvent.change(screen.getByLabelText(/Industry or category/), {
       target: { value: "Unsaved industry" },
     });
@@ -321,11 +323,11 @@ describe("BrandProfileForm structured profile lifecycle", () => {
       }));
 
     render(<BrandProfileForm />);
-    expect(await screen.findByText(/Multiple Brands are registered/)).toBeInTheDocument();
+    expect(await screen.findByText(/Choose which Brand profile you want to manage/)).toBeInTheDocument();
 
     fireEvent.change(screen.getByRole("combobox", { name: /Choose the Brand to manage/ }), { target: { value: "brand-2" } });
 
-    expect(await screen.findByDisplayValue("Oxenn Labs")).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Primary brand name/)).toHaveValue("Oxenn Labs");
     expect(brandActions.getBrandProfileAction).toHaveBeenLastCalledWith("brand-2");
   });
 });
