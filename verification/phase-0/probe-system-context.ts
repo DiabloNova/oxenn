@@ -56,7 +56,7 @@ async function runProbe() {
   // createSession writes a database-backed user-only session and sets oxenn_session.
   await createSession({ id: userId, name, email, role: null, workspaceId: null });
   const before = await getSession();
-  if (!before || before.user.id !== userId || before.user.workspaceId !== null || before.user.role !== null) {
+  if (!before?.user || before.user.id !== userId || before.user.workspaceId !== null || before.user.role !== null) {
     throw new Error("Expected an authenticated user-only session before onboarding.");
   }
 
@@ -83,7 +83,7 @@ async function runProbe() {
   }
 
   const after = await getSession();
-  if (!after || after.user.workspaceId !== onboarding.workspaceId || after.user.role !== "workspace_admin") {
+  if (!after?.user || after.user.workspaceId !== onboarding.workspaceId || after.user.role !== "workspace_admin") {
     throw new Error("Onboarding did not attach the database-backed session to its Workspace.");
   }
 
