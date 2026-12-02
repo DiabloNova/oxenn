@@ -158,6 +158,12 @@ describe("completeBrandOnboardingAction", () => {
     expect(state.cookieStore.set).toHaveBeenCalledWith("tenant_id", "workspace-existing", expect.anything());
   });
 
+  it.each(["http://127.0.0.1", "http://10.0.0.1", "http://localhost", "http://service.local", "http://192.168.1.20"])("rejects private or internal Website URL %s before creating data", async (websiteUrl) => {
+    await expect(completeBrandOnboardingAction({ ...validInput, websiteUrl })).rejects.toBeInstanceOf(AuthorizationError);
+    expect(state.runWithSystemContext).not.toHaveBeenCalled();
+    expect(state.client.query).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid Website URLs before entering privileged database context", async () => {
     await expect(completeBrandOnboardingAction({ ...validInput, websiteUrl: "javascript:alert(1)" }))
       .rejects.toBeInstanceOf(AuthorizationError);
@@ -212,6 +218,54 @@ describe("completeBrandOnboardingAction", () => {
     const result = await completeBrandOnboardingAction(validInput);
     expect(result).toMatchObject({ success: true, workspaceId: "workspace-from-other-device", alreadyCompleted: true });
     expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO organizations"))).toBe(false);
+  });
+
+  it("serializes simultaneous onboarding requests so both devices converge on one Workspace", async () => {
+    let queue = Promise.resolve();
+    state.runWithSystemContext.mockImplementation(async (_userId, _purpose, work) => {
+      const previous = queue;
+      let release!: () => void;
+      queue = new Promise<void>((resolve) => { release = resolve; });
+      await previous;
+      try {
+        // Model the per-user SELECT ... FOR UPDATE lock held by the real system-context transaction.
+        return await work();
+      } finally {
+        release();
+      }
+    });
+
+    let workspaceId: string | null = null;
+    let membershipCreated = false;
+    state.client.query.mockImplementation(async (sql: string, params: unknown[] = []) => {
+      if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
+      if (sql.includes("SELECT om.organization_id")) {
+        return { rows: membershipCreated ? [{ organization_id: workspaceId, role: "workspace_admin" }] : [] };
+      }
+      if (sql.includes("INSERT INTO organizations")) {
+        workspaceId = String(params[0]);
+        return { rows: [] };
+      }
+      if (sql.includes("INSERT INTO organization_members")) {
+        membershipCreated = true;
+        return { rows: [] };
+      }
+      if (sql.includes("UPDATE sessions")) return { rows: [{ id: "session-1" }] };
+      return { rows: [] };
+    });
+
+    const [first, second] = await Promise.all([
+      completeBrandOnboardingAction(validInput),
+      completeBrandOnboardingAction(validInput),
+    ]);
+
+    expect(first.workspaceId).toBe(second.workspaceId);
+    expect(first.workspaceId).toBe(workspaceId);
+    expect(state.client.query.mock.calls.filter(([sql]) => String(sql).includes("INSERT INTO organizations"))).toHaveLength(1);
+    expect(state.client.query.mock.calls.filter(([sql]) => String(sql).includes("INSERT INTO websites"))).toHaveLength(1);
+    expect(state.client.query.mock.calls.filter(([sql]) => String(sql).includes("INSERT INTO brands"))).toHaveLength(1);
+    expect(state.client.query.mock.calls.filter(([sql]) => String(sql).includes("INSERT INTO organization_members"))).toHaveLength(1);
+    expect(state.lockActiveUser).toHaveBeenCalledTimes(2);
   });
 
   it("does not create a Workspace for the Agency path before its domain model is approved", async () => {

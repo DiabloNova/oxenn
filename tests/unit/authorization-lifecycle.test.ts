@@ -2,6 +2,7 @@ vi.mock("pg");
 const lifecycleSession = vi.hoisted(() => ({
   user: null as null | { id: string; name: string; email: string; role: "workspace_admin" | null; workspaceId: string | null },
   registeredUserId: "",
+  registrationWrites: [] as string[],
 }));
 vi.mock("../../src/services/auth/session", async (importOriginal) => {
     const mod = await importOriginal<typeof import("../../src/services/auth/session")>();
@@ -26,7 +27,8 @@ vi.mock("../../src/services/auth/session", async (importOriginal) => {
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { registerAction, loginAction, verifyEmailAction } from "../../src/app/actions/auth";
 import { CaptureEmailSender } from "../../src/services/email/adapters";
-import { requireWorkspaceMembership, requireRole } from "../../src/services/auth/authorization";
+import { requireWorkspaceMembership, requireRole, authorizeApiRequest } from "../../src/services/auth/authorization";
+import { NextRequest } from "next/server";
 
 // Ensure DATABASE_URL is set before importing PostgresClient
 if (!process.env.DATABASE_URL) {
@@ -41,6 +43,7 @@ describe("Auth Lifecycle Tests", () => {
     process.env.SESSION_SECRET = "lifecycle-test-session-secret-with-32-chars";
     lifecycleSession.user = null;
     lifecycleSession.registeredUserId = "";
+    lifecycleSession.registrationWrites = [];
     CaptureEmailSender.clear();
     PostgresClientModule = await import("../../src/features/admin/infrastructure/persistence/postgres");
     const pgClient = PostgresClientModule.PostgresClient.getInstance();
@@ -57,6 +60,7 @@ describe("Auth Lifecycle Tests", () => {
     const mockClient = {
       query: vi.fn().mockImplementation(async (sqlOrObj: unknown, params: unknown[] = []) => {
         const sql = typeof sqlOrObj === "string" ? sqlOrObj : (sqlOrObj as { text?: string }).text || String(sqlOrObj);
+        if (/^INSERT INTO (users|user_profiles|user_credentials|organizations|websites|brands|organization_members|sessions)/i.test(sql.trim())) lifecycleSession.registrationWrites.push(sql.trim());
         if (sql.includes("INSERT INTO auth_rate_limits")) return { rows: [{ attempts: 1 }], rowCount: 1 };
         if (sql.trimStart().startsWith("SELECT id FROM users WHERE lower(email)")) return { rows: [], rowCount: 0 };
         if (sql.includes("SELECT user_id FROM user_profiles")) return { rows: [], rowCount: 0 };
@@ -133,12 +137,15 @@ describe("Auth Lifecycle Tests", () => {
   it("completes registration, recipient-bound email verification, and login lifecycle", async () => {
     const registeredUser = await registerAction("Probe", "User", "probe@example.com", "Password123!!", "probeuser", "en");
     expect(registeredUser).toMatchObject({ success: true, verificationEmailSent: true });
+    expect(lifecycleSession.registrationWrites.some((sql) => sql.startsWith("INSERT INTO users"))).toBe(true);
+    expect(lifecycleSession.registrationWrites.some((sql) => /INSERT INTO (organizations|websites|brands|organization_members|sessions)/i.test(sql))).toBe(false);
 
     const verificationEmail = CaptureEmailSender.capturedEmails.find((message) => message.to === "probe@example.com");
     expect(verificationEmail?.params.code).toMatch(/^\d{8}$/);
     expect(verificationEmail?.to).toBe("probe@example.com");
     const verificationResult = await verifyEmailAction("probe@example.com", verificationEmail!.params.code!);
     expect(verificationResult).toEqual({ success: true, sessionCreated: true });
+    expect(lifecycleSession.user).toMatchObject({ role: null, workspaceId: null });
 
     const loginResult = await loginAction("probe@example.com", "Password123!!");
     expect(loginResult.success).toBe(true);
@@ -152,6 +159,8 @@ describe("Auth Lifecycle Tests", () => {
 
     expect(loggedInUser.workspaceId).toBeNull();
     expect(loggedInUser.role).toBeNull();
+    await expect(authorizeApiRequest(new NextRequest("http://localhost:3000/api/workspace", { headers: { "x-user-id": loggedInUser.id, "x-tenant-id": "ws-default" } })))
+      .rejects.toThrow("Complete Website onboarding");
     await expect(requireWorkspaceMembership(loggedInUser.id, "ws-not-yet-created"))
       .rejects.toThrow("Complete Website onboarding");
 
