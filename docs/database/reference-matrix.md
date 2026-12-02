@@ -545,7 +545,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/brand-profile.ts`, `src/features/ai-intelligence/repositories/index.ts`
 
 ### Columns
 
@@ -717,8 +717,8 @@
 - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE)
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
-- **Status:** `WIRED`
-- **Consumers:** `src/app/api/v1/analysis/competitive/route.ts`
+- **Status:** `ORPHAN-TABLE` (LEGACY-CANDIDATE)
+- **Consumers:** -
 
 ### Columns
 
@@ -2991,7 +2991,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/workspace.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
+- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/brand-profile.ts`, `src/app/actions/workspace.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
 
 ### Columns
 
@@ -3030,5 +3030,5 @@
 
 ## Summary
 - Total Tables: 72
-- WIRED Tables: 62
-- ORPHAN-TABLE (LEGACY-CANDIDATE) Tables: 10
+- WIRED Tables: 61
+- ORPHAN-TABLE (LEGACY-CANDIDATE) Tables: 11
