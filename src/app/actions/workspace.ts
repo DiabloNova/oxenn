@@ -1,7 +1,7 @@
 "use server";
 
 import { AuthorizationError } from "@/services/auth/authorization";
-import { requireSession, createSession, getCookieStore } from "@/services/auth/session";
+import { requireSession, createSession, getCookieStore, setTenantCookie } from "@/services/auth/session";
 import { requireWorkspaceMembership, requireRole } from "@/services/auth/authorization";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -247,7 +247,7 @@ export async function acceptInvitationAction(token: string) {
     ? crypto.createHash("sha256").update(rawSessionToken).digest("hex")
     : null;
 
-  return await TenantContextManager.runWithSystemContext(session.user.id, "sys-accept-invitation", async () => {
+  const result = await TenantContextManager.runWithSystemContext(session.user.id, "sys-accept-invitation", async () => {
     const client = TenantContextManager.getDbClient();
     if (!client) throw new Error("Failed to get DB client in system context");
     if (!(await lockActiveUser(client, session.user!.id))) {
@@ -313,6 +313,15 @@ export async function acceptInvitationAction(token: string) {
 
     return { success: true, workspaceId: invite.organizationId };
   });
+
+  // Update the tenant cookie only after the system transaction has committed.
+  if (attachUserOnlySession) {
+    await setTenantCookie(
+      result.workspaceId,
+      session.expiresAt ? new Date(session.expiresAt) : new Date(Date.now() + 24 * 60 * 60 * 1000),
+    );
+  }
+  return result;
 }
 
 export async function removeMemberAction(workspaceId: string, memberId: string) {
