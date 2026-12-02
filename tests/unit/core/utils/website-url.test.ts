@@ -23,6 +23,14 @@ describe("Website URL normalization", () => {
     expect(normalizeWebsiteDomain("example.com.")).toBe("example.com");
   });
 
+  it.each([
+    ["https://www.com", "www.com"],
+    ["https://www.co.uk", "www.co.uk"],
+    ["https://www.example.co.uk", "example.co.uk"],
+  ])("does not collapse www hostnames onto a public suffix: %s", (input, expectedDomain) => {
+    expect(normalizeWebsiteDomain(input)).toBe(expectedDomain);
+  });
+
   it("drops paths, queries, and fragments without changing the host", () => {
     expect(normalizeWebsiteUrl("https://acme.com/a path?q=1#section")).toEqual({
       domain: "acme.com",
