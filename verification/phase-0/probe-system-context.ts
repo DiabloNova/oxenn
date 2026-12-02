@@ -38,7 +38,7 @@ async function runProbe() {
     console.log(`Testing ${name}:`);
     try {
       const res = await fn();
-      console.log(`   Result: WORKS ->`, res);
+      console.log("   Result: WORKS ->", res);
       return { status: "WORKS", result: res };
     } catch (err: unknown) {
       const error = err as Error;
@@ -68,7 +68,7 @@ async function runProbe() {
 
   // Login rejection and verification recovery are covered by the auth unit tests.
   // This historical-only probe intentionally does not call loginAction: that action
-  // writes credential and rate-limit state, which is outside this probe\x27s read-only scope.
+  // writes credential and rate-limit state, which is outside this probe's read-only scope.
 
   // Set up mock session for session-dependent functions
   const mockUser = {
@@ -86,8 +86,8 @@ async function runProbe() {
   });
   const payloadBase64 = Buffer.from(payloadStr).toString("base64url");
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-const crypto = require("crypto");
-    const signature = crypto.createHmac("sha256", process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex")).update(payloadBase64).digest("hex");
+  const crypto = require("crypto");
+  const signature = crypto.createHmac("sha256", process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex")).update(payloadBase64).digest("hex");
   const cookieValue = `${payloadBase64}.${signature}`;
 
   const store = await cookieMock();
@@ -118,7 +118,7 @@ const crypto = require("crypto");
 
   // 7. createWorkspaceAction
   await testFunction("createWorkspaceAction('New Workspace')", () =>
-    createWorkspaceAction("New Workspace", "https://workspace-probe.invalid")
+    createWorkspaceAction("New Workspace", "https://workspace-probe.example.com")
   );
 
   // 8. listWorkspacesAction

@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, LoaderCircle, Plus, X } fr
 import { useTheme } from "@/components/ThemeProvider";
 import { useAuth } from "@/components/AuthProvider";
 import { completeBrandOnboardingAction, type BrandOnboardingInput } from "@/app/actions/brand-onboarding";
+import { normalizeWebsiteUrl } from "@/core/utils/website-url";
 
 type MarketScope = BrandOnboardingInput["marketScope"];
 type OrganizationType = "brand" | "agency";
@@ -43,29 +44,12 @@ const languages = [
 ];
 
 function suggestedNameFromUrl(value: string): string {
-  try {
-    const parsed = new URL(value.includes("://") ? value : `https://${value}`);
-    return parsed.hostname.toLowerCase().replace(/^www\./, "").split(".")[0] || "";
-  } catch {
-    return "";
-  }
+  const normalized = normalizeWebsiteUrl(value);
+  return normalized?.domain.split(".")[0] ?? "";
 }
 
 function validWebsiteUrl(value: string): boolean {
-  try {
-    const parsed = new URL(value.trim());
-    return (
-      (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-      Boolean(parsed.hostname) &&
-      !parsed.username &&
-      !parsed.password &&
-      parsed.hostname !== "localhost" &&
-      !parsed.hostname.endsWith(".localhost") &&
-      !parsed.hostname.endsWith(".local")
-    );
-  } catch {
-    return false;
-  }
+  return normalizeWebsiteUrl(value) !== null;
 }
 
 export function GuidedBrandOnboarding() {
@@ -156,7 +140,7 @@ export function GuidedBrandOnboarding() {
       return;
     }
     if (step === 1 && !validWebsiteUrl(draft.websiteUrl)) {
-      setError(isFa ? "آدرس کامل وب‌سایت را با http:// یا https:// وارد کنید." : "Enter a complete Website URL beginning with http:// or https://.");
+      setError(isFa ? "یک دامنه عمومی معتبر با HTTP یا HTTPS وارد کنید." : "Enter a valid public Website domain using HTTP or HTTPS.");
       return;
     }
     if (step === 2 && !draft.brandName.trim()) {
@@ -176,6 +160,11 @@ export function GuidedBrandOnboarding() {
     setError("");
     if (!draft.country.trim() || !draft.primaryLanguage) {
       setError(isFa ? "کشور و زبان اصلی را مشخص کنید." : "Choose your country and primary language.");
+      return;
+    }
+    if (!validWebsiteUrl(draft.websiteUrl)) {
+      setStep(1);
+      setError(isFa ? "یک دامنه عمومی معتبر با HTTP یا HTTPS وارد کنید." : "Enter a valid public Website domain using HTTP or HTTPS.");
       return;
     }
     setBusy(true);
@@ -258,7 +247,7 @@ export function GuidedBrandOnboarding() {
             </div>
             <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-2">
               <Globe2 className="ms-2 shrink-0 text-[var(--text-muted)]" size={20} />
-              <input className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none" type="url" inputMode="url" autoComplete="url" placeholder="https://example.com" value={draft.websiteUrl} onChange={(event) => update("websiteUrl", event.target.value)} />
+              <input className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none" type="text" inputMode="url" autoComplete="url" placeholder="https://example.com" value={draft.websiteUrl} onChange={(event) => update("websiteUrl", event.target.value)} />
               {validWebsiteUrl(draft.websiteUrl) && <CheckCircle2 className="me-2 shrink-0 text-emerald-500" size={19} />}
             </div>
             <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "در مرحله بعد نام برند را تأیید می‌کنید. هیچ خزش یا ارسال داده به سرویس بیرونی در این مرحله انجام نمی‌شود." : "You will confirm the Brand name next. No crawl or external data transfer happens at this step."}</p>
