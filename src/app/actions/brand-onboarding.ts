@@ -45,7 +45,7 @@ export async function completeBrandOnboardingAction(input: unknown) {
   // did not receive its response.
   if (user.workspaceId) {
     await setTenantCookie(user.workspaceId, session.expiresAt ? new Date(session.expiresAt) : new Date(Date.now() + 24 * 60 * 60 * 1000));
-    return { success: true as const, workspaceId: user.workspaceId, alreadyCompleted: true as const };
+    return { success: true as const, workspaceId: user.workspaceId, alreadyCompleted: true as const, outcome: "already_provisioned" as const };
   }
 
   const { brandName, country, primaryLanguage } = validInput;
@@ -86,7 +86,7 @@ export async function completeBrandOnboardingAction(input: unknown) {
     },
   };
 
-  let provisioning: { workspaceId: string; alreadyCompleted: boolean };
+  let provisioning: { workspaceId: string; alreadyCompleted: boolean; outcome: "already_provisioned" | "existing_workspace" | "created" };
   try {
     provisioning = await TenantContextManager.runWithSystemContext(user.id, "sys-create-workspace", async () => {
       const client = TenantContextManager.getDbClient();
@@ -109,7 +109,7 @@ export async function completeBrandOnboardingAction(input: unknown) {
         throw new AuthorizationError(401, "The authenticated onboarding session is no longer active.");
       }
       if (sessionRows[0].workspaceId) {
-        return { workspaceId: String(sessionRows[0].workspaceId), alreadyCompleted: true };
+        return { workspaceId: String(sessionRows[0].workspaceId), alreadyCompleted: true, outcome: "already_provisioned" };
       }
 
       const { rows: existingMemberships } = await client.query(
@@ -148,7 +148,7 @@ export async function completeBrandOnboardingAction(input: unknown) {
         if (attachedSessions.length !== 1) {
           throw new AuthorizationError(409, "The onboarding session could not be attached. Please sign in again.");
         }
-        return { workspaceId: existingWorkspaceId, alreadyCompleted: true };
+        return { workspaceId: existingWorkspaceId, alreadyCompleted: true, outcome: "existing_workspace" };
       }
 
       await client.query(
@@ -189,7 +189,7 @@ export async function completeBrandOnboardingAction(input: unknown) {
       if (attachedSessions.length !== 1) {
         throw new AuthorizationError(409, "The onboarding session changed. Refresh the page and try again.");
       }
-      return { workspaceId, alreadyCompleted: false };
+      return { workspaceId, alreadyCompleted: false, outcome: "created" };
     });
   } catch (error) {
     if (error instanceof AuthorizationError) throw error;
@@ -200,5 +200,5 @@ export async function completeBrandOnboardingAction(input: unknown) {
   const expiresAt = session.expiresAt ? new Date(session.expiresAt) : new Date(Date.now() + 24 * 60 * 60 * 1000);
   await setTenantCookie(provisioning.workspaceId, expiresAt);
 
-  return { success: true as const, workspaceId: provisioning.workspaceId, websiteId: provisioning.alreadyCompleted ? null : websiteId, brandId: provisioning.alreadyCompleted ? null : brandId, alreadyCompleted: provisioning.alreadyCompleted };
+  return { success: true as const, workspaceId: provisioning.workspaceId, websiteId: provisioning.alreadyCompleted ? null : websiteId, brandId: provisioning.alreadyCompleted ? null : brandId, alreadyCompleted: provisioning.alreadyCompleted, outcome: provisioning.outcome };
 }
