@@ -34,6 +34,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // The first-run user has no Workspace yet; keep the onboarding flow isolated
   // from sidebar components that assume a tenant-scoped Workspace context.
+  // Account-level settings must remain reachable before a Workspace exists.
+  // Use the isolated shell because the shared dashboard chrome assumes a tenant.
+  if (pathname.endsWith("/dashboard/profile")) {
+    return (
+      <ProtectedRoute>
+        <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]" dir={direction}>
+          <main className="mx-auto min-h-screen w-full max-w-[1600px] px-4 py-8 md:px-8 md:py-12">
+            {children}
+          </main>
+        </div>
+      </ProtectedRoute>
+    );
+  }
+
   if (pathname.endsWith("/dashboard/brand/onboarding")) {
     return (
       <ProtectedRoute>
