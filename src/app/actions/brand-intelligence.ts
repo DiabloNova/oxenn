@@ -10,10 +10,10 @@ import { isLegacySeededAssociationContext } from "@/features/ai-intelligence/dom
 import { BrandIntelligenceRepository, BrandRepository } from "@/features/ai-intelligence/repositories";
 
 /**
- * Returns evidence-backed Brand Intelligence for the explicitly scoped, reviewed
- * Brand profile. Read requests must never create Brand or association records.
+ * Returns evidence-backed Brand Intelligence for the sole reviewed
+ * Brand profile belonging to the authenticated Workspace. Read requests must never create Brand or association records.
  */
-export async function getBrandIntelligenceOverviewAction(selectedBrandId?: string) {
+export async function getBrandIntelligenceOverviewAction() {
   let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
     session = await requireWorkspaceSession();
@@ -25,9 +25,9 @@ export async function getBrandIntelligenceOverviewAction(selectedBrandId?: strin
   const userId = session.user.id;
 
   try {
-    // Reuse the canonical Brand Profile resolver so website ownership, multi-Brand
-    // selection, legacy provenance, and Workspace scope have one source of truth.
-    const profileLoad = await getBrandProfileAction(selectedBrandId);
+    // Reuse the canonical Brand Profile resolver so website ownership, single-Brand
+    // Workspace integrity, legacy provenance, and tenant scope have one source of truth.
+    const profileLoad = await getBrandProfileAction();
 
     if (!profileLoad.success) {
       return { success: false, error: profileLoad.message };
@@ -40,17 +40,6 @@ export async function getBrandIntelligenceOverviewAction(selectedBrandId?: strin
           status: "brand-profile-required" as const,
           brands: profileLoad.brands,
           message: "ابتدا اطلاعات برند را در صفحه «برند شما» ثبت و ذخیره کنید.",
-        },
-      };
-    }
-
-    if (profileLoad.status === "brand-selection-required") {
-      return {
-        success: true,
-        result: {
-          status: "brand-selection-required" as const,
-          brands: profileLoad.brands,
-          message: "برای جلوگیری از ترکیب داده‌ها، ابتدا برند موردنظر را در همین صفحه انتخاب کنید.",
         },
       };
     }
