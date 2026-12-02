@@ -16,7 +16,7 @@ const RESERVED_HOST_SUFFIXES = [
 ];
 
 function canonicalHostname(hostname: string): string {
-  return hostname.toLowerCase().replace(/\.+$/, "");
+  return hostname.toLowerCase().replace(/\.$/, "");
 }
 
 function isIpLiteral(hostname: string): boolean {
