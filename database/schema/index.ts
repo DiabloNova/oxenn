@@ -784,6 +784,7 @@ export const promptExecutions = pgTable("prompt_executions", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().default(defaultNow),
 }, (table) => [
   index("idx_prompt_executions_tenant").on(table.organizationId),
+  uniqueIndex("uq_prompt_executions_organization_id_id").on(table.organizationId, table.id),
   index("idx_prompt_executions_status").on(table.status),
   check("prompt_executions_status_check", sql`status IN ('queued', 'running', 'succeeded', 'failed', 'timed_out', 'cancelled')`),
   ...tenantPolicy("organization_id")
@@ -887,24 +888,30 @@ export const citationSources = pgTable("citation_sources", {
 }, (table) => [
   index("idx_citation_sources_tenant").on(table.organizationId),
   uniqueIndex("idx_citation_sources_url_org").on(table.organizationId, table.url),
+  uniqueIndex("uq_citation_sources_organization_id_id").on(table.organizationId, table.id),
   ...tenantPolicy("organization_id")
 ]);
 
 export const citationOccurrences = pgTable("citation_occurrences", {
   id: uuid("id").primaryKey().default(defaultUuid),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  sourceId: uuid("source_id").notNull().references(() => citationSources.id, { onDelete: "cascade" }),
+  sourceId: uuid("source_id").notNull(),
+  executionId: uuid("execution_id").notNull(),
   engineId: text("engine_id").notNull(),
   promptText: text("prompt_text").notNull(),
-  citationPosition: integer("citation_position").notNull().default(1),
+  citationPosition: integer("citation_position").notNull(),
   excerptText: text("excerpt_text"),
   sentimentScore: doublePrecision("sentiment_score").notNull().default(0.0),
   isBrandMentioned: boolean("is_brand_mentioned").notNull().default(false),
-  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().default(defaultNow),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(defaultNow),
 }, (table) => [
   index("idx_citation_occurrences_tenant").on(table.organizationId),
-  index("idx_citation_occurrences_source").on(table.sourceId),
+  index("idx_citation_occurrences_source").on(table.organizationId, table.sourceId),
+  index("idx_citation_occurrences_execution").on(table.organizationId, table.executionId),
+  uniqueIndex("uq_citation_occurrences_execution_position").on(table.organizationId, table.executionId, table.citationPosition),
+  foreignKey({ columns: [table.organizationId, table.sourceId], foreignColumns: [citationSources.organizationId, citationSources.id], name: "fk_citation_occurrences_source_tenant" }).onDelete("cascade"),
+  foreignKey({ columns: [table.organizationId, table.executionId], foreignColumns: [promptExecutions.organizationId, promptExecutions.id], name: "fk_citation_occurrences_execution_tenant" }).onDelete("cascade"),
   ...tenantPolicy("organization_id")
 ]);
 

@@ -1046,16 +1046,15 @@ export interface CitationSource {
 export interface CitationOccurrence {
   id: string;
   organizationId: string;
-  sourceId: string; // links to citation_sources
-  auditId?: string; // links to ai_visibility_audits (nullable)
-  executionId?: string; // links to prompt_executions (nullable)
-  promptId?: string; // links to prompts (nullable)
-  observationId?: string; // links to ai_observations (nullable)
-  url: string; // exact matched raw URL
-  title?: string;
-  snippet?: string; // surrounding text context excerpt
-  position?: number; // list index position of this citation in the response
-  confidence: number; // extraction confidence (0.0 to 1.0)
+  sourceId: string;
+  executionId: string;
+  engineId: string;
+  promptText: string;
+  citationPosition: number;
+  excerptText?: string;
+  sentimentScore: number;
+  isBrandMentioned: boolean;
+  occurredAt: Date | string;
   createdAt: Date | string;
 }
 

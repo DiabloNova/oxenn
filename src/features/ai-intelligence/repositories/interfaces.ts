@@ -259,16 +259,15 @@ export interface IPromptIntelligenceRepository {
 export interface ICitationIntelligenceRepository {
   // Sources (Tenant-scoped)
   findSourceById(organizationId: string, id: string): Promise<CitationSource | null>;
-  findSourceByDomain(organizationId: string, domain: string): Promise<CitationSource | null>;
+  findSourceByUrl(organizationId: string, url: string): Promise<CitationSource | null>;
   findSources(organizationId: string, params?: QueryParams): Promise<PaginatedResult<CitationSource>>;
   saveSource(source: CitationSource): Promise<CitationSource>;
 
   // Occurrences (Tenant-scoped)
   findOccurrencesBySourceId(organizationId: string, sourceId: string): Promise<CitationOccurrence[]>;
-  findOccurrencesByAuditId(organizationId: string, auditId: string): Promise<CitationOccurrence[]>;
   findOccurrencesByExecutionId(organizationId: string, executionId: string): Promise<CitationOccurrence[]>;
   findAllOccurrences(organizationId: string): Promise<CitationOccurrence[]>;
-  saveOccurrence(occurrence: CitationOccurrence): Promise<CitationOccurrence>;
+  saveOccurrence(occurrence: CitationOccurrence): Promise<CitationOccurrence | null>;
 }
 
 export interface IBrandIntelligenceRepository {

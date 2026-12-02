@@ -5,13 +5,15 @@ import {
   Brand,
   Competitor,
   AuditMetadata,
-  AIVisibilityAudit
+  AIVisibilityAudit,
+  PromptExecution
 } from "../domain/types";
 import {
   CitationIntelligenceRepository,
   BrandRepository,
   CompetitorRepository,
-  AIVisibilityAuditRepository
+  AIVisibilityAuditRepository,
+  PromptIntelligenceRepository
 } from "../repositories";
 
 export class CitationIntelligenceService {
@@ -19,17 +21,20 @@ export class CitationIntelligenceService {
   private brandRepo: BrandRepository;
   private compRepo: CompetitorRepository;
   private auditRepo: AIVisibilityAuditRepository;
+  private executionRepo: PromptIntelligenceRepository;
 
   constructor(
     repo?: CitationIntelligenceRepository,
     brandRepo?: BrandRepository,
     compRepo?: CompetitorRepository,
-    auditRepo?: AIVisibilityAuditRepository
+    auditRepo?: AIVisibilityAuditRepository,
+    executionRepo?: PromptIntelligenceRepository
   ) {
     this.repo = repo || new CitationIntelligenceRepository();
     this.brandRepo = brandRepo || new BrandRepository();
     this.compRepo = compRepo || new CompetitorRepository();
     this.auditRepo = auditRepo || new AIVisibilityAuditRepository();
+    this.executionRepo = executionRepo || new PromptIntelligenceRepository();
   }
 
   /**
@@ -75,121 +80,71 @@ export class CitationIntelligenceService {
     }
   }
 
-  /**
-   * Idempotent citation discovery from an AI observation response run
-   */
-  public async discoverCitationsFromObservation(
-    organizationId: string,
-    observationId: string,
-    responseText: string,
-    context: {
-      auditId?: string;
-      executionId?: string;
-      promptId?: string;
+  /** Discovers citations from a persisted successful prompt execution. */
+  public async discoverCitationsFromExecution(organizationId: string, executionId: string): Promise<CitationOccurrence[]> {
+    const execution: PromptExecution | null = await this.executionRepo.findExecutionById(organizationId, executionId);
+    if (!execution) throw new Error("Citation discovery requires an execution belonging to the current workspace.");
+    if (execution.organizationId !== organizationId) throw new Error("Citation discovery cannot use an execution owned by another workspace.");
+    if (execution.status !== "succeeded" || !execution.responseText || !execution.executedAt) {
+      throw new Error("Citation discovery requires a successful execution with a response and execution timestamp.");
     }
-  ): Promise<CitationOccurrence[]> {
-    const urlRegex = /https?:\/\/[^\s]+/g;
-    const matches = responseText.match(urlRegex) || [];
-    const occurrences: CitationOccurrence[] = [];
+    if (!execution.resolvedPromptText.trim() || !execution.provider.trim() || !execution.model.trim()) {
+      throw new Error("Citation discovery requires resolved prompt text and engine identity from the execution.");
+    }
 
-    // Load active brand and competitor domains for classification
+    const matches = Array.from(execution.responseText.matchAll(/https?:\/\/[^\s]+/g));
+    if (matches.length === 0) return [];
     const brandsRes = await this.brandRepo.findByOrganizationId(organizationId);
     const activeBrand = brandsRes.data[0] || null;
-
     const compsRes = await this.compRepo.findByOrganizationId(organizationId);
     const competitors = compsRes.data;
+    const existing = await this.repo.findOccurrencesByExecutionId(organizationId, executionId);
+    const existingPositions = new Set(existing.map(item => item.citationPosition));
+    const occurrences: CitationOccurrence[] = [];
+    const occurredAt = new Date(execution.executedAt);
+    if (Number.isNaN(occurredAt.getTime())) throw new Error("Prompt execution has an invalid executedAt timestamp.");
 
-    let idx = 1;
-    for (const rawUrl of matches) {
-      const sanitizedUrl = rawUrl.replace(/[.,);]$/, ""); // remove trailing punctuation
-      const normalized = this.normalizeUrl(sanitizedUrl);
-      if (!normalized) continue;
+    for (let matchIndex = 0; matchIndex < matches.length; matchIndex += 1) {
+      const match = matches[matchIndex];
+      const sanitizedUrl = match[0].replace(/[.,);]$/, "");
+      const normalizedUrl = this.normalizeUrl(sanitizedUrl);
+      if (!normalizedUrl) continue;
+      let domain: string;
+      try { domain = new URL(normalizedUrl).hostname.toLowerCase(); } catch { continue; }
 
-      let domain = "";
-      try {
-        domain = new URL(normalized).hostname;
-      } catch {
-        continue;
-      }
-
-      // 1. Resolve or Create Citation Source (Deduplicated source identity)
-      let source = await this.repo.findSourceByDomain(organizationId, domain);
-
+      const citationPosition = matchIndex + 1;
+      if (existingPositions.has(citationPosition)) continue;
       const classification = this.classifyDomain(domain, activeBrand, competitors);
-      const qualityScore = this.evaluateCitationQuality(sanitizedUrl, responseText, activeBrand);
-      const authorityScore = this.evaluateCitationAuthority(domain, classification);
-
+      const now = new Date().toISOString();
+      let source = await this.repo.findSourceByUrl(organizationId, normalizedUrl);
       if (!source) {
         source = {
-          id: crypto.randomUUID(),
-          organizationId,
-          domain,
-          canonicalUrl: normalized,
-          classification,
-          qualityScore,
-          authorityScore,
-          firstSeenAt: new Date().toISOString(),
-          lastSeenAt: new Date().toISOString(),
-          occurrenceCount: 1,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
+          id: crypto.randomUUID(), organizationId, domain, canonicalUrl: normalizedUrl, classification,
+          qualityScore: this.evaluateCitationQuality(sanitizedUrl, execution.responseText, activeBrand),
+          authorityScore: this.evaluateCitationAuthority(domain, classification),
+          firstSeenAt: now, lastSeenAt: now, occurrenceCount: 0, createdAt: now, updatedAt: now,
         };
-      } else {
-        source.occurrenceCount += 1;
-        source.lastSeenAt = new Date().toISOString();
-        source.qualityScore = qualityScore; // Keep freshest evaluated scores
-        source.authorityScore = authorityScore;
-        source.updatedAt = new Date().toISOString();
       }
+      source.classification = classification;
+      source = await this.repo.saveSource(source);
 
-      // Save Source idempotently
-      await this.repo.saveSource(source);
-
-      // Extract context snippet
-      const lowerText = responseText.toLowerCase();
-      const firstIdx = lowerText.indexOf(sanitizedUrl.toLowerCase());
-      let snippet = "";
-      if (firstIdx !== -1) {
-        const start = Math.max(0, firstIdx - 50);
-        const end = Math.min(responseText.length, firstIdx + sanitizedUrl.length + 50);
-        snippet = "..." + responseText.substring(start, end).trim() + "...";
-      }
-
-      // Check if this exact occurrence already exists to enforce application-level idempotency
-      const existingOccs = await this.repo.findAllOccurrences(organizationId);
-      const isDuplicate = existingOccs.some(
-        o => o.sourceId === source!.id && o.observationId === observationId && o.url === normalized
-      );
-
-      if (isDuplicate) {
-        continue;
-      }
-
-      // 2. Persist Specific Citation Occurrence
+      const matchPosition = match.index;
+      const excerptText = matchPosition === undefined ? undefined : execution.responseText.slice(
+        Math.max(0, matchPosition - 50),
+        Math.min(execution.responseText.length, matchPosition + sanitizedUrl.length + 50),
+      ).trim();
       const occurrence: CitationOccurrence = {
-        id: crypto.randomUUID(),
-        organizationId,
-        sourceId: source.id,
-        auditId: context.auditId,
-        executionId: context.executionId,
-        promptId: context.promptId,
-        observationId,
-        url: normalized,
-        title: `${domain.split(".")[0].toUpperCase()} resource reference`,
-        snippet: snippet || "ذکری از مرجع پیوست شده",
-        position: idx++,
-        confidence: 0.95,
-        createdAt: new Date().toISOString()
+        id: crypto.randomUUID(), organizationId, sourceId: source.id, executionId: execution.id,
+        engineId: `${execution.provider}:${execution.model}`, promptText: execution.resolvedPromptText,
+        citationPosition, excerptText, sentimentScore: 0,
+        isBrandMentioned: Boolean(activeBrand && execution.responseText.toLowerCase().includes(activeBrand.name.toLowerCase())),
+        occurredAt, createdAt: new Date(),
       };
-
-      try {
-        const saved = await this.repo.saveOccurrence(occurrence);
-        occurrences.push(saved);
-      } catch (err) {
-        // Safe skip on uniqueness constraint violations
-      }
+      const saved = await this.repo.saveOccurrence(occurrence);
+      if (!saved) continue;
+      existingPositions.add(citationPosition);
+      occurrences.push(saved);
     }
-
     return occurrences;
   }
 
@@ -391,7 +346,7 @@ export class CitationIntelligenceService {
           domain: compSource.domain,
           competitorName: "Rival Competitor",
           authorityScore: compSource.authorityScore,
-          evidenceSnippet: compOcc?.snippet || "برند رقیب در این مرجع استناد شده است."
+          evidenceSnippet: compOcc?.excerptText || "برند رقیب در این مرجع استناد شده است."
         });
       }
     }

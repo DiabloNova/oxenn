@@ -1669,32 +1669,17 @@ export class PromptIntelligenceRepository implements IPromptIntelligenceReposito
   // Executions
   public async findExecutionById(organizationId: string, id: string): Promise<PromptExecution | null> {
     enforceTenantContext(organizationId);
-    try {
-      const sql = `SELECT * FROM prompt_executions WHERE id = $1 AND organization_id = $2 AND deleted_at IS NULL LIMIT 1;`;
-      const res = await this.pg.query(sql, [id, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return this.mapRowToExecution(res.rows[0]);
-      }
-    } catch (err) {
-      console.warn("[PromptIntelligenceRepository.findExecutionById Error]: using memory fallback.", err);
-    }
-    const item = db.promptExecutions.get(id);
-    if (!item || item.organizationId !== organizationId) return null;
-    return item;
+    const sql = `SELECT * FROM prompt_executions WHERE id = $1 AND organization_id = $2 LIMIT 1;`;
+    const res = await this.pg.query(sql, [id, organizationId]);
+    if (res.rowCount && res.rowCount > 0) return this.mapRowToExecution(res.rows[0]);
+    return null;
   }
 
   public async findExecutionsByPromptId(organizationId: string, promptId: string, params?: QueryParams): Promise<PaginatedResult<PromptExecution>> {
     enforceTenantContext(organizationId);
-    try {
-      const sql = `SELECT * FROM prompt_executions WHERE prompt_id = $1 AND organization_id = $2 AND deleted_at IS NULL ORDER BY created_at DESC;`;
-      const res = await this.pg.query(sql, [promptId, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        const mapped = res.rows.map(row => this.mapRowToExecution(row));
-        return paginateArray(mapped, params);
-      }
-    } catch (err) {
-      console.warn("[PromptIntelligenceRepository.findExecutionsByPromptId Error]: using memory fallback.", err);
-    }
+    const sql = `SELECT * FROM prompt_executions WHERE prompt_id = $1 AND organization_id = $2 ORDER BY created_at DESC;`;
+    const res = await this.pg.query(sql, [promptId, organizationId]);
+    if (res.rowCount && res.rowCount > 0) return paginateArray(res.rows.map(row => this.mapRowToExecution(row)), params);
     const list = Array.from(db.promptExecutions.values()).filter(
       v => v.promptId === promptId && v.organizationId === organizationId
     ).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -1792,24 +1777,23 @@ export class PromptIntelligenceRepository implements IPromptIntelligenceReposito
 
 export class CitationIntelligenceRepository implements ICitationIntelligenceRepository {
   private pg: PostgresClient;
-  constructor(pg?: PostgresClient) {
-    this.pg = pg || PostgresClient.getInstance();
-  }
+  constructor(pg?: PostgresClient) { this.pg = pg || PostgresClient.getInstance(); }
 
   private mapRowToSource(row: Record<string, unknown>): CitationSource {
+    const metadata = typeof row.metadata === "string" ? JSON.parse(row.metadata) as Record<string, unknown> : ((row.metadata as Record<string, unknown> | null) || {});
     return {
       id: row.id as string,
       organizationId: row.organization_id as string,
       domain: row.domain as string,
-      canonicalUrl: (row.canonical_url as string) || undefined,
-      classification: row.classification as CitationSource["classification"],
-      qualityScore: row.quality_score as number,
+      canonicalUrl: row.url as string,
+      classification: (metadata.classification as CitationSource["classification"]) || "unknown",
+      qualityScore: typeof metadata.qualityScore === "number" ? metadata.qualityScore : 0,
       authorityScore: row.authority_score as number,
-      firstSeenAt: row.first_seen_at as string,
-      lastSeenAt: row.last_seen_at as string,
-      occurrenceCount: row.occurrence_count as number,
+      firstSeenAt: (metadata.firstSeenAt as string) || row.created_at as string,
+      lastSeenAt: (metadata.lastSeenAt as string) || row.updated_at as string,
+      occurrenceCount: typeof metadata.occurrenceCount === "number" ? metadata.occurrenceCount : 0,
       createdAt: row.created_at as string,
-      updatedAt: row.updated_at as string
+      updatedAt: row.updated_at as string,
     };
   }
 
@@ -1818,208 +1802,96 @@ export class CitationIntelligenceRepository implements ICitationIntelligenceRepo
       id: row.id as string,
       organizationId: row.organization_id as string,
       sourceId: row.source_id as string,
-      auditId: (row.audit_id as string) || undefined,
-      executionId: (row.execution_id as string) || undefined,
-      promptId: (row.prompt_id as string) || undefined,
-      observationId: (row.observation_id as string) || undefined,
-      url: row.url as string,
-      title: (row.title as string) || undefined,
-      snippet: (row.snippet as string) || undefined,
-      position: (row.position as number) || undefined,
-      confidence: row.confidence as number,
-      createdAt: row.created_at as string
+      executionId: row.execution_id as string,
+      engineId: row.engine_id as string,
+      promptText: row.prompt_text as string,
+      citationPosition: row.citation_position as number,
+      excerptText: (row.excerpt_text as string) || undefined,
+      sentimentScore: row.sentiment_score as number,
+      isBrandMentioned: row.is_brand_mentioned as boolean,
+      occurredAt: row.occurred_at as string,
+      createdAt: row.created_at as string,
     };
   }
 
   public async findSourceById(organizationId: string, id: string): Promise<CitationSource | null> {
     enforceTenantContext(organizationId);
-    try {
-      const sql = `SELECT * FROM citation_sources WHERE id = $1 AND organization_id = $2 LIMIT 1;`;
-      const res = await this.pg.query(sql, [id, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return this.mapRowToSource(res.rows[0]);
-      }
-    } catch (err) {
-      console.warn("[CitationIntelligenceRepository.findSourceById Error]: using memory fallback.", err);
-    }
-    const item = db.citationSources.get(id);
-    if (!item || item.organizationId !== organizationId) return null;
-    return item;
+    const result = await this.pg.query("SELECT * FROM citation_sources WHERE id = $1 AND organization_id = $2 LIMIT 1;", [id, organizationId]);
+    return result.rowCount ? this.mapRowToSource(result.rows[0]) : null;
   }
 
-  public async findSourceByDomain(organizationId: string, domain: string): Promise<CitationSource | null> {
+  public async findSourceByUrl(organizationId: string, url: string): Promise<CitationSource | null> {
     enforceTenantContext(organizationId);
-    try {
-      const sql = `SELECT * FROM citation_sources WHERE LOWER(domain) = LOWER($1) AND organization_id = $2 LIMIT 1;`;
-      const res = await this.pg.query(sql, [domain, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return this.mapRowToSource(res.rows[0]);
-      }
-    } catch (err) {
-      console.warn("[CitationIntelligenceRepository.findSourceByDomain Error]: using memory fallback.", err);
-    }
-    for (const item of db.citationSources.values()) {
-      if (item.domain.toLowerCase() === domain.toLowerCase() && item.organizationId === organizationId) {
-        return item;
-      }
-    }
-    return null;
+    const result = await this.pg.query("SELECT * FROM citation_sources WHERE url = $1 AND organization_id = $2 LIMIT 1;", [url, organizationId]);
+    return result.rowCount ? this.mapRowToSource(result.rows[0]) : null;
   }
 
   public async findSources(organizationId: string, params?: QueryParams): Promise<PaginatedResult<CitationSource>> {
     enforceTenantContext(organizationId);
-    try {
-      const sql = `SELECT * FROM citation_sources WHERE organization_id = $1 ORDER BY occurrence_count DESC;`;
-      const res = await this.pg.query(sql, [organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        const mapped = res.rows.map(row => this.mapRowToSource(row));
-        return paginateArray(mapped, params);
-      }
-    } catch (err) {
-      console.warn("[CitationIntelligenceRepository.findSources Error]: using memory fallback.", err);
-    }
-    const list = Array.from(db.citationSources.values()).filter(
-      v => v.organizationId === organizationId
-    ).sort((a, b) => b.occurrenceCount - a.occurrenceCount);
-    return paginateArray(list, params);
+    const result = await this.pg.query("SELECT * FROM citation_sources WHERE organization_id = $1 ORDER BY created_at DESC, id ASC;", [organizationId]);
+    return paginateArray(result.rows.map(row => this.mapRowToSource(row)), params);
   }
 
   public async saveSource(source: CitationSource): Promise<CitationSource> {
     enforceTenantContext(source.organizationId);
-    try {
-      const sql = `
-        INSERT INTO citation_sources (id, organization_id, domain, canonical_url, classification, quality_score, authority_score, first_seen_at, last_seen_at, occurrence_count, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-        ON CONFLICT (organization_id, domain) DO UPDATE SET
-          canonical_url = EXCLUDED.canonical_url,
-          classification = EXCLUDED.classification,
-          quality_score = EXCLUDED.quality_score,
-          authority_score = EXCLUDED.authority_score,
-          last_seen_at = EXCLUDED.last_seen_at,
-          occurrence_count = EXCLUDED.occurrence_count,
-          updated_at = EXCLUDED.updated_at;
-      `;
-      await this.pg.query(sql, [
-        source.id,
-        source.organizationId,
-        source.domain,
-        source.canonicalUrl || null,
-        source.classification,
-        source.qualityScore,
-        source.authorityScore,
-        source.firstSeenAt,
-        source.lastSeenAt,
-        source.occurrenceCount,
-        source.createdAt,
-        source.updatedAt
-      ]);
-    } catch (err) {
-      console.warn("[CitationIntelligenceRepository.saveSource Error]: using memory fallback.", err);
-    }
-    db.citationSources.set(source.id, source);
-    return source;
+    if (!source.canonicalUrl) throw new Error("Citation source persistence requires a canonical URL.");
+    const metadata = { classification: source.classification, qualityScore: source.qualityScore, firstSeenAt: source.firstSeenAt, lastSeenAt: source.lastSeenAt, occurrenceCount: source.occurrenceCount };
+    const result = await this.pg.query(
+      `INSERT INTO citation_sources (id, organization_id, url, domain, authority_score, metadata, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)
+       ON CONFLICT (organization_id, url) DO UPDATE SET
+         domain = EXCLUDED.domain,
+         authority_score = EXCLUDED.authority_score,
+         metadata = EXCLUDED.metadata || jsonb_build_object('occurrenceCount', COALESCE(citation_sources.metadata->'occurrenceCount', '0'::jsonb)),
+         updated_at = EXCLUDED.updated_at
+       RETURNING *;`,
+      [source.id, source.organizationId, source.canonicalUrl, source.domain, source.authorityScore, JSON.stringify(metadata), source.createdAt, source.updatedAt],
+    );
+    if (!result.rowCount) throw new Error("Citation source persistence returned no row.");
+    return this.mapRowToSource(result.rows[0]);
   }
+
 
   public async findOccurrencesBySourceId(organizationId: string, sourceId: string): Promise<CitationOccurrence[]> {
     enforceTenantContext(organizationId);
-    try {
-      const sql = `SELECT * FROM citation_occurrences WHERE source_id = $1 AND organization_id = $2 ORDER BY created_at DESC;`;
-      const res = await this.pg.query(sql, [sourceId, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return res.rows.map(row => this.mapRowToOccurrence(row));
-      }
-    } catch (err) {
-      console.warn("[CitationIntelligenceRepository.findOccurrencesBySourceId Error]: using memory fallback.", err);
-    }
-    return Array.from(db.citationOccurrences.values()).filter(
-      p => p.sourceId === sourceId && p.organizationId === organizationId
-    ).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }
-
-  public async findOccurrencesByAuditId(organizationId: string, auditId: string): Promise<CitationOccurrence[]> {
-    enforceTenantContext(organizationId);
-    try {
-      const sql = `SELECT * FROM citation_occurrences WHERE audit_id = $1 AND organization_id = $2;`;
-      const res = await this.pg.query(sql, [auditId, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return res.rows.map(row => this.mapRowToOccurrence(row));
-      }
-    } catch (err) {
-      console.warn("[CitationIntelligenceRepository.findOccurrencesByAuditId Error]: using memory fallback.", err);
-    }
-    return Array.from(db.citationOccurrences.values()).filter(
-      p => p.auditId === auditId && p.organizationId === organizationId
-    );
+    const result = await this.pg.query("SELECT * FROM citation_occurrences WHERE source_id = $1 AND organization_id = $2 ORDER BY occurred_at DESC, citation_position ASC;", [sourceId, organizationId]);
+    return result.rows.map(row => this.mapRowToOccurrence(row));
   }
 
   public async findOccurrencesByExecutionId(organizationId: string, executionId: string): Promise<CitationOccurrence[]> {
     enforceTenantContext(organizationId);
-    try {
-      const sql = `SELECT * FROM citation_occurrences WHERE execution_id = $1 AND organization_id = $2;`;
-      const res = await this.pg.query(sql, [executionId, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return res.rows.map(row => this.mapRowToOccurrence(row));
-      }
-    } catch (err) {
-      console.warn("[CitationIntelligenceRepository.findOccurrencesByExecutionId Error]: using memory fallback.", err);
-    }
-    return Array.from(db.citationOccurrences.values()).filter(
-      p => p.executionId === executionId && p.organizationId === organizationId
-    );
+    const result = await this.pg.query("SELECT * FROM citation_occurrences WHERE execution_id = $1 AND organization_id = $2 ORDER BY citation_position ASC;", [executionId, organizationId]);
+    return result.rows.map(row => this.mapRowToOccurrence(row));
   }
 
   public async findAllOccurrences(organizationId: string): Promise<CitationOccurrence[]> {
     enforceTenantContext(organizationId);
-    try {
-      const sql = `SELECT * FROM citation_occurrences WHERE organization_id = $1 ORDER BY created_at DESC;`;
-      const res = await this.pg.query(sql, [organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return res.rows.map(row => this.mapRowToOccurrence(row));
-      }
-    } catch (err) {
-      console.warn("[CitationIntelligenceRepository.findAllOccurrences Error]: using memory fallback.", err);
-    }
-    return Array.from(db.citationOccurrences.values()).filter(
-      p => p.organizationId === organizationId
-    ).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const result = await this.pg.query("SELECT * FROM citation_occurrences WHERE organization_id = $1 ORDER BY occurred_at DESC, citation_position ASC;", [organizationId]);
+    return result.rows.map(row => this.mapRowToOccurrence(row));
   }
 
-  public async saveOccurrence(occurrence: CitationOccurrence): Promise<CitationOccurrence> {
+  public async saveOccurrence(occurrence: CitationOccurrence): Promise<CitationOccurrence | null> {
     enforceTenantContext(occurrence.organizationId);
-    try {
-      const sql = `
-        INSERT INTO citation_occurrences (id, organization_id, source_id, audit_id, execution_id, prompt_id, observation_id, url, title, snippet, position, confidence, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-        ON CONFLICT (organization_id, source_id, observation_id, url) DO NOTHING;
-      `;
-      await this.pg.query(sql, [
-        occurrence.id,
-        occurrence.organizationId,
-        occurrence.sourceId,
-        occurrence.auditId || null,
-        occurrence.executionId || null,
-        occurrence.promptId || null,
-        occurrence.observationId || null,
-        occurrence.url,
-        occurrence.title || null,
-        occurrence.snippet || null,
-        occurrence.position || null,
-        occurrence.confidence,
-        occurrence.createdAt
-      ]);
-    } catch (err) {
-      console.warn("[CitationIntelligenceRepository.saveOccurrence Error]: using memory fallback.", err);
-    }
-    const exists = Array.from(db.citationOccurrences.values()).some(
-      o => o.organizationId === occurrence.organizationId &&
-           o.sourceId === occurrence.sourceId &&
-           o.observationId === occurrence.observationId &&
-           o.url === occurrence.url
+    const result = await this.pg.query(
+      `WITH inserted AS (
+         INSERT INTO citation_occurrences (id, organization_id, source_id, execution_id, engine_id, prompt_text, citation_position, excerpt_text, sentiment_score, is_brand_mentioned, occurred_at, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         ON CONFLICT (organization_id, execution_id, citation_position) DO NOTHING
+         RETURNING *
+       ), updated_source AS (
+         UPDATE citation_sources AS source
+         SET metadata = jsonb_set(
+           jsonb_set(COALESCE(source.metadata, '{}'::jsonb), '{occurrenceCount}', to_jsonb(COALESCE(NULLIF(source.metadata->>'occurrenceCount', '')::integer, 0) + 1), true),
+           '{lastSeenAt}', to_jsonb($12::text), true
+         ), updated_at = $12
+         FROM inserted
+         WHERE source.id = inserted.source_id AND source.organization_id = inserted.organization_id
+         RETURNING source.id
+       )
+       SELECT * FROM inserted;`,
+      [occurrence.id, occurrence.organizationId, occurrence.sourceId, occurrence.executionId, occurrence.engineId, occurrence.promptText, occurrence.citationPosition, occurrence.excerptText || null, occurrence.sentimentScore, occurrence.isBrandMentioned, occurrence.occurredAt, occurrence.createdAt],
     );
-    if (!exists) {
-      db.citationOccurrences.set(occurrence.id, occurrence);
-    }
-    return occurrence;
+    return result.rowCount ? this.mapRowToOccurrence(result.rows[0]) : null;
   }
 }
 

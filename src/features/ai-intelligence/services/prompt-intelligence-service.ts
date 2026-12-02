@@ -13,6 +13,7 @@ import {
   Brand
 } from "../domain/types";
 import { PromptIntelligenceRepository, BrandRepository, CompetitorRepository } from "../repositories";
+import { CitationIntelligenceService } from "./citation-intelligence-service";
 import { AIVisibilityProviderRegistry } from "../../../services/ai/ai-visibility-provider";
 import { AIVisibilityAuditEngine } from "./ai-visibility-audit-engine";
 import { promptVariableValuesSchema } from "../domain/schemas/prompt-variable-values";
@@ -60,15 +61,18 @@ export class PromptIntelligenceService {
   private repo: PromptIntelligenceRepository;
   private brandRepo: BrandRepository;
   private compRepo: CompetitorRepository;
+  private citationService?: CitationIntelligenceService;
 
   constructor(
     repo?: PromptIntelligenceRepository,
     brandRepo?: BrandRepository,
-    compRepo?: CompetitorRepository
+    compRepo?: CompetitorRepository,
+    citationService?: CitationIntelligenceService
   ) {
     this.repo = repo || new PromptIntelligenceRepository();
     this.brandRepo = brandRepo || new BrandRepository();
     this.compRepo = compRepo || new CompetitorRepository();
+    this.citationService = citationService;
   }
 
   /**
@@ -334,9 +338,18 @@ export class PromptIntelligenceService {
 
       await this.repo.saveExecution(persisted);
 
-      // 4. Perform Position & Citation Analysis
+      // 4. Perform position analysis, then persist citations against this completed execution.
       await this.analyzeExecutionPositions(organizationId, persisted, brand, definition.competitors);
-
+      try {
+        const citationService = this.citationService || new CitationIntelligenceService(undefined, this.brandRepo, this.compRepo, undefined, this.repo);
+        await citationService.discoverCitationsFromExecution(organizationId, persisted.id);
+      } catch (citationError: unknown) {
+        // Citation analysis must not change the terminal outcome of an AI execution.
+        console.error("[PromptIntelligenceService] Citation discovery failed for a successful execution.", {
+          organizationId, executionId: persisted.id,
+          error: citationError instanceof Error ? citationError.message : String(citationError),
+        });
+      }
       return persisted;
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);

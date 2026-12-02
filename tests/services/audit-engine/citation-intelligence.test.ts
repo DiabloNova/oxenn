@@ -1,5 +1,5 @@
 import { CitationIntelligenceService } from "../../../src/features/ai-intelligence/services/citation-intelligence-service";
-import { BrandRepository, CompetitorRepository, CitationIntelligenceRepository } from "../../../src/features/ai-intelligence/repositories";
+import { BrandRepository, CompetitorRepository, CitationIntelligenceRepository, PromptIntelligenceRepository, AIVisibilityAuditRepository } from "../../../src/features/ai-intelligence/repositories";
 import { Brand, Competitor } from "../../../src/features/ai-intelligence/domain/types";
 import { TenantContextManager } from "../../../src/core/database/tenant-context";
 import * as assert from "assert";
@@ -14,8 +14,17 @@ export async function runCitationIntelligenceTests() {
 
   const brandRepo = new BrandRepository();
   const compRepo = new CompetitorRepository();
-  const repo = new CitationIntelligenceRepository();
-  const service = new CitationIntelligenceService(repo, brandRepo, compRepo);
+  const sources = new Map<string, import("../../../src/features/ai-intelligence/domain/types").CitationSource>();
+  const occurrences = new Map<string, import("../../../src/features/ai-intelligence/domain/types").CitationOccurrence>();
+  const repo = {
+    findSourceByUrl: async (_t: string, url: string) => Array.from(sources.values()).find(x => x.canonicalUrl === url) || null,
+    saveSource: async (source: import("../../../src/features/ai-intelligence/domain/types").CitationSource) => { const prior = Array.from(sources.values()).find(x => x.canonicalUrl === source.canonicalUrl); const saved = prior ? { ...source, id: prior.id, createdAt: prior.createdAt, occurrenceCount: prior.occurrenceCount } : source; sources.set(saved.id, saved); return saved; },
+    findOccurrencesByExecutionId: async (t: string, id: string) => Array.from(occurrences.values()).filter(x => x.organizationId === t && x.executionId === id),
+    saveOccurrence: async (item: import("../../../src/features/ai-intelligence/domain/types").CitationOccurrence) => { const key = `${item.executionId}:${item.citationPosition}`; if (occurrences.has(key)) return null; occurrences.set(key, item); const source = Array.from(sources.values()).find(x => x.id === item.sourceId)!; source.occurrenceCount += 1; source.lastSeenAt = item.createdAt as string; return item; },
+  } as unknown as CitationIntelligenceRepository;
+  const execution = { id: crypto.randomUUID(), organizationId: tenantA, promptId: crypto.randomUUID(), promptVersion: 1, resolvedPromptText: "Which sources support this answer?", variablesValues: {}, status: "succeeded" as const, provider: "openai", model: "gpt-test", responseText: "Check https://wikipedia.org and https://secure-site.com for references.", attempts: 1, maxAttempts: 1, executedAt: new Date().toISOString(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+  const executionRepo = { findExecutionById: async (t: string, id: string) => t === execution.organizationId && id === execution.id ? execution : null } as unknown as PromptIntelligenceRepository;
+  const service = new CitationIntelligenceService(repo, brandRepo, compRepo, {} as AIVisibilityAuditRepository, executionRepo);
 
   const testBrand: Brand = {
     id: "brand-test-888",
@@ -91,15 +100,11 @@ export async function runCitationIntelligenceTests() {
     // 4. Idempotent Discovery
     console.log("▶ TEST: Idempotent Discovery (Rerun yields no duplicate occurrences)...");
     await TenantContextManager.runWithTenantContext(tenantA, "usr-test-1", "ctx-discovery", async () => {
-      const responseText = "Check https://wikipedia.org and https://secure-site.com for references.";
-      const obsId = crypto.randomUUID();
-
-      // Run Discovery First Time
-      const firstRun = await service.discoverCitationsFromObservation(tenantA, obsId, responseText, {});
+      const firstRun = await service.discoverCitationsFromExecution(tenantA, execution.id);
       assert.strictEqual(firstRun.length, 2);
-
-      // Run Discovery Second Time on same observation
-      const secondRun = await service.discoverCitationsFromObservation(tenantA, obsId, responseText, {});
+      assert.strictEqual(firstRun[0].executionId, execution.id);
+      assert.strictEqual(firstRun[0].promptText, execution.resolvedPromptText);
+      const secondRun = await service.discoverCitationsFromExecution(tenantA, execution.id);
       // Unique index on database / Map should block duplicate saves, yielding empty or skipped additions
       assert.strictEqual(secondRun.length, 0); // No new duplicates saved successfully
     });
@@ -110,7 +115,7 @@ export async function runCitationIntelligenceTests() {
     try {
       await TenantContextManager.runWithTenantContext(tenantB, "usr-test-2", "ctx-isolation", async () => {
         // Tenant B trying to retrieve Tenant A's citation sources
-        await repo.findSources(tenantA);
+        await new CitationIntelligenceRepository().findSources(tenantA);
       });
       throw new Error("Failure: Tenant B bypassed tenant isolation checks on sources!");
     } catch (err: unknown) {
