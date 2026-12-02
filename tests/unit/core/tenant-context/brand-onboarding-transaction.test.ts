@@ -15,7 +15,7 @@ import { TenantContextManager } from "@/core/database/tenant-context";
 import { PostgresClient } from "@/features/admin/infrastructure/persistence/postgres";
 import { completeBrandOnboardingAction } from "@/app/actions/brand-onboarding";
 
-type FailurePoint = "websites" | "brands" | "session" | null;
+type FailurePoint = "organizations" | "websites" | "brands" | "session" | null;
 
 function createTransactionalClient(failurePoint: FailurePoint) {
   const transaction = { statements: [] as string[], pending: [] as string[], committedEntities: [] as string[], rolledBack: false, committed: false };
@@ -29,7 +29,7 @@ function createTransactionalClient(failurePoint: FailurePoint) {
       if (statement.includes("FROM users") && statement.includes("FOR UPDATE")) return { rows: [{ id: "phase5-user" }], rowCount: 1 };
       if (statement.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }], rowCount: 1 };
       if (statement.includes("SELECT om.organization_id")) return { rows: [], rowCount: 0 };
-      if (statement.startsWith("INSERT INTO organizations")) { transaction.pending.push("organizations"); return { rows: [], rowCount: 1 }; }
+      if (statement.startsWith("INSERT INTO organizations")) { if (failurePoint === "organizations") throw new Error("simulated Workspace insert failure"); transaction.pending.push("organizations"); return { rows: [], rowCount: 1 }; }
       if (statement.startsWith("INSERT INTO websites")) { if (failurePoint === "websites") throw new Error("simulated Website failure"); transaction.pending.push("websites"); return { rows: [], rowCount: 1 }; }
       if (statement.startsWith("INSERT INTO brands")) { if (failurePoint === "brands") throw new Error("simulated Brand failure"); transaction.pending.push("brands"); return { rows: [], rowCount: 1 }; }
       if (statement.startsWith("INSERT INTO organization_members")) { transaction.pending.push("organization_members"); return { rows: [], rowCount: 1 }; }
@@ -68,7 +68,7 @@ describe("first-run onboarding PostgreSQL transaction boundary", () => {
     expect(sessionState.setTenantCookie).toHaveBeenCalledWith(result.workspaceId, expect.any(Date));
   });
 
-  it.each(["websites", "brands"] as const)("rolls back earlier writes when the %s insert fails", async (failurePoint) => {
+  it.each(["organizations", "websites", "brands"] as const)("rolls back all writes when the %s insert fails", async (failurePoint) => {
     const configured = createTransactionalClient(failurePoint);
     transaction = configured.transaction;
     vi.spyOn(PostgresClient.getInstance(), "connectSystemClient").mockResolvedValue(configured.client as unknown as import("pg").PoolClient);

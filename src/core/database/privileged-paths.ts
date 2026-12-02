@@ -52,7 +52,7 @@ export const PRIVILEGED_PATHS_REGISTRY: Record<PrivilegedPurposeTag, PrivilegedP
   "sys-register": definePath(
     ["users", "user_profiles", "user_credentials", "auth_rate_limits", "audit_records"],
     ["src/app/actions/auth.ts"],
-    "Applies registration rate limits and creates the user identity, credentials, and email-verification state. Workspace provisioning is deferred until Website onboarding."
+    "Applies registration rate limits and creates the user identity, profile, and credentials. Email-verification token delivery runs under sys-login; Workspace provisioning is deferred until Website onboarding."
   ),
   "sys-auth-check": definePath(
     ["sessions", "users", "user_profiles", "organizations", "organization_members", "audit_records"],
