@@ -42,7 +42,6 @@ export default function AeoPlaygroundPage() {
   const { language } = useTheme();
   const isRtl = language === "fa";
 
-  const [brands, setBrands] = useState<Brand[]>([]);
   const [selectedBrandId, setSelectedBrandId] = useState<string>("");
 
   // Library State
@@ -142,13 +141,19 @@ export default function AeoPlaygroundPage() {
     async function loadBrands() {
       setIsLoading(true);
       const res = await getBrandsAction();
-      if (res.success && (res as { result?: Brand[] }).result && (res as { result: Brand[] }).result.length > 0) {
+      if (res.success && (res as { result?: Brand[] }).result) {
         const brandList = (res as { result: Brand[] }).result;
-        setBrands(brandList);
+        if (brandList.length !== 1) {
+          setErrorMsg(brandList.length > 1
+            ? (isRtl ? "این فضای کاری بیش از یک برند دارد؛ تا رفع ناسازگاری، اجرای تحلیل متوقف است." : "This Workspace contains multiple Brand records. Analysis is paused until the inconsistency is resolved.")
+            : (isRtl ? "ابتدا برند فضای کاری را تکمیل کنید." : "Complete the Workspace Brand profile first."));
+          setIsLoading(false);
+          return;
+        }
         setSelectedBrandId(brandList[0].id);
-        loadDefinitions(brandList[0].id);
-      } else if (!res.success) {
-        setErrorMsg(isRtl ? "خطا در بارگذاری برندهای فعال" : "Failed to load tenant brands");
+        await loadDefinitions(brandList[0].id);
+      } else {
+        setErrorMsg(isRtl ? "خطا در بارگذاری برند فضای کاری" : "Failed to load the Workspace Brand");
         setIsLoading(false);
       }
     }
@@ -306,13 +311,6 @@ export default function AeoPlaygroundPage() {
     }
   };
 
-  // Load audit details when brand selection changes
-  const handleBrandChange = async (brandId: string) => {
-    setSelectedBrandId(brandId);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    loadDefinitions(brandId);
-  };
 
   return (
     <div className="space-y-6 animate-fade-in text-start pb-10">
@@ -330,31 +328,7 @@ export default function AeoPlaygroundPage() {
           </p>
         </div>
 
-        {/* Brand selection */}
-        <div className="flex items-center gap-3">
-          <div className="flex flex-col">
-            <select
-              value={selectedBrandId}
-              onChange={(e) => handleBrandChange(e.target.value)}
-              className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--text-primary)] focus:outline-none font-semibold"
-              disabled={isLoading || isPending}
-            >
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
 
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--sky-blue-500)] hover:bg-[var(--sky-blue-600)] text-white text-xs font-black rounded-lg cursor-pointer"
-          >
-            <Plus size={14} />
-            <span>{isRtl ? "خلق قالب پرسش" : "Create Template"}</span>
-          </button>
-        </div>
       </div>
 
       {errorMsg && (
