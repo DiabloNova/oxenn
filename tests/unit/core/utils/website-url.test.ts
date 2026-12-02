@@ -23,7 +23,7 @@ describe("Website URL normalization", () => {
     expect(normalizeWebsiteDomain("example.com.")).toBe("example.com");
   });
 
-  it("accepts public domains with valid non-default ports", () => {
+  it("drops paths, queries, and fragments without changing the host", () => {\n    expect(normalizeWebsiteUrl("https://acme.com/a path?q=1#section")).toEqual({\n      domain: "acme.com",\n      normalizedUrl: "https://acme.com",\n    });\n  });\n\n  it("accepts public domains with valid non-default ports", () => {
     expect(normalizeWebsiteUrl("http://example.com:8080/a")).toEqual({
       domain: "example.com",
       normalizedUrl: "http://example.com:8080",
