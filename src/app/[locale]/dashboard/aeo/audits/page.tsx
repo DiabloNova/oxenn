@@ -26,13 +26,12 @@ import {
   getAuditDetailsAction,
   getBrandsAction
 } from "@/app/actions/ai-visibility-audit";
-import { Brand, AIVisibilityAudit, AuditPrompt } from "@/features/ai-intelligence/domain/types";
+import { AIVisibilityAudit, AuditPrompt } from "@/features/ai-intelligence/domain/types";
 
 export default function AeoAuditsPage() {
   const { language } = useTheme();
   const isRtl = language === "fa";
 
-  const [brands, setBrands] = useState<Brand[]>([]);
   const [selectedBrandId, setSelectedBrandId] = useState<string>("");
   const [activeAudit, setActiveAudit] = useState<AIVisibilityAudit | null>(null);
   const [prompts, setPrompts] = useState<AuditPrompt[]>([]);
@@ -48,29 +47,22 @@ export default function AeoAuditsPage() {
       setIsLoading(true);
       setErrorMsg(null);
       const res = await getBrandsAction();
-      if (res.success && res.result && res.result.length > 0) {
-        setBrands(res.result);
-        setSelectedBrandId(res.result[0].id);
-
-        // Find existing audits if any
-        const brandId = res.result[0].id;
-        const detailsRes = await getAuditDetailsAction({ auditId: `audit-vis-dummy` }).catch(() => null);
-        // If dummy fails, we fetch last saved in db or leave empty
-      } else if (!res.success) {
-        setErrorMsg(isRtl ? "خطا در بارگذاری برندهای متصل" : "Failed to load tenant brands");
+      if (res.success && res.result) {
+        if (res.result.length !== 1) {
+          setErrorMsg(res.result.length > 1
+            ? (isRtl ? "این فضای کاری بیش از یک برند دارد؛ تا رفع ناسازگاری، اجرای پایش متوقف است." : "This Workspace contains multiple Brand records. Auditing is paused until the inconsistency is resolved.")
+            : (isRtl ? "ابتدا برند فضای کاری را تکمیل کنید." : "Complete the Workspace Brand profile first."));
+        } else {
+          setSelectedBrandId(res.result[0].id);
+        }
+      } else {
+        setErrorMsg(isRtl ? "خطا در بارگذاری برند فضای کاری" : "Failed to load the Workspace Brand");
       }
       setIsLoading(false);
     }
     loadInitialData();
   }, [isRtl]);
 
-  // Load audit details when brand selection changes or upon triggering
-  const handleBrandChange = async (brandId: string) => {
-    setSelectedBrandId(brandId);
-    setActiveAudit(null);
-    setPrompts([]);
-    setErrorMsg(null);
-  };
 
   const triggerNewAudit = () => {
     if (!selectedBrandId) return;
@@ -143,26 +135,7 @@ export default function AeoAuditsPage() {
           </p>
         </div>
 
-        {/* Brand Selector & Trigger */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex flex-col">
-            <label className="text-[10px] uppercase font-bold text-[var(--text-muted)] mb-1">
-              {isRtl ? "انتخاب برند" : "Select Brand"}
-            </label>
-            <select
-              value={selectedBrandId}
-              onChange={(e) => handleBrandChange(e.target.value)}
-              className="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--sky-blue-500)] font-semibold"
-              disabled={isLoading || isPending}
-            >
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
+        <div className="flex items-center gap-3">
           <button
             onClick={triggerNewAudit}
             disabled={isLoading || isPending || !selectedBrandId}
