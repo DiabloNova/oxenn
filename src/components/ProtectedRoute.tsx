@@ -21,6 +21,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const locale = pathname.split("/")[1] === "fa" ? "fa" : "en";
   const onboardingPath = `/${locale}/dashboard/brand/onboarding`;
   const isOnboardingRoute = pathname === onboardingPath;
+  const isAccountProfileRoute = pathname.endsWith("/dashboard/profile");
 
   useEffect(() => {
     if (session.status === "unauthenticated") {
@@ -33,7 +34,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     // A user-only session must complete onboarding before any tenant shell is rendered.
     const workspaceId = session.user.workspaceId?.trim();
     if (!workspaceId || workspaceId === "ws-default") {
-      if (!isOnboardingRoute) router.replace(onboardingPath);
+      if (!isOnboardingRoute && !isAccountProfileRoute) router.replace(onboardingPath);
       return;
     }
 
@@ -68,7 +69,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     session.status === "authenticated" &&
     session.user &&
     (!workspaceId || workspaceId === "ws-default") &&
-    !isOnboardingRoute
+    !isOnboardingRoute &&
+    !isAccountProfileRoute
   ) {
     return null;
   }
