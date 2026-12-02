@@ -105,6 +105,30 @@ describe("completeBrandOnboardingAction", () => {
     );
   });
 
+  it("recognizes a session already attached by a committed onboarding attempt", async () => {
+    state.requireSession.mockResolvedValue({
+      user: { id: "user-1", name: "User", email: "user@example.com", role: "workspace_admin", workspaceId: "workspace-committed" },
+      expiresAt: "2027-01-01T00:00:00.000Z",
+      status: "authenticated",
+    });
+
+    const result = await completeBrandOnboardingAction(validInput);
+
+    expect(result).toEqual({
+      success: true,
+      workspaceId: "workspace-committed",
+      alreadyCompleted: true,
+      outcome: "already_provisioned",
+    });
+    expect(state.runWithSystemContext).not.toHaveBeenCalled();
+    expect(state.client.query).not.toHaveBeenCalled();
+    expect(state.cookieStore.set).toHaveBeenCalledWith(
+      "tenant_id",
+      "workspace-committed",
+      expect.objectContaining({ httpOnly: true }),
+    );
+  });
+
   it("returns the already-provisioned Workspace on an idempotent retry", async () => {
     state.client.query.mockImplementation(async (sql: string) => {
       if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: "workspace-existing" }] };
