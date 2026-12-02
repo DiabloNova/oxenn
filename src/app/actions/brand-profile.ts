@@ -5,6 +5,7 @@ import { requireRole } from "@/services/auth/authorization";
 import { requireSession } from "@/services/auth/session";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import { BrandRepository } from "@/features/ai-intelligence/repositories";
+import { buildSectionReviewMetadata } from "@/features/brand-profile/provenance";
 import type { Brand } from "@/features/ai-intelligence/domain/types";
 import {
   BRAND_PROFILE_SECTION_IDS,
@@ -463,9 +464,14 @@ function buildBrandProfileProperties(
       const isReviewed = reviewedSections.includes(section);
       return [
         section,
-        isReviewed
-          ? { source, status: "user-confirmed", confirmedAt: timestamp, confirmedBy: userId }
-          : { source, status: "pending-review", confirmedAt: null, confirmedBy: null },
+        buildSectionReviewMetadata(
+          previous,
+          source,
+          isReviewed,
+          modifiedSections.includes(section),
+          userId,
+          timestamp,
+        ),
       ];
     }),
   );

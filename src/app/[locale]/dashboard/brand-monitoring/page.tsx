@@ -192,7 +192,7 @@ export default function BrandMonitoringPage() {
             <p className="text-sm text-[var(--text-secondary)] leading-6">{statusMessage}</p>
           </div>
           <Link
-            href="/dashboard/brand"
+            href={`/${language}/dashboard/brand`}
             className="inline-flex items-center rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--muted-surface)]"
           >
             {isRtl ? "تکمیل و تأیید پروفایل برند" : "Complete and review Brand profile"}

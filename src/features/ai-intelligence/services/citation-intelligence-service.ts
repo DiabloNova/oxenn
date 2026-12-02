@@ -7,6 +7,7 @@ import {
   AuditMetadata,
   AIVisibilityAudit
 } from "../domain/types";
+import { getCanonicalHostname } from "../domain/hostname";
 import {
   CitationIntelligenceRepository,
   BrandRepository,
@@ -214,25 +215,20 @@ export class CitationIntelligenceService {
     brand: Brand | null,
     competitors: Competitor[]
   ): CitationSourceClassification {
-    const lowerDomain = domain.toLowerCase();
+    const lowerDomain = getCanonicalHostname(domain) ?? domain.trim().toLowerCase().replace(/^www\./, "");
 
-    // Check owned brand domain
-    if (brand && brand.website) {
-      try {
-        const brandHost = new URL(brand.website).hostname.replace("www.", "").toLowerCase();
-        if (lowerDomain === brandHost || lowerDomain.endsWith("." + brandHost)) {
-          return "owned";
-        }
-      } catch {}
+    // Check owned Brand domain. Legacy bare domains are normalized safely; malformed
+    // values fail closed and cannot claim ownership.
+    const brandHost = brand?.website ? getCanonicalHostname(brand.website) : null;
+    if (brandHost && (lowerDomain === brandHost || lowerDomain.endsWith("." + brandHost))) {
+      return "owned";
     }
 
-    // Check competitor domains
+    // Check competitor domains using the same boundary-aware hostname normalization.
     for (const comp of competitors) {
-      if (comp.domain) {
-        const compHost = comp.domain.replace("www.", "").toLowerCase();
-        if (lowerDomain === compHost || lowerDomain.endsWith("." + compHost)) {
-          return "competitor";
-        }
+      const compHost = comp.domain ? getCanonicalHostname(comp.domain) : null;
+      if (compHost && (lowerDomain === compHost || lowerDomain.endsWith("." + compHost))) {
+        return "competitor";
       }
     }
 

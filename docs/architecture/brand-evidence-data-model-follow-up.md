@@ -58,13 +58,13 @@ The approved domain direction is:
 
 - Each Brand can own multiple Projects.
 - Each Project belongs to exactly one Brand.
-- Each Project can own multiple Websites.
-- Each Website belongs to exactly one Project.
+- Each Workspace has exactly one Website. A soft-deleted Website continues to occupy that Workspace's unique Website slot; creating a replacement Website or changing the existing Website's domain is not permitted by the current product contract.
+- Projects may reference the Workspace's Website as their analysis scope, but they must not create independent Website rows or imply that a Project can own multiple Websites.
 
 Recommended normalized relationships:
 
-1. projects: tenant key, brand_id (required FK), project identity/status, audit and version fields.
-2. websites: tenant key plus required project_id FK, canonical domain/origin, crawl/analyze status, audit and version fields.
+1. projects: tenant key, brand_id (required FK), optional website_id reference to the Workspace's single Website using a tenant-aware composite foreign key, project identity/status, audit and version fields.
+2. websites: tenant key and a permanent unique organization/workspace ownership constraint that includes soft-deleted rows; canonical domain/origin, crawl/analyze status, audit and version fields. Do not add a required project_id ownership FK that would permit multiple Website rows per Workspace.
 3. brand_competitors: explicit Brand-to-Competitor association, including status, discovery/approval provenance, source, and review metadata. This avoids treating one Workspace-wide competitor list as belonging to every Brand.
 4. brand_documents: durable document registry with tenant key, brand_id FK, opaque object-storage key, original filename, media type, byte size, checksum, lifecycle status, uploaded-by, timestamps, and version.
 5. document chunks/embeddings: each chunk must reference a stable brand_document_id (and tenant key); retrieval must be filtered by the same Brand/document scope. The original binary remains in object storage, not in vector metadata.
@@ -82,7 +82,20 @@ The physical design must use composite tenant-aware foreign keys/constraints and
 - Legacy data without trustworthy owner/provenance is not auto-assigned to a Brand based on filename, domain similarity, or the fact it shares a Workspace. It must be reviewed or remain unassigned.
 - Deletion of a supporting document must remove/disable its searchable chunks transactionally or through an idempotent deletion workflow, and must not delete chunks for another Brand that uploaded a same-named file.
 
-## 5. Safe implementation sequence
+## 5. Current Brand Intelligence measurement semantics and limitations
+
+The current authority metrics are evidence-gated, but they are not statistically calibrated probabilities or validated predictions:
+
+- Recommendation presence is a rule-based ratio over the stored recommendation observations for the selected Brand.
+- Citation support is the arithmetic mean of the stored authority scores for owned-domain citation sources.
+- Association strength is a frequency heuristic based on average occurrence count, multiplied by ten and capped at 100.
+- The aggregate renormalizes the configured component weights over the components that have data. Its value is therefore a product heuristic, not a population-level or predictive estimate.
+- `measurementStatus: "measured"` means at least one component had data; it does not mean the sample is statistically sufficient or independently validated.
+- Confidence values must not be presented as calibrated probabilities unless a separate validation and calibration process establishes that interpretation. The UI and investor-facing material must distinguish observed counts, heuristic scores, and unknown values.
+
+The current formulas should remain explicitly documented as provisional until Oxenn has a representative labeled evaluation set, defined denominators, and repeatable validation criteria. Do not silently change score weights or introduce fabricated evidence to make the metrics appear complete.
+
+## 6. Safe implementation sequence
 
 1. Complete mock-path containment: make the Site Architecture, Technical SEO, AEO, and Competitive dashboards return an explicit "evidence not connected/insufficient" state rather than generating or persisting sample data. Add action/service tests that assert no write occurs on an empty profile.
 2. Schema and repository design: implement the normalized Brand–Project–Website, Brand–Competitor, Brand–Document, and Website–CrawlJob relationships with tenant-aware constraints and RLS. Do not reuse filename as a primary identity.
@@ -93,11 +106,11 @@ The physical design must use composite tenant-aware foreign keys/constraints and
 7. Supporting-document management: add upload registry, object-storage retention, persistent listing, secure download, delete/replace actions, and Brand-scoped chunk retrieval. Verify isolation with two Brands in the same Workspace uploading identical filenames.
 8. UI activation: expose each feature only when its required inputs/evidence exist; otherwise show an actionable empty state and never imply an analysis ran.
 
-## 6. Explicit non-actions in this package
+## 7. Explicit non-actions in this package
 
 - No production database migration was executed.
 - No database schema was changed by this audit note.
 - No legacy data or embeddings were deleted, rewritten, or auto-assigned.
 - No production deployment or PR merge was performed.
 
-The next implementation package should begin with mock-path containment and the schema/repository design, followed by a migration rehearsal on an isolated database. The supporting-document UI should not claim persistent file management until the registry and object-storage lifecycle exist.
+The next implementation package should begin with mock-path containment and the schema/repository design, followed by a migration rehearsal on an isolated database. Citation attribution in multi-Brand workspaces also remains deliberately conservative: until a selected Brand ID is propagated through the observation-to-citation pipeline, the system must not infer ownership from an arbitrary first Brand. The supporting-document UI should not claim persistent file management until the registry and object-storage lifecycle exist.

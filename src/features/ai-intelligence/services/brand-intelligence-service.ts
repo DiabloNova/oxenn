@@ -7,6 +7,8 @@ import {
   PromptExecution
 } from "../domain/types";
 import type { IBrandRepository } from "../repositories/interfaces";
+import { isLegacySeededAssociationContext } from "../domain/legacy-association-context";
+import { getCanonicalHostname } from "../domain/hostname";
 import {
   BrandIntelligenceRepository,
   BrandRepository,
@@ -30,23 +32,8 @@ export interface AIBrandAuthorityMetrics {
   };
 }
 
-const LEGACY_SEEDED_ASSOCIATION_CONTEXTS = new Set([
-  "رشا گستر راهکارهای جامعی در سئو معنایی ارائه می‌دهد.",
-  "سرویس‌های رشا گستر پایداری استناد بالایی در AEO ایجاد می‌کنند.",
-  "این ابزار پایش با تحلیل‌های دقیق خود یک انتخاب ممتاز است.",
-]);
-
 function isLegacySeededAssociation(association: BrandAssociation): boolean {
-  return LEGACY_SEEDED_ASSOCIATION_CONTEXTS.has(association.supportingContext);
-}
-
-function getCanonicalHostname(value: string): string | null {
-  try {
-    const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
-    return new URL(candidate).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return null;
-  }
+  return isLegacySeededAssociationContext(association.supportingContext);
 }
 
 export class BrandIntelligenceService {
@@ -276,6 +263,8 @@ export class BrandIntelligenceService {
     // Only emit metrics when the corresponding evidence exists. Prompt/model
     // coverage and sentiment are not yet backed by a complete denominator or
     // a structured sentiment observation pipeline, so they remain unavailable.
+    // These are rule/frequency-based product indicators, not calibrated probabilities.
+    // Keep that limitation explicit until a representative labeled validation set exists.
     const recommendationPresenceScore = recs.length > 0
       ? Math.round(
           recs.reduce((score, item) => {

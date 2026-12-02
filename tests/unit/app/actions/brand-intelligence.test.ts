@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  requireSession: vi.fn(),
-  requireMembership: vi.fn(),
+  requireWorkspaceSession: vi.fn(),
   runWithTenantContext: vi.fn(),
   getBrandProfile: vi.fn(),
   findBrandById: vi.fn(),
@@ -11,12 +10,11 @@ const mocks = vi.hoisted(() => ({
   findAssociations: vi.fn(),
 }));
 
-vi.mock("@/services/auth/session", () => ({ requireSession: mocks.requireSession }));
 vi.mock("@/services/auth/authorization", () => ({
   AuthorizationError: class extends Error {
     constructor(_status: number, message: string) { super(message); }
   },
-  requireWorkspaceMembership: mocks.requireMembership,
+  requireWorkspaceSession: mocks.requireWorkspaceSession,
 }));
 vi.mock("@/services/auth/error-mapping", () => ({
   mapErrorToResult: (error: unknown) => ({
@@ -57,8 +55,7 @@ const brand = {
 describe("Brand Intelligence profile gating", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.requireSession.mockResolvedValue({ user: { id: "user-1", workspaceId: "workspace-1" } });
-    mocks.requireMembership.mockResolvedValue(undefined);
+    mocks.requireWorkspaceSession.mockResolvedValue({ user: { id: "user-1", role: "workspace_admin", workspaceId: "workspace-1" }, expiresAt: null, status: "authenticated" });
     mocks.runWithTenantContext.mockImplementation(async (...args: unknown[]) => {
       const callback = args[args.length - 1] as () => Promise<unknown>;
       return callback();

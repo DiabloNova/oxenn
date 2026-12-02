@@ -718,10 +718,10 @@ export function BrandProfileForm() {
               </div>
             </div>
 
-            {profileLoadState?.success && profileLoadState.status === "brand-selection-required" && (
-              <section className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
+            {profileLoadState?.success && profileLoadState.brands.length > 1 && (
+              <section className="rounded-2xl border border-[var(--border)] bg-[var(--background)]/60 p-4 space-y-3">
                 <p className="text-xs font-bold text-[var(--text-primary)]">
-                  {t("چند برند در این فضای کاری ثبت شده است. برند موردنظر را انتخاب کنید.", "Multiple Brands are registered in this Workspace. Choose the Brand you want to manage.")}
+                  {t("برای مدیریت اطلاعات، برند موردنظر را انتخاب کنید.", "Choose which Brand profile you want to manage.")}
                 </p>
                 <label htmlFor="brand-profile-selector" className={labelClass}>
                   {t("برند موردنظر را انتخاب کنید", "Choose the Brand to manage")}
@@ -729,9 +729,20 @@ export function BrandProfileForm() {
                 <select
                   id="brand-profile-selector"
                   className={inputClass}
-                  value=""
+                  value={selectedBrandId ?? ""}
                   aria-label={t("برند موردنظر را انتخاب کنید", "Choose the Brand to manage")}
-                  onChange={(event) => void loadProfile(event.target.value)}
+                  onChange={(event) => {
+                    const nextBrandId = event.target.value;
+                    if (!nextBrandId || nextBrandId === selectedBrandId) return;
+                    if (
+                      hasUnsavedChanges &&
+                      !window.confirm(t(
+                        "تغییر برند، تغییرات ذخیره‌نشده فعلی را کنار می‌گذارد. ادامه می‌دهید؟",
+                        "Switching Brands will discard your unsaved changes. Continue?",
+                      ))
+                    ) return;
+                    void loadProfile(nextBrandId);
+                  }}
                   disabled={profileLoading || busy}
                 >
                   <option value="">{t("انتخاب برند", "Select a Brand")}</option>

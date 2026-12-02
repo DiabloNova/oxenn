@@ -156,7 +156,7 @@ export default function IntelligencePage() {
             <CardDescription>{statusMessage}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3">
-            <Link href="/dashboard/brand" className="text-sm font-semibold text-[var(--sky-blue-500)] hover:underline">
+            <Link href={`/${language}/dashboard/brand`} className="text-sm font-semibold text-[var(--sky-blue-500)] hover:underline">
               {isRtl ? "تکمیل و تأیید هویت برند" : "Complete and review Brand identity"}
             </Link>
             {brands.length > 1 && (
@@ -254,10 +254,10 @@ export default function IntelligencePage() {
       ) : null}
 
       <div className="flex flex-wrap gap-4 text-sm">
-        <Link href="/dashboard/brand" className="font-semibold text-[var(--sky-blue-500)] hover:underline">
+        <Link href={`/${language}/dashboard/brand`} className="font-semibold text-[var(--sky-blue-500)] hover:underline">
           {isRtl ? "مشاهده پروفایل برند" : "View Brand profile"}
         </Link>
-        <Link href="/dashboard/brand-monitoring" className="font-semibold text-[var(--sky-blue-500)] hover:underline">
+        <Link href={`/${language}/dashboard/brand-monitoring`} className="font-semibold text-[var(--sky-blue-500)] hover:underline">
           {isRtl ? "مشاهده جزئیات پایش برند" : "Open Brand monitoring"}
         </Link>
       </div>

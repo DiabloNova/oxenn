@@ -1,6 +1,7 @@
 "use server";
 
 import { requireWorkspaceSession } from "@/services/auth/authorization";
+import { getBrandProfileAction } from "@/app/actions/brand-profile";
 
 import { mapErrorToResult } from "@/services/auth/error-mapping";
 import { TenantContextManager } from "@/core/database/tenant-context";
@@ -11,7 +12,7 @@ import { BrandIntelligenceRepository, BrandRepository } from "@/features/ai-inte
  * Returns evidence-backed Brand Intelligence for the explicitly scoped, reviewed
  * Brand profile. Read requests must never create Brand or association records.
  */
-export async function getBrandIntelligenceOverviewAction() {
+export async function getBrandIntelligenceOverviewAction(selectedBrandId?: string) {
   let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
     session = await requireWorkspaceSession();
