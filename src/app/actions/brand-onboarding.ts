@@ -2,12 +2,11 @@
 
 import { createHash, randomUUID } from "crypto";
 import { AuthorizationError } from "@/services/auth/authorization";
-import { requireSession, getCookieStore } from "@/services/auth/session";
+import { requireSession, getCookieStore, setTenantCookie } from "@/services/auth/session";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import { lockActiveUser, lockActiveWorkspace } from "@/services/auth/workspace-locks";
 import { normalizeWebsiteUrl } from "@/core/utils/website-url";
 import { z } from "zod";
-import { setTenantCookie } from "@/services/auth/session";
 
 const marketScopes = ["global", "primary_plus_international", "countrywide", "regional", "local"] as const;
 const supportedLanguages = ["fa", "en", "ar", "de", "fr", "es", "tr", "other"] as const;
