@@ -8,8 +8,11 @@ export default async function DashboardProfilePage({ params }: { params: Promise
   const { locale } = await params;
   const isFa = locale === "fa";
   const session = await getSession();
-  if (!session?.user) redirect(`/${locale}/login`);
-  if (!session.user.workspaceId) redirect(`/${locale}/dashboard/brand/onboarding`);
+  if (session?.status !== "authenticated" || !session.user) redirect(`/${locale}/login`);
+  const workspaceId = session.user.workspaceId?.trim();
+  if (!workspaceId || workspaceId === "ws-default") {
+    redirect(`/${locale}/dashboard/brand/onboarding`);
+  }
   const user = assertWorkspaceUser(session.user);
   const roleLabel = isFa
     ? ({ workspace_admin: "مدیر فضای کاری", super_admin: "مدیر ارشد سامانه", viewer: "مشاهده‌گر" } as const)[user.role] ?? "نامشخص"

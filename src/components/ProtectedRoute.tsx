@@ -18,7 +18,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const router = useRouter();
   const pathname = usePathname();
 
-  const locale = pathname.split("/")[1] || "en";
+  const locale = pathname.split("/")[1] === "fa" ? "fa" : "en";
   const onboardingPath = `/${locale}/dashboard/brand/onboarding`;
   const isOnboardingRoute = pathname === onboardingPath;
 
@@ -29,7 +29,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     }
     if (session.status !== "authenticated" || !session.user) return;
 
-    if (!session.user.workspaceId) {
+    // "ws-default" is a legacy fallback sentinel, never an authenticated tenant.
+    // A user-only session must complete onboarding before any tenant shell is rendered.
+    const workspaceId = session.user.workspaceId?.trim();
+    if (!workspaceId || workspaceId === "ws-default") {
       if (!isOnboardingRoute) router.replace(onboardingPath);
       return;
     }
@@ -60,7 +63,13 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return null;
   }
 
-  if (session.status === "authenticated" && session.user && !session.user.workspaceId && !isOnboardingRoute) {
+  const workspaceId = session.user?.workspaceId?.trim();
+  if (
+    session.status === "authenticated" &&
+    session.user &&
+    (!workspaceId || workspaceId === "ws-default") &&
+    !isOnboardingRoute
+  ) {
     return null;
   }
 

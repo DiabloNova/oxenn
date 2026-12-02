@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, LoaderCircle, Plus, X } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 import { useAuth } from "@/components/AuthProvider";
@@ -22,7 +22,113 @@ type Draft = {
   primaryLanguage: BrandOnboardingInput["primaryLanguage"];
 };
 
-const STORAGE_KEY = "oxenn:guided-brand-onboarding:v1";
+const LEGACY_STORAGE_KEY = "oxenn:guided-brand-onboarding:v1";
+const STORAGE_KEY_PREFIX = "oxenn:guided-brand-onboarding:v2:";
+const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const SUPPORTED_MARKET_SCOPES: readonly MarketScope[] = [
+  "global",
+  "primary_plus_international",
+  "countrywide",
+  "regional",
+  "local",
+];
+const SUPPORTED_LANGUAGES: readonly BrandOnboardingInput["primaryLanguage"][] = [
+  "fa", "en", "ar", "de", "fr", "es", "tr", "other",
+];
+
+type StoredDraftEnvelope = {
+  version: 2;
+  expiresAt: number;
+  data: unknown;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function createDefaultDraft(language: string): Draft {
+  return {
+    organizationType: "brand",
+    websiteUrl: "",
+    brandName: "",
+    aliases: [],
+    aliasInput: "",
+    marketScope: "global",
+    country: "",
+    primaryLanguage: language === "fa" ? "fa" : "en",
+  };
+}
+
+/** A draft is private to one authenticated account; no shared v1 key is read. */
+export function getOnboardingDraftStorageKey(userId: string): string {
+  return `${STORAGE_KEY_PREFIX}${encodeURIComponent(userId)}`;
+}
+
+/** Validate every persisted field independently; malformed values fall back safely. */
+export function restoreOnboardingDraft(
+  raw: string,
+  fallback: Draft,
+  now = Date.now(),
+): Draft | null {
+  try {
+    const envelope: unknown = JSON.parse(raw);
+    if (
+      !isRecord(envelope) ||
+      envelope.version !== 2 ||
+      typeof envelope.expiresAt !== "number" ||
+      !Number.isFinite(envelope.expiresAt) ||
+      envelope.expiresAt <= now ||
+      !isRecord(envelope.data)
+    ) {
+      return null;
+    }
+
+    const saved = envelope.data;
+    const aliases = Array.isArray(saved.aliases)
+      ? saved.aliases
+          .filter((value): value is string => typeof value === "string")
+          .map((value) => value.trim())
+          .filter((value) => value.length > 0 && value.length <= 120)
+          .slice(0, 20)
+      : fallback.aliases;
+
+    return {
+      organizationType:
+        saved.organizationType === "brand" || saved.organizationType === "agency"
+          ? saved.organizationType
+          : fallback.organizationType,
+      websiteUrl:
+        typeof saved.websiteUrl === "string" && saved.websiteUrl.length <= 2048
+          ? saved.websiteUrl
+          : fallback.websiteUrl,
+      brandName:
+        typeof saved.brandName === "string" && saved.brandName.length <= 160
+          ? saved.brandName
+          : fallback.brandName,
+      aliases,
+      aliasInput:
+        typeof saved.aliasInput === "string" && saved.aliasInput.length <= 120
+          ? saved.aliasInput
+          : fallback.aliasInput,
+      marketScope:
+        typeof saved.marketScope === "string" &&
+        SUPPORTED_MARKET_SCOPES.includes(saved.marketScope as MarketScope)
+          ? (saved.marketScope as MarketScope)
+          : fallback.marketScope,
+      country:
+        typeof saved.country === "string" && saved.country.length <= 120
+          ? saved.country
+          : fallback.country,
+      primaryLanguage:
+        typeof saved.primaryLanguage === "string" &&
+        SUPPORTED_LANGUAGES.includes(saved.primaryLanguage as BrandOnboardingInput["primaryLanguage"])
+          ? (saved.primaryLanguage as BrandOnboardingInput["primaryLanguage"])
+          : fallback.primaryLanguage,
+    };
+  } catch {
+    return null;
+  }
+}
 
 const marketOptions: Array<{ value: MarketScope; fa: string; en: string; detailFa: string; detailEn: string }> = [
   { value: "global", fa: "جهانی", en: "Global", detailFa: "مشتریانی از سراسر دنیا، بدون یک بازار اصلی.", detailEn: "Customers worldwide, without one primary market." },
@@ -54,52 +160,63 @@ function validWebsiteUrl(value: string): boolean {
 
 export function GuidedBrandOnboarding() {
   const { language, direction } = useTheme();
-  const { refreshSession } = useAuth();
+  const { refreshSession, session } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
+  const userId = session.user?.id ?? null;
+  const draftStorageKey = userId ? getOnboardingDraftStorageKey(userId) : null;
+  const routeLocale = pathname.split("/")[1] === "fa" ? "fa" : "en";
   const isFa = language === "fa";
   const [step, setStep] = useState(0);
-  const [restored, setRestored] = useState(false);
+  const [restoredForUser, setRestoredForUser] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [draft, setDraft] = useState<Draft>({
-    organizationType: "brand",
-    websiteUrl: "",
-    brandName: "",
-    aliases: [],
-    aliasInput: "",
-    marketScope: "global",
-    country: "",
-    primaryLanguage: language === "fa" ? "fa" : "en",
-  });
+  const [draft, setDraft] = useState<Draft>(() => createDefaultDraft(language));
 
   useEffect(() => {
+    if (!userId || !draftStorageKey) return;
+
+    let restoredDraft = createDefaultDraft(language);
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
+      // Never migrate/read the shared v1 key: its owner cannot be established safely.
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+      const raw = window.localStorage.getItem(draftStorageKey);
       if (raw) {
-        const saved = JSON.parse(raw) as Partial<Draft>;
-        // The persisted draft can only be read after mount; keep SSR markup deterministic.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setDraft((current) => ({
-          ...current,
-          ...saved,
-          aliases: Array.isArray(saved.aliases) ? saved.aliases.filter((value): value is string => typeof value === "string").slice(0, 20) : [],
-        }));
+        const savedDraft = restoreOnboardingDraft(raw, restoredDraft);
+        if (savedDraft) {
+          restoredDraft = savedDraft;
+        } else {
+          window.localStorage.removeItem(draftStorageKey);
+        }
       }
     } catch {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } finally {
-      setRestored(true);
+      try {
+        window.localStorage.removeItem(draftStorageKey);
+      } catch {
+        // Storage cleanup is best-effort.
+      }
     }
-  }, []);
+
+    // The draft is restored only after mount and only for the current authenticated user.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDraft(restoredDraft);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRestoredForUser(userId);
+  }, [userId, draftStorageKey, language]);
 
   useEffect(() => {
-    if (!restored) return;
+    if (!userId || !draftStorageKey || restoredForUser !== userId) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+      const envelope: StoredDraftEnvelope = {
+        version: 2,
+        expiresAt: Date.now() + DRAFT_TTL_MS,
+        data: draft,
+      };
+      window.localStorage.setItem(draftStorageKey, JSON.stringify(envelope));
     } catch {
       // Browser storage is best-effort; server validation remains authoritative.
     }
-  }, [draft, restored]);
+  }, [draft, draftStorageKey, restoredForUser, userId]);
 
   const suggestedName = useMemo(() => suggestedNameFromUrl(draft.websiteUrl), [draft.websiteUrl]);
   const title = isFa ? "راه‌اندازی برند شما" : "Set up your brand";
@@ -183,8 +300,10 @@ export function GuidedBrandOnboarding() {
       const result = await completeBrandOnboardingAction(input);
       if (!result.success) throw new Error("ONBOARDING_FAILED");
       await refreshSession();
-      try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore storage cleanup errors */ }
-      router.replace(`/${language}/dashboard/brand`);
+      if (draftStorageKey) {
+        try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore storage cleanup errors */ }
+      }
+      router.replace(`/${routeLocale}/dashboard/brand`);
       router.refresh();
     } catch {
       setError(isFa
@@ -198,7 +317,7 @@ export function GuidedBrandOnboarding() {
   const cardClass = "rounded-2xl border p-4 text-start transition-colors";
   const inputClass = "w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--sky-blue-500)] focus:ring-2 focus:ring-[var(--sky-blue-500)]/15";
 
-  if (!restored) {
+  if (!userId || restoredForUser !== userId) {
     return <div className="flex min-h-[50vh] items-center justify-center text-sm text-[var(--text-muted)]">{isFa ? "در حال بازیابی فرم..." : "Restoring your form..."}</div>;
   }
 

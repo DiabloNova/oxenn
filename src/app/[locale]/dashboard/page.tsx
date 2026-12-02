@@ -20,8 +20,11 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
 
   // 1. Resolve session on the server
   const session = await getSession();
-  if (!session?.user) redirect(`/${locale}/login`);
-  if (!session.user.workspaceId) redirect(`/${locale}/dashboard/brand/onboarding`);
+  if (session?.status !== "authenticated" || !session.user) redirect(`/${locale}/login`);
+  const workspaceId = session.user.workspaceId?.trim();
+  if (!workspaceId || workspaceId === "ws-default") {
+    redirect(`/${locale}/dashboard/brand/onboarding`);
+  }
   const workspaceUser = assertWorkspaceUser(session.user);
 
   // 2. Fetch aggregated dashboard summary securely from our database aggregation layer
