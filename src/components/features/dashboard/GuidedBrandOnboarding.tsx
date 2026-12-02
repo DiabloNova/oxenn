@@ -345,9 +345,14 @@ export function GuidedBrandOnboarding() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-7" dir={direction}>
       <header className="space-y-2">
-        <div className="flex items-center gap-3 text-[var(--sky-blue-500)]">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-[var(--sky-blue-500)]">
           <Globe2 size={22} />
           <span className="text-xs font-black uppercase tracking-[0.18em]">OXENN · {isFa ? "راه‌اندازی اولیه" : "FIRST-RUN SETUP"}</span>
+          </div>
+          <a href={`/${routeLocale}/dashboard/profile`} className="text-xs font-semibold text-[var(--text-secondary)] underline-offset-4 hover:underline">
+            {isFa ? "تنظیمات حساب" : "Account settings"}
+          </a>
         </div>
         <h1 className="text-2xl font-black text-[var(--text-primary)] md:text-3xl">{title}</h1>
         <p className="text-sm leading-7 text-[var(--text-muted)]">{subtitle}</p>
