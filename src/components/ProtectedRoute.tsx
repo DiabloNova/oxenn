@@ -47,7 +47,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
       // Forbidden: Redirect back to main dashboard
       router.replace(`/${locale}/dashboard`);
     }
-  }, [session.status, session.user, requiredRole, hasPermission, router, pathname, locale, onboardingPath, isOnboardingRoute]);
+  }, [session.status, session.user, requiredRole, hasPermission, router, pathname, locale, onboardingPath, isOnboardingRoute, isAccountProfileRoute]);
 
   if (session.status === "loading") {
     return (
