@@ -87,8 +87,11 @@ describe("deactivateAccountAction", () => {
     const result = await deactivateAccountAction("correctpass");
     expect(result).toEqual({ success: true });
 
-    const auditCall = queryMock.mock.calls.find(([sql]) =>
-      typeof sql === "string" && sql.includes("INSERT INTO audit_records")
+    const auditCall = queryMock.mock.calls.find(([sql, params]) =>
+      typeof sql === "string" &&
+      sql.includes("INSERT INTO audit_records") &&
+      Array.isArray(params) &&
+      params[3] === "account-deactivation"
     );
     expect(auditCall?.[1]).toEqual([
       "usr-user-only",
