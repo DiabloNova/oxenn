@@ -178,7 +178,7 @@ describe("completeBrandOnboardingAction", () => {
     [{ ...validInput, marketScope: "continent" }, "unsupported market scope"],
     [{ ...validInput, websiteUrl: 42 }, "non-string website URL"],
     [{ ...validInput, unexpected: true }, "unknown input property"],
-  ])("rejects runtime-invalid onboarding data (%s)", async (input) => {
+  ])("rejects runtime-invalid onboarding data (%s)", async (input: unknown, _description: string) => {
     await expect(completeBrandOnboardingAction(input)).rejects.toBeInstanceOf(AuthorizationError);
     expect(state.runWithSystemContext).not.toHaveBeenCalled();
     expect(state.client.query).not.toHaveBeenCalled();
@@ -192,7 +192,7 @@ describe("completeBrandOnboardingAction", () => {
       return { rows: [] };
     });
 
-    await expect(completeBrandOnboardingAction(validInput)).rejects.toMatchObject({ status: 409 });
+    await expect(completeBrandOnboardingAction(validInput)).rejects.toMatchObject({ statusCode: 409 });
     const statements = state.client.query.mock.calls.map(([sql]) => String(sql));
     expect(statements.some((sql) => sql.includes("INSERT INTO organizations"))).toBe(true);
     expect(statements.some((sql) => sql.includes("INSERT INTO websites"))).toBe(true);
