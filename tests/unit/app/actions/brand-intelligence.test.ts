@@ -86,10 +86,10 @@ describe("Brand Intelligence profile gating", () => {
     expect(mocks.findAssociations).not.toHaveBeenCalled();
   });
 
-  it("requires explicit selection when the Workspace contains multiple Brands", async () => {
+  it("fails closed when the Workspace contains multiple Brand records", async () => {
     mocks.getBrandProfile.mockResolvedValue({
       success: true,
-      status: "brand-selection-required",
+      status: "brand-data-inconsistent",
       canEdit: true,
       brands: [
         { id: "brand-1", name: "Acme", version: 1 },
@@ -101,7 +101,7 @@ describe("Brand Intelligence profile gating", () => {
 
     expect(result).toMatchObject({
       success: true,
-      result: { status: "brand-selection-required" },
+      result: { status: "profile-not-ready" },
     });
     expect(mocks.findBrandById).not.toHaveBeenCalled();
     expect(mocks.calculateMetrics).not.toHaveBeenCalled();
@@ -122,7 +122,7 @@ describe("Brand Intelligence profile gating", () => {
       },
     });
 
-    const result = await getBrandIntelligenceOverviewAction("brand-1");
+    const result = await getBrandIntelligenceOverviewAction();
 
     expect(result).toMatchObject({
       success: true,
@@ -132,7 +132,7 @@ describe("Brand Intelligence profile gating", () => {
     expect(mocks.calculateMetrics).not.toHaveBeenCalled();
   });
 
-  it("loads the exact selected Brand and excludes the old synthetic association placeholders", async () => {
+  it("loads the sole Workspace Brand and excludes the old synthetic association placeholders", async () => {
     mocks.getBrandProfile.mockResolvedValue({
       success: true,
       status: "ready",
@@ -151,9 +151,9 @@ describe("Brand Intelligence profile gating", () => {
       { id: "real", supportingContext: "Acme is referenced with semantic search." },
     ]);
 
-    const result = await getBrandIntelligenceOverviewAction("brand-1");
+    const result = await getBrandIntelligenceOverviewAction();
 
-    expect(mocks.getBrandProfile).toHaveBeenCalledWith("brand-1");
+    expect(mocks.getBrandProfile).toHaveBeenCalledWith();
     expect(mocks.findBrandById).toHaveBeenCalledWith("workspace-1", "brand-1");
     expect(mocks.calculateMetrics).toHaveBeenCalledWith("workspace-1", "brand-1");
     expect(result).toMatchObject({
