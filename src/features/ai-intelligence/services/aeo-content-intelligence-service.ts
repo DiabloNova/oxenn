@@ -399,9 +399,13 @@ export class AeoContentIntelligenceService {
     const baseScore = Math.round((characteristicsCount / 6) * 100);
 
     // 2. Load actual citation history (Task 5.2 Integration)
-    const occurrences = await this.citationRepo.findAllOccurrences(organizationId);
-    const domain = page.url ? new URL(page.url).hostname : "";
-    const isActuallyCited = occurrences.some(occ => occ.url.includes(domain));
+    const domain = page.url ? new URL(page.url).hostname.toLowerCase() : "";
+    const [occurrences, sourceIds] = await Promise.all([
+      this.citationRepo.findAllOccurrences(organizationId),
+      domain ? this.citationRepo.findSourceIdsByDomain(organizationId, domain) : Promise.resolve([]),
+    ]);
+    const citedSourceIds = new Set(sourceIds);
+    const isActuallyCited = occurrences.some(occ => citedSourceIds.has(occ.sourceId));
 
     let finalScore = baseScore;
     if (isActuallyCited) {

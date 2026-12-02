@@ -1826,6 +1826,15 @@ export class CitationIntelligenceRepository implements ICitationIntelligenceRepo
     return result.rowCount ? this.mapRowToSource(result.rows[0]) : null;
   }
 
+  public async findSourceIdsByDomain(organizationId: string, domain: string): Promise<string[]> {
+    enforceTenantContext(organizationId);
+    const result = await this.pg.query(
+      "SELECT id FROM citation_sources WHERE organization_id = $1 AND domain = $2;",
+      [organizationId, domain],
+    );
+    return result.rows.map(row => row.id as string);
+  }
+
   public async findSources(organizationId: string, params?: QueryParams): Promise<PaginatedResult<CitationSource>> {
     enforceTenantContext(organizationId);
     const result = await this.pg.query("SELECT * FROM citation_sources WHERE organization_id = $1 ORDER BY created_at DESC, id ASC;", [organizationId]);

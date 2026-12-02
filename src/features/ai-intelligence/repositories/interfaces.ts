@@ -260,6 +260,7 @@ export interface ICitationIntelligenceRepository {
   // Sources (Tenant-scoped)
   findSourceById(organizationId: string, id: string): Promise<CitationSource | null>;
   findSourceByUrl(organizationId: string, url: string): Promise<CitationSource | null>;
+  findSourceIdsByDomain(organizationId: string, domain: string): Promise<string[]>;
   findSources(organizationId: string, params?: QueryParams): Promise<PaginatedResult<CitationSource>>;
   saveSource(source: CitationSource): Promise<CitationSource>;
 
