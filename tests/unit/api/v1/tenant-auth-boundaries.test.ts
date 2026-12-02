@@ -30,9 +30,11 @@ import { POST as postRagQuery } from "@/app/api/v1/rag/query/route";
 
 type Handler = (request: NextRequest) => Promise<Response>;
 
-const protectedRoutes: Array<{ name: string; invoke: Handler }> = [
+const protectedRoutes: Array<{ name: string; invoke: Handler; unauthorizedError?: string }> = [
   { name: "AI text chunking", invoke: postChunk },
-  { name: "competitive analysis", invoke: postCompetitiveAnalysis },
+  // This fail-closed endpoint uses the API's normalized machine-readable
+  // error code rather than the legacy title-cased error string.
+  { name: "competitive analysis", invoke: postCompetitiveAnalysis, unauthorizedError: "unauthorized" },
   { name: "LLM analytics", invoke: postLlmAnalytics },
   { name: "crawler campaign start", invoke: postCrawlerStart },
   { name: "technical optimization", invoke: postTechnicalOptimization },
@@ -72,11 +74,11 @@ describe("tenant-scoped API authentication boundaries", () => {
 
   it.each(protectedRoutes)(
     "rejects forged identity headers through the real session authorization path on $name",
-    async ({ invoke }) => {
+    async ({ invoke, unauthorizedError }) => {
       const response = await invoke(makeRequest());
 
       expect(response.status).toBe(401);
-      expect(await response.json()).toMatchObject({ error: "Unauthorized" });
+      expect(await response.json()).toMatchObject({ error: unauthorizedError ?? "Unauthorized" });
       expect(getSessionMock).toHaveBeenCalled();
     }
   );

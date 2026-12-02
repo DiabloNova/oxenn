@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireSessionMock, requireWorkspaceMembershipMock, requireWorkspaceSessionMock, runWithTenantContextMock, executeComparisonMock } = vi.hoisted(() => ({
+const { requireSessionMock, requireWorkspaceMembershipMock, requireWorkspaceSessionMock, runWithTenantContextMock, executeComparisonMock, findDefinitionsMock, createPromptDefinitionMock } = vi.hoisted(() => ({
   requireSessionMock: vi.fn(),
   requireWorkspaceMembershipMock: vi.fn(),
   requireWorkspaceSessionMock: vi.fn(),
   runWithTenantContextMock: vi.fn(),
   executeComparisonMock: vi.fn(),
+  findDefinitionsMock: vi.fn(),
+  createPromptDefinitionMock: vi.fn(),
 }));
 vi.mock("@/services/auth/session", () => ({ requireSession: requireSessionMock }));
 vi.mock("@/services/auth/authorization", () => ({
@@ -19,10 +21,16 @@ vi.mock("@/core/database/tenant-context", () => ({
   TenantContextManager: { runWithTenantContext: runWithTenantContextMock },
 }));
 vi.mock("@/features/ai-intelligence/services/prompt-intelligence-service", () => ({
-  PromptIntelligenceService: class { executeComparison = executeComparisonMock; },
+  PromptIntelligenceService: class {
+    executeComparison = executeComparisonMock;
+    createPromptDefinition = createPromptDefinitionMock;
+  },
 }));
 vi.mock("@/features/ai-intelligence/repositories", () => ({
-  PromptIntelligenceRepository: class { findPositionsByExecutionId = vi.fn().mockResolvedValue([]); },
+  PromptIntelligenceRepository: class {
+    findPositionsByExecutionId = vi.fn().mockResolvedValue([]);
+    findDefinitionsByBrandId = findDefinitionsMock;
+  },
 }));
 import { promptVariableDefinitionsSchema, promptVariableValuesSchema } from "@/features/ai-intelligence/domain/schemas/prompt-variable-values";
 import {
@@ -30,6 +38,7 @@ import {
   updatePromptDefinitionAction,
   executePromptAction,
   executeModelComparisonAction,
+  getPromptDefinitionsAction,
 } from "@/app/actions/prompt-intelligence";
 
 const validDefinition = {
@@ -52,6 +61,9 @@ describe("Prompt Intelligence bounded input contracts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     executeComparisonMock.mockReset();
+    findDefinitionsMock.mockReset();
+    createPromptDefinitionMock.mockReset();
+    findDefinitionsMock.mockResolvedValue({ data: [], totalCount: 0, limit: 100, offset: 0 });
     requireSessionMock.mockResolvedValue({ user: { id: "user-test", workspaceId: "tenant-test" } });
     requireWorkspaceMembershipMock.mockResolvedValue(undefined);
     requireWorkspaceSessionMock.mockResolvedValue({ user: { id: "user-test", role: "workspace_admin", workspaceId: "tenant-test" }, expiresAt: null, status: "authenticated" });
@@ -61,6 +73,14 @@ describe("Prompt Intelligence bounded input contracts", () => {
     });
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it("returns an empty prompt list without creating demo prompts on read", async () => {
+    const result = await getPromptDefinitionsAction(validDefinition.brandId);
+
+    expect(result).toEqual({ success: true, result: [] });
+    expect(findDefinitionsMock).toHaveBeenCalledWith("tenant-test", validDefinition.brandId);
+    expect(createPromptDefinitionMock).not.toHaveBeenCalled();
+  });
 
   it("accepts variable definitions exactly at the shared definition limits", () => {
     const definitions = Array.from({ length: 20 }, (_, index) => ({

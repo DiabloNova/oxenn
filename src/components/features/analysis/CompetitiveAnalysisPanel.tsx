@@ -28,39 +28,14 @@ export const CompetitiveAnalysisPanel: React.FC = () => {
   const [competitorUrls, setCompetitorUrls] = useState<string[]>([""]);
   const [analysisDepth, setAnalysisDepth] = useState<"quick" | "standard" | "deep">("standard");
   const [isLoading, setIsLoading] = useState(false);
-  const [currentStep, setCurrentStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [data, setData] = useState<CompetitiveAnalysisResponse | null>(null);
   const [expandedGap, setExpandedGap] = useState<number | null>(null);
-
-  // Stepper phrases
-  const steps = [
-    { label: isRtl ? "در حال خزش سایت شما و رقبا..." : "Crawling your site and competitors...", icon: Globe },
-    { label: isRtl ? "تحلیل محتوایی و فنی..." : "Analyzing content and technical structure...", icon: Zap },
-    { label: isRtl ? "مقایسه رقبا و شناسایی مزیت‌ها..." : "Pairwise comparison and advantage discovery...", icon: Trophy },
-    { label: isRtl ? "تولید پیشنهادات استراتژیک..." : "Generating strategic recommendations...", icon: Sparkles },
-  ];
 
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
   }, []);
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (isLoading) {
-      timer = setInterval(() => {
-        setCurrentStep((prev) => {
-          if (prev < steps.length - 1) {
-            return prev + 1;
-          }
-          return prev;
-        });
-      }, 3000);
-    } else {
-      queueMicrotask(() => setCurrentStep(0));
-    }
-    return () => clearInterval(timer);
-  }, [isLoading, steps.length]);
 
   const handleAddCompetitor = () => {
     if (competitorUrls.length < 5) {
@@ -92,8 +67,8 @@ export const CompetitiveAnalysisPanel: React.FC = () => {
     }
 
     setIsLoading(true);
-    setCurrentStep(0);
     setError(null);
+    setErrorCode(null);
     setData(null);
 
     try {
@@ -111,6 +86,7 @@ export const CompetitiveAnalysisPanel: React.FC = () => {
 
       if (!response.ok) {
         const errJson = await response.json().catch(() => ({}));
+        setErrorCode(typeof errJson.error === "string" ? errJson.error : null);
         throw new Error(errJson.message || "خطایی در انجام تحلیل رقابتی رخ داد.");
       }
 
@@ -275,7 +251,7 @@ export const CompetitiveAnalysisPanel: React.FC = () => {
               ) : (
                 <>
                   <Zap size={14} className="animate-pulse" />
-                  <span>{isRtl ? "شروع تحلیل رقابتی هوشمند" : "Run AI Competitive Intelligence"}</span>
+                  <span>{isRtl ? "بررسی آمادگی تحلیل" : "Check analysis readiness"}</span>
                 </>
               )}
             </button>
@@ -285,62 +261,33 @@ export const CompetitiveAnalysisPanel: React.FC = () => {
 
       {/* Error State */}
       {error && (
-        <GlassCard hoverable={false} className="p-4 border-red-500/20 bg-red-500/[0.02]">
+        <GlassCard
+          hoverable={false}
+          className={`p-4 border ${errorCode === "evidence_pipeline_unavailable"
+            ? "border-amber-500/30 bg-amber-500/[0.03]"
+            : "border-red-500/20 bg-red-500/[0.02]"}`}
+        >
           <div className="flex gap-3 items-start">
-            <ShieldAlert className="text-red-400 mt-0.5" size={18} />
+            <ShieldAlert className={errorCode === "evidence_pipeline_unavailable" ? "text-amber-500 mt-0.5" : "text-red-400 mt-0.5"} size={18} />
             <div>
-              <h4 className="text-xs font-bold text-red-400">{isRtl ? "خطا در پردازش تحلیل رقابتی" : "Competitive Pipeline Error"}</h4>
-              <p className="text-[11px] text-red-300/80 mt-1 leading-relaxed">{error}</p>
+              <h4 className={`text-xs font-bold ${errorCode === "evidence_pipeline_unavailable" ? "text-amber-500" : "text-red-400"}`}>
+                {errorCode === "evidence_pipeline_unavailable"
+                  ? (isRtl ? "تحلیل مبتنی بر شواهد هنوز آماده نیست" : "Evidence-backed analysis is not ready")
+                  : (isRtl ? "خطا در پردازش تحلیل رقابتی" : "Competitive Pipeline Error")}
+              </h4>
+              <p className="text-[11px] text-[var(--text-secondary)] mt-1 leading-relaxed">{error}</p>
             </div>
           </div>
         </GlassCard>
       )}
 
-      {/* Loading State */}
+      {/* Request status; no crawl-progress animation is shown before the crawler is connected. */}
       {isLoading && (
-        <GlassCard hoverable={false} className="p-8 space-y-6">
-          <div className="text-center space-y-2 mb-4">
-            <div className="relative flex items-center justify-center mx-auto w-16 h-16">
-              <div className="absolute w-16 h-16 border-4 border-purple-500/20 border-t-purple-500 rounded-full animate-spin" />
-              <Users className="text-purple-400 animate-pulse" size={24} />
-            </div>
-            <h3 className="text-sm font-bold text-[var(--text-primary)] mt-3">
-              {isRtl ? "سیستم در حال ارزیابی هوشمند و تحلیل رقبای شماست" : "Competitive Scraping & Benchmarking"}
-            </h3>
-            <p className="text-[11px] text-[var(--text-muted)] max-w-sm mx-auto">
-              {isRtl
-                ? "خزش کدهای HTML، ساختار محتوایی و بک‌لینک‌های رقبا به صورت موازی در حال انجام است."
-                : "Crawling competitors, matching text embeddings, and generating opportunity maps."}
-            </p>
-          </div>
-
-          <div className="space-y-3 max-w-md mx-auto">
-            {steps.map((step, idx) => {
-              const Icon = step.icon;
-              const isActive = idx === currentStep;
-              const isCompleted = idx < currentStep;
-
-              return (
-                <motion.div
-                  key={idx}
-                  initial={{ opacity: 0, x: isRtl ? 20 : -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: idx * 0.1 }}
-                  className={`flex items-center gap-3 p-3 rounded-xl transition-all ${
-                    isActive ? 'bg-purple-500/20 border border-purple-500/40' :
-                    isCompleted ? 'bg-[var(--color-success)]/10 border border-[var(--color-success)]/20' :
-                    'bg-[var(--muted-surface)]/30 border border-transparent'
-                  }`}
-                >
-                  <Icon size={18} className={isCompleted ? 'text-[var(--color-success)]' : isActive ? 'text-purple-400' : 'text-[var(--text-muted)]'} />
-                  <span className={`text-xs ${isCompleted ? 'text-[var(--color-success)]' : isActive ? 'text-[var(--text-primary)] font-medium' : 'text-[var(--text-muted)]'}`}>
-                    {step.label}
-                  </span>
-                  {isActive && <Loader2 size={16} className="animate-spin ml-auto" />}
-                </motion.div>
-              );
-            })}
-          </div>
+        <GlassCard hoverable={false} className="p-8 flex items-center justify-center gap-3">
+          <RefreshCw className="animate-spin text-[var(--sky-blue-500)]" size={18} />
+          <span className="text-xs text-[var(--text-secondary)]">
+            {isRtl ? "در حال بررسی آمادگی مسیر تحلیل مبتنی بر شواهد..." : "Checking evidence-backed analysis availability..."}
+          </span>
         </GlassCard>
       )}
 
