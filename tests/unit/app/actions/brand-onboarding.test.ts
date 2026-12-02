@@ -119,6 +119,7 @@ describe("completeBrandOnboardingAction", () => {
       websiteId: null,
       brandId: null,
       alreadyCompleted: true,
+      outcome: "already_provisioned",
     });
     expect(state.client.query).not.toHaveBeenCalledWith(expect.stringContaining("INSERT INTO organizations"), expect.anything());
     expect(state.cookieStore.set).toHaveBeenCalledWith(
@@ -148,6 +149,7 @@ describe("completeBrandOnboardingAction", () => {
       websiteId: null,
       brandId: null,
       alreadyCompleted: true,
+      outcome: "existing_workspace",
     });
     expect(state.lockActiveWorkspace).toHaveBeenCalledWith(state.client, "workspace-existing");
     const attach = state.client.query.mock.calls.find(([sql]) => String(sql).includes("UPDATE sessions s"));
@@ -216,7 +218,7 @@ describe("completeBrandOnboardingAction", () => {
     });
 
     const result = await completeBrandOnboardingAction(validInput);
-    expect(result).toMatchObject({ success: true, workspaceId: "workspace-from-other-device", alreadyCompleted: true });
+    expect(result).toMatchObject({ success: true, workspaceId: "workspace-from-other-device", alreadyCompleted: true, outcome: "existing_workspace" });
     expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO organizations"))).toBe(false);
   });
 
