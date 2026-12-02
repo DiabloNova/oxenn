@@ -221,6 +221,8 @@ describe("completeBrandOnboardingAction", () => {
   });
 
   it("serializes simultaneous onboarding requests so both devices converge on one Workspace", async () => {
+    const deviceTokens = ["device-a-session-token", "device-b-session-token"];
+    state.cookieStore.get.mockImplementation(() => ({ value: deviceTokens.shift()! }));
     let queue = Promise.resolve();
     state.runWithSystemContext.mockImplementation(async (_userId, _purpose, work) => {
       const previous = queue;
@@ -266,6 +268,8 @@ describe("completeBrandOnboardingAction", () => {
     expect(state.client.query.mock.calls.filter(([sql]) => String(sql).includes("INSERT INTO brands"))).toHaveLength(1);
     expect(state.client.query.mock.calls.filter(([sql]) => String(sql).includes("INSERT INTO organization_members"))).toHaveLength(1);
     expect(state.lockActiveUser).toHaveBeenCalledTimes(2);
+    expect(deviceTokens).toHaveLength(0); // Both independent device sessions were read and attached.
+    expect(state.cookieStore.get).toHaveBeenCalledTimes(2);
   });
 
   it("does not create a Workspace for the Agency path before its domain model is approved", async () => {
