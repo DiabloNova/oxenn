@@ -20,6 +20,7 @@
 - 10-customer-validation-and-traction-plan — validation and traction evidence plan
 - 11-investor-data-room-index — data-room structure and access controls
 - 12-fundraising-outreach-plan — investor research and outreach process
+- 13-investor-target-shortlist — sourced preliminary investor/accelerator candidates; verify before outreach
 - 08-financial-model-input-template.csv — blank assumption register for the financial model
 
 ## Stage status
