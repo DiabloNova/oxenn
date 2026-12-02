@@ -337,6 +337,117 @@ async function verifyConcurrentWorkspaceAdminSerialization(pool: Pool): Promise<
   }
 }
 
+
+/**
+ * Exercises the Workspace Brand cardinality and Citation tenant/idempotency
+ * constraints under real concurrent PostgreSQL statements. This is run only
+ * against the fresh disposable database created by this suite.
+ */
+async function verifyConcurrentBrandAndCitationIntegrity(pool: Pool): Promise<void> {
+  const setup = await pool.connect();
+  const organizationA = randomUUID();
+  const organizationB = randomUUID();
+  const sourceId = randomUUID();
+
+  try {
+    await setup.query(
+      "INSERT INTO organizations (id, name, slug) VALUES ($1, $2, $3), ($4, $5, $6)",
+      [organizationA, "Brand/Citation tenant A", `brand-citation-a-${organizationA}`, organizationB, "Brand/Citation tenant B", `brand-citation-b-${organizationB}`],
+    );
+
+    // Synchronize both writes before either reaches PostgreSQL so the unique
+    // constraint, not application-level pre-checking, arbitrates the race.
+    let ready = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const insertBrand = async (suffix: string) => {
+      ready += 1;
+      if (ready === 2) release();
+      await gate;
+      return pool.query(
+        `INSERT INTO brands (id, organization_id, name, canonical_domain)
+         VALUES ($1, $2, $3, $4)`,
+        [randomUUID(), organizationA, `Concurrent Brand ${suffix}`, `brand-${suffix}.example`],
+      );
+    };
+    const brandWrites = await Promise.allSettled([insertBrand("one"), insertBrand("two")]);
+    const brandSucceeded = brandWrites.filter((result) => result.status === "fulfilled").length;
+    const brandFailed = brandWrites.filter((result) => result.status === "rejected");
+    if (brandSucceeded !== 1 || brandFailed.length !== 1 ||
+        (brandFailed[0] as PromiseRejectedResult).reason?.code !== "23505") {
+      throw new Error("Concurrent Brand creation did not enforce exactly one Brand per Workspace via a unique constraint.");
+    }
+
+    await setup.query(
+      `INSERT INTO citation_sources (id, organization_id, url, domain)
+       VALUES ($1, $2, $3, $4)`,
+      [sourceId, organizationA, "https://source.example/article", "source.example"],
+    );
+
+    let crossTenantError: string | null = null;
+    try {
+      await setup.query(
+        `INSERT INTO citation_occurrences (id, organization_id, source_id, url)
+         VALUES ($1, $2, $3, $4)`,
+        [randomUUID(), organizationB, sourceId, "https://source.example/cross-tenant"],
+      );
+    } catch (error: unknown) {
+      crossTenantError = (error as { code?: string }).code ?? null;
+    }
+    if (crossTenantError !== "23503") {
+      throw new Error(`Citation composite tenant FK did not reject a cross-Workspace source reference (got ${crossTenantError ?? "success"}).`);
+    }
+
+    const insertOccurrence = async (observationId: string | null, url: string) => pool.query(
+      `WITH inserted AS (
+         INSERT INTO citation_occurrences (id, organization_id, source_id, observation_id, url, created_at)
+         VALUES ($1, $2, $3, $4, $5, NOW())
+         ON CONFLICT DO NOTHING
+         RETURNING *
+       ), updated_source AS (
+         UPDATE citation_sources AS source
+         SET occurrence_count = source.occurrence_count + 1,
+             last_seen_at = NOW(), updated_at = NOW()
+         FROM inserted
+         WHERE source.id = inserted.source_id
+           AND source.organization_id = inserted.organization_id
+         RETURNING source.id
+       )
+       SELECT inserted.id FROM inserted INNER JOIN updated_source ON true`,
+      [randomUUID(), organizationA, sourceId, observationId, url],
+    );
+
+    for (const observationId of [randomUUID(), null]) {
+      let occurrenceReady = 0;
+      let releaseOccurrences!: () => void;
+      const occurrenceGate = new Promise<void>((resolve) => { releaseOccurrences = resolve; });
+      const concurrentInsert = async () => {
+        occurrenceReady += 1;
+        if (occurrenceReady === 2) releaseOccurrences();
+        await occurrenceGate;
+        return insertOccurrence(observationId, `https://source.example/${observationId ?? "no-observation"}`);
+      };
+      await Promise.all([concurrentInsert(), concurrentInsert()]);
+    }
+
+    const persisted = await setup.query<{ count: string; occurrence_count: number }>(
+      `SELECT COUNT(*)::text AS count, MAX(s.occurrence_count)::int AS occurrence_count
+       FROM citation_occurrences o
+       INNER JOIN citation_sources s ON s.id = o.source_id AND s.organization_id = o.organization_id
+       WHERE o.organization_id = $1 AND o.source_id = $2`,
+      [organizationA, sourceId],
+    );
+    if (persisted.rows[0]?.count !== "2" || Number(persisted.rows[0]?.occurrence_count) !== 2) {
+      throw new Error("Concurrent Citation writes were not idempotent for both NULL and non-NULL observation IDs, or the source counter was incremented more than once.");
+    }
+
+    console.log("✅ Concurrent Workspace Brand uniqueness, Citation tenant FK, and Citation idempotency passed on disposable PostgreSQL.");
+  } finally {
+    await setup.query("DELETE FROM organizations WHERE id = ANY($1::uuid[])", [[organizationA, organizationB]]).catch(() => undefined);
+    setup.release();
+  }
+}
+
 async function runTest() {
   const testDbUrl = await setupTestDb();
   console.log("Database initialized and migrations applied in the job-scoped disposable database.");
@@ -345,6 +456,8 @@ async function runTest() {
   const client = await pool.connect();
 
   try {
+    await verifyConcurrentBrandAndCitationIntegrity(pool);
+
     const tablesRes = await client.query("SELECT tablename FROM pg_tables WHERE schemaname = 'public'");
     for (const row of tablesRes.rows) {
       await client.query(`ALTER TABLE "${row.tablename}" OWNER TO app_owner;`);
@@ -784,267 +897,6 @@ async function runTest() {
         const colNames = ['id', ...requiredCols.map(c => c.column_name)];
         const placeholders = colNames.map((colName, i) => {
           if (tableName === 'document_embeddings' && colName === 'embedding') return `$${i + 1}::vector(768)`;
-          if (colName === 'policy' || colName === 'result' || colName === 'normalized_result' || colName === 'crawl_policy' || colName === 'snapshot_metadata' || colName === 'event_metadata' || colName === 'properties' || colName === 'capabilities' || colName === 'metadata') return `$${i + 1}::jsonb`;
-          return `$${i + 1}`;
-        }).join(', ');
-        const idANew = randomUUID();
-        const valA = [idANew, ...requiredCols.map(c => getDefaultValue(c, true, tableName))];
-
-        if (tableName !== 'organization_members' && tableName !== 'organizations') {
-          await client.query(`INSERT INTO ${tableName} (${colNames.join(', ')}) VALUES (${placeholders})`, valA);
-        }
-      } catch (error: unknown) {
-        const err = error as Error & { code?: string };
-        if (err.code !== '23503' && err.code !== '23514' && err.code !== '23505') {
-          console.error(`❌ Table ${tableName} positive insert failed: ${err.message} (Code: ${err.code})`);
-          posInsertAllowed = false;
-        }
-      } finally {
-        await client.query("ROLLBACK TO SAVEPOINT pos_insert");
-        await client.query("COMMIT");
-      }
-
-      if (!posInsertAllowed) {
-        console.error(`❌ Table ${tableName}: Tenant A context failed to insert Tenant A row!`);
-        success = false;
-      }
-      assertionsCount++;
-
-      await client.query("RESET ROLE");
-    }
-
-    // The regular-table checks above delete Tenant A's fixture parents.
-    // Tenant B's parent rows remain: the preceding tenant-A DELETE assertions
-    // verify they are not removable. Restore only A so cross-tenant references
-    // can target existing B parent records without duplicating their IDs.
-    await client.query("SET session_replication_role = 'replica'");
-    const junctionParentTables = new Set(
-      TENANT_JUNCTION_TABLES.flatMap(({ leftTable, rightTable }) => [leftTable, rightTable]),
-    );
-    for (const tableName of junctionParentTables) {
-      const columns = tablesMetadata[tableName];
-      const requiredCols = columns.filter(
-        (column) => column.is_nullable === "NO" && column.column_default === null && column.column_name !== "id",
-      );
-      const colNames = ["id", ...requiredCols.map((column) => column.column_name)];
-      const placeholders = colNames.map((colName, index) => {
-        if (
-          colName === "policy" || colName === "result" || colName === "normalized_result" ||
-          colName === "crawl_policy" || colName === "snapshot_metadata" || colName === "event_metadata" ||
-          colName === "properties" || colName === "capabilities" || colName === "metadata"
-        ) return "$" + (index + 1) + "::jsonb";
-        return "$" + (index + 1);
-      }).join(", ");
-      const valuesA = [rowsMapA[tableName], ...requiredCols.map((column) => getDefaultValue(column, true, tableName))];
-      await client.query(
-        "INSERT INTO " + tableName + " (" + colNames.join(", ") + ") VALUES (" + placeholders + ")",
-        valuesA,
-      );
-    }
-    // Deleting each parent fixture cascades to its junction rows. Recreate
-    // tenant A's links after restoring the parent IDs for the focused checks.
-    for (const junction of TENANT_JUNCTION_TABLES) {
-      await client.query(
-        "INSERT INTO " + junction.table + " (" + junction.leftColumn + ", " + junction.rightColumn + ", organization_id) VALUES ($1, $2, $3)",
-        [rowsMapA[junction.leftTable], rowsMapA[junction.rightTable], orgAId],
-      );
-    }
-    await client.query("SET session_replication_role = 'origin'");
-
-    for (const junction of TENANT_JUNCTION_TABLES) {
-      const tableName = junction.table;
-      const insertSql = `INSERT INTO ${tableName} (${junction.leftColumn}, ${junction.rightColumn}, organization_id) VALUES ($1, $2, $3)`;
-      const valuesA = [rowsMapA[junction.leftTable], rowsMapA[junction.rightTable], orgAId];
-      const valuesB = [rowsMapB[junction.leftTable], rowsMapB[junction.rightTable], orgBId];
-      const keyPredicate = `${junction.leftColumn} = $1 AND ${junction.rightColumn} = $2 AND organization_id = $3`;
-
-      await client.query("SET ROLE app_runtime");
-      await client.query("RESET app.current_tenant_id");
-
-      const noTenantRead = await client.query(`SELECT count(*) FROM ${tableName}`);
-      assertionsCount++;
-      if (Number(noTenantRead.rows[0].count) !== 0) {
-        console.error(`❌ ${tableName}: rows were visible without tenant context.`);
-        success = false;
-      }
-
-      await client.query("BEGIN");
-      await client.query("SAVEPOINT junction_unset_insert");
-      let unsetInsertError: string | null = null;
-      try {
-        await client.query(insertSql, valuesB);
-      } catch (error: unknown) {
-        unsetInsertError = (error as { code?: string }).code ?? null;
-      }
-      await client.query("ROLLBACK TO SAVEPOINT junction_unset_insert");
-      await client.query("COMMIT");
-      assertionsCount++;
-      if (unsetInsertError !== "42501") {
-        console.error(`❌ ${tableName}: expected RLS denial for INSERT without tenant context, got ${unsetInsertError ?? "success"}.`);
-        success = false;
-      }
-
-      await client.query("SELECT set_config('app.current_tenant_id', $1, false)", [orgAId]);
-      const readA = await client.query(`SELECT count(*) FROM ${tableName} WHERE organization_id = $1`, [orgAId]);
-      const readB = await client.query(`SELECT count(*) FROM ${tableName} WHERE organization_id = $1`, [orgBId]);
-      assertionsCount += 2;
-      if (Number(readA.rows[0].count) !== 1 || Number(readB.rows[0].count) !== 0) {
-        console.error(`❌ ${tableName}: tenant A did not see exactly its own relationship row.`);
-        success = false;
-      }
-
-      await client.query("BEGIN");
-      await client.query("SAVEPOINT junction_cross_insert");
-      let crossInsertError: string | null = null;
-      try {
-        await client.query(insertSql, valuesB);
-      } catch (error: unknown) {
-        crossInsertError = (error as { code?: string }).code ?? null;
-      }
-      await client.query("ROLLBACK TO SAVEPOINT junction_cross_insert");
-      await client.query("COMMIT");
-      assertionsCount++;
-      if (crossInsertError !== "42501") {
-        console.error(`❌ ${tableName}: tenant A was not blocked from inserting tenant B's relationship.`);
-        success = false;
-      }
-
-      // A matching organization_id alone must not permit references to either
-      // side of a relationship owned by another tenant. Composite foreign keys
-      // enforce this independently of RLS visibility.
-      const mismatchedParentReferences = [
-        {
-          label: "left parent",
-          values: [rowsMapB[junction.leftTable], rowsMapA[junction.rightTable], orgAId],
-        },
-        {
-          label: "right parent",
-          values: [rowsMapA[junction.leftTable], rowsMapB[junction.rightTable], orgAId],
-        },
-      ];
-      for (const mismatch of mismatchedParentReferences) {
-        await client.query("BEGIN");
-        await client.query("SAVEPOINT junction_cross_tenant_reference");
-        let referenceError: string | null = null;
-        try {
-          await client.query(insertSql, mismatch.values);
-        } catch (error: unknown) {
-          referenceError = (error as { code?: string }).code ?? null;
-        }
-        await client.query("ROLLBACK TO SAVEPOINT junction_cross_tenant_reference");
-        await client.query("COMMIT");
-        assertionsCount++;
-        if (referenceError !== "23503") {
-          console.error(`❌ ${tableName}: ${mismatch.label} from another tenant was not rejected by the composite foreign key (got ${referenceError ?? "success"}).`);
-          success = false;
-        }
-      }
-
-      const updateA = await client.query(
-        `UPDATE ${tableName} SET created_at = NOW() WHERE ${keyPredicate}`,
-        [valuesA[0], valuesA[1], orgAId],
-      );
-      assertionsCount++;
-      if (updateA.rowCount !== 1) {
-        console.error(`❌ ${tableName}: tenant A could not update its own relationship.`);
-        success = false;
-      }
-
-      const junctionCrossTenantUpdate = await runCrossTenantUpdateProbe(
-        client,
-        tableName,
-        keyPredicate,
-        valuesB,
-        "created_at",
-      );
-      assertionsCount += 3;
-      if (!junctionCrossTenantUpdate.denied) {
-        console.error("❌ " + tableName + ": cross-tenant relationship UPDATE was not denied (rowCount=" +
-          junctionCrossTenantUpdate.rowCount + ", error=" + junctionCrossTenantUpdate.errorCode + ").");
-        success = false;
-      }
-      if (!junctionCrossTenantUpdate.unchanged) {
-        console.error("❌ " + tableName + ": Tenant B relationship changed after Tenant A's UPDATE attempt.");
-        success = false;
-      }
-
-      await client.query("BEGIN");
-      await client.query("SAVEPOINT junction_transfer_ownership");
-      let transferError: string | null = null;
-      try {
-        await client.query(
-          `UPDATE ${tableName} SET organization_id = $1 WHERE ${junction.leftColumn} = $2 AND ${junction.rightColumn} = $3 AND organization_id = $4`,
-          [orgBId, valuesA[0], valuesA[1], orgAId],
-        );
-      } catch (error: unknown) {
-        transferError = (error as { code?: string }).code ?? null;
-      }
-      await client.query("ROLLBACK TO SAVEPOINT junction_transfer_ownership");
-      await client.query("COMMIT");
-      assertionsCount++;
-      if (transferError !== "42501") {
-        console.error(`❌ ${tableName}: UPDATE was allowed to transfer a row to another organization.`);
-        success = false;
-      }
-
-      const deleteB = await client.query(`DELETE FROM ${tableName} WHERE organization_id = $1`, [orgBId]);
-      assertionsCount++;
-      if (deleteB.rowCount !== 0) {
-        console.error(`❌ ${tableName}: tenant A deleted a tenant B relationship.`);
-        success = false;
-      }
-
-      const deleteA = await client.query(`DELETE FROM ${tableName} WHERE ${keyPredicate}`, [valuesA[0], valuesA[1], orgAId]);
-      assertionsCount++;
-      if (deleteA.rowCount !== 1) {
-        console.error(`❌ ${tableName}: tenant A could not delete its own relationship.`);
-        success = false;
-      }
-
-      const insertA = await client.query(insertSql, valuesA);
-      assertionsCount++;
-      if (insertA.rowCount !== 1) {
-        console.error(`❌ ${tableName}: tenant A could not insert its own relationship.`);
-        success = false;
-      }
-      await client.query(`DELETE FROM ${tableName} WHERE ${keyPredicate}`, [valuesA[0], valuesA[1], orgAId]);
-
-      await client.query("RESET app.current_tenant_id");
-      await client.query("RESET ROLE");
-    }
-
-    await verifyConcurrentWorkspaceAdminSerialization(pool);
-
-    console.log(`\nVerifying ${GLOBAL_TABLES.length} global tables (intentionally excluded from isolation)...`);
-    for (const tableName of GLOBAL_TABLES) {
-      await client.query("SET ROLE app_runtime");
-      await client.query("RESET app.current_tenant_id");
-
-      try {
-        await client.query(`SELECT count(*) FROM ${tableName}`);
-        assertionsCount++;
-      } catch(error: unknown) {
-        const err = error as Error & { code?: string };
-        console.error(`❌ Global table ${tableName} is NOT readable by app_runtime: ${err.message}`);
-        success = false;
-      }
-      await client.query("RESET ROLE");
-    }
-
-    if (success) {
-      console.log(`✅ All isolation suites passed! Covered ${TENANT_SCOPED_TABLES.length} tenant tables with ${assertionsCount} assertions.`);
-    } else {
-      console.error(`❌ Isolation suite failed.`);
-      process.exit(1);
-    }
-
-  } finally {
-    client.release();
-    await pool.end();
-  }
-}
-
-runTest().catch(err => {
-  console.error(err);
-  process.exit(1);
-});
+          if (colName === 'policy' || colName === 'result' || colName === 'normalized_result' || colName === 'crawl_policy' || colName === 'snapshot_metadata' || colName === 'event_metadata' || colName === 'properties' || colName === 'capabilities' || colName === 'metada
+... (output truncated, full output saved to: /mnt/files/.composio/output/bash_nose_stdout.txt)
+Run 'cat /mnt/files/.composio/output/bash_nose_stdout.txt' to view the full output, or use 'head -n 100 /mnt/files/.composio/output/bash_nose_stdout.txt' / 'tail -n 100 /mnt/files/.composio/output/bash_nose_stdout.txt' to view parts of it.
