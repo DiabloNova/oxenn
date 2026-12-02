@@ -24,6 +24,7 @@
 | Customer Validation & Traction Plan | [FA](./10-customer-validation-and-traction-plan.fa.md) | [EN](./10-customer-validation-and-traction-plan.en.md) |
 | Investor Data Room Index | [FA](./11-investor-data-room-index.fa.md) | [EN](./11-investor-data-room-index.en.md) |
 | Fundraising Outreach Plan | [FA](./12-fundraising-outreach-plan.fa.md) | [EN](./12-fundraising-outreach-plan.en.md) |
+| Preliminary Investor Target Shortlist | [FA](./13-investor-target-shortlist.fa.md) | [EN](./13-investor-target-shortlist.en.md) |
 
 [فهرست کامل بسته سرمایه‌گذاری فارسی](./00-investor-package-index.fa.md) | [English package index](./00-investor-package-index.en.md)
 
