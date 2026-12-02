@@ -62,7 +62,7 @@ async function lockWorkspaceAndVerifyAdmin(
   return true;
 }
 
-export async function createWorkspaceAction(name: string, websiteUrl: string) {
+export async function createWorkspaceAction(name: string, websiteUrl: unknown) {
   const session = await requireSession();
   if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
   if (!session.user.workspaceId) {
