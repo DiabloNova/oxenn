@@ -57,7 +57,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
 
 ### Columns
 
@@ -545,7 +545,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/features/ai-intelligence/repositories/index.ts`
 
 ### Columns
 
