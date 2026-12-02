@@ -55,6 +55,55 @@ describe("deactivateAccountAction", () => {
     expect(queryMock.mock.calls.some(([sql]) => typeof sql === "string" && /UPDATE\s+users\s+SET\s+deleted_at/.test(sql))).toBe(false);
   });
 
+  it("deactivates a user-only account and records an account-level audit role", async () => {
+    const { verifyPassword } = await import("../../../../src/services/auth/passwords");
+    vi.mocked(verifyPassword).mockResolvedValue(true);
+    vi.mocked(requireSession).mockResolvedValue({
+      user: { id: "usr-user-only", email: "user-only@example.com", name: "User Only", role: null, workspaceId: null },
+      expiresAt: new Date().toISOString(),
+      status: "authenticated",
+    });
+
+    const PostgresClientModule = await import("../../../../src/features/admin/infrastructure/persistence/postgres");
+    const pgClient = PostgresClientModule.PostgresClient.getInstance();
+    const queryMock = vi.fn().mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT * FROM user_credentials")) {
+        return { rows: [{ password_hash: "hash", params: {} }], rowCount: 1 };
+      }
+      if (sql.includes("SELECT id") && sql.includes("FROM users") && sql.includes("FOR UPDATE")) {
+        return { rows: [{ id: "usr-user-only" }], rowCount: 1 };
+      }
+      if (sql.includes("SELECT m.organization_id, m.role")) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("UPDATE users") && sql.includes("SET deleted_at = NOW()")) {
+        return { rows: [], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    });
+    const mockClient = { query: queryMock, release: vi.fn() };
+    vi.spyOn(pgClient, "connectSystemClient").mockResolvedValue(mockClient as unknown as import("pg").PoolClient);
+
+    const result = await deactivateAccountAction("correctpass");
+    expect(result).toEqual({ success: true });
+
+    const auditCall = queryMock.mock.calls.find(([sql]) =>
+      typeof sql === "string" && sql.includes("INSERT INTO audit_records")
+    );
+    expect(auditCall?.[1]).toEqual([
+      "usr-user-only",
+      "user-only@example.com",
+      "account_owner",
+      "account-deactivation",
+      "user_account",
+      "usr-user-only",
+      "success",
+      null,
+      "0.0.0.0",
+      "system-context",
+    ]);
+  });
+
   it("closes a sole-admin workspace and atomically deactivates the account", async () => {
     const { verifyPassword } = await import("../../../../src/services/auth/passwords");
     vi.mocked(verifyPassword).mockResolvedValue(true);
