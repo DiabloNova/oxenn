@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { UserRound } from "lucide-react";
 import { getSession } from "@/services/auth/session";
-import { assertWorkspaceUser } from "@/services/auth/authorization";
 import { DeactivateAccountForm } from "@/components/DeactivateAccountForm";
 
 export default async function DashboardProfilePage({ params }: { params: Promise<{ locale: string }> }) {
@@ -9,20 +8,20 @@ export default async function DashboardProfilePage({ params }: { params: Promise
   const isFa = locale === "fa";
   const session = await getSession();
   if (session?.status !== "authenticated" || !session.user) redirect(`/${locale}/login`);
-  const workspaceId = session.user.workspaceId?.trim();
-  if (!workspaceId || workspaceId === "ws-default") {
-    redirect(`/${locale}/dashboard/brand/onboarding`);
-  }
-  const user = assertWorkspaceUser(session.user);
-  const roleLabel = isFa
-    ? ({ workspace_admin: "مدیر فضای کاری", super_admin: "مدیر ارشد سامانه", viewer: "مشاهده‌گر" } as const)[user.role] ?? "نامشخص"
-    : ({ workspace_admin: "Workspace administrator", super_admin: "System administrator", viewer: "Viewer" } as const)[user.role] ?? "Unknown";
+  const user = session.user;
+  const workspaceId = user.workspaceId?.trim();
+  const hasWorkspaceRole = Boolean(workspaceId && workspaceId !== "ws-default" && user.role);
+  const roleLabel = hasWorkspaceRole
+    ? (isFa
+      ? ({ workspace_admin: "مدیر فضای کاری", super_admin: "مدیر ارشد سامانه", viewer: "مشاهده‌گر" } as const)[user.role as "workspace_admin" | "super_admin" | "viewer"] ?? "نامشخص"
+      : ({ workspace_admin: "Workspace administrator", super_admin: "System administrator", viewer: "Viewer" } as const)[user.role as "workspace_admin" | "super_admin" | "viewer"] ?? "Unknown")
+    : (isFa ? "مالک حساب" : "Account owner");
   const rows = [
     [isFa ? "نام و نام خانوادگی" : "Full name", user.name],
     [isFa ? "نام کاربری" : "Username", user.username || (isFa ? "ثبت نشده" : "Not set")],
     [isFa ? "ایمیل" : "Email address", user.email],
     [isFa ? "نقش حساب" : "Account role", roleLabel],
-    [isFa ? "شناسه فضای کاری" : "Workspace ID", user.workspaceId || ""],
+    [isFa ? "شناسه فضای کاری" : "Workspace ID", hasWorkspaceRole ? user.workspaceId || "" : (isFa ? "هنوز ایجاد نشده" : "Not created yet")],
   ];
   return (
     <section className="mx-auto max-w-3xl space-y-6 p-4 md:p-6" dir={isFa ? "rtl" : "ltr"}>
