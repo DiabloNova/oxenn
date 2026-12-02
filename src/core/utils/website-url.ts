@@ -57,6 +57,8 @@ function parseWebsiteInput(value: unknown): URL | null {
       return null;
     }
     const candidate = hasExplicitScheme ? input : `https://${input}`;
+    const authority = candidate.match(/^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)/i)?.[1] ?? "";
+    if (authority.includes("@")) return null;
     const parsed = new URL(candidate);
     if (
       (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
