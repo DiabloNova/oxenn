@@ -20,6 +20,18 @@ export async function getCookieStore() {
   return await cookiesFn();
 }
 
+/** Synchronizes the tenant cookie after a Workspace attachment has committed. */
+export async function setTenantCookie(workspaceId: string, expiresAt: Date): Promise<void> {
+  const cookieStore = await cookiesFn();
+  cookieStore.set("tenant_id", workspaceId, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    expires: expiresAt,
+  });
+}
+
 const COOKIE_NAME = "oxenn_session";
 const SESSION_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
 
