@@ -104,6 +104,58 @@ describe("Brand Profile server-action boundaries", () => {
     expect(result).toMatchObject({ success: false, code: "WEBSITE_REQUIRED" });
   });
 
+  it("fails closed when the Workspace has more than one active Website", async () => {
+    mocks.query.mockImplementation(async (sql: string) => sql.includes("FROM websites")
+      ? {
+          rows: [
+            { id: "website-1", domain: "oxenn.example", normalized_url: "https://oxenn.example" },
+            { id: "website-2", domain: "other.example", normalized_url: "https://other.example" },
+          ],
+        }
+      : { rows: [] });
+
+    const result = await saveBrandProfileAction(validSaveInput);
+
+    expect(result).toMatchObject({ success: false, code: "WEBSITE_AMBIGUOUS" });
+    expect(mocks.findByOrganizationId).not.toHaveBeenCalled();
+    expect(mocks.query.mock.calls.some(([sql]) => String(sql).startsWith("UPDATE brands"))).toBe(false);
+  });
+
+  it("rejects a stale profile version without issuing an UPDATE", async () => {
+    const brandId = "00000000-0000-4000-8000-000000000001";
+    mocks.query.mockImplementation(async (sql: string) => sql.includes("FROM websites")
+      ? {
+          rows: [{
+            id: "website-1",
+            domain: "oxenn.example",
+            normalized_url: "https://oxenn.example",
+          }],
+        }
+      : { rows: [] });
+    mocks.findByOrganizationId.mockResolvedValue({
+      data: [{
+        id: brandId,
+        organizationId: "workspace-1",
+        name: "Oxenn",
+        website: "https://oxenn.example",
+        audit: { version: 5 },
+      }],
+    });
+
+    const result = await saveBrandProfileAction({
+      ...validSaveInput,
+      brandId,
+      expectedVersion: 4,
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "VERSION_CONFLICT",
+      currentVersion: 5,
+    });
+    expect(mocks.query.mock.calls.some(([sql]) => String(sql).startsWith("UPDATE brands"))).toBe(false);
+  });
+
   it("scopes explicit Brand lookup to the authenticated Workspace", async () => {
     mocks.requireRole.mockResolvedValue("viewer");
     mocks.query.mockResolvedValue({
