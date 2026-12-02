@@ -98,11 +98,15 @@ export function restoreOnboardingDraft(
           ? saved.organizationType
           : fallback.organizationType,
       websiteUrl:
-        typeof saved.websiteUrl === "string" && saved.websiteUrl.length <= 2048
+        typeof saved.websiteUrl === "string" &&
+        saved.websiteUrl.length <= 2048 &&
+        (!saved.websiteUrl.trim() || validWebsiteUrl(saved.websiteUrl))
           ? saved.websiteUrl
           : fallback.websiteUrl,
       brandName:
-        typeof saved.brandName === "string" && saved.brandName.length <= 160
+        typeof saved.brandName === "string" &&
+        saved.brandName.trim().length > 0 &&
+        saved.brandName.length <= 160
           ? saved.brandName
           : fallback.brandName,
       aliases,
@@ -116,7 +120,9 @@ export function restoreOnboardingDraft(
           ? (saved.marketScope as MarketScope)
           : fallback.marketScope,
       country:
-        typeof saved.country === "string" && saved.country.length <= 120
+        typeof saved.country === "string" &&
+        saved.country.trim().length >= 2 &&
+        saved.country.length <= 120
           ? saved.country
           : fallback.country,
       primaryLanguage:
