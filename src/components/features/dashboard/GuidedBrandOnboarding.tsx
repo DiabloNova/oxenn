@@ -315,7 +315,9 @@ export function GuidedBrandOnboarding() {
       if (result.alreadyCompleted) {
         // Another device or an existing membership won the race. Keep the unsaved draft and make the non-application explicit.
         setExistingWorkspaceDetected(true);
-        await refreshSession();
+        // Keep the client session user-only until the user acknowledges the
+        // existing Workspace; ProtectedRoute would otherwise redirect away
+        // before this explanation is visible.
         return;
       }
       await refreshSession();
@@ -366,7 +368,11 @@ export function GuidedBrandOnboarding() {
           <p className="text-sm leading-7 text-[var(--text-primary)]">{isFa
             ? "یک فضای کاری موجود برای حساب شما پیدا شد. اطلاعات این فرم روی آن اعمال نشده و پیش‌نویس شما در همین مرورگر حفظ شده است."
             : "An existing Workspace was found for your account. The information in this form was not applied, and your draft has been kept in this browser."}</p>
-          <button type="button" onClick={() => router.replace(`/${routeLocale}/dashboard/brand`)} className="rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white">
+          <button type="button" onClick={async () => {
+            await refreshSession();
+            router.replace(`/${routeLocale}/dashboard/brand`);
+            router.refresh();
+          }} className="rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white">
             {isFa ? "رفتن به فضای کاری موجود" : "Continue to existing Workspace"}
           </button>
         </section>
