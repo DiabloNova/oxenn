@@ -144,20 +144,18 @@ export class CitationIntelligenceService {
           authorityScore,
           firstSeenAt: new Date().toISOString(),
           lastSeenAt: new Date().toISOString(),
-          occurrenceCount: 1,
+          occurrenceCount: 0,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         };
       } else {
-        source.occurrenceCount += 1;
-        source.lastSeenAt = new Date().toISOString();
         source.qualityScore = qualityScore; // Keep freshest evaluated scores
         source.authorityScore = authorityScore;
         source.updatedAt = new Date().toISOString();
       }
 
       // Save Source idempotently
-      await this.repo.saveSource(source);
+      source = await this.repo.saveSource(source);
 
       // Extract context snippet
       const lowerText = responseText.toLowerCase();
@@ -196,12 +194,8 @@ export class CitationIntelligenceService {
         createdAt: new Date().toISOString()
       };
 
-      try {
-        const saved = await this.repo.saveOccurrence(occurrence);
-        occurrences.push(saved);
-      } catch (err) {
-        // Safe skip on uniqueness constraint violations
-      }
+      const saved = await this.repo.saveOccurrence(occurrence);
+      occurrences.push(saved);
     }
 
     return occurrences;
