@@ -6,6 +6,7 @@ import { getBrandProfileAction } from "@/app/actions/brand-profile";
 import { mapErrorToResult } from "@/services/auth/error-mapping";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import { BrandIntelligenceService } from "@/features/ai-intelligence/services/brand-intelligence-service";
+import { isLegacySeededAssociationContext } from "@/features/ai-intelligence/domain/legacy-association-context";
 import { BrandIntelligenceRepository, BrandRepository } from "@/features/ai-intelligence/repositories";
 
 /**
@@ -100,13 +101,8 @@ export async function getBrandIntelligenceOverviewAction(selectedBrandId?: strin
       // Exclude the three known onboarding placeholders created by the former
       // automatic seeding path. Keep historical rows untouched: without reliable
       // provenance they must not be deleted speculatively.
-      const legacyPlaceholderContexts = new Set([
-        "رشا گستر راهکارهای جامعی در سئو معنایی ارائه می‌دهد.",
-        "سرویس‌های رشا گستر پایداری استناد بالایی در AEO ایجاد می‌کنند.",
-        "این ابزار پایش با تحلیل‌های دقیق خود یک انتخاب ممتاز است.",
-      ]);
       const associations = storedAssociations.filter(
-        (association) => !legacyPlaceholderContexts.has(association.supportingContext),
+        (association) => !isLegacySeededAssociationContext(association.supportingContext),
       );
 
       const alerts = await service.detectBrandAlertSignals(tenantId, brand.id);
