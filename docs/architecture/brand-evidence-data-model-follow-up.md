@@ -44,7 +44,7 @@ src/app/api/v1/analysis/competitive/route.ts currently derives deterministic pse
 
 A real acquisition framework already exists under src/features/acquisition. /api/v1/crawl submits tenant-scoped CrawlJobs and CrawlResultRepository stores CrawlResult documents. The current path does not yet create Brand/Project/Website-linked Page records or a verified competitor comparison from those results.
 
-CompetitiveRadarService can represent unavailable values as null, but its inputs are existing findings/observations; it is not itself a crawl or evidence-ingestion pipeline. Its score API currently returns unavailable rather than inventing an aggregate score.
+CompetitiveRadarService can represent unavailable values as null, but its inputs are existing findings/observations; it is not itself a crawl or evidence-ingestion pipeline. Its score API currently returns unavailable rather than inventing an aggregate score. The existing `competitive_analyses` table remains in the schema for now, but because this route no longer reads or writes it, the generated Reference Matrix correctly classifies it as an orphan-table legacy candidate until a real evidence pipeline consumes it.
 
 ### 2.5 Supporting documents
 
