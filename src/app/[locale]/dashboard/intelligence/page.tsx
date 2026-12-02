@@ -9,7 +9,6 @@ import { Button } from "@/components/Button";
 import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck } from "lucide-react";
 import { getBrandIntelligenceOverviewAction } from "@/app/actions/brand-intelligence";
 import type { AIBrandAuthorityMetrics } from "@/features/ai-intelligence/services/brand-intelligence-service";
-import type { BrandProfileOption } from "@/features/brand-profile/contracts";
 
 interface IntelligenceResponse {
   success: boolean;
@@ -17,7 +16,6 @@ interface IntelligenceResponse {
   result?: {
     status: string;
     message?: string;
-    brands?: BrandProfileOption[];
     authorityMetrics?: AIBrandAuthorityMetrics;
     alerts?: Array<{ code: string; message: string }>;
   };
@@ -32,8 +30,6 @@ export default function IntelligencePage() {
   const isRtl = language === "fa";
   const [loading, setLoading] = useState(true);
   const [reloadVersion, setReloadVersion] = useState(0);
-  const [selectedBrandId, setSelectedBrandId] = useState("");
-  const [brands, setBrands] = useState<BrandProfileOption[]>([]);
   const [status, setStatus] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const [metrics, setMetrics] = useState<AIBrandAuthorityMetrics | null>(null);
@@ -50,11 +46,10 @@ export default function IntelligencePage() {
       setAlerts([]);
 
       try {
-        const response = await getBrandIntelligenceOverviewAction(selectedBrandId || undefined) as IntelligenceResponse;
+        const response = await getBrandIntelligenceOverviewAction() as IntelligenceResponse;
         if (!active) return;
 
         if (response.success && response.result) {
-          setBrands(response.result.brands || []);
           setStatus(response.result.status);
           setStatusMessage(response.result.message || "");
           if (response.result.status === "ready" && response.result.authorityMetrics) {
@@ -82,7 +77,7 @@ export default function IntelligencePage() {
     return () => {
       active = false;
     };
-  }, [isRtl, selectedBrandId, reloadVersion]);
+  }, [isRtl, reloadVersion]);
 
   const metricRows = [
     { key: "mentionCoverage", label: isRtl ? "پوشش اشاره به برند" : "Brand mention coverage", value: metrics?.mentionCoverage },
@@ -103,7 +98,7 @@ export default function IntelligencePage() {
           <p className="text-sm text-[var(--text-secondary)] mt-1">
             {isRtl
               ? "این صفحه فقط شاخص‌هایی را نمایش می‌دهد که از شواهد ثبت‌شده و قابل انتساب به برند محاسبه شده‌اند."
-              : "Only metrics backed by recorded evidence attributable to the selected Brand are displayed."}
+              : "Only metrics backed by recorded evidence attributable to this Workspace Brand are displayed."}
           </p>
         </div>
         <Button variant="outline" onClick={() => setReloadVersion((value) => value + 1)} disabled={loading} className="flex items-center gap-2">
@@ -112,23 +107,6 @@ export default function IntelligencePage() {
         </Button>
       </div>
 
-      {brands.length > 1 && (
-        <div className="max-w-lg space-y-2">
-          <label htmlFor="brand-intelligence-brand" className="text-xs font-bold text-[var(--text-secondary)]">
-            {isRtl ? "برند مورد تحلیل" : "Brand to analyze"}
-          </label>
-          <select
-            id="brand-intelligence-brand"
-            value={selectedBrandId}
-            onChange={(event) => setSelectedBrandId(event.target.value)}
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--text-primary)]"
-            disabled={loading}
-          >
-            <option value="">{isRtl ? "انتخاب برند" : "Select a Brand"}</option>
-            {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
-          </select>
-        </div>
-      )}
 
       {error && (
         <Card className="border border-red-500/30 bg-[var(--card)]">
@@ -159,11 +137,6 @@ export default function IntelligencePage() {
             <Link href={`/${language}/dashboard/brand`} className="text-sm font-semibold text-[var(--sky-blue-500)] hover:underline">
               {isRtl ? "تکمیل و تأیید هویت برند" : "Complete and review Brand identity"}
             </Link>
-            {brands.length > 1 && (
-              <span className="text-xs text-[var(--text-muted)]">
-                {isRtl ? "برای هر تحلیل، یک برند را صریحاً انتخاب کنید." : "Select one Brand explicitly for each analysis."}
-              </span>
-            )}
           </CardContent>
         </Card>
       ) : metrics ? (
