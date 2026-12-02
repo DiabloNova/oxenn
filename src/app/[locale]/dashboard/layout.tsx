@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "@/components/ThemeProvider";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { useAuth } from "@/components/AuthProvider";
 import DashboardSidebar from "@/components/navigation/DashboardSidebar";
 import DashboardTopbar from "@/components/navigation/DashboardTopbar";
 import { HelpCircle, Mail, BookOpen, X } from "lucide-react";
@@ -12,6 +13,7 @@ import { HelpCircle, Mail, BookOpen, X } from "lucide-react";
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { direction, language } = useTheme();
   const pathname = usePathname();
+  const { session } = useAuth();
   const isRtl = language === "fa";
 
   const [collapsed, setCollapsed] = useState(false);
@@ -36,7 +38,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // from sidebar components that assume a tenant-scoped Workspace context.
   // Account-level settings must remain reachable before a Workspace exists.
   // Use the isolated shell because the shared dashboard chrome assumes a tenant.
-  if (pathname.endsWith("/dashboard/profile")) {
+  const workspaceId = session.user?.workspaceId?.trim();
+  const isUserOnlySession = !workspaceId || workspaceId === "ws-default";
+
+  if (pathname.endsWith("/dashboard/profile") && isUserOnlySession) {
     return (
       <ProtectedRoute>
         <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]" dir={direction}>
