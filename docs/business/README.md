@@ -26,7 +26,7 @@
 | [data-room](./data-room/README.md) | مدارک حقوقی، تیم، مالکیت فکری، مالی و due diligence |
 
 ## وضعیت اسناد سرمایه‌گذار
-بسته پایه شش‌گانه فارسی/انگلیسی شامل Executive Summary، Company Profile، Product Overview، محتوای متنی Pitch Deck، Product Demo Script و Vision & Mission است. بسته تکمیلی نیز شامل One-Page Teaser، چارچوب مدل مالی، تحقیق بازار ایران، برنامه اعتبارسنجی مشتری، فهرست اتاق داده و برنامه outreach است. جزئیات و لینک‌ها در [README بسته سرمایه‌گذار](./investor/README.md) و [فهرست فارسی](./investor/00-investor-package-index.fa.md) آمده‌اند.
+بسته پایه شش‌گانه فارسی/انگلیسی شامل Executive Summary، Company Profile، Product Overview، محتوای متنی Pitch Deck، Product Demo Script و Vision & Mission است. بسته تکمیلی نیز شامل One-Page Teaser، چارچوب مدل مالی، تحقیق بازار ایران، برنامه اعتبارسنجی مشتری، فهرست اتاق داده، برنامه outreach و فهرست اولیه سرمایه‌گذاران بالقوه است. جزئیات و لینک‌ها در [README بسته سرمایه‌گذار](./investor/README.md) و [فهرست فارسی](./investor/00-investor-package-index.fa.md) آمده‌اند.
 
 ## مرزهای مهم
 - وجود سند یا تعریف قابلیت، اثبات پیاده‌سازی یا آمادگی عملیاتی نیست.
