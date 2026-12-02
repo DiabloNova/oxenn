@@ -18,7 +18,8 @@ import {
   createSession,
   getSession,
   invalidateSession,
-  setCookiesMock
+  setCookiesMock,
+  setTenantCookie
 } from "@/services/auth/session";
 
 describe("server session lifecycle and error handling", () => {
@@ -81,6 +82,24 @@ describe("server session lifecycle and error handling", () => {
       null,
       "sys-auth-check",
       expect.any(Function)
+    );
+  });
+
+  it("sets the tenant cookie with the committed Workspace and session expiry", async () => {
+    const expiresAt = new Date("2027-01-01T00:00:00.000Z");
+
+    await setTenantCookie("workspace-after-commit", expiresAt);
+
+    expect(cookieStore.set).toHaveBeenCalledWith(
+      "tenant_id",
+      "workspace-after-commit",
+      expect.objectContaining({
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        path: "/",
+        expires: expiresAt,
+      }),
     );
   });
 
