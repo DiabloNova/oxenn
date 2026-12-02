@@ -9,7 +9,7 @@ Do digital businesses in Iran have an urgent, budgeted problem around assessing 
 ## 2. Macro context — not OXENN market size
 | Indicator | Published data | Permitted interpretation | Limitation |
 |---|---:|---|---|
-| Iran e-commerce transaction value, 1403 | Approx. IRR 5,500 trillion toman; nominal growth of 73% | Reported online transaction activity is substantial | Transaction value is not merchant revenue or OXENN-addressable budget |
+| Iran e-commerce transaction value, 1403 | Approx. 5,500 trillion toman (≈ IRR 55,000 trillion); nominal growth of 73% | Reported online transaction activity is substantial | Transaction value is not merchant revenue or OXENN-addressable budget |
 | E-commerce transactions, 1403 | Approx. 4.7 billion; growth of 21% | Large reported transaction volume | Transactions are not unique customers or businesses |
 | Active eNAMAD certificates, end of 1403 | 306,080; growth of 48% | Official indicator of certified e-commerce units | Does not cover every digital business or identify OXENN buyers |
 | Internet users, Iran, October 2025 | 73.8 million; 79.6% penetration | Broad digital-services context | Internet users are not B2B buyers or OXENN customers |
