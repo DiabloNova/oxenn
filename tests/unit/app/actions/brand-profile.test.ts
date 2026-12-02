@@ -156,25 +156,58 @@ describe("Brand Profile server-action boundaries", () => {
     expect(mocks.query.mock.calls.some(([sql]) => String(sql).startsWith("UPDATE brands"))).toBe(false);
   });
 
-  it("scopes explicit Brand lookup to the authenticated Workspace", async () => {
+  it("loads the sole Brand from the authenticated Workspace without accepting a client-selected Brand", async () => {
     mocks.requireRole.mockResolvedValue("viewer");
     mocks.query.mockResolvedValue({
-      rows: [{
-        id: "website-1",
-        domain: "oxenn.example",
-        normalized_url: "https://oxenn.example",
+      rows: [{ id: "website-1", domain: "oxenn.example", normalized_url: "https://oxenn.example" }],
+    });
+    mocks.findByOrganizationId.mockResolvedValue({
+      data: [{
+        id: "00000000-0000-4000-8000-000000000001",
+        organizationId: "workspace-1",
+        name: "Oxenn",
+        website: "https://oxenn.example",
+        audit: { version: 3 },
       }],
     });
 
-    const result = await getBrandProfileAction("brand-from-another-workspace");
+    const result = await getBrandProfileAction();
 
-    expect(mocks.findByOrganizationId).toHaveBeenCalledWith(
-      "workspace-1",
-      { limit: 100, offset: 0 },
-    );
-    expect(result).toMatchObject({
-      success: false,
-      code: "BRAND_NOT_FOUND",
-    });
+    expect(mocks.findByOrganizationId).toHaveBeenCalledWith("workspace-1", { limit: 100, offset: 0 });
+    expect(result).toMatchObject({ success: true, status: "ready", profile: { id: "00000000-0000-4000-8000-000000000001" } });
   });
+
+  it("fails closed when legacy data contains multiple Brand records", async () => {
+    mocks.query.mockResolvedValue({
+      rows: [{ id: "website-1", domain: "oxenn.example", normalized_url: "https://oxenn.example" }],
+    });
+    mocks.findByOrganizationId.mockResolvedValue({
+      data: [
+        { id: "brand-1", organizationId: "workspace-1", name: "Oxenn", website: "https://oxenn.example", audit: { version: 1 } },
+        { id: "brand-2", organizationId: "workspace-1", name: "Other", website: "https://oxenn.example", audit: { version: 1 } },
+      ],
+    });
+
+    const result = await getBrandProfileAction();
+
+    expect(result).toMatchObject({ success: true, status: "brand-data-inconsistent", canEdit: false });
+  });
+
+  it("does not update one arbitrary Brand when duplicate legacy rows exist", async () => {
+    mocks.query.mockImplementation(async (sql: string) => sql.includes("FROM websites")
+      ? { rows: [{ id: "website-1", domain: "oxenn.example", normalized_url: "https://oxenn.example" }] }
+      : { rows: [] });
+    mocks.findByOrganizationId.mockResolvedValue({
+      data: [
+        { id: "brand-1", organizationId: "workspace-1", name: "Oxenn", website: "https://oxenn.example", audit: { version: 1 } },
+        { id: "brand-2", organizationId: "workspace-1", name: "Other", website: "https://oxenn.example", audit: { version: 1 } },
+      ],
+    });
+
+    const result = await saveBrandProfileAction({ ...validSaveInput, brandId: "brand-1", expectedVersion: 1 });
+
+    expect(result).toMatchObject({ success: false, code: "BRAND_DATA_INCONSISTENT" });
+    expect(mocks.query.mock.calls.some(([sql]) => String(sql).startsWith("UPDATE brands"))).toBe(false);
+  });
+
 });
