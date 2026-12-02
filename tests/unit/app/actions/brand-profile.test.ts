@@ -63,7 +63,7 @@ const validSaveInput = {
     supportingEvidence: "",
     informationGaps: "",
   },
-  reviewedSections: ["identity"] as const,
+  reviewedSections: ["identity"] as ("identity")[],
 };
 
 describe("Brand Profile server-action boundaries", () => {
