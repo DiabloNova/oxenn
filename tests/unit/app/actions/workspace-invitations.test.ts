@@ -3,10 +3,10 @@ import { acceptInvitationAction, inviteUserAction } from "@/app/actions/workspac
 import { createHash } from "crypto";
 import { CaptureEmailSender } from "@/services/email/adapters";
 
-const { queryMock, cookieStore } = vi.hoisted(() => ({
+const { queryMock, cookieStore, setTenantCookieMock } = vi.hoisted(() => ({
   queryMock: vi.fn(),
   cookieStore: { get: vi.fn(() => ({ value: "raw-session-token" })), set: vi.fn() },
-  setTenantCookie: vi.fn(),
+  setTenantCookieMock: vi.fn(),
 }));
 
 vi.mock("@/services/auth/session", () => ({
@@ -14,7 +14,7 @@ vi.mock("@/services/auth/session", () => ({
     user: { id: "user-1", name: "Alice", email: "alice@example.com", workspaceId: null },
   }),
   getCookieStore: vi.fn(async () => cookieStore),
-  setTenantCookie: setTenantCookie,
+  setTenantCookie: setTenantCookieMock,
 }));
 
 vi.mock("@/services/auth/authorization", async (importOriginal) => {
@@ -125,7 +125,7 @@ describe("inviteUserAction", () => {
 
     await acceptInvitationAction("invite-token");
 
-    expect(setTenantCookie).toHaveBeenCalledWith("invited-workspace", expect.any(Date));
+    expect(setTenantCookieMock).toHaveBeenCalledWith("invited-workspace", expect.any(Date));
   });
 
   it("does not update tenant cookie when invitation session attachment fails", async () => {
@@ -141,7 +141,7 @@ describe("inviteUserAction", () => {
     }]) });
 
     await expect(acceptInvitationAction("invite-token")).rejects.toThrow("session could not be attached");
-    expect(setTenantCookie).not.toHaveBeenCalled();
+    expect(setTenantCookieMock).not.toHaveBeenCalled();
   });
 
   it("rejects invalid workspace roles before creating an invitation", async () => {
