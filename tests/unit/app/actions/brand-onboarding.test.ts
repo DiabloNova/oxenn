@@ -62,6 +62,7 @@ describe("completeBrandOnboardingAction", () => {
     state.runWithSystemContext.mockImplementation(async (_userId, _purpose, work) => work());
     state.client.query.mockImplementation(async (sql: string) => {
       if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
+      if (sql.includes("FROM websites w")) return { rows: [] };
       if (sql.includes("SELECT om.organization_id")) return { rows: [] };
       if (sql.includes("UPDATE sessions")) return { rows: [{ id: "session-1" }] };
       return { rows: [] };
@@ -111,6 +112,11 @@ describe("completeBrandOnboardingAction", () => {
       expiresAt: "2027-01-01T00:00:00.000Z",
       status: "authenticated",
     });
+    state.client.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: "workspace-committed" }] };
+      if (sql.includes("FROM websites w")) return { rows: [{ "?column?": 1 }] };
+      return { rows: [] };
+    });
 
     const result = await completeBrandOnboardingAction(validInput);
 
@@ -120,8 +126,17 @@ describe("completeBrandOnboardingAction", () => {
       alreadyCompleted: true,
       outcome: "already_provisioned",
     });
-    expect(state.runWithSystemContext).not.toHaveBeenCalled();
-    expect(state.client.query).not.toHaveBeenCalled();
+    expect(state.runWithSystemContext).toHaveBeenCalledWith("user-1", "sys-create-workspace", expect.any(Function));
+    expect(state.client.query).toHaveBeenCalledWith(expect.stringContaining("FROM websites w"), [
+      "workspace-committed",
+      "example.com",
+      "user-1",
+      "Example",
+      ["Example Inc.", "EXAMPLE"],
+      "countrywide",
+      "United States",
+      "en",
+    ]);
     expect(state.cookieStore.set).toHaveBeenCalledWith(
       "tenant_id",
       "workspace-committed",
@@ -132,6 +147,7 @@ describe("completeBrandOnboardingAction", () => {
   it("returns the already-provisioned Workspace on an idempotent retry", async () => {
     state.client.query.mockImplementation(async (sql: string) => {
       if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: "workspace-existing" }] };
+      if (sql.includes("FROM websites w")) return { rows: [{ "?column?": 1 }] };
       return { rows: [] };
     });
 
@@ -151,6 +167,32 @@ describe("completeBrandOnboardingAction", () => {
       "workspace-existing",
       expect.objectContaining({ httpOnly: true }),
     );
+  });
+
+  it("keeps the draft recoverable when an invitation attached the session without provisioning this onboarding", async () => {
+    state.requireSession.mockResolvedValue({
+      user: { id: "user-1", name: "User", email: "user@example.com", role: "viewer", workspaceId: "invited-workspace" },
+      expiresAt: "2027-01-01T00:00:00.000Z",
+      status: "authenticated",
+    });
+    state.client.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: "invited-workspace" }] };
+      if (sql.includes("FROM websites w")) return { rows: [] };
+      return { rows: [] };
+    });
+
+    const result = await completeBrandOnboardingAction(validInput);
+
+    expect(result).toEqual({
+      success: true,
+      workspaceId: "invited-workspace",
+      websiteId: null,
+      brandId: null,
+      alreadyCompleted: true,
+      outcome: "existing_workspace",
+    });
+    expect(state.client.query).toHaveBeenCalledWith(expect.stringContaining("FROM websites w"), expect.any(Array));
+    expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO organizations"))).toBe(false);
   });
 
   it("reattaches a user-only session to the deterministic existing Workspace instead of looping", async () => {
