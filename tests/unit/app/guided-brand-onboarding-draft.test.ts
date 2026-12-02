@@ -3,6 +3,7 @@ import {
   getOnboardingDraftStorageKey,
   isValidCountryName,
   restoreOnboardingDraft,
+  serializeOnboardingDraft,
 } from "@/components/features/dashboard/GuidedBrandOnboarding";
 
 const fallback = {
@@ -23,6 +24,17 @@ describe("guided brand onboarding draft persistence", () => {
     expect(isValidCountryName(" ".repeat(120))).toBe(false);
     expect(isValidCountryName("A".repeat(120))).toBe(true);
     expect(isValidCountryName("A".repeat(121))).toBe(false);
+  });
+
+  it("exports the complete draft, including an alias that has not yet been added", () => {
+    const draft = { ...fallback, websiteUrl: "https://example.com", brandName: "Example", aliasInput: "Example Ltd" };
+    const exported = JSON.parse(serializeOnboardingDraft(draft));
+    expect(exported).toMatchObject({
+      format: "oxenn-guided-brand-onboarding",
+      version: 1,
+      data: draft,
+    });
+    expect(exported.exportedAt).toEqual(expect.any(String));
   });
 
   it("uses a distinct storage key for each authenticated user", () => {
