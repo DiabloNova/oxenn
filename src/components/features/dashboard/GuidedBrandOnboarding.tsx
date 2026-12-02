@@ -19,7 +19,7 @@ type Draft = {
   aliasInput: string;
   marketScope: MarketScope;
   country: string;
-  primaryLanguage: string;
+  primaryLanguage: BrandOnboardingInput["primaryLanguage"];
 };
 
 const STORAGE_KEY = "oxenn:guided-brand-onboarding:v1";
@@ -305,7 +305,7 @@ export function GuidedBrandOnboarding() {
               </label>
               <label className="space-y-2">
                 <span className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "زبان اصلی" : "Primary language"}</span>
-                <select className={inputClass} value={draft.primaryLanguage} onChange={(event) => update("primaryLanguage", event.target.value)}>
+                <select className={inputClass} value={draft.primaryLanguage} onChange={(event) => update("primaryLanguage", event.target.value as Draft["primaryLanguage"])}>
                   {languages.map((item) => <option key={item.value} value={item.value}>{isFa ? item.fa : item.en}</option>)}
                 </select>
               </label>
