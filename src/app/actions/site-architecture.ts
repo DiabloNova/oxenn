@@ -1,9 +1,8 @@
 "use server";
 
-import { AuthorizationError } from "@/services/auth/authorization";
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { mapErrorToResult } from "@/services/auth/error-mapping";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership } from "@/services/auth/authorization";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import {
   PageRepository,
@@ -18,11 +17,9 @@ import { SiteArchitectureAnalyzerService } from "@/features/ai-intelligence/serv
  * evaluates URL hierarchy, and returns standardized findings and metrics.
  */
 export async function getSiteArchitectureAction(websiteDomain = "secure-site.com") {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }

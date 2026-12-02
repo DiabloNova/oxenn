@@ -1,11 +1,10 @@
 "use server";
 
-import { AuthorizationError } from "@/services/auth/authorization";
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { mapErrorToResult } from "@/services/auth/error-mapping";
 import { z } from "zod";
 import { TenantContextManager } from "@/core/database/tenant-context";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership } from "@/services/auth/authorization";
 import { AeoContentIntelligenceService } from "@/features/ai-intelligence/services/aeo-content-intelligence-service";
 import { AeoContentIntelligenceRepository, PageRepository, WebsiteRepository } from "@/features/ai-intelligence/repositories";
 
@@ -14,11 +13,9 @@ import { AeoContentIntelligenceRepository, PageRepository, WebsiteRepository } f
  * Automatically seeds default pages and executes baseline analyses if empty.
  */
 export async function getAeoContentDashboardDataAction() {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -146,11 +143,9 @@ export async function getAeoContentDashboardDataAction() {
  * Execute AEO Content analysis for a given page on demand
  */
 export async function runAeoAnalysisForPageAction(pageId: string) {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }

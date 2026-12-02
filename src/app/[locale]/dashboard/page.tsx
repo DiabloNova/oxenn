@@ -1,5 +1,7 @@
 import React from "react";
+import { redirect } from "next/navigation";
 import { getSession } from "@/services/auth/session";
+import { assertWorkspaceUser } from "@/services/auth/authorization";
 import { dashboardHomeService } from "@/services/dashboard-home";
 import DashboardHomeClient from "@/components/features/dashboard-home/DashboardHomeClient";
 
@@ -18,6 +20,12 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
 
   // 1. Resolve session on the server
   const session = await getSession();
+  if (session?.status !== "authenticated" || !session.user) redirect(`/${locale}/login`);
+  const workspaceId = session.user.workspaceId?.trim();
+  if (!workspaceId || workspaceId === "ws-default") {
+    redirect(`/${locale}/dashboard/brand/onboarding`);
+  }
+  const workspaceUser = assertWorkspaceUser(session.user);
 
   // 2. Fetch aggregated dashboard summary securely from our database aggregation layer
   let summaryData;
@@ -44,7 +52,7 @@ export default async function DashboardPage({ params }: DashboardPageProps) {
   return (
     <DashboardHomeClient
       initialData={summaryData}
-      user={session ? session.user : null}
+      user={workspaceUser}
     />
   );
 }

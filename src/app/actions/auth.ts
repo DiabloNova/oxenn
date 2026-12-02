@@ -209,17 +209,24 @@ export async function loginAction(email: string, password: string): Promise<Logi
     }
 
     const { rows: memberRows } = await client.query(`
-        SELECT m.organization_id as "workspaceId", m.role, o.name as "workspaceName", p.username
-        FROM organization_members m
-        JOIN organizations o ON m.organization_id = o.id
-        LEFT JOIN user_profiles p ON p.user_id = m.user_id
-        WHERE m.user_id = $1 AND o.deleted_at IS NULL
+        SELECT m.organization_id AS "workspaceId", m.role, p.username
+        FROM users u
+        LEFT JOIN LATERAL (
+          SELECT om.organization_id, om.role
+          FROM organization_members om
+          JOIN organizations o ON o.id = om.organization_id AND o.deleted_at IS NULL
+          WHERE om.user_id = u.id
+          ORDER BY om.created_at ASC, om.organization_id ASC
+          LIMIT 1
+        ) m ON TRUE
+        LEFT JOIN user_profiles p ON p.user_id = u.id
+        WHERE u.id = $1
         LIMIT 1
     `, [userRecord.id]);
 
     const memberRecord = memberRows[0];
     if (!memberRecord) {
-        throw new Error("User does not belong to any active workspace.");
+        throw new Error("Unable to resolve the authenticated user profile.");
     }
 
     return {
@@ -227,8 +234,8 @@ export async function loginAction(email: string, password: string): Promise<Logi
         name: userRecord.name,
         email: userRecord.email,
         username: memberRecord.username ?? null,
-        role: memberRecord.role as UserRole,
-        workspaceId: memberRecord.workspaceId,
+        role: memberRecord.role ? memberRecord.role as UserRole : null,
+        workspaceId: memberRecord.workspaceId ?? null,
     };
   });
 
@@ -245,7 +252,8 @@ export async function loginAction(email: string, password: string): Promise<Logi
 
 /**
  * A newly registered account remains inactive until its email code is verified.
- * The user and workspace are provisioned atomically by the outer system-context transaction.
+ * Registration creates only the user identity; Workspace provisioning happens
+ * after Website onboarding in a separate atomic system-context transaction.
  */
 
 export type RegisterActionResult =
@@ -322,25 +330,19 @@ export async function registerAction(
       if (existingUsername.length > 0) return { errorCode: "USERNAME_EXISTS" as const };
 
       const userId = generateUserId();
-      const orgId = randomUUID();
       const passwordHash = await hashPassword(password);
-      const workspaceName = `${normalizedUsername}'s Workspace`;
-      const workspaceSlug = `ws-${orgId.slice(0, 8)}`;
 
-      // TenantContextManager owns BEGIN/COMMIT/ROLLBACK. Do not open a nested transaction here.
+      // Registration creates only the user identity. The first Workspace and its
+      // sole Website are provisioned together after the user confirms the Website URL.
+      // TenantContextManager owns BEGIN/COMMIT/ROLLBACK; do not open a nested transaction.
       await client.query("INSERT INTO users (id, name, email) VALUES ($1, $2, $3)", [userId, fullName, normalizedEmail]);
       await client.query("INSERT INTO user_profiles (user_id, username) VALUES ($1, $2)", [userId, normalizedUsername]);
       await client.query(
         "INSERT INTO user_credentials (id, user_id, password_hash, algorithm, params) VALUES ($1, $2, $3, $4, $5)",
         [randomUUID(), userId, passwordHash.hash, passwordHash.algorithm, JSON.stringify(passwordHash.params)],
       );
-      await client.query("INSERT INTO organizations (id, name, slug) VALUES ($1, $2, $3)", [orgId, workspaceName, workspaceSlug]);
-      await client.query(
-        "INSERT INTO organization_members (organization_id, user_id, role) VALUES ($1, $2, $3)",
-        [orgId, userId, "workspace_admin"],
-      );
 
-      return { id: userId, name: fullName, email: normalizedEmail, username: normalizedUsername, role: "workspace_admin" as UserRole, workspaceId: orgId };
+      return { id: userId, name: fullName, email: normalizedEmail, username: normalizedUsername, role: null, workspaceId: null };
     });
   } catch (error: unknown) {
     const databaseError = error as { code?: string; constraint?: string };
@@ -474,23 +476,29 @@ async function completeEmailVerification(client: PoolClient, userId: string): Pr
 
   const { rows: membershipRows } = await client.query(`
     SELECT m.organization_id AS "workspaceId", m.role, p.username
-    FROM organization_members m
-    JOIN organizations o ON o.id = m.organization_id AND o.deleted_at IS NULL
-    LEFT JOIN user_profiles p ON p.user_id = m.user_id
-    WHERE m.user_id = $1
-    ORDER BY m.created_at ASC
+    FROM users u
+    LEFT JOIN LATERAL (
+      SELECT om.organization_id, om.role
+      FROM organization_members om
+      JOIN organizations o ON o.id = om.organization_id AND o.deleted_at IS NULL
+      WHERE om.user_id = u.id
+      ORDER BY om.created_at ASC, om.organization_id ASC
+      LIMIT 1
+    ) m ON TRUE
+    LEFT JOIN user_profiles p ON p.user_id = u.id
+    WHERE u.id = $1
     LIMIT 1
   `, [userId]);
   const membership = membershipRows[0];
-  if (!membership) throw new Error("Verified account has no active workspace membership.");
+  if (!membership) throw new Error("Unable to resolve the verified user profile.");
 
   return {
     id: user.id as string,
     name: user.name as string,
     email: user.email as string,
     username: (membership.username ?? null) as string | null,
-    role: membership.role as UserRole,
-    workspaceId: membership.workspaceId as string,
+    role: membership.role ? membership.role as UserRole : null,
+    workspaceId: membership.workspaceId ?? null,
   } satisfies User;
 }
 
