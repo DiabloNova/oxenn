@@ -77,6 +77,8 @@ export function GuidedBrandOnboarding() {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as Partial<Draft>;
+        // The persisted draft can only be read after mount; keep SSR markup deterministic.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setDraft((current) => ({
           ...current,
           ...saved,
