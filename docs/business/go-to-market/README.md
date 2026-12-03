@@ -9,6 +9,9 @@
 - [Fundraising Outreach Plan — English](../investor/12-fundraising-outreach-plan.en.md)
 - [راهبرد ورود به بازار ایران](../strategy/04-iran-market-entry.fa.md)
 
+## برنامه اجرایی آماده‌شده
+- [برنامه آزمایش ورود اولیه به بازار](./01-first-market-experiment-plan.fa.md)
+
 ## ترتیب اولویت
 1. کسب‌وکارهای دیجیتال در ایران.
 2. اعتبارسنجی مستقیم مسئله و انتخاب زیر‌بخش.

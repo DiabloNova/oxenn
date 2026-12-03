@@ -8,6 +8,9 @@
 - [برنامه ICP و کشف مشتری](../strategy/03-initial-icp-and-customer-discovery.fa.md)
 - [راهبرد ورود به بازار ایران](../strategy/04-iran-market-entry.fa.md)
 
+## اسناد تحقیق میزکار
+- [ماتریس هوشمندی رقابتی OXENN](./01-competitive-intelligence-matrix.fa.md)
+
 ## خروجی‌های تکمیلی
 - مصاحبه‌ها و تحلیل کشف مشتری.
 - تحلیل مسئله و تقاضا بر اساس شواهد.
