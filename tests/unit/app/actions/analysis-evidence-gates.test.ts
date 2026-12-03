@@ -158,12 +158,29 @@ describe("analysis actions require real crawl evidence", () => {
     );
   });
 
+  it("rejects malformed requested Website domains as client input errors", async () => {
+    const result = await getSiteArchitectureAction("not a valid domain");
+
+    expect(result).toMatchObject({
+      success: false,
+      error: "BadRequest",
+      details: {
+        field: "websiteDomain",
+        reason: "invalid_domain",
+      },
+    });
+  });
+
   it("rejects a requested domain that does not belong to the Workspace Website", async () => {
     const result = await getSiteArchitectureAction("other.example");
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       success: false,
-      error: "InternalServerError",
+      error: "Forbidden",
+      details: {
+        field: "websiteDomain",
+        reason: "workspace_website_mismatch",
+      },
     });
   });
 
