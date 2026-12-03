@@ -13,6 +13,7 @@
 - [برنامه آزمایش ورود اولیه به بازار](./01-first-market-experiment-plan.fa.md)
 - [بسته اجرایی کشف مشتری، فهرست نامزدها و پروتکل مصاحبه](./02-customer-discovery-execution-kit.fa.md)
 - [ردیاب ۲۰ مصاحبه و وضعیت غربال‌گری](./02-customer-discovery-tracker.csv)
+- [فهرست اولویت‌دار پنج مصاحبه اول](./03-priority-interview-shortlist.fa.md)
 
 ## ترتیب اولویت
 1. کسب‌وکارهای دیجیتال در ایران.
