@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { TenantContextManager } from "../../src/core/database/tenant-context";
 import { PostgresClient } from "../../src/features/admin/infrastructure/persistence/postgres";
+import { PromptIntelligenceRepository } from "../../src/features/ai-intelligence/repositories";
+import type { PromptExecution } from "../../src/features/ai-intelligence/domain/types";
 
 type Queryable = {
   query(sql: string, values?: unknown[]): Promise<{ rows: Array<Record<string, unknown>> }>;
@@ -120,6 +122,35 @@ export async function verifyPromptExecutionSavepointIntegrity(
           [positionBId], 0,
         );
 
+        // Exercise the repository's real INSERT ... ON CONFLICT SQL against PostgreSQL,
+        // not only a mocked query client, while the tenant transaction and RLS role are active.
+        const repositoryTimestamp = new Date().toISOString();
+        const executionRepository = new PromptIntelligenceRepository(PostgresClient.getInstance());
+        await executionRepository.saveExecution({
+          id: executionAId,
+          organizationId: organizationAId,
+          promptId: promptAId,
+          promptVersion: 1,
+          resolvedPromptText: "Persisted execution A",
+          variablesValues: {},
+          status: "succeeded",
+          provider: "Google",
+          model: "gemini-1.5-flash",
+          modelVersion: "1.5",
+          responseOrigin: "live",
+          responseText: "response updated via repository",
+          attempts: 2,
+          maxAttempts: 3,
+          executedAt: repositoryTimestamp,
+          createdAt: repositoryTimestamp,
+          updatedAt: repositoryTimestamp,
+        } as PromptExecution);
+        assertions += await assertCount(
+          db, "Repository upsert updates provider metadata and response",
+          "SELECT count(*)::int AS count FROM prompt_executions WHERE id = $1 AND provider = $2 AND model = $3 AND model_version = $4 AND response_origin = $5 AND response_text = $6",
+          [executionAId, "Google", "gemini-1.5-flash", "1.5", "live", "response updated via repository"], 1,
+        );
+
         let divisionByZeroCode: string | null = null;
         try {
           await TenantContextManager.runWithTenantContext(
@@ -234,7 +265,7 @@ export async function verifyPromptExecutionSavepointIntegrity(
     assertions += await assertCount(
       fixtureClient, "Committed execution A",
       "SELECT count(*)::int AS count FROM prompt_executions WHERE id = $1 AND response_text = $2",
-      [executionAId, "response A must survive"], 1,
+      [executionAId, "response updated via repository"], 1,
     );
     assertions += await assertCount(
       fixtureClient, "Committed position A",
