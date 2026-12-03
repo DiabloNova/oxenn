@@ -64,6 +64,7 @@ export default function TechnicalSeoPage() {
       if (res.success && "result" in res && res.result) {
         const result = res.result as {
           status?: string;
+          reason?: string;
           pages?: unknown[];
           findings?: FindingItem[];
           recommendations?: RecommendationItem[];
