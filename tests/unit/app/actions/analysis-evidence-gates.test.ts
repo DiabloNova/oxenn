@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireWorkspaceSessionMock } = vi.hoisted(() => ({
+const {
+  requireWorkspaceSessionMock,
+  websiteFindByOrganizationIdMock,
+  runWithTenantContextMock,
+} = vi.hoisted(() => ({
   requireWorkspaceSessionMock: vi.fn(),
+  websiteFindByOrganizationIdMock: vi.fn(),
+  runWithTenantContextMock: vi.fn(),
 }));
 
 vi.mock("@/services/auth/authorization", async () => {
@@ -15,12 +21,35 @@ vi.mock("@/services/auth/authorization", async () => {
   };
 });
 
+vi.mock("@/core/database/tenant-context", () => ({
+  TenantContextManager: {
+    runWithTenantContext: runWithTenantContextMock,
+  },
+}));
+
+vi.mock("@/features/ai-intelligence/repositories", () => ({
+  WebsiteRepository: vi.fn(() => ({
+    findByOrganizationId: websiteFindByOrganizationIdMock,
+  })),
+}));
+
 import { getTechnicalSeoDashboardAction } from "@/app/actions/technical-seo";
 import { getSiteArchitectureAction } from "@/app/actions/site-architecture";
+
+const activeWebsite = {
+  id: "website-test",
+  organizationId: "workspace-test",
+  domain: "example.com",
+  normalizedUrl: "https://example.com",
+  audit: {
+    deletedAt: null,
+  },
+};
 
 describe("analysis actions require real crawl evidence", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+
     requireWorkspaceSessionMock.mockResolvedValue({
       user: {
         id: "user-test",
@@ -28,9 +57,16 @@ describe("analysis actions require real crawl evidence", () => {
         role: "workspace_admin",
       },
     });
+
+    websiteFindByOrganizationIdMock.mockResolvedValue(activeWebsite);
+
+    runWithTenantContextMock.mockImplementation(async (...args: unknown[]) => {
+      const operation = args[3] as () => Promise<unknown>;
+      return operation();
+    });
   });
 
-  it("returns an explicit unavailable Technical SEO state without mock pages or findings", async () => {
+  it("returns an explicit unavailable Technical SEO state for the registered Website", async () => {
     const result = await getTechnicalSeoDashboardAction();
 
     expect(result).toEqual({
@@ -44,10 +80,15 @@ describe("analysis actions require real crawl evidence", () => {
       },
     });
     expect(requireWorkspaceSessionMock).toHaveBeenCalledTimes(1);
+    expect(runWithTenantContextMock).toHaveBeenCalledTimes(1);
+    expect(websiteFindByOrganizationIdMock).toHaveBeenCalledWith(
+      "workspace-test",
+      true,
+    );
   });
 
-  it("returns an explicit unavailable Site Architecture state without a fabricated graph", async () => {
-    const result = await getSiteArchitectureAction("untrusted-example.invalid");
+  it("returns unavailable Site Architecture without fabricating a crawl graph", async () => {
+    const result = await getSiteArchitectureAction("https://www.example.com/path");
 
     expect(result).toEqual({
       success: true,
@@ -67,7 +108,57 @@ describe("analysis actions require real crawl evidence", () => {
         },
       },
     });
-    expect(requireWorkspaceSessionMock).toHaveBeenCalledTimes(1);
+    expect(websiteFindByOrganizationIdMock).toHaveBeenCalledWith(
+      "workspace-test",
+      true,
+    );
+  });
+
+  it("does not mistake a Workspace without a Website for a completed audit", async () => {
+    websiteFindByOrganizationIdMock.mockResolvedValueOnce(null);
+
+    const result = await getTechnicalSeoDashboardAction();
+
+    expect(result).toMatchObject({
+      success: true,
+      result: {
+        status: "unavailable",
+        reason: "registered_website_required",
+        pages: [],
+        findings: [],
+        recommendations: [],
+      },
+    });
+  });
+
+  it("preserves the permanent Website slot when the Website is soft-deleted", async () => {
+    websiteFindByOrganizationIdMock.mockResolvedValueOnce({
+      ...activeWebsite,
+      audit: { deletedAt: "2026-12-01T00:00:00.000Z" },
+    });
+
+    const result = await getSiteArchitectureAction();
+
+    expect(result).toMatchObject({
+      success: true,
+      result: {
+        status: "unavailable",
+        reason: "website_requires_restoration",
+      },
+    });
+    expect(websiteFindByOrganizationIdMock).toHaveBeenCalledWith(
+      "workspace-test",
+      true,
+    );
+  });
+
+  it("rejects a requested domain that does not belong to the Workspace Website", async () => {
+    const result = await getSiteArchitectureAction("other.example");
+
+    expect(result).toEqual({
+      success: false,
+      error: "InternalServerError",
+    });
   });
 
   it("does not return analysis data when Workspace authorization fails", async () => {
@@ -81,6 +172,7 @@ describe("analysis actions require real crawl evidence", () => {
       success: false,
       error: "Forbidden",
     });
+    expect(runWithTenantContextMock).not.toHaveBeenCalled();
   });
 
   it("does not return Site Architecture data when Workspace authorization fails", async () => {
@@ -94,5 +186,6 @@ describe("analysis actions require real crawl evidence", () => {
       success: false,
       error: "Forbidden",
     });
+    expect(runWithTenantContextMock).not.toHaveBeenCalled();
   });
 });
