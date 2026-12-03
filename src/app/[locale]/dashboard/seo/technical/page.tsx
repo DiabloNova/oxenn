@@ -52,10 +52,12 @@ export default function TechnicalSeoPage() {
   const [findings, setFindings] = useState<FindingItem[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
   const [auditUnavailable, setAuditUnavailable] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
   const fetchData = React.useCallback(async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
       const res = await getTechnicalSeoDashboardAction();
       if (res.success && "result" in res && res.result) {
@@ -70,15 +72,17 @@ export default function TechnicalSeoPage() {
         setFindings(result.findings || []);
         setRecommendations(result.recommendations || []);
       } else {
-        // A failed action is not evidence that the Website has zero findings.
-        setAuditUnavailable(true);
+        // Authorization or server-action failures are not evidence of zero findings.
+        setAuditUnavailable(false);
+        setLoadFailed(true);
         setPages([]);
         setFindings([]);
         setRecommendations([]);
       }
     } catch (err) {
       console.error("Failed to load Technical SEO dashboard data:", err);
-      setAuditUnavailable(true);
+      setAuditUnavailable(false);
+      setLoadFailed(true);
       setPages([]);
       setFindings([]);
       setRecommendations([]);
@@ -149,13 +153,36 @@ export default function TechnicalSeoPage() {
 
         <button
           onClick={fetchData}
-          disabled={loading || auditUnavailable}
+          disabled={loading || (auditUnavailable && !loadFailed)}
           className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-[var(--card)] hover:bg-[var(--sky-blue-500)]/10 text-[var(--text-primary)] border border-[var(--border)] rounded-lg transition-colors duration-150 self-start sm:self-auto cursor-pointer"
         >
           <RefreshCw size={14} className={loading ? "animate-spin text-[var(--sky-blue-500)]" : ""} />
           <span>{isRtl ? "ارزیابی مجدد تکنیکال" : "Re-run Technical Audit"}</span>
         </button>
       </div>
+
+      {loading && (
+        <div className="py-8 text-center text-xs text-[var(--text-secondary)] flex flex-col items-center gap-2">
+          <RefreshCw size={22} className="animate-spin text-[var(--sky-blue-500)]" />
+          <span>{isRtl ? "در حال دریافت وضعیت ارزیابی..." : "Loading technical audit status..."}</span>
+        </div>
+      )}
+
+      {!loading && loadFailed && (
+        <Card className="border border-red-500/30 bg-red-500/5">
+          <CardContent className="p-6 space-y-2">
+            <div className="flex items-center gap-2 text-red-600 font-bold">
+              <AlertTriangle size={18} />
+              <span>{isRtl ? "دریافت اطلاعات ارزیابی ناموفق بود" : "Could not load technical audit"}</span>
+            </div>
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              {isRtl
+                ? "در دریافت اطلاعات خطایی رخ داد. این وضعیت به معنی سالم بودن وب‌سایت یا صفر بودن خطاها نیست. پس از رفع اختلال می‌توانید دوباره تلاش کنید."
+                : "The request failed. This does not indicate that the Website is healthy or has zero findings. You can retry when the service is available."}
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       {!loading && auditUnavailable && (
         <Card className="border border-amber-500/30 bg-amber-500/5">
@@ -173,7 +200,7 @@ export default function TechnicalSeoPage() {
         </Card>
       )}
 
-      {!auditUnavailable && (
+      {!loading && !auditUnavailable && !loadFailed && (
         <>
       {/* Overview Stat Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
