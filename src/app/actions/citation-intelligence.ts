@@ -1,9 +1,9 @@
 "use server";
 
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { z } from "zod";
 import { TenantContextManager } from "@/core/database/tenant-context";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership, AuthorizationError } from "@/services/auth/authorization";
 import { mapErrorToResult } from "@/services/auth/error-mapping";
 import { CitationIntelligenceService } from "@/features/ai-intelligence/services/citation-intelligence-service";
 import { CitationIntelligenceRepository } from "@/features/ai-intelligence/repositories";
@@ -12,11 +12,9 @@ import { CitationIntelligenceRepository } from "@/features/ai-intelligence/repos
  * Exposes aggregated citation intelligence and trends metrics for the active workspace.
  */
 export async function getCitationsDashboardDataAction() {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -57,11 +55,11 @@ export async function getCitationsDashboardDataAction() {
       // 2. Discover Citation Gaps (Task 4.4 Recommendations integration)
       const gaps = await service.detectCitationGaps(tenantId);
 
-      // Only persisted citation evidence is shown; never seed synthetic occurrences
-      // that cannot reference a real prompt execution.
+      // Keep an empty Workspace empty. Dashboard reads must not manufacture citation
+      // sources or occurrences that later analytics would mistake for evidence.
       const activeSources = [...sources];
 
-      // Reload persisted occurrences for trend aggregation
+      // Read persisted occurrences only; no onboarding/demo evidence is inserted here.
       const finalOccurrences = await repo.findAllOccurrences(tenantId);
 
       // 4. Construct time series trend

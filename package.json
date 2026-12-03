@@ -57,6 +57,7 @@
     "react-dom": "19.3.1",
     "recharts": "^3.11.1",
     "tailwind-merge": "^3.7.1",
+    "tldts": "^7.4.16",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -101,7 +102,8 @@
       "@mendable/firecrawl-js>zod": "4.6.7",
       "firecrawl>zod": "4.6.7",
       "systeminformation": "5.33.16",
-      "follow-redirects": ">=1.16.2 <2"
+      "follow-redirects": ">=1.16.2 <2",
+      "cross-spawn@>=7.0.0 <7.1.0": "7.1.0"
     }
   }
 }

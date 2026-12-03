@@ -1,4 +1,4 @@
-import { requireSession } from "@/services/auth/session";
+import { requireWorkspaceSession } from "@/services/auth/authorization";
 import { PostgresClient } from "@/features/admin/infrastructure/persistence/postgres";
 import { TenantContextManager } from "@/core/database/tenant-context";
 
@@ -56,10 +56,7 @@ export const dashboardHomeService = {
    * Ensures zero client-side database exposure, enforcing RLS and proper isolation.
    */
   async getDashboardSummary(locale: "en" | "fa"): Promise<DashboardSummaryData> {
-    const session = await requireSession();
-    if (!session || !session.user) {
-      throw new Error("Unauthorized: Active session is missing.");
-    }
+    const session = await requireWorkspaceSession();
 
     const tenantId = session.user.workspaceId;
     const userId = session.user.id;

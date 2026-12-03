@@ -6,6 +6,7 @@ import { CrawlError } from "@/features/acquisition/domain/errors";
 import { CrawlOrchestrator } from "@/features/acquisition/application/orchestrator";
 import { CrawlJobRepository } from "@/features/acquisition/infrastructure/persistence/postgres";
 import { getSession } from "@/services/auth/session";
+import { assertWorkspaceUser, AuthorizationError } from "@/services/auth/authorization";
 import { subscriptionService } from "@/features/billing/services/subscription-service";
 import { getCrawlerRedirectPolicy } from "@/services/crawler/redirect-policy";
 import { CRAWL_POLICY_CEILINGS } from "@/features/acquisition/domain/policy";
@@ -58,6 +59,12 @@ function errorResponse(error: unknown): NextResponse {
             : 500;
     return NextResponse.json({ error: error.toPublicError() }, { status });
   }
+  if (error instanceof AuthorizationError) {
+    return NextResponse.json(
+      { error: { code: error.statusCode === 409 ? "WORKSPACE_REQUIRED" : "AUTHORIZATION_ERROR", message: error.message } },
+      { status: error.statusCode }
+    );
+  }
   return NextResponse.json(
     { error: { code: "UNKNOWN", message: "The crawl could not be completed." } },
     { status: 500 }
@@ -79,9 +86,10 @@ async function requireRealSession(): Promise<{
   if (!session?.user) {
     throw new CrawlError("AUTHENTICATION_ERROR", "A real session is required");
   }
+  const user = assertWorkspaceUser(session.user);
   return {
-    userId: session.user.id,
-    tenantId: session.user.workspaceId
+    userId: user.id,
+    tenantId: user.workspaceId
   };
 }
 

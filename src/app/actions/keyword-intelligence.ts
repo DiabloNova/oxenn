@@ -1,9 +1,8 @@
 "use server";
 
-import { requireSession } from "@/services/auth/session";
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { mapErrorToResult } from "@/services/auth/error-mapping";
-import { AuthorizationError } from "@/services/auth/authorization";
-import { requireWorkspaceMembership } from "@/services/auth/authorization";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import {
   KeywordRepository,
@@ -23,11 +22,9 @@ import { KeywordIntelligenceService } from "@/features/ai-intelligence/services/
  * opportunity scoring, semantic discovery, long-tail variants, and keyword gap analysis.
  */
 export async function getKeywordIntelligenceAction() {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }

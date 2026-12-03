@@ -27,7 +27,7 @@ import { CRAWL_POLICY_CEILINGS } from "@/features/acquisition/domain/policy";
 describe("Crawl API policy bounds", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getSessionMock.mockResolvedValue({ user: { id: "user-test", workspaceId: "tenant-test" } });
+    getSessionMock.mockResolvedValue({ user: { id: "user-test", role: "workspace_admin", workspaceId: "tenant-test" } });
     getEffectiveSubscriptionMock.mockResolvedValue({ effectivePlan: { id: "free" } });
     runWithTenantContextMock.mockImplementation((
       _tenantId: string,
@@ -59,6 +59,17 @@ describe("Crawl API policy bounds", () => {
     }));
 
     expect(response.status).toBe(401);
+    expect(submitMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 409 for an authenticated user-only session before entering tenant context", async () => {
+    getSessionMock.mockResolvedValue({
+      user: { id: "user-test", role: null, workspaceId: null },
+    });
+
+    const response = await post({});
+    expect(response.status).toBe(409);
+    expect(runWithTenantContextMock).not.toHaveBeenCalled();
     expect(submitMock).not.toHaveBeenCalled();
   });
 
