@@ -1,6 +1,6 @@
 # PR #191 review findings remediation
 
-Status: Stages 1–3 changes committed. Stage 3 adds production-path PostgreSQL isolation coverage; the repository isolation suite still requires its disposable GitHub Actions PostgreSQL service for execution.
+Status: Stages 1–4 validation performed on PR head 58c782fdce5ad5b926754c4f765863fe1cf6338f. Stage 3's PostgreSQL integration suite passed in GitHub Actions; Stage 4's source, test, database and migration checks passed. The first final no-drift guard identified two generated documentation artifacts that had not yet been refreshed; their official generator outputs are included in the Stage 4 follow-up commit.
 
 ## Findings and changes
 
@@ -20,8 +20,19 @@ Status: Stages 1–3 changes committed. Stage 3 adds production-path PostgreSQL 
 - `pnpm exec vitest run --project unit`: 1050 passed and 19 failed. All 19 failures are in `tests/unit/scripts/database/verify-rls-migrations.test.ts`, which fails the same way without these changes because the test environment cannot open the `tsx` IPC pipe.
 - Stage 3: added `verifyPromptExecutionSavepointIntegrity` to the disposable PostgreSQL isolation suite. It exercises the production `TenantContextManager` path using `app_runtime`, triggers a real PostgreSQL division-by-zero error inside a savepoint, verifies rollback and release recovery, checks tenant read/write isolation for executions and positions, and confirms execution/position rows survive citation failure.
 - Manual PostgreSQL 17.12 probe on the isolated Neon validation branch: verified explicit `SAVEPOINT`, `ROLLBACK TO SAVEPOINT`, and `RELEASE SAVEPOINT`; a rolled-back citation write was absent while its execution and position rows remained. Both tenants could read only their own execution/position rows, and a cross-tenant execution insert was denied with SQLSTATE `42501`. All probe fixtures were deleted and checked absent afterward.
-- NOT RUN in this execution environment: `pnpm test:isolation` and the new application-level integration helper. The runner is deliberately restricted to a GitHub Actions job with its own local disposable PostgreSQL service; the available Sprite execution environment was unavailable. The manual Neon SQL probe is real PostgreSQL validation, but is not represented as a passing run of the repository suite.
+- PASS: `pnpm test:isolation` in GitHub Actions job `Isolation Suite`, using the job-local PostgreSQL service. The new `verifyPromptExecutionSavepointIntegrity` helper ran through the production `TenantContextManager` path and passed.
 
 ## Known limitations
 
 - `saveExecution` and other repository writes in the same service still catch their own database errors without recovering the transaction. That is outside these findings.
+
+
+## Stage 4 – final validation
+
+- PASS: Unit Tests job, including `pnpm test:unit`, `pnpm test:ui`, and `pnpm test:db` (database guard tests).
+- PASS: Isolation Suite with a disposable PostgreSQL service; the newly added prompt-execution Savepoint integrity test was included in this run.
+- PASS: TypeScript (`pnpm typecheck`) and ESLint (`pnpm lint`).
+- PASS: tenant-table schema alignment, RLS migration coverage, engineering-baseline/documentation links, RLS documentation consistency, and `drizzle-kit check --config=drizzle.config.ts`.
+- PASS: preview build and Reference Matrix generation.
+- Initial no-drift check identified only the expected generated-documentation updates: `src/lib/docsIndex.ts` needed the newly added PR remediation report, and `docs/database/reference-matrix.md` needed to include the new Savepoint isolation test as a consumer of the affected tenant tables. The Drizzle journal, SQL migrations, snapshots, and `src/core/database/tenant-tables.generated.ts` did not drift. Both documentation artifacts were regenerated with the repository's official scripts and are committed in the Stage 4 follow-up.
+- CI run: [workflow run 47125379498](https://github.com/DiabloNova/oxenn/actions/runs/47125379498). The final generated-file guard is re-run after the follow-up commit.
