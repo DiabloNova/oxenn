@@ -180,6 +180,10 @@ describe("PromptIntelligenceRepository execution PostgreSQL contract", () => {
     expect(sql).toContain("provider = EXCLUDED.provider");
     expect(sql).toContain("model = EXCLUDED.model");
     expect(sql).toContain("response_origin = EXCLUDED.response_origin");
+    // saveExecution must issue exactly one complete INSERT ... ON CONFLICT statement.
+    // This catches detached assignments after the statement terminator.
+    expect((sql.match(/;/g) ?? [])).toHaveLength(1);
+    expect(sql.trim()).toMatch(/updated_at = EXCLUDED\.updated_at;$/);
 
     expect(values).toHaveLength(20);
     expect(values[7]).toBe("Google");
