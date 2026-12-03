@@ -1,7 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { authorizeApiRequest } from "@/services/auth/authorization";
+import { AuthorizationError, authorizeApiRequest } from "@/services/auth/authorization";
+import type { CompetitiveRadarSnapshot, CompetitiveInsight } from "@/features/ai-intelligence/domain/types";
 
+const competitiveRequestSchema = z.object({
+  userUrl: z.string().url("لطفاً آدرس وب‌سایت خود را به صورت صحیح وارد کنید."),
+  competitorUrls: z.array(
+    z.string().url("لطفاً آدرس‌های معتبر برای رقبا وارد کنید."),
+  ).min(1, "حداقل وارد کردن یک رقیب الزامی است.")
+    .max(5, "حداکثر ۵ رقیب قابل تحلیل است."),
+  analysisDepth: z.enum(["quick", "standard", "deep"]).optional().default("standard"),
+});
+
+/**
+ * Kept as a client contract while the evidence-backed competitive pipeline is
+ * being connected to persisted CrawlResult and Brand/Project/Website ownership.
+ */
 export interface CompetitiveAnalysisResponse {
   overallScore: number;
   marketPosition: "leader" | "challenger" | "follower" | "niche";
@@ -48,23 +62,11 @@ export interface CompetitiveAnalysisResponse {
   radarUnavailableReason?: "brand_not_configured";
 }
 
-const competitiveRequestSchema = z.object({
-  userUrl: z.string().url("لطفاً آدرس وب‌سایت خود را به صورت صحیح وارد کنید."),
-  competitorUrls: z.array(z.string().url("لطفاً آدرس‌های معتبر برای رقبا وارد کنید."))
-    .min(1, "حداقل وارد کردن یک رقیب الزامی است.")
-    .max(5, "حداکثر ۵ رقیب قابل تحلیل است."),
-  analysisDepth: z.enum(["quick", "standard", "deep"]).optional().default("standard")
-});
-
 /**
- * Competitive comparison is intentionally unavailable until both sides are
- * analyzed from real crawl evidence and associated with a selected Project.
- *
- * The former endpoint generated pseudo-random scores and LLM/mock strategic
- * claims from URLs alone, then persisted them as historical analysis. URL
- * validation is not evidence of site content or performance. Keep request and
- * authorization validation, but do not fetch, score, create competitor rows,
- * call an LLM, or persist a report until the evidence-backed pipeline exists.
+ * Analysis is deliberately unavailable until URLs are crawled and the resulting
+ * observations are linked to an explicitly selected Brand. This endpoint must
+ * not fabricate scores, ask an LLM to guess website performance, or persist
+ * candidates/results as if a crawl had taken place.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -75,30 +77,29 @@ export async function POST(req: NextRequest) {
       requestBody = await req.json();
     } catch {
       return NextResponse.json(
-        { error: "Invalid request", message: "Request body must contain valid JSON." },
-        { status: 400 }
+        { error: "invalid_request", message: "Request body must contain valid JSON." },
+        { status: 400 },
       );
     }
 
-    const parsedBody = competitiveRequestSchema.safeParse(requestBody);
-    if (!parsedBody.success) {
+    const parsed = competitiveRequestSchema.safeParse(requestBody);
+    if (!parsed.success) {
       return NextResponse.json(
         {
-          error: "Invalid request",
-          message: parsedBody.error.issues[0]?.message || "درخواست نامعتبر است.",
-          details: parsedBody.error.flatten()
+          error: "invalid_request",
+          message: parsed.error.issues[0]?.message || "درخواست نامعتبر است.",
+          details: parsed.error.flatten(),
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     return NextResponse.json(
       {
-        error: "Analysis unavailable",
-        code: "REAL_CRAWL_EVIDENCE_REQUIRED",
-        message: "تحلیل رقابتی تا زمان اتصال وب‌سایت ثبت‌شده به داده‌های واقعی Crawl و انتخاب Project در دسترس نیست. هیچ امتیاز یا گزارشی تولید یا ذخیره نشده است."
+        error: "evidence_pipeline_unavailable",
+        message: "تحلیل رقابتی تا زمان اتصال خزش واقعی به وب‌سایت و پروفایل تأییدشده برند فعال نیست. هیچ امتیاز یا یافته نمونه‌ای ساخته یا ذخیره نشده است.",
       },
-      { status: 503 }
+      { status: 503 },
     );
   } catch (error: unknown) {
     const statusCode =
@@ -109,15 +110,18 @@ export async function POST(req: NextRequest) {
 
     if (statusCode === 401 || statusCode === 403) {
       return NextResponse.json(
-        { error: statusCode === 401 ? "Unauthorized" : "Forbidden", message: "دسترسی مجاز نیست." },
-        { status: statusCode }
+        {
+          error: error.statusCode === 401 ? "unauthorized" : "forbidden",
+          message: error.message,
+        },
+        { status: error.statusCode },
       );
     }
 
-    console.error("[Competitive Analysis API] Request failed:", error);
+    console.error("[Competitive Analysis API Route Error]:", error);
     return NextResponse.json(
-      { error: "Internal Server Error", message: "خطای داخلی سرور رخ داد." },
-      { status: 500 }
+      { error: "internal_server_error", message: "خطای داخلی سرور رخ داده است." },
+      { status: 500 },
     );
   }
 }

@@ -1,11 +1,10 @@
 "use server";
 
-import { AuthorizationError } from "@/services/auth/authorization";
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { mapErrorToResult } from "@/services/auth/error-mapping";
 import { z } from "zod";
 import { TenantContextManager } from "@/core/database/tenant-context";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership } from "@/services/auth/authorization";
 import { PromptIntelligenceService } from "@/features/ai-intelligence/services/prompt-intelligence-service";
 import { PromptIntelligenceRepository } from "@/features/ai-intelligence/repositories";
 import { PositionObservation } from "@/features/ai-intelligence/domain/types";
@@ -103,11 +102,9 @@ export async function createPromptDefinitionAction(
     };
   }
 
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -159,11 +156,9 @@ export async function updatePromptDefinitionAction(
     };
   }
 
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -198,11 +193,9 @@ export async function updatePromptDefinitionAction(
  * Lists all prompt templates for a specific brand in the tenant context.
  */
 export async function getPromptDefinitionsAction(brandId: string) {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -222,31 +215,8 @@ export async function getPromptDefinitionsAction(brandId: string) {
           brandId,
         );
 
-        // Seed default/baseline prompts if empty to ensure rich dashboard onboarding
-        if (paginated.data.length === 0) {
-          const service = new PromptIntelligenceService();
-          const seeded = await service.createPromptDefinition(
-            tenantId,
-            brandId,
-            "سهم صدای برند کلی (Brand Discovery)",
-            "معرفی کامل برند {brand} به زبان فارسی چیست و چه مزیتی نسبت به رقبای سنتی دارد؟",
-            "Brand Discovery", // Safe native literal string
-            "Discovery",       // Safe native literal string
-            "fa",
-            [
-              {
-                name: "brand",
-                defaultValue: "رشا گستر",
-                description: "نام برند تجاری",
-              },
-            ],
-            ["CompetitorX"],
-            ["discovery", "brand"],
-            "پایش سهم صدای هویت برند به صورت پایه‌ای",
-            userId,
-          );
-          return { success: true, result: [seeded] };
-        }
+        // Listing prompts must be read-only. A caller can create brand-specific
+        // templates explicitly; an empty result must remain empty.
         return { success: true, result: paginated.data };
       },
     );
@@ -264,11 +234,9 @@ export async function getPromptDetailsAction(promptId: string) {
     return { success: false, error: "Validation failed" };
   }
 
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -340,11 +308,9 @@ export async function executePromptAction(
     };
   }
 
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -395,11 +361,9 @@ export async function executeModelComparisonAction(
     };
   }
 
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -456,11 +420,9 @@ export async function schedulePromptAction(
     };
   }
 
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -501,11 +463,9 @@ export async function unschedulePromptAction(
     return { success: false, error: "Validation failed" };
   }
 
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }

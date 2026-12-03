@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { AuthorizationError } from "@/services/auth/authorization";
 
 const { authorizeApiRequestMock } = vi.hoisted(() => ({
-  authorizeApiRequestMock: vi.fn()
+  authorizeApiRequestMock: vi.fn(),
 }));
 
 vi.mock("@/services/auth/authorization", async () => {
   const actual = await vi.importActual<typeof import("@/services/auth/authorization")>(
-    "@/services/auth/authorization"
+    "@/services/auth/authorization",
   );
   return { ...actual, authorizeApiRequest: authorizeApiRequestMock };
 });
@@ -18,67 +19,70 @@ function makeRequest(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/analysis/competitive", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
   });
 }
-
-const validBody = {
-  userUrl: "https://brand.example",
-  competitorUrls: ["https://competitor.example"],
-  analysisDepth: "standard"
-};
 
 describe("competitive analysis API evidence gate", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     authorizeApiRequestMock.mockResolvedValue({
       tenantId: "tenant-test",
-      userId: "user-test"
+      userId: "user-test",
     });
   });
 
-  it("returns an explicit unavailable state and does not produce a simulated report", async () => {
-    const response = await POST(makeRequest(validBody));
+  it("does not fabricate or persist a report before crawl evidence is connected", async () => {
+    const response = await POST(makeRequest({
+      userUrl: "https://brand.example",
+      competitorUrls: ["https://competitor.example"],
+      analysisDepth: "standard",
+    }));
     const body = await response.json();
 
     expect(response.status).toBe(503);
     expect(body).toMatchObject({
-      error: "Analysis unavailable",
-      code: "REAL_CRAWL_EVIDENCE_REQUIRED"
+      error: "evidence_pipeline_unavailable",
     });
-    expect(body.message).toContain("هیچ امتیاز یا گزارشی تولید یا ذخیره نشده است");
+    expect(body.message).toContain("هیچ امتیاز یا یافته نمونه‌ای ساخته یا ذخیره نشده است");
     expect(authorizeApiRequestMock).toHaveBeenCalledTimes(1);
   });
 
-  it("rejects malformed JSON before entering analysis", async () => {
+  it("rejects malformed JSON before entering the unavailable state", async () => {
     const request = new NextRequest("http://localhost/api/v1/analysis/competitive", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: "{"
+      body: "{",
     });
 
     const response = await POST(request);
     expect(response.status).toBe(400);
-    expect((await response.json()).message).toContain("valid JSON");
+    expect((await response.json()).error).toBe("invalid_request");
   });
 
-  it("validates request shape before returning the evidence gate", async () => {
-    const response = await POST(makeRequest({
+  it("rejects an invalid URL or empty competitor list", async () => {
+    const invalidUrl = await POST(makeRequest({
       userUrl: "not-a-url",
-      competitorUrls: []
+      competitorUrls: ["https://competitor.example"],
+    }));
+    const noCompetitor = await POST(makeRequest({
+      userUrl: "https://brand.example",
+      competitorUrls: [],
     }));
 
-    expect(response.status).toBe(400);
-    expect((await response.json()).error).toBe("Invalid request");
+    expect(invalidUrl.status).toBe(400);
+    expect(noCompetitor.status).toBe(400);
   });
 
   it("preserves authorization failures", async () => {
-    authorizeApiRequestMock.mockRejectedValueOnce(
-      Object.assign(new Error("Forbidden"), { statusCode: 403 })
-    );
+    authorizeApiRequestMock.mockRejectedValueOnce(new AuthorizationError(401, "Unauthorized"));
 
-    const response = await POST(makeRequest(validBody));
-    expect(response.status).toBe(403);
-    expect((await response.json()).error).toBe("Forbidden");
+    const response = await POST(makeRequest({
+      userUrl: "https://brand.example",
+      competitorUrls: ["https://competitor.example"],
+    }));
+
+    expect(response.status).toBe(401);
+    expect((await response.json()).error).toBe("unauthorized");
   });
 });

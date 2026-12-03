@@ -545,7 +545,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/brand-profile.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`
 
 ### Columns
 
@@ -590,19 +590,20 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/citation-occurrence-integrity.ts`
 
 ### Columns
 
 | Name | Type | Not Null | Primary Key | Default |
 |---|---|---|---|---|
-| `citation_position` | `integer` | ✅ | ❌ | `1` |
+| `citation_position` | `integer` | ✅ | ❌ | NULL |
 | `created_at` | `timestamp with time zone` | ✅ | ❌ | `NOW()` |
 | `engine_id` | `text` | ✅ | ❌ | NULL |
 | `excerpt_text` | `text` | ❌ | ❌ | NULL |
+| `execution_id` | `uuid` | ✅ | ❌ | NULL |
 | `id` | `uuid` | ✅ | ✅ | `gen_random_uuid()` |
 | `is_brand_mentioned` | `boolean` | ✅ | ❌ | `false` |
-| `occurred_at` | `timestamp with time zone` | ✅ | ❌ | `NOW()` |
+| `occurred_at` | `timestamp with time zone` | ✅ | ❌ | NULL |
 | `organization_id` | `uuid` | ✅ | ❌ | NULL |
 | `prompt_text` | `text` | ✅ | ❌ | NULL |
 | `sentiment_score` | `double precision` | ✅ | ❌ | `0` |
@@ -612,15 +613,18 @@
 
 | Name | Columns | Method | Unique | Predicate |
 |---|---|---|---|---|
-| `idx_citation_occurrences_source` | `source_id` | `btree` | ❌ | — |
+| `idx_citation_occurrences_execution` | `organization_id, execution_id` | `btree` | ❌ | — |
+| `idx_citation_occurrences_source` | `organization_id, source_id` | `btree` | ❌ | — |
 | `idx_citation_occurrences_tenant` | `organization_id` | `btree` | ❌ | — |
+| `uq_citation_occurrences_execution_position` | `organization_id, execution_id, citation_position` | `btree` | ✅ | — |
 
 ### Foreign Keys
 
 | Name | Columns | Foreign Table | Foreign Columns | On Delete |
 |---|---|---|---|---|
 | `citation_occurrences_organization_id_organizations_id_fk` | `organization_id` | `organizations` | `id` | cascade |
-| `citation_occurrences_source_id_citation_sources_id_fk` | `source_id` | `citation_sources` | `id` | cascade |
+| `fk_citation_occurrences_execution_tenant` | `organization_id, execution_id` | `prompt_executions` | `organization_id, id` | cascade |
+| `fk_citation_occurrences_source_tenant` | `organization_id, source_id` | `citation_sources` | `organization_id, id` | cascade |
 
 ---
 
@@ -632,7 +636,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/citation-occurrence-integrity.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`
 
 ### Columns
 
@@ -656,6 +660,7 @@
 |---|---|---|---|---|
 | `idx_citation_sources_tenant` | `organization_id` | `btree` | ❌ | — |
 | `idx_citation_sources_url_org` | `organization_id, url` | `btree` | ✅ | — |
+| `uq_citation_sources_organization_id_id` | `organization_id, id` | `btree` | ✅ | — |
 
 ### Foreign Keys
 
@@ -1641,10 +1646,10 @@
 
 | Name | Expression |
 |---|---|
-| `kg_entities_matched_method_check` | `"resolution_status" <> 'matched' OR "resolution_method" IS NOT NULL` |
-| `kg_entities_resolution_consistency_check` | `("resolution_status" = 'matched') = ("canonical_entity_id" IS NOT NULL)` |
-| `kg_entities_resolution_status_check` | `"resolution_status" IN ('matched', 'unresolved', 'ambiguous')` |
-| `kg_entities_source_chunk_ids_array_check` | `jsonb_typeof("source_chunk_ids") = 'array'` |
+| `kg_entities_matched_method_check` | `resolution_status <> 'matched' OR resolution_method IS NOT NULL` |
+| `kg_entities_resolution_consistency_check` | `(resolution_status = 'matched') = (canonical_entity_id IS NOT NULL)` |
+| `kg_entities_resolution_status_check` | `resolution_status IN ('matched', 'unresolved', 'ambiguous')` |
+| `kg_entities_source_chunk_ids_array_check` | `jsonb_typeof(source_chunk_ids) = 'array'` |
 
 ### Foreign Keys
 
@@ -1749,7 +1754,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/monitoring/repositories/monitoring-config-repository.ts`
+- **Consumers:** `src/features/monitoring/repositories/monitoring-config-repository.ts`, `tests/isolation/workspace-website-integrity.ts`
 
 ### Columns
 
@@ -1776,7 +1781,7 @@
 | Name | Columns | Foreign Table | Foreign Columns | On Delete |
 |---|---|---|---|---|
 | `monitoring_configs_organization_id_organizations_id_fk` | `organization_id` | `organizations` | `id` | cascade |
-| `monitoring_configs_website_id_websites_id_fk` | `website_id` | `websites` | `id` | cascade |
+| `monitoring_configs_website_id_organization_id_websites_id_organization_id_fk` | `website_id, organization_id` | `websites` | `id, organization_id` | cascade |
 
 ---
 
@@ -1827,7 +1832,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `scripts/auth/grant-super-admin.ts`, `src/app/actions/account.ts`, `src/app/actions/auth.ts`, `src/app/actions/workspace.ts`, `src/services/auth/authorization.ts`, `src/services/auth/session.ts`, `src/services/auth/workspace-admin-invariant.ts`, `tests/isolation/suite.ts`
+- **Consumers:** `scripts/auth/grant-super-admin.ts`, `src/app/actions/account.ts`, `src/app/actions/auth.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/workspace.ts`, `src/services/auth/authorization.ts`, `src/services/auth/session.ts`, `src/services/auth/workspace-admin-invariant.ts`, `tests/isolation/suite.ts`
 
 ### Columns
 
@@ -1864,7 +1869,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `scripts/auth/grant-super-admin.ts`, `src/app/actions/account.ts`, `src/app/actions/auth.ts`, `src/app/actions/workspace.ts`, `src/features/admin/infrastructure/persistence/postgres/index.ts`, `src/features/ai-intelligence/repositories/index.ts`, `src/services/auth/authorization.ts`, `src/services/auth/session.ts`, `src/services/auth/workspace-locks.ts`, `tests/features/acquisition/integration/run-all.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/features/public-api/public-api.test.ts`, `tests/isolation/suite.ts`
+- **Consumers:** `scripts/auth/grant-super-admin.ts`, `src/app/actions/account.ts`, `src/app/actions/auth.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/workspace.ts`, `src/features/admin/infrastructure/persistence/postgres/index.ts`, `src/features/ai-intelligence/repositories/index.ts`, `src/services/auth/authorization.ts`, `src/services/auth/session.ts`, `src/services/auth/workspace-locks.ts`, `tests/features/acquisition/integration/run-all.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/features/public-api/public-api.test.ts`, `tests/isolation/citation-occurrence-integrity.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`, `tests/isolation/suite.ts`, `tests/isolation/workspace-website-integrity.ts`
 
 ### Columns
 
@@ -1903,7 +1908,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/workspace-website-integrity.ts`
 
 ### Columns
 
@@ -1947,7 +1952,7 @@
 | Name | Columns | Foreign Table | Foreign Columns | On Delete |
 |---|---|---|---|---|
 | `pages_organization_id_organizations_id_fk` | `organization_id` | `organizations` | `id` | cascade |
-| `pages_website_id_websites_id_fk` | `website_id` | `websites` | `id` | cascade |
+| `pages_website_id_organization_id_websites_id_organization_id_fk` | `website_id, organization_id` | `websites` | `id, organization_id` | cascade |
 
 ---
 
@@ -2159,7 +2164,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`
 
 ### Columns
 
@@ -2239,7 +2244,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`
 
 ### Columns
 
@@ -2289,7 +2294,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/citation-occurrence-integrity.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`
 
 ### Columns
 
@@ -2309,6 +2314,7 @@
 | `prompt_version` | `integer` | ✅ | ❌ | NULL |
 | `provider` | `text` | ✅ | ❌ | NULL |
 | `resolved_prompt_text` | `text` | ✅ | ❌ | NULL |
+| `response_origin` | `text` | ✅ | ❌ | `'unknown'` |
 | `response_text` | `text` | ❌ | ❌ | NULL |
 | `scheduled_for` | `timestamp with time zone` | ❌ | ❌ | NULL |
 | `status` | `text` | ✅ | ❌ | `'queued'` |
@@ -2321,11 +2327,13 @@
 |---|---|---|---|---|
 | `idx_prompt_executions_status` | `status` | `btree` | ❌ | — |
 | `idx_prompt_executions_tenant` | `organization_id` | `btree` | ❌ | — |
+| `uq_prompt_executions_organization_id_id` | `organization_id, id` | `btree` | ✅ | — |
 
 ### Check Constraints
 
 | Name | Expression |
 |---|---|
+| `prompt_executions_response_origin_check` | `response_origin IN ('live', 'simulated', 'unknown')` |
 | `prompt_executions_status_check` | `status IN ('queued', 'running', 'succeeded', 'failed', 'timed_out', 'cancelled')` |
 
 ### Foreign Keys
@@ -2554,7 +2562,7 @@
 - **Migration Coverage:** Not applicable (USER_OWNED)
 - **Runtime Enforcement Verification:** Not applicable (USER_OWNED)
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/account.ts`, `src/app/actions/workspace.ts`, `src/services/auth/session.ts`
+- **Consumers:** `src/app/actions/account.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/workspace.ts`, `src/services/auth/session.ts`
 
 ### Columns
 
@@ -2881,8 +2889,8 @@
 
 | Name | Type | Not Null | Primary Key | Default |
 |---|---|---|---|---|
-| `created_at` | `timestamp with time zone` | ✅ | ❌ | `NOW()` |
-| `updated_at` | `timestamp with time zone` | ✅ | ❌ | `NOW()` |
+| `created_at` | `timestamp with time zone` | ✅ | ❌ | `now()` |
+| `updated_at` | `timestamp with time zone` | ✅ | ❌ | `now()` |
 | `user_id` | `text` | ✅ | ✅ | NULL |
 | `username` | `text` | ✅ | ❌ | NULL |
 
@@ -2991,7 +2999,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
+- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/brand-profile.ts`, `src/app/actions/workspace.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/isolation/workspace-website-integrity.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
 
 ### Columns
 
@@ -3016,8 +3024,8 @@
 
 | Name | Columns | Method | Unique | Predicate |
 |---|---|---|---|---|
-| `idx_websites_domain_org` | `organization_id, domain` | `btree` | ✅ | `deleted_at IS NULL` |
-| `idx_websites_organization` | `organization_id` | `btree` | ❌ | — |
+| `idx_websites_id_organization_id_fk` | `id, organization_id` | `btree` | ✅ | — |
+| `idx_websites_organization` | `organization_id` | `btree` | ✅ | — |
 
 ### Foreign Keys
 
