@@ -139,6 +139,7 @@ export interface IRecommendationRepository {
 export interface IWebsiteRepository {
   findById(organizationId: string, id: string): Promise<Website | null>;
   findByDomain(organizationId: string, domain: string): Promise<Website | null>;
+  findByOrganizationId(organizationId: string, includeDeleted?: boolean): Promise<Website | null>;
   save(website: Website): Promise<Website>;
   deleteSoft(organizationId: string, id: string, deletedBy: string): Promise<boolean>;
 }
