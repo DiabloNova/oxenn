@@ -7,6 +7,9 @@
 - [Investor Data Room Index — English](../investor/11-investor-data-room-index.en.md)
 - [فهرست بسته سرمایه‌گذاری](../investor/00-investor-package-index.fa.md)
 
+## چک‌لیست آماده‌شده
+- [فهرست اطلاعات موردنیاز از بنیان‌گذار](./01-founder-information-requirements.fa.md)
+
 ## اسناد موردنیاز
 - اطلاعات شرکت، ساختار حقوقی و قراردادهای کلیدی.
 - مالکیت فکری، مالکیت مخزن و مجوزهای نرم‌افزار.
