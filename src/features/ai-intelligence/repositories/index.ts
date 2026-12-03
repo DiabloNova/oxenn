@@ -1829,7 +1829,9 @@ export class CitationIntelligenceRepository implements ICitationIntelligenceRepo
   public async findSourceIdsByDomain(organizationId: string, domain: string): Promise<string[]> {
     enforceTenantContext(organizationId);
     const result = await this.pg.query(
-      "SELECT id FROM citation_sources WHERE organization_id = $1 AND domain = $2;",
+      "SELECT id FROM citation_sources WHERE organization_id = $1 AND (" +
+      "domain = $2 OR right(domain, length($2) + 1) = '.' || $2 " +
+      "OR right($2, length(domain) + 1) = '.' || domain);",
       [organizationId, domain],
     );
     return result.rows.map(row => row.id as string);
