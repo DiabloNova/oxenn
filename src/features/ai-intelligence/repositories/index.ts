@@ -2283,11 +2283,12 @@ export class WebsiteRepository implements IWebsiteRepository {
       "id, organization_id, domain, normalized_url, status, cms_type, " +
       "last_crawled_at, last_analyzed_at, created_at, updated_at, created_by, updated_by, version" +
       ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) " +
-      "ON CONFLICT (organization_id, domain) WHERE deleted_at IS NULL " +
+      "ON CONFLICT (organization_id) " +
       "DO UPDATE SET normalized_url = EXCLUDED.normalized_url, status = EXCLUDED.status, " +
       "cms_type = EXCLUDED.cms_type, last_crawled_at = EXCLUDED.last_crawled_at, " +
       "last_analyzed_at = EXCLUDED.last_analyzed_at, updated_at = EXCLUDED.updated_at, " +
-      "updated_by = EXCLUDED.updated_by, version = websites.version + 1 RETURNING *;",
+      "updated_by = EXCLUDED.updated_by, version = websites.version + 1 " +
+      "WHERE websites.deleted_at IS NULL AND websites.domain = EXCLUDED.domain RETURNING *;",
       [
         website.id, website.organizationId, website.domain, website.normalizedUrl,
         website.status, website.cmsType ?? null, website.lastCrawledAt ?? null,
