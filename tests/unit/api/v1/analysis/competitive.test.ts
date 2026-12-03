@@ -76,9 +76,9 @@ describe("competitive analysis API evidence gate", () => {
   });
 
   it.each([
-    [401, "Unauthorized"],
-    [403, "Forbidden"],
-    [409, "Workspace Required"],
+    [401, "unauthorized"],
+    [403, "forbidden"],
+    [409, "workspace_required"],
   ] as const)("preserves authorization status %i", async (status, errorLabel) => {
     authorizeApiRequestMock.mockRejectedValueOnce(
       new AuthorizationError(status, errorLabel),
