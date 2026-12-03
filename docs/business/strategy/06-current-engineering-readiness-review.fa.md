@@ -259,7 +259,7 @@ authorizeApiRequest در src/services/auth/authorization.ts هویت را از g
 
 ### ۱۱.۳ وضعیت مدل دامنه در schema جاری
 
-در database/schema/index.ts در main جاری، ۶۸ declaration از نوع pgTable مشاهده شد؛ از جمله brands، websites، competitors، recommendations، citations، citationSources، citationOccurrences، technicalAudits، competitiveAnalyses و crawlResults. چهار schema ماژولار جداگانه نیز در پوشه schema وجود دارند.
+در database/schema/index.ts در main جاری، ۶۸ declaration از نوع pgTable مشاهده شد؛ از جمله brands، websites، competitors، recommendations، citations، citationSources، citationOccurrences، technicalAudits، competitiveAnalyses و crawlResults. فایل‌های schema ماژولار جداگانه نیز در پوشه schema وجود دارند.
 
 در فایل‌ها و declarationهای بررسی‌شده، جدول canonical برای Offer، نسخه‌های PIP، Growth Plan، Task یا Outcome پیدا نشد. Brand Profile ساختاریافته و versioned در لایه feature و Server Actionهای مربوطه اضافه شده و شامل فیلدهای Offer، مخاطب، رقبا و evidence است؛ اما Brand Profile به‌تنهایی جایگزین موجودیت مستقل Offer و جریان versioned PIP مصوب محصول نیست.
 
