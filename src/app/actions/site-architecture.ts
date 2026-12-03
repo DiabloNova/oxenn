@@ -57,7 +57,14 @@ export async function getSiteArchitectureAction(websiteDomain?: string) {
           : undefined;
 
         if (websiteDomain && !requestedDomain) {
-          throw new Error("The requested website domain is invalid.");
+          return {
+            success: false as const,
+            error: "BadRequest",
+            details: {
+              field: "websiteDomain",
+              reason: "invalid_domain",
+            },
+          };
         }
 
         // Include soft-deleted rows because they continue to occupy the
@@ -76,9 +83,14 @@ export async function getSiteArchitectureAction(websiteDomain?: string) {
         }
 
         if (requestedDomain && requestedDomain !== website.domain) {
-          throw new Error(
-            "The requested domain does not match the Website connected to this Workspace.",
-          );
+          return {
+            success: false as const,
+            error: "Forbidden",
+            details: {
+              field: "websiteDomain",
+              reason: "workspace_website_mismatch",
+            },
+          };
         }
 
         return unavailableResult("real_website_crawl_required");
