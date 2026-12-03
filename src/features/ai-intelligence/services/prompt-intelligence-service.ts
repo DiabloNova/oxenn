@@ -332,17 +332,12 @@ export class PromptIntelligenceService {
 
       const latencyMs = result.latencyMs || (Date.now() - startTime);
 
-      // Record the provider that actually produced the response. A requested live
-      // model may be routed to the simulated fallback when credentials are absent.
-      persisted.provider = result.provider;
-      persisted.model = result.model;
-      persisted.modelVersion = result.version;
-      persisted.responseOrigin = result.responseOrigin;
-      persisted.status = "succeeded";
       // Record the provider that actually answered; a requested model can fall back to the simulator.
       persisted.provider = result.provider || persisted.provider;
       persisted.model = result.model || persisted.model;
       persisted.modelVersion = result.version ?? persisted.modelVersion;
+      persisted.responseOrigin = result.responseOrigin;
+      persisted.status = "succeeded";
       persisted.responseText = result.response;
       persisted.latencyMs = latencyMs;
       persisted.executedAt = result.executedAt;
@@ -352,7 +347,8 @@ export class PromptIntelligenceService {
 
       // 4. Perform position analysis, then persist citations against this completed execution.
       await this.analyzeExecutionPositions(organizationId, persisted, brand, definition.competitors);
-if (persisted.responseOrigin === "live") {
+
+      if (persisted.responseOrigin === "live") {
         try {
           const citationService =
             this.citationService ||
@@ -407,14 +403,6 @@ if (persisted.responseOrigin === "live") {
         "failed",
         errMsg
       );
-      return persisted;
-    }
-      }
-      return persisted;
-    } catch (err: unknown) {
-      if (err instanceof TenantSavepointError) throw err;
-      const errMsg = err instanceof Error ? err.message : String(err);
-      await this.transitionExecutionStatus(organizationId, executionId, "failed", errMsg);
       return persisted;
     }
   }
