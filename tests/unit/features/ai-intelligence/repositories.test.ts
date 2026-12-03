@@ -12,7 +12,7 @@ vi.mock("@/features/admin/infrastructure/persistence/postgres", () => ({
 
 import { TenantContextManager } from "@/core/database/tenant-context";
 import type { PostgresClient } from "@/features/admin/infrastructure/persistence/postgres";
-import { db, PageRepository, WebsiteRepository, EntityRepository, BrandRepository, BrandEntityAssociationRepository } from "@/features/ai-intelligence/repositories";
+import { db, PageRepository, WebsiteRepository, EntityRepository, BrandRepository, BrandEntityAssociationRepository, PromptIntelligenceRepository } from "@/features/ai-intelligence/repositories";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const USER_ID = "22222222-2222-4222-8222-222222222222";
@@ -128,6 +128,45 @@ beforeEach(() => {
     release: mocks.release
   }));
   mocks.release.mockReset();
+});
+
+
+describe("PromptIntelligenceRepository execution persistence", () => {
+  it("propagates PostgreSQL persistence failures without falling back to process memory", async () => {
+    const { client, query } = createPostgresMock();
+    const persistenceError = Object.assign(
+      new Error("insert or update on table prompt_executions violates foreign key constraint"),
+      { code: "23503" }
+    );
+    query.mockRejectedValueOnce(persistenceError);
+
+    const execution = {
+      id: "77777777-7777-4777-8777-777777777777",
+      organizationId: WORKSPACE_ID,
+      promptId: "88888888-8888-4888-8888-888888888888",
+      promptVersion: 1,
+      resolvedPromptText: "Test prompt",
+      variablesValues: {},
+      status: "failed" as const,
+      provider: "test-provider",
+      model: "test-model",
+      attempts: 1,
+      maxAttempts: 1,
+      createdAt: "2026-12-03T10:00:00.000Z",
+      updatedAt: "2026-12-03T10:00:00.000Z"
+    };
+
+    await expect(inWorkspace(() =>
+      new PromptIntelligenceRepository(client).saveExecution(execution)
+    )).rejects.toBe(persistenceError);
+
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("INSERT INTO prompt_executions"),
+      expect.arrayContaining([execution.id, WORKSPACE_ID, execution.promptId])
+    );
+    expect("promptExecutions" in db).toBe(false);
+  });
 });
 
 describe("WebsiteRepository canonical PostgreSQL contract", () => {

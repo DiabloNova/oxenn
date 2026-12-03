@@ -219,7 +219,6 @@ class InMemoryDatabase {
   public auditPrompts: Map<string, AuditPrompt> = new Map();
   public promptDefinitions: Map<string, PromptDefinition> = new Map();
   public promptSchedules: Map<string, PromptSchedule> = new Map();
-  public promptExecutions: Map<string, PromptExecution> = new Map();
   public positionObservations: Map<string, PositionObservation> = new Map();
   public citationSources: Map<string, CitationSource> = new Map();
   public citationOccurrences: Map<string, CitationOccurrence> = new Map();
@@ -1684,47 +1683,42 @@ export class PromptIntelligenceRepository implements IPromptIntelligenceReposito
 
   public async saveExecution(execution: PromptExecution): Promise<PromptExecution> {
     enforceTenantContext(execution.organizationId);
-    try {
-      const sql = `
-        INSERT INTO prompt_executions (id, organization_id, prompt_id, prompt_version, resolved_prompt_text, variables_values, status, provider, model, model_version, response_text, latency_ms, error_message, attempts, max_attempts, scheduled_for, executed_at, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
-        ON CONFLICT (id) DO UPDATE SET
-          status = EXCLUDED.status,
-          provider = EXCLUDED.provider,
-          model = EXCLUDED.model,
-          model_version = EXCLUDED.model_version,
-          response_text = EXCLUDED.response_text,
-          latency_ms = EXCLUDED.latency_ms,
-          error_message = EXCLUDED.error_message,
-          attempts = EXCLUDED.attempts,
-          executed_at = EXCLUDED.executed_at,
-          updated_at = EXCLUDED.updated_at;
-      `;
-      await this.pg.query(sql, [
-        execution.id,
-        execution.organizationId,
-        execution.promptId,
-        execution.promptVersion,
-        execution.resolvedPromptText,
-        JSON.stringify(execution.variablesValues),
-        execution.status,
-        execution.provider,
-        execution.model,
-        execution.modelVersion || null,
-        execution.responseText || null,
-        execution.latencyMs || null,
-        execution.errorMessage || null,
-        execution.attempts,
-        execution.maxAttempts,
-        execution.scheduledFor || null,
-        execution.executedAt || null,
-        execution.createdAt,
-        execution.updatedAt
-      ]);
-    } catch (err) {
-      console.warn("[PromptIntelligenceRepository.saveExecution Error]: using memory fallback.", err);
-    }
-    db.promptExecutions.set(execution.id, execution);
+    const sql = `
+      INSERT INTO prompt_executions (id, organization_id, prompt_id, prompt_version, resolved_prompt_text, variables_values, status, provider, model, model_version, response_text, latency_ms, error_message, attempts, max_attempts, scheduled_for, executed_at, created_at, updated_at)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+      ON CONFLICT (id) DO UPDATE SET
+        status = EXCLUDED.status,
+        provider = EXCLUDED.provider,
+        model = EXCLUDED.model,
+        model_version = EXCLUDED.model_version,
+        response_text = EXCLUDED.response_text,
+        latency_ms = EXCLUDED.latency_ms,
+        error_message = EXCLUDED.error_message,
+        attempts = EXCLUDED.attempts,
+        executed_at = EXCLUDED.executed_at,
+        updated_at = EXCLUDED.updated_at;
+    `;
+    await this.pg.query(sql, [
+      execution.id,
+      execution.organizationId,
+      execution.promptId,
+      execution.promptVersion,
+      execution.resolvedPromptText,
+      JSON.stringify(execution.variablesValues),
+      execution.status,
+      execution.provider,
+      execution.model,
+      execution.modelVersion || null,
+      execution.responseText || null,
+      execution.latencyMs || null,
+      execution.errorMessage || null,
+      execution.attempts,
+      execution.maxAttempts,
+      execution.scheduledFor || null,
+      execution.executedAt || null,
+      execution.createdAt,
+      execution.updatedAt
+    ]);
     return execution;
   }
 
