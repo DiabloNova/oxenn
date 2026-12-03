@@ -220,8 +220,6 @@ describe("PromptIntelligenceRepository execution PostgreSQL contract", () => {
     expect("promptExecutions" in db).toBe(false);
   });
 });
-  });
-});
 
 describe("WebsiteRepository canonical PostgreSQL contract", () => {
   it("maps the PostgreSQL row instead of reading the process-local Map", async () => {
