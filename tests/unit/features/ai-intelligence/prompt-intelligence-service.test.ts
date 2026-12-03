@@ -3,7 +3,7 @@ const providerMocks = vi.hoisted(() => ({ getProvider: vi.fn() }));
 vi.mock("@/services/ai/ai-visibility-provider", () => ({ AIVisibilityProviderRegistry: { getProvider: providerMocks.getProvider } }));
 import { PromptIntelligenceService } from "@/features/ai-intelligence/services/prompt-intelligence-service";
 import type { PromptIntelligenceRepository, BrandRepository, CompetitorRepository } from "@/features/ai-intelligence/repositories";
-import type { PromptDefinition, Brand } from "@/features/ai-intelligence/domain/types";
+import type { PromptDefinition, PromptExecution, Brand } from "@/features/ai-intelligence/domain/types";
 import type { CitationIntelligenceService } from "@/features/ai-intelligence/services/citation-intelligence-service";
 
 describe("PromptIntelligenceService execution input guard", () => {
@@ -78,28 +78,106 @@ describe("PromptIntelligenceService execution input guard", () => {
     expect(findBrandById).not.toHaveBeenCalled();
     expect(saveExecution).not.toHaveBeenCalled();
   });
+  function createCitationDiscoveryHarness(
+    discovery: ReturnType<typeof vi.fn>,
+  ) {
+    const rows = new Map<string, PromptExecution>();
+    const promptDefinition: PromptDefinition = {
+      ...definition,
+      organizationId: "tenant-test",
+      brandId: "brand-test",
+      locale: "en",
+      competitors: [],
+    };
+    const saveExecutionMock = vi.fn(async (execution: PromptExecution) => {
+      rows.set(execution.id, { ...execution });
+      return execution;
+    });
+    const repository = {
+      findDefinitionById: vi.fn().mockResolvedValue(promptDefinition),
+      saveExecution: saveExecutionMock,
+      findExecutionById: vi.fn(async (_organizationId: string, id: string) => rows.get(id) ?? null),
+      savePosition: vi.fn(),
+    } as unknown as PromptIntelligenceRepository;
+    const brand: Brand = {
+      id: "brand-test",
+      organizationId: "tenant-test",
+      name: "Example Brand",
+      website: "https://example.com",
+      audit: {
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        createdBy: "test",
+        updatedBy: "test",
+        version: 1,
+      },
+    };
+    const brandRepository = {
+      findById: vi.fn().mockResolvedValue(brand),
+    } as unknown as BrandRepository;
+    const citationService = {
+      discoverCitationsFromExecution: discovery,
+    } as unknown as CitationIntelligenceService;
+
+    providerMocks.getProvider.mockReturnValue({
+      executePrompt: vi.fn().mockResolvedValue({
+        status: "success",
+        response: "No links here",
+        latencyMs: 1,
+        executedAt: new Date().toISOString(),
+      }),
+    });
+
+    return {
+      service: new PromptIntelligenceService(
+        repository,
+        brandRepository,
+        {} as CompetitorRepository,
+        citationService,
+      ),
+      repository,
+      citationService,
+    };
+  }
+
   it("runs citation discovery after successful execution persistence", async () => {
-    const rows = new Map<string, any>();
-    const def = { ...definition, organizationId: "tenant-test", brandId: "brand-test", locale: "en", competitors: [] } as PromptDefinition;
-    const repo = { findDefinitionById: vi.fn().mockResolvedValue(def), saveExecution: vi.fn(async (x:any)=>{rows.set(x.id,{...x});return x;}), findExecutionById: vi.fn(async(_t:string,id:string)=>rows.get(id)||null), savePosition: vi.fn() } as unknown as PromptIntelligenceRepository;
-    const brand:Brand={id:"brand-test",organizationId:"tenant-test",name:"Example Brand",website:"https://example.com",audit:{createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),createdBy:"test",updatedBy:"test",version:1}};
-    const brandRepo={findById:vi.fn().mockResolvedValue(brand)} as unknown as BrandRepository;
-    const citation={discoverCitationsFromExecution:vi.fn().mockResolvedValue([])} as unknown as CitationIntelligenceService;
-    providerMocks.getProvider.mockReturnValue({executePrompt:vi.fn().mockResolvedValue({status:"success",response:"No links here",latencyMs:1,executedAt:new Date().toISOString()})});
-    const service=new PromptIntelligenceService(repo,brandRepo,{} as CompetitorRepository,citation);
-    const execution=await service.executePrompt("tenant-test","prompt-test",{topic:"SEO"},"sonar-medium");
-    expect(execution.status).toBe("succeeded"); expect(citation.discoverCitationsFromExecution).toHaveBeenCalledWith("tenant-test",execution.id); expect(repo.saveExecution).toHaveBeenCalledTimes(3);
+    const discovery = vi.fn().mockResolvedValue([]);
+    const { service, repository, citationService } = createCitationDiscoveryHarness(discovery);
+
+    const execution = await service.executePrompt(
+      "tenant-test",
+      "prompt-test",
+      { topic: "SEO" },
+      "sonar-medium",
+    );
+
+    expect(execution.status).toBe("succeeded");
+    expect(citationService.discoverCitationsFromExecution).toHaveBeenCalledWith(
+      "tenant-test",
+      execution.id,
+    );
+    expect(repository.saveExecution).toHaveBeenCalledTimes(3);
   });
 
   it("does not mark a successful execution failed when citation discovery fails", async () => {
-    const rows=new Map<string,any>(); const def={...definition,organizationId:"tenant-test",brandId:"brand-test",locale:"en",competitors:[]} as PromptDefinition;
-    const repo={findDefinitionById:vi.fn().mockResolvedValue(def),saveExecution:vi.fn(async(x:any)=>{rows.set(x.id,{...x});return x;}),findExecutionById:vi.fn(async(_t:string,id:string)=>rows.get(id)||null),savePosition:vi.fn()} as unknown as PromptIntelligenceRepository;
-    const brand:Brand={id:"brand-test",organizationId:"tenant-test",name:"Example Brand",website:"https://example.com",audit:{createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),createdBy:"test",updatedBy:"test",version:1}};
-    const brandRepo={findById:vi.fn().mockResolvedValue(brand)} as unknown as BrandRepository;
-    const citation={discoverCitationsFromExecution:vi.fn().mockRejectedValue(new Error("citation persistence unavailable"))} as unknown as CitationIntelligenceService;
-    providerMocks.getProvider.mockReturnValue({executePrompt:vi.fn().mockResolvedValue({status:"success",response:"No links here",latencyMs:1,executedAt:new Date().toISOString()})});
-    const log=vi.spyOn(console,"error").mockImplementation(()=>undefined);
-    try { const service=new PromptIntelligenceService(repo,brandRepo,{} as CompetitorRepository,citation); const execution=await service.executePrompt("tenant-test","prompt-test",{topic:"SEO"},"sonar-medium"); expect(execution.status).toBe("succeeded"); expect(citation.discoverCitationsFromExecution).toHaveBeenCalledOnce(); expect(log).toHaveBeenCalled(); } finally { log.mockRestore(); }
+    const discovery = vi.fn().mockRejectedValue(new Error("citation persistence unavailable"));
+    const { service, citationService } = createCitationDiscoveryHarness(discovery);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const execution = await service.executePrompt(
+        "tenant-test",
+        "prompt-test",
+        { topic: "SEO" },
+        "sonar-medium",
+      );
+
+      expect(execution.status).toBe("succeeded");
+      expect(citationService.discoverCitationsFromExecution).toHaveBeenCalledOnce();
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
   });
 
 });
