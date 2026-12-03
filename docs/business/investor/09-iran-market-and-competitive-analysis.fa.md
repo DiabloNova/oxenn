@@ -134,7 +134,7 @@ Internet Society Pulse در نمایه جاری ایران، ۱٬۴۸۳٬۸۸۴ 
 
 - [DataReportal — Digital 2027: Iran](https://datareportal.com/reports/digital-2027-iran)
 - [Internet Society Pulse — Iran](https://pulse.internetsociety.org/en/reports/IR/)
-- [گزارش تجارت الکترونیکی ایران ۱۴۰۴ — گزارش ثانویه رسانه‌ای](https://eghtessaddigital.com/20933/)
+- [گزارش تجارت الکترونیکی ایران ۱۴۰۴ — گزارش ثانویه رسانه‌ای](https://eghtessaddigital.com/20933/%D8%AD%D8%AC%D9%85-%D8%AA%D8%AC%D8%A7%D8%B1%D8%AA-%D8%A7%D9%84%D8%A7%D9%84%DA%A9%D8%AA%D8%B1%D9%88%D9%86%DB%8C%DA%A9%DB%8C-%D8%A8%D9%87-%DB%B8%DB%B2%DB%B0%DB%B4-%D9%87%D9%85%D8%AA-%D8%B1%D8%B3%DB%8C%D8%AF%D8%9B/)
 - [TechRasa — Key Indicators of MarTech in Iran](https://techrasa.com/fa/wp-content/uploads/2025/03/Iran-MarTech-2024-TechRasa-Insight-English-Version-Final-Compressed.pdf)
 
 **قاعده انتشار:** داده‌های این بخش با تاریخ مرجع و سطح اعتبارشان منتشر شوند. گزارش ثانویه ۱۴۰۴ تا زمان بررسی منبع اولیه، مبنای عددی رسمی محسوب نمی‌شود.
