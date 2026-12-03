@@ -58,9 +58,6 @@ export async function getTechnicalSeoDashboardAction() {
           return unavailableResult("website_requires_restoration");
         }
 
-        // Validate persisted configuration, but do not treat it as crawl data.
-        new URL(website.normalizedUrl);
-
         return unavailableResult("real_website_crawl_required");
       },
     );
