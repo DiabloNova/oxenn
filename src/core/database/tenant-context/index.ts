@@ -297,7 +297,26 @@ export class TenantContextManager {
           await client.query(`RELEASE SAVEPOINT ${savepointName}`);
           return res;
         } catch (err) {
-          await client.query(`ROLLBACK TO SAVEPOINT ${savepointName}`);
+          try {
+            await client.query(`ROLLBACK TO SAVEPOINT ${savepointName}`);
+          } catch (rollbackError) {
+            throw new AggregateError(
+              [err, rollbackError],
+              "Savepoint work failed and rollback could not be completed.",
+              { cause: err },
+            );
+          }
+
+          try {
+            await client.query(`RELEASE SAVEPOINT ${savepointName}`);
+          } catch (releaseError) {
+            throw new AggregateError(
+              [err, releaseError],
+              "Savepoint work failed and the rolled-back savepoint could not be released.",
+              { cause: err },
+            );
+          }
+
           throw err;
         }
       } else {

@@ -12,6 +12,7 @@ import {
 } from "./disposable-database";
 import { verifyWorkspaceWebsiteIntegrity } from "./workspace-website-integrity";
 import { verifyCitationOccurrenceIntegrity } from "./citation-occurrence-integrity";
+import { verifyPromptExecutionSavepointIntegrity } from "./prompt-execution-savepoint-integrity";
 
 const GLOBAL_TABLES = [
   "users",
@@ -609,9 +610,11 @@ async function runTest() {
     console.log(`Workspace website integrity checks passed (${websiteIntegrityAssertions} assertions).`);
     const citationIntegrityAssertions = await verifyCitationOccurrenceIntegrity(client);
     console.log(`Citation occurrence integrity checks passed (${citationIntegrityAssertions} assertions).`);
+    const promptSavepointAssertions = await verifyPromptExecutionSavepointIntegrity(client);
+    console.log(`Prompt execution savepoint checks passed (${promptSavepointAssertions} assertions).`);
 
     let success = true;
-    let assertionsCount = websiteIntegrityAssertions + citationIntegrityAssertions;
+    let assertionsCount = websiteIntegrityAssertions + citationIntegrityAssertions + promptSavepointAssertions;
 
     for (const tableName of REGULAR_TENANT_TABLES) {
       await client.query("SET ROLE app_runtime");

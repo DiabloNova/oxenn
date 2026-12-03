@@ -248,7 +248,9 @@ describe("PromptIntelligenceService execution input guard", () => {
 
         expect(execution.status).toBe("succeeded");
         expect(statements()[0]).toMatch(/^SAVEPOINT sp_/);
+        expect(statements()).toHaveLength(3);
         expect(statements()[1]).toBe("ROLLBACK TO");
+        expect(statements()[2]).toBe("RELEASE SAVEPOINT");
         expect(log).toHaveBeenCalled();
       } finally {
         log.mockRestore();
