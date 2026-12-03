@@ -358,7 +358,7 @@ export class CitationIntelligenceService {
         domain: compSource.domain,
         competitorName: competitor.name,
         authorityScore: compSource.authorityScore,
-        evidenceSnippet: competitorOccurrence.snippet || competitorOccurrence.url,
+        evidenceSnippet: competitorOccurrence.excerptText || compSource.canonicalUrl || compSource.domain,
       });
     }
 
