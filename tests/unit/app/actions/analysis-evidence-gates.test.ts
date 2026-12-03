@@ -1,21 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireSessionMock, requireWorkspaceMembershipMock } = vi.hoisted(() => ({
-  requireSessionMock: vi.fn(),
-  requireWorkspaceMembershipMock: vi.fn()
-}));
-
-vi.mock("@/services/auth/session", () => ({
-  requireSession: requireSessionMock
+const { requireWorkspaceSessionMock } = vi.hoisted(() => ({
+  requireWorkspaceSessionMock: vi.fn(),
 }));
 
 vi.mock("@/services/auth/authorization", async () => {
   const actual = await vi.importActual<typeof import("@/services/auth/authorization")>(
-    "@/services/auth/authorization"
+    "@/services/auth/authorization",
   );
+
   return {
     ...actual,
-    requireWorkspaceMembership: requireWorkspaceMembershipMock
+    requireWorkspaceSession: requireWorkspaceSessionMock,
   };
 });
 
@@ -25,13 +21,16 @@ import { getSiteArchitectureAction } from "@/app/actions/site-architecture";
 describe("analysis actions require real crawl evidence", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    requireSessionMock.mockResolvedValue({
-      user: { id: "user-test", workspaceId: "workspace-test" }
+    requireWorkspaceSessionMock.mockResolvedValue({
+      user: {
+        id: "user-test",
+        workspaceId: "workspace-test",
+        role: "workspace_admin",
+      },
     });
-    requireWorkspaceMembershipMock.mockResolvedValue(true);
   });
 
-  it("returns an explicit unavailable Technical SEO state without seeded findings", async () => {
+  it("returns an explicit unavailable Technical SEO state without mock pages or findings", async () => {
     const result = await getTechnicalSeoDashboardAction();
 
     expect(result).toEqual({
@@ -41,10 +40,10 @@ describe("analysis actions require real crawl evidence", () => {
         reason: "real_website_crawl_required",
         pages: [],
         findings: [],
-        recommendations: []
-      }
+        recommendations: [],
+      },
     });
-    expect(requireWorkspaceMembershipMock).toHaveBeenCalledWith("user-test", "workspace-test");
+    expect(requireWorkspaceSessionMock).toHaveBeenCalledTimes(1);
   });
 
   it("returns an explicit unavailable Site Architecture state without a fabricated graph", async () => {
@@ -64,17 +63,36 @@ describe("analysis actions require real crawl evidence", () => {
           maxCrawlDepth: 0,
           avgCrawlDepth: 0,
           orphanPageCount: 0,
-          deepPagesCount: 0
-        }
-      }
+          deepPagesCount: 0,
+        },
+      },
     });
-    expect(requireWorkspaceMembershipMock).toHaveBeenCalledWith("user-test", "workspace-test");
+    expect(requireWorkspaceSessionMock).toHaveBeenCalledTimes(1);
   });
 
-  it("does not return analysis data when Workspace membership fails", async () => {
-    requireWorkspaceMembershipMock.mockRejectedValueOnce(new Error("Forbidden"));
+  it("does not return analysis data when Workspace authorization fails", async () => {
+    requireWorkspaceSessionMock.mockRejectedValueOnce(
+      Object.assign(new Error("Forbidden"), { name: "AuthorizationError" }),
+    );
 
     const result = await getTechnicalSeoDashboardAction();
-    expect(result.success).toBe(false);
+
+    expect(result).toEqual({
+      success: false,
+      error: "Forbidden",
+    });
+  });
+
+  it("does not return Site Architecture data when Workspace authorization fails", async () => {
+    requireWorkspaceSessionMock.mockRejectedValueOnce(
+      Object.assign(new Error("Forbidden"), { name: "AuthorizationError" }),
+    );
+
+    const result = await getSiteArchitectureAction();
+
+    expect(result).toEqual({
+      success: false,
+      error: "Forbidden",
+    });
   });
 });
