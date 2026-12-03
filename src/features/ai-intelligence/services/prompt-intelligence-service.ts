@@ -336,7 +336,9 @@ export class PromptIntelligenceService {
       persisted.provider = result.provider || persisted.provider;
       persisted.model = result.model || persisted.model;
       persisted.modelVersion = result.version ?? persisted.modelVersion;
-      persisted.responseOrigin = result.responseOrigin;
+      // The explicit simulator marker is authoritative if a provider returns
+      // inconsistent metadata; synthetic output must never be persisted as live evidence.
+      persisted.responseOrigin = result.simulated ? "simulated" : result.responseOrigin;
       persisted.status = "succeeded";
       persisted.responseText = result.response;
       persisted.latencyMs = latencyMs;
