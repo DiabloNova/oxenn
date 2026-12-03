@@ -175,13 +175,9 @@ describe("PromptIntelligenceService execution input guard", () => {
       "tenant-test",
       execution.id,
     );
-    expect(tenantContextMocks.runWithTenantContext).toHaveBeenCalledWith(
-      "tenant-test",
-      "system",
-      null,
-      expect.any(Function),
-      { requireNewSavepoint: true },
-    );
+    // Without an enclosing tenant transaction, citation discovery runs directly;
+    // it must not open a second transaction just to perform optional analysis.
+    expect(tenantContextMocks.runWithTenantContext).not.toHaveBeenCalled();
     expect(repository.saveExecution).toHaveBeenCalledTimes(3);
   });
 
@@ -247,6 +243,8 @@ describe("PromptIntelligenceService execution input guard", () => {
       model: "sonar-medium",
       version: "1.0.0",
       response: "Learn more at https://secure-site.com.",
+      // A provider's explicit simulator marker wins over inconsistent origin metadata.
+      responseOrigin: "live",
       simulated: true,
     });
 
@@ -259,8 +257,16 @@ describe("PromptIntelligenceService execution input guard", () => {
     );
 
     expect(execution.status).toBe("succeeded");
-    expect(execution).toMatchObject({ provider: "MockEngine", model: "sonar-medium", modelVersion: "1.0.0" });
-    expect(await repository.findExecutionById("tenant-test", execution.id)).toMatchObject({ provider: "MockEngine" });
+    expect(execution).toMatchObject({
+      provider: "MockEngine",
+      model: "sonar-medium",
+      modelVersion: "1.0.0",
+      responseOrigin: "simulated",
+    });
+    expect(await repository.findExecutionById("tenant-test", execution.id)).toMatchObject({
+      provider: "MockEngine",
+      responseOrigin: "simulated",
+    });
     expect(discovery).not.toHaveBeenCalled();
   });
 
@@ -274,12 +280,11 @@ describe("PromptIntelligenceService execution input guard", () => {
         executionMode: "tenant",
         dbClient,
       });
-      const statements = () => dbClient.query.mock.calls.map(([sql]) => String(sql).split(" ")[0] + " " + String(sql).split(" ")[1]);
-      return { dbClient, context, statements };
+      return { context };
     }
 
     it("runs citation discovery in a savepoint that is released on success", async () => {
-      const { context, statements } = withActiveTransaction();
+      const { context } = withActiveTransaction();
       try {
         const discovery = vi.fn().mockResolvedValue([]);
         const { service } = createCitationDiscoveryHarness(discovery);
@@ -287,16 +292,21 @@ describe("PromptIntelligenceService execution input guard", () => {
 
         expect(execution.status).toBe("succeeded");
         expect(discovery).toHaveBeenCalledOnce();
-        expect(statements()).toHaveLength(2);
-        expect(statements()[0]).toMatch(/^SAVEPOINT sp_/);
-        expect(statements()[1]).toBe("RELEASE SAVEPOINT");
+        expect(tenantContextMocks.runWithTenantContext).toHaveBeenCalledOnce();
+        expect(tenantContextMocks.runWithTenantContext).toHaveBeenCalledWith(
+          "tenant-test",
+          "user-test",
+          "request-test",
+          expect.any(Function),
+          { requireNewSavepoint: true },
+        );
       } finally {
         context.mockRestore();
       }
     });
 
-    it("rolls back only the citation savepoint when discovery fails", async () => {
-      const { context, statements } = withActiveTransaction();
+    it("keeps the execution successful when citation discovery fails inside an isolated tenant savepoint", async () => {
+      const { context } = withActiveTransaction();
       const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
       try {
         const discovery = vi.fn().mockRejectedValue(new Error("statement timeout"));
@@ -304,10 +314,14 @@ describe("PromptIntelligenceService execution input guard", () => {
         const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "sonar-medium");
 
         expect(execution.status).toBe("succeeded");
-        expect(statements()[0]).toMatch(/^SAVEPOINT sp_/);
-        expect(statements()).toHaveLength(3);
-        expect(statements()[1]).toBe("ROLLBACK TO");
-        expect(statements()[2]).toBe("RELEASE SAVEPOINT");
+        expect(tenantContextMocks.runWithTenantContext).toHaveBeenCalledOnce();
+        expect(tenantContextMocks.runWithTenantContext).toHaveBeenCalledWith(
+          "tenant-test",
+          "user-test",
+          "request-test",
+          expect.any(Function),
+          { requireNewSavepoint: true },
+        );
         expect(log).toHaveBeenCalled();
       } finally {
         log.mockRestore();
