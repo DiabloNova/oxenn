@@ -1,43 +1,92 @@
 "use server";
 
+import { TenantContextManager } from "@/core/database/tenant-context";
+import { WebsiteRepository } from "@/features/ai-intelligence/repositories";
+import { getCanonicalHostname } from "@/features/ai-intelligence/domain/hostname";
 import { requireWorkspaceSession } from "@/services/auth/authorization";
 import { mapErrorToResult } from "@/services/auth/error-mapping";
 
+type SiteArchitectureUnavailableReason =
+  | "registered_website_required"
+  | "website_requires_restoration"
+  | "real_website_crawl_required";
+
+function unavailableResult(reason: SiteArchitectureUnavailableReason) {
+  return {
+    success: true as const,
+    result: {
+      status: "unavailable" as const,
+      reason,
+      findings: [],
+      crawlDepths: [],
+      orphanCandidates: [],
+      metrics: {
+        totalPagesAnalyzed: 0,
+        totalInternalLinks: 0,
+        maxCrawlDepth: 0,
+        avgCrawlDepth: 0,
+        orphanPageCount: 0,
+        deepPagesCount: 0,
+      },
+    },
+  };
+}
+
 /**
- * Site Architecture analysis is intentionally gated until the application can
- * prove that its page graph and internal links came from a real crawl.
+ * Site Architecture analysis remains disabled until its page graph and link
+ * evidence can be proven to originate from a real crawl.
  *
- * In particular, this action must not create placeholder Pages or synthesize
- * links to make the analyzer appear operational. Keep the existing response
- * shape so dashboard consumers can distinguish an unavailable analysis from a
- * valid analysis that produced zero findings.
+ * The Workspace's permanent Website slot and optional requested domain are
+ * still validated. This action never seeds Pages, fabricates links, runs the
+ * analyzer on placeholders, or persists findings without crawl provenance.
  */
 export async function getSiteArchitectureAction(websiteDomain?: string) {
-  // Retain the argument for the existing server-action call contract. The
-  // domain is not used as evidence; only a persisted crawl can establish that.
-  void websiteDomain;
-
   try {
-    await requireWorkspaceSession();
+    const session = await requireWorkspaceSession();
+    const tenantId = session.user.workspaceId;
+    const userId = session.user.id;
+    const requestId = `req-site-arch-${Date.now()}`;
 
-    return {
-      success: true as const,
-      result: {
-        status: "unavailable" as const,
-        reason: "real_website_crawl_required" as const,
-        findings: [],
-        crawlDepths: [],
-        orphanCandidates: [],
-        metrics: {
-          totalPagesAnalyzed: 0,
-          totalInternalLinks: 0,
-          maxCrawlDepth: 0,
-          avgCrawlDepth: 0,
-          orphanPageCount: 0,
-          deepPagesCount: 0,
-        },
+    return await TenantContextManager.runWithTenantContext(
+      tenantId,
+      userId,
+      requestId,
+      async () => {
+        const requestedDomain = websiteDomain
+          ? getCanonicalHostname(websiteDomain)
+          : undefined;
+
+        if (websiteDomain && !requestedDomain) {
+          throw new Error("The requested website domain is invalid.");
+        }
+
+        // Include soft-deleted rows because they continue to occupy the
+        // Workspace's unique Website slot.
+        const website = await new WebsiteRepository().findByOrganizationId(
+          tenantId,
+          true,
+        );
+
+        if (!website) {
+          return unavailableResult("registered_website_required");
+        }
+
+        if (website.audit.deletedAt) {
+          return unavailableResult("website_requires_restoration");
+        }
+
+        if (requestedDomain && requestedDomain !== website.domain) {
+          throw new Error(
+            "The requested domain does not match the Website connected to this Workspace.",
+          );
+        }
+
+        // Validate the persisted canonical URL without using it as crawl data.
+        new URL(website.normalizedUrl);
+
+        return unavailableResult("real_website_crawl_required");
       },
-    };
+    );
   } catch (error: unknown) {
     return mapErrorToResult(error);
   }
