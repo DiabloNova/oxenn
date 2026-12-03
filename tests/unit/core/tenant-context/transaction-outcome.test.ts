@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => {
     rollbackError: undefined as Error | undefined,
     savepointCreateError: undefined as Error | undefined,
     savepointRecoveryError: undefined as Error | undefined,
+    savepointReleaseError: undefined as Error | undefined,
     commitError: undefined as Error | undefined,
     setupError: undefined as Error | undefined,
     commitAppliedBeforeError: false,
@@ -25,6 +26,7 @@ const mocks = vi.hoisted(() => {
     }
     if (statement.startsWith("SAVEPOINT ") && state.savepointCreateError) throw state.savepointCreateError;
     if (statement.startsWith("ROLLBACK TO SAVEPOINT ") && state.savepointRecoveryError) throw state.savepointRecoveryError;
+    if (statement.startsWith("RELEASE SAVEPOINT ") && state.savepointReleaseError) throw state.savepointReleaseError;
     if (statement === "COMMIT") {
       if (state.commitError) {
         if (state.commitAppliedBeforeError) state.transactionOpen = false;
@@ -61,6 +63,7 @@ describe("TenantContextManager transaction outcome reporting", () => {
     mocks.state.rollbackError = undefined;
     mocks.state.savepointCreateError = undefined;
     mocks.state.savepointRecoveryError = undefined;
+    mocks.state.savepointReleaseError = undefined;
     mocks.state.commitError = undefined;
     mocks.state.setupError = undefined;
     mocks.state.commitAppliedBeforeError = false;
@@ -205,15 +208,38 @@ describe("TenantContextManager transaction outcome reporting", () => {
     expect((creationFailure as Error).cause).toBe(setupError);
 
     mocks.state.savepointCreateError = undefined;
-    mocks.state.savepointRecoveryError = new Error("savepoint rollback failed");
-    const recoveryFailure = await TenantContextManager.runWithTenantContext(
+    const operationError = new Error("citation failed");
+    const rollbackError = new Error("savepoint rollback failed");
+    mocks.state.savepointRecoveryError = rollbackError;
+    const rollbackFailure = await TenantContextManager.runWithTenantContext(
       "tenant-a", "user-a", "request-a", () => TenantContextManager.runWithTenantContext(
-        "tenant-a", "user-a", "request-a", async () => { throw new Error("citation failed"); },
+        "tenant-a", "user-a", "request-a", async () => { throw operationError; },
         { requireNewSavepoint: true },
       ),
     ).catch((error: unknown) => error);
-    expect(recoveryFailure).toBeInstanceOf(TenantSavepointError);
-    expect((recoveryFailure as Error).cause).toBe(mocks.state.savepointRecoveryError);
+
+    expect(rollbackFailure).toBeInstanceOf(TenantSavepointError);
+    const rollbackCause = (rollbackFailure as TenantSavepointError).cause;
+    expect(rollbackCause).toBeInstanceOf(AggregateError);
+    expect((rollbackCause as AggregateError).errors).toEqual([operationError, rollbackError]);
+    expect((rollbackCause as AggregateError).cause).toBe(operationError);
+
+    mocks.state.savepointRecoveryError = undefined;
+    const releaseError = new Error("savepoint release failed");
+    mocks.state.savepointReleaseError = releaseError;
+    const releaseOperationError = new Error("citation write failed");
+    const releaseFailure = await TenantContextManager.runWithTenantContext(
+      "tenant-a", "user-a", "request-a", () => TenantContextManager.runWithTenantContext(
+        "tenant-a", "user-a", async () => { throw releaseOperationError; },
+        { requireNewSavepoint: true },
+      ),
+    ).catch((error: unknown) => error);
+
+    expect(releaseFailure).toBeInstanceOf(TenantSavepointError);
+    const releaseCause = (releaseFailure as TenantSavepointError).cause;
+    expect(releaseCause).toBeInstanceOf(AggregateError);
+    expect((releaseCause as AggregateError).errors).toEqual([releaseOperationError, releaseError]);
+    expect((releaseCause as AggregateError).cause).toBe(releaseOperationError);
   });
 
   it("preserves the original thrown error for callers that do not opt into outcome reporting", async () => {
