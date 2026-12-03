@@ -6,6 +6,7 @@ import type {
   BrandRepository,
   CompetitorRepository,
   AIVisibilityAuditRepository,
+  PromptIntelligenceRepository,
 } from "@/features/ai-intelligence/repositories";
 
 describe("Citation domain classification", () => {
@@ -14,6 +15,7 @@ describe("Citation domain classification", () => {
     {} as BrandRepository,
     {} as CompetitorRepository,
     {} as AIVisibilityAuditRepository,
+    {} as PromptIntelligenceRepository,
   );
 
   it("recognizes legacy bare Brand domains and their subdomains as owned", () => {
