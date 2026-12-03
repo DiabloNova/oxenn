@@ -28,9 +28,11 @@ vi.mock("@/core/database/tenant-context", () => ({
 }));
 
 vi.mock("@/features/ai-intelligence/repositories", () => ({
-  WebsiteRepository: vi.fn(() => ({
-    findByOrganizationId: websiteFindByOrganizationIdMock,
-  })),
+  WebsiteRepository: vi.fn(function WebsiteRepositoryMock() {
+    return {
+      findByOrganizationId: websiteFindByOrganizationIdMock,
+    };
+  }),
 }));
 
 import { getTechnicalSeoDashboardAction } from "@/app/actions/technical-seo";
@@ -60,10 +62,14 @@ describe("analysis actions require real crawl evidence", () => {
 
     websiteFindByOrganizationIdMock.mockResolvedValue(activeWebsite);
 
-    runWithTenantContextMock.mockImplementation(async (...args: unknown[]) => {
-      const operation = args[3] as () => Promise<unknown>;
-      return operation();
-    });
+    runWithTenantContextMock.mockImplementation(
+      async (
+        _tenantId: string,
+        _userId: string,
+        _requestId: string,
+        operation: () => Promise<unknown>,
+      ) => operation(),
+    );
   });
 
   it("returns an explicit unavailable Technical SEO state for the registered Website", async () => {
