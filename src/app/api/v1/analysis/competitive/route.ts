@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { authorizationErrorResponse, authorizeApiRequest } from "@/services/auth/authorization";
+import { AuthorizationError, authorizeApiRequest } from "@/services/auth/authorization";
 
 const competitiveRequestSchema = z.object({
   userUrl: z.string().url("لطفاً آدرس وب‌سایت خود را به صورت صحیح وارد کنید."),
@@ -109,9 +109,21 @@ export async function POST(req: NextRequest) {
       { status: 503 },
     );
   } catch (error: unknown) {
-    const authorizationResponse = authorizationErrorResponse(error);
-    if (authorizationResponse) {
-      return authorizationResponse;
+    if (error instanceof AuthorizationError) {
+      const errorCode =
+        error.statusCode === 401
+          ? "unauthorized"
+          : error.statusCode === 409
+            ? "workspace_required"
+            : "forbidden";
+
+      return NextResponse.json(
+        {
+          error: errorCode,
+          message: error.message,
+        },
+        { status: error.statusCode },
+      );
     }
 
     console.error("[Competitive Analysis API Route Error]:", error);
