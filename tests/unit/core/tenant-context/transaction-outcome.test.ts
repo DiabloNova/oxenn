@@ -230,7 +230,7 @@ describe("TenantContextManager transaction outcome reporting", () => {
     const releaseOperationError = new Error("citation write failed");
     const releaseFailure = await TenantContextManager.runWithTenantContext(
       "tenant-a", "user-a", "request-a", () => TenantContextManager.runWithTenantContext(
-        "tenant-a", "user-a", async () => { throw releaseOperationError; },
+        "tenant-a", "user-a", "request-a", async () => { throw releaseOperationError; },
         { requireNewSavepoint: true },
       ),
     ).catch((error: unknown) => error);
