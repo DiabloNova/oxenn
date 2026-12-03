@@ -970,6 +970,8 @@ export interface PromptSchedule {
 
 export type PromptExecutionStatus = "queued" | "running" | "succeeded" | "failed" | "timed_out" | "cancelled";
 
+export type PromptExecutionResponseOrigin = "live" | "simulated" | "unknown";
+
 export interface PromptExecution {
   id: string;
   organizationId: string;
@@ -981,6 +983,8 @@ export interface PromptExecution {
   provider: string;
   model: string;
   modelVersion?: string;
+  /** Actual response origin; absent/legacy values are unverified. */
+  responseOrigin?: PromptExecutionResponseOrigin;
   responseText?: string;
   latencyMs?: number;
   errorMessage?: string;

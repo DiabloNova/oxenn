@@ -219,7 +219,6 @@ class InMemoryDatabase {
   public auditPrompts: Map<string, AuditPrompt> = new Map();
   public promptDefinitions: Map<string, PromptDefinition> = new Map();
   public promptSchedules: Map<string, PromptSchedule> = new Map();
-  public promptExecutions: Map<string, PromptExecution> = new Map();
   public positionObservations: Map<string, PositionObservation> = new Map();
   public citationSources: Map<string, CitationSource> = new Map();
   public citationOccurrences: Map<string, CitationOccurrence> = new Map();
@@ -1443,6 +1442,7 @@ export class PromptIntelligenceRepository implements IPromptIntelligenceReposito
       provider: row.provider as string,
       model: row.model as string,
       modelVersion: (row.model_version as string) || undefined,
+      responseOrigin: (row.response_origin as PromptExecution["responseOrigin"]) || "unknown",
       responseText: (row.response_text as string) || undefined,
       latencyMs: (row.latency_ms as number) || undefined,
       errorMessage: (row.error_message as string) || undefined,
@@ -1679,53 +1679,49 @@ export class PromptIntelligenceRepository implements IPromptIntelligenceReposito
     enforceTenantContext(organizationId);
     const sql = `SELECT * FROM prompt_executions WHERE prompt_id = $1 AND organization_id = $2 ORDER BY created_at DESC;`;
     const res = await this.pg.query(sql, [promptId, organizationId]);
-    if (res.rowCount && res.rowCount > 0) return paginateArray(res.rows.map(row => this.mapRowToExecution(row)), params);
-    const list = Array.from(db.promptExecutions.values()).filter(
-      v => v.promptId === promptId && v.organizationId === organizationId
-    ).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    return paginateArray(list, params);
+    return paginateArray(res.rows.map(row => this.mapRowToExecution(row)), params);
   }
 
   public async saveExecution(execution: PromptExecution): Promise<PromptExecution> {
     enforceTenantContext(execution.organizationId);
-    try {
-      const sql = `
-        INSERT INTO prompt_executions (id, organization_id, prompt_id, prompt_version, resolved_prompt_text, variables_values, status, provider, model, model_version, response_text, latency_ms, error_message, attempts, max_attempts, scheduled_for, executed_at, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
-        ON CONFLICT (id) DO UPDATE SET
-          status = EXCLUDED.status,
-          response_text = EXCLUDED.response_text,
-          latency_ms = EXCLUDED.latency_ms,
-          error_message = EXCLUDED.error_message,
-          attempts = EXCLUDED.attempts,
-          executed_at = EXCLUDED.executed_at,
-          updated_at = EXCLUDED.updated_at;
-      `;
-      await this.pg.query(sql, [
-        execution.id,
-        execution.organizationId,
-        execution.promptId,
-        execution.promptVersion,
-        execution.resolvedPromptText,
-        JSON.stringify(execution.variablesValues),
-        execution.status,
-        execution.provider,
-        execution.model,
-        execution.modelVersion || null,
-        execution.responseText || null,
-        execution.latencyMs || null,
-        execution.errorMessage || null,
-        execution.attempts,
-        execution.maxAttempts,
-        execution.scheduledFor || null,
-        execution.executedAt || null,
-        execution.createdAt,
-        execution.updatedAt
-      ]);
-    } catch (err) {
-      console.warn("[PromptIntelligenceRepository.saveExecution Error]: using memory fallback.", err);
-    }
-    db.promptExecutions.set(execution.id, execution);
+    const sql = `
+      INSERT INTO prompt_executions (id, organization_id, prompt_id, prompt_version, resolved_prompt_text, variables_values, status, provider, model, model_version, response_text, latency_ms, error_message, attempts, max_attempts, scheduled_for, executed_at, created_at, updated_at, response_origin)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+      ON CONFLICT (id) DO UPDATE SET
+        provider = EXCLUDED.provider,
+        model = EXCLUDED.model,
+        model_version = EXCLUDED.model_version,
+        response_origin = EXCLUDED.response_origin,
+        status = EXCLUDED.status,
+        response_text = EXCLUDED.response_text,
+        latency_ms = EXCLUDED.latency_ms,
+        error_message = EXCLUDED.error_message,
+        attempts = EXCLUDED.attempts,
+        executed_at = EXCLUDED.executed_at,
+        updated_at = EXCLUDED.updated_at;
+    `;
+    await this.pg.query(sql, [
+      execution.id,
+      execution.organizationId,
+      execution.promptId,
+      execution.promptVersion,
+      execution.resolvedPromptText,
+      JSON.stringify(execution.variablesValues),
+      execution.status,
+      execution.provider,
+      execution.model,
+      execution.modelVersion || null,
+      execution.responseText || null,
+      execution.latencyMs || null,
+      execution.errorMessage || null,
+      execution.attempts,
+      execution.maxAttempts,
+      execution.scheduledFor || null,
+      execution.executedAt || null,
+      execution.createdAt,
+      execution.updatedAt,
+      execution.responseOrigin || "unknown"
+    ]);
     return execution;
   }
 

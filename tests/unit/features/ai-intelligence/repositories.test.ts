@@ -12,7 +12,7 @@ vi.mock("@/features/admin/infrastructure/persistence/postgres", () => ({
 
 import { TenantContextManager } from "@/core/database/tenant-context";
 import type { PostgresClient } from "@/features/admin/infrastructure/persistence/postgres";
-import { db, PageRepository, WebsiteRepository, EntityRepository, BrandRepository, BrandEntityAssociationRepository } from "@/features/ai-intelligence/repositories";
+import { db, PageRepository, WebsiteRepository, EntityRepository, BrandRepository, BrandEntityAssociationRepository, PromptIntelligenceRepository } from "@/features/ai-intelligence/repositories";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const USER_ID = "22222222-2222-4222-8222-222222222222";
@@ -128,6 +128,63 @@ beforeEach(() => {
     release: mocks.release
   }));
   mocks.release.mockReset();
+});
+
+describe("PromptIntelligenceRepository execution PostgreSQL contract", () => {
+  const execution = {
+    id: "77777777-7777-4777-8777-777777777777",
+    organizationId: WORKSPACE_ID,
+    promptId: "88888888-8888-4888-8888-888888888888",
+    promptVersion: 1,
+    resolvedPromptText: "Describe a reliable source",
+    variablesValues: {},
+    status: "succeeded" as const,
+    provider: "Google",
+    model: "gemini-1.5-flash",
+    modelVersion: "1.5",
+    responseOrigin: "live" as const,
+    responseText: "A response with https://example.com",
+    attempts: 1,
+    maxAttempts: 1,
+    executedAt: "2026-12-03T10:00:00.000Z",
+    createdAt: "2026-12-03T10:00:00.000Z",
+    updatedAt: "2026-12-03T10:00:00.000Z",
+  };
+
+  it("does not return process-local executions when PostgreSQL returns no rows", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    const result = await inWorkspace(() =>
+      new PromptIntelligenceRepository(client).findExecutionsByPromptId(WORKSPACE_ID, execution.promptId)
+    );
+    expect(result.data).toEqual([]);
+    expect(query).toHaveBeenCalledOnce();
+  });
+
+  it("persists the actual provider identity and response origin", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+
+    await inWorkspace(() => new PromptIntelligenceRepository(client).saveExecution(execution));
+
+    const [sql, values] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain("response_origin");
+    expect(sql).toContain("provider = EXCLUDED.provider");
+    expect(sql).toContain("model = EXCLUDED.model");
+    expect(sql).toContain("response_origin = EXCLUDED.response_origin");
+    expect(values).toHaveLength(20);
+    expect(values[7]).toBe("Google");
+    expect(values[8]).toBe("gemini-1.5-flash");
+    expect(values[19]).toBe("live");
+  });
+
+  it("propagates PostgreSQL write failures without creating a memory-only execution", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockRejectedValueOnce(new Error("database unavailable"));
+    await expect(inWorkspace(() =>
+      new PromptIntelligenceRepository(client).saveExecution(execution)
+    )).rejects.toThrow("database unavailable");
+  });
 });
 
 describe("WebsiteRepository canonical PostgreSQL contract", () => {

@@ -94,7 +94,8 @@ The repository's documented and agent-enforced database contract is:
 **Workspace database (default):**
 - The canonical schema is defined by Drizzle declarations in `database/schema/index.ts` and its modular exports.
 - `database/schema/_legacy/` is quarantined. Do not import legacy `TableDefinition` objects as the authoritative schema.
-- Workspace migration files belong only in `database/drizzle/` and are generated through `pnpm db:generate`; do not hand-edit generated SQL, snapshots, or `database/drizzle/meta/_journal.json`.
+- Workspace migration files belong only in `database/drizzle/` and are generated through `pnpm db:generate`. Schema-derived DDL, snapshots, and `database/drizzle/meta/_journal.json` remain Drizzle-owned and must not be hand-edited.
+- **Narrow transactional preflight exception:** when a lock or read-only preflight cannot be represented in Drizzle schema declarations and must be atomic with schema DDL, only the necessary guard statements may be added to the corresponding Drizzle-generated migration. They must not modify application data, run before DDL, document the invariant/failure behavior, limit temporary security-state changes to what is necessary for a complete preflight, and restore that state in the same transaction. Each guard must have static and PostgreSQL integration coverage. This is not permission for handwritten schema DDL or a general custom migration path. `0021_nasty_taskmaster` is the citation-integrity preflight instance; future uses require the same evidence and review.
 - The Workspace application migration runner is `pnpm db:migrate`, implemented by `src/core/database/migrator.ts`.
 - `pnpm db:push` is Workspace development-only and must pass through `scripts/database/db-push-guard.ts`.
 - Workspace migration connection resolution is `MIGRATION_DATABASE_URL ?? DATABASE_URL`. Workspace runtime code must use `DATABASE_URL` only, never `MIGRATION_DATABASE_URL`.

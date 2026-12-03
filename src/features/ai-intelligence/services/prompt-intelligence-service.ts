@@ -17,6 +17,7 @@ import { CitationIntelligenceService } from "./citation-intelligence-service";
 import { AIVisibilityProviderRegistry } from "../../../services/ai/ai-visibility-provider";
 import { AIVisibilityAuditEngine } from "./ai-visibility-audit-engine";
 import { promptVariableValuesSchema } from "../domain/schemas/prompt-variable-values";
+import { TenantContextManager, TenantSavepointError } from "@/core/database/tenant-context";
 
 export interface ModelDefinition {
   provider: string;
@@ -304,6 +305,7 @@ export class PromptIntelligenceService {
       provider: modelDef.provider,
       model: modelDef.model,
       modelVersion: modelDef.version,
+      responseOrigin: "unknown",
       attempts: 0,
       maxAttempts: 3,
       scheduledFor,
@@ -330,6 +332,12 @@ export class PromptIntelligenceService {
 
       const latencyMs = result.latencyMs || (Date.now() - startTime);
 
+      // Record the provider that actually produced the response. A requested live
+      // model may be routed to the simulated fallback when credentials are absent.
+      persisted.provider = result.provider;
+      persisted.model = result.model;
+      persisted.modelVersion = result.version;
+      persisted.responseOrigin = result.responseOrigin;
       persisted.status = "succeeded";
       persisted.responseText = result.response;
       persisted.latencyMs = latencyMs;
@@ -340,18 +348,28 @@ export class PromptIntelligenceService {
 
       // 4. Perform position analysis, then persist citations against this completed execution.
       await this.analyzeExecutionPositions(organizationId, persisted, brand, definition.competitors);
-      try {
-        const citationService = this.citationService || new CitationIntelligenceService(undefined, this.brandRepo, this.compRepo, undefined, this.repo);
-        await citationService.discoverCitationsFromExecution(organizationId, persisted.id);
-      } catch (citationError: unknown) {
-        // Citation analysis must not change the terminal outcome of an AI execution.
-        console.error("[PromptIntelligenceService] Citation discovery failed for a successful execution.", {
-          organizationId, executionId: persisted.id,
-          error: citationError instanceof Error ? citationError.message : String(citationError),
-        });
+      if (persisted.responseOrigin === "live") {
+        try {
+          const citationService = this.citationService || new CitationIntelligenceService(undefined, this.brandRepo, this.compRepo, undefined, this.repo);
+          await TenantContextManager.runWithTenantContext(
+            organizationId,
+            _actorId,
+            null,
+            () => citationService.discoverCitationsFromExecution(organizationId, persisted.id),
+            { requireNewSavepoint: true },
+          );
+        } catch (citationError: unknown) {
+          // Only a citation failure whose savepoint rollback was confirmed is optional.
+          if (citationError instanceof TenantSavepointError) throw citationError;
+          console.error("[PromptIntelligenceService] Citation discovery failed for a successful execution.", {
+            organizationId, executionId: persisted.id,
+            error: citationError instanceof Error ? citationError.message : String(citationError),
+          });
+        }
       }
       return persisted;
     } catch (err: unknown) {
+      if (err instanceof TenantSavepointError) throw err;
       const errMsg = err instanceof Error ? err.message : String(err);
       await this.transitionExecutionStatus(organizationId, executionId, "failed", errMsg);
       return persisted;

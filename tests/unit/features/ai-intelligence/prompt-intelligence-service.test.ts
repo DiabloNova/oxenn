@@ -1,6 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const providerMocks = vi.hoisted(() => ({ getProvider: vi.fn() }));
+const tenantContextMocks = vi.hoisted(() => ({
+  runWithTenantContext: vi.fn(async (...args: unknown[]) => (args[3] as () => Promise<unknown>)()),
+}));
 vi.mock("@/services/ai/ai-visibility-provider", () => ({ AIVisibilityProviderRegistry: { getProvider: providerMocks.getProvider } }));
+vi.mock("@/core/database/tenant-context", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/core/database/tenant-context")>();
+  return {
+    ...actual,
+    TenantContextManager: Object.assign(actual.TenantContextManager, {
+      runWithTenantContext: tenantContextMocks.runWithTenantContext,
+    }),
+  };
+});
 import { PromptIntelligenceService } from "@/features/ai-intelligence/services/prompt-intelligence-service";
 import type { PromptIntelligenceRepository, BrandRepository, CompetitorRepository } from "@/features/ai-intelligence/repositories";
 import type { PromptDefinition, PromptExecution, Brand } from "@/features/ai-intelligence/domain/types";
@@ -122,6 +134,10 @@ describe("PromptIntelligenceService execution input guard", () => {
     providerMocks.getProvider.mockReturnValue({
       executePrompt: vi.fn().mockResolvedValue({
         status: "success",
+        provider: "Google",
+        model: "gemini-1.5-flash",
+        version: "1.5",
+        responseOrigin: "live",
         response: "No links here",
         latencyMs: 1,
         executedAt: new Date().toISOString(),
@@ -148,7 +164,7 @@ describe("PromptIntelligenceService execution input guard", () => {
       "tenant-test",
       "prompt-test",
       { topic: "SEO" },
-      "sonar-medium",
+      "gemini-1.5-flash",
     );
 
     expect(execution.status).toBe("succeeded");
@@ -156,7 +172,48 @@ describe("PromptIntelligenceService execution input guard", () => {
       "tenant-test",
       execution.id,
     );
+    expect(tenantContextMocks.runWithTenantContext).toHaveBeenCalledWith(
+      "tenant-test",
+      "system",
+      null,
+      expect.any(Function),
+      { requireNewSavepoint: true },
+    );
     expect(repository.saveExecution).toHaveBeenCalledTimes(3);
+  });
+
+  it("records a Mock fallback for a requested live model and skips citation evidence", async () => {
+    const discovery = vi.fn().mockResolvedValue([]);
+    const { service, repository } = createCitationDiscoveryHarness(discovery);
+    providerMocks.getProvider.mockReturnValue({
+      executePrompt: vi.fn().mockResolvedValue({
+        status: "success",
+        provider: "MockEngine",
+        model: "sonar-medium",
+        version: "1.0.0",
+        responseOrigin: "simulated",
+        response: "Synthetic result with https://secure-site.com",
+        executedAt: new Date().toISOString(),
+      }),
+    });
+
+    const execution = await service.executePrompt(
+      "tenant-test", "prompt-test", { topic: "SEO" }, "gemini-1.5-flash",
+    );
+
+    expect(providerMocks.getProvider).toHaveBeenCalledWith("gemini");
+    expect(execution).toMatchObject({
+      provider: "MockEngine",
+      model: "sonar-medium",
+      modelVersion: "1.0.0",
+      responseOrigin: "simulated",
+      status: "succeeded",
+    });
+    expect(repository.saveExecution).toHaveBeenLastCalledWith(
+      expect.objectContaining({ provider: "MockEngine", responseOrigin: "simulated" }),
+    );
+    expect(discovery).not.toHaveBeenCalled();
+    expect(tenantContextMocks.runWithTenantContext).not.toHaveBeenCalled();
   });
 
   it("does not mark a successful execution failed when citation discovery fails", async () => {
@@ -169,7 +226,7 @@ describe("PromptIntelligenceService execution input guard", () => {
         "tenant-test",
         "prompt-test",
         { topic: "SEO" },
-        "sonar-medium",
+        "gemini-1.5-flash",
       );
 
       expect(execution.status).toBe("succeeded");

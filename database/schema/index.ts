@@ -773,6 +773,7 @@ export const promptExecutions = pgTable("prompt_executions", {
   provider: text("provider").notNull(),
   model: text("model").notNull(),
   modelVersion: text("model_version"),
+  responseOrigin: text("response_origin").notNull().default("unknown"),
   responseText: text("response_text"),
   latencyMs: integer("latency_ms"),
   errorMessage: text("error_message"),
@@ -787,6 +788,7 @@ export const promptExecutions = pgTable("prompt_executions", {
   uniqueIndex("uq_prompt_executions_organization_id_id").on(table.organizationId, table.id),
   index("idx_prompt_executions_status").on(table.status),
   check("prompt_executions_status_check", sql`status IN ('queued', 'running', 'succeeded', 'failed', 'timed_out', 'cancelled')`),
+  check("prompt_executions_response_origin_check", sql`response_origin IN ('live', 'simulated', 'unknown')`),
   ...tenantPolicy("organization_id")
 ]);
 
