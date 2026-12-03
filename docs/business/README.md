@@ -32,6 +32,11 @@
 - [فهرست اطلاعات موردنیاز از بنیان‌گذار](./data-room/01-founder-information-requirements.fa.md)
 - داده‌های کلان بازار و نقشه رقبا در سند تحقیق بازار با آخرین داده‌های عمومی بازبینی شده‌اند.
 
+## بازبینی شواهد و آمادگی
+- [دفتر ادعا و شواهد](./strategy/05-claims-and-evidence-register.fa.md) با داده‌های جدید بازار و snapshot جاری main هم‌تراز شد.
+- [گزارش آمادگی فنی](./strategy/06-current-engineering-readiness-review.fa.md) به‌صورت ایستا روی main@15c1b74 بازبینی شد؛ تست و build اجرایی انجام نشده است.
+- [تحقیق بازار ایران](./investor/09-iran-market-and-competitive-analysis.fa.md) با داده‌های Digital 2027، Internet Society Pulse و سیگنال ثانویه تجارت الکترونیکی ۱۴۰۴ به‌روزرسانی شد.
+
 ## وضعیت اسناد سرمایه‌گذار
 بسته پایه شش‌گانه فارسی/انگلیسی شامل Executive Summary، Company Profile، Product Overview، محتوای متنی Pitch Deck، Product Demo Script و Vision & Mission است. بسته تکمیلی نیز شامل One-Page Teaser، چارچوب مدل مالی، تحقیق بازار ایران، برنامه اعتبارسنجی مشتری، فهرست اتاق داده، برنامه outreach و فهرست اولیه سرمایه‌گذاران بالقوه است. جزئیات و لینک‌ها در [README بسته سرمایه‌گذار](./investor/README.md) و [فهرست فارسی](./investor/00-investor-package-index.fa.md) آمده‌اند.
 
