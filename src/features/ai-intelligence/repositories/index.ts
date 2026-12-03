@@ -2278,6 +2278,24 @@ export class WebsiteRepository implements IWebsiteRepository {
     return result.rows[0] ? mapWebsiteRow(result.rows[0]) : null;
   }
 
+  /**
+   * Returns the single permanent Website slot for a Workspace.
+   * includeDeleted=true is required by flows that must distinguish an unused
+   * slot from a soft-deleted Website that still occupies the unique key.
+   */
+  public async findByOrganizationId(
+    organizationId: string,
+    includeDeleted = false
+  ): Promise<Website | null> {
+    enforceTenantContext(organizationId);
+    const result = await this.pg.query(
+      "SELECT * FROM websites WHERE organization_id = $1 " +
+      "AND ($2::boolean OR deleted_at IS NULL) ORDER BY created_at ASC, id ASC LIMIT 1;",
+      [organizationId, includeDeleted]
+    );
+    return result.rows[0] ? mapWebsiteRow(result.rows[0]) : null;
+  }
+
   public async save(website: Website): Promise<Website> {
     enforceTenantContext(website.organizationId);
     const result = await this.pg.query(
