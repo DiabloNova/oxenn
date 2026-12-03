@@ -162,7 +162,7 @@ describe("WebsiteRepository canonical PostgreSQL contract", () => {
       new WebsiteRepository(client).findByOrganizationId(WORKSPACE_ID, true)
     );
 
-    expect(website?.audit.deletedAt).toEqual(deletedAt);
+    expect(website?.audit.deletedAt).toBe(deletedAt.toISOString());
     expect(query).toHaveBeenCalledWith(
       expect.stringContaining("($2::boolean OR deleted_at IS NULL)"),
       [WORKSPACE_ID, true]
