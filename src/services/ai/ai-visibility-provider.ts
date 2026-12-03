@@ -11,6 +11,8 @@ export interface AIVisibilityProviderResult {
   status: "success" | "failed";
   error?: string;
   reproducibilityMetadata?: Record<string, unknown>;
+  /** True when the response is canned simulator output rather than a real model answer. */
+  simulated?: boolean;
 }
 
 export interface IAIVisibilityProvider {
@@ -89,6 +91,7 @@ export class MockAIVisibilityProvider implements IAIVisibilityProvider {
       executedAt: new Date().toISOString(),
       latencyMs,
       status: "success",
+      simulated: true,
       reproducibilityMetadata: {
         temperature: 0.1,
         seed: 42

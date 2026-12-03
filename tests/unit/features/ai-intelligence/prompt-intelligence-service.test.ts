@@ -5,6 +5,7 @@ import { PromptIntelligenceService } from "@/features/ai-intelligence/services/p
 import type { PromptIntelligenceRepository, BrandRepository, CompetitorRepository } from "@/features/ai-intelligence/repositories";
 import type { PromptDefinition, PromptExecution, Brand } from "@/features/ai-intelligence/domain/types";
 import type { CitationIntelligenceService } from "@/features/ai-intelligence/services/citation-intelligence-service";
+import { TenantContextManager } from "@/core/database/tenant-context";
 
 describe("PromptIntelligenceService execution input guard", () => {
   const definition = {
@@ -80,6 +81,7 @@ describe("PromptIntelligenceService execution input guard", () => {
   });
   function createCitationDiscoveryHarness(
     discovery: ReturnType<typeof vi.fn>,
+    providerResult: Record<string, unknown> = {},
   ) {
     const rows = new Map<string, PromptExecution>();
     const promptDefinition: PromptDefinition = {
@@ -125,6 +127,7 @@ describe("PromptIntelligenceService execution input guard", () => {
         response: "No links here",
         latencyMs: 1,
         executedAt: new Date().toISOString(),
+        ...providerResult,
       }),
     });
 
@@ -178,6 +181,80 @@ describe("PromptIntelligenceService execution input guard", () => {
     } finally {
       log.mockRestore();
     }
+  });
+
+  it("records the answering provider and skips citation discovery for simulated responses", async () => {
+    const discovery = vi.fn().mockResolvedValue([]);
+    const { service, repository } = createCitationDiscoveryHarness(discovery, {
+      provider: "MockEngine",
+      model: "sonar-medium",
+      version: "1.0.0",
+      response: "Learn more at https://secure-site.com.",
+      simulated: true,
+    });
+
+    // Requesting a Google model without a key falls back to the simulator.
+    const execution = await service.executePrompt(
+      "tenant-test",
+      "prompt-test",
+      { topic: "SEO" },
+      "gemini-1.5-flash",
+    );
+
+    expect(execution.status).toBe("succeeded");
+    expect(execution).toMatchObject({ provider: "MockEngine", model: "sonar-medium", modelVersion: "1.0.0" });
+    expect(await repository.findExecutionById("tenant-test", execution.id)).toMatchObject({ provider: "MockEngine" });
+    expect(discovery).not.toHaveBeenCalled();
+  });
+
+  describe("inside an active tenant transaction", () => {
+    function withActiveTransaction() {
+      const dbClient = { query: vi.fn().mockResolvedValue({ rows: [], rowCount: 0 }) };
+      const context = vi.spyOn(TenantContextManager, "getContext").mockReturnValue({
+        tenantId: "tenant-test",
+        userId: "user-test",
+        requestId: "request-test",
+        executionMode: "tenant",
+        dbClient,
+      });
+      const statements = () => dbClient.query.mock.calls.map(([sql]) => String(sql).split(" ")[0] + " " + String(sql).split(" ")[1]);
+      return { dbClient, context, statements };
+    }
+
+    it("runs citation discovery in a savepoint that is released on success", async () => {
+      const { context, statements } = withActiveTransaction();
+      try {
+        const discovery = vi.fn().mockResolvedValue([]);
+        const { service } = createCitationDiscoveryHarness(discovery);
+        const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "sonar-medium");
+
+        expect(execution.status).toBe("succeeded");
+        expect(discovery).toHaveBeenCalledOnce();
+        expect(statements()).toHaveLength(2);
+        expect(statements()[0]).toMatch(/^SAVEPOINT sp_/);
+        expect(statements()[1]).toBe("RELEASE SAVEPOINT");
+      } finally {
+        context.mockRestore();
+      }
+    });
+
+    it("rolls back only the citation savepoint when discovery fails", async () => {
+      const { context, statements } = withActiveTransaction();
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      try {
+        const discovery = vi.fn().mockRejectedValue(new Error("statement timeout"));
+        const { service } = createCitationDiscoveryHarness(discovery);
+        const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "sonar-medium");
+
+        expect(execution.status).toBe("succeeded");
+        expect(statements()[0]).toMatch(/^SAVEPOINT sp_/);
+        expect(statements()[1]).toBe("ROLLBACK TO");
+        expect(log).toHaveBeenCalled();
+      } finally {
+        log.mockRestore();
+        context.mockRestore();
+      }
+    });
   });
 
 });

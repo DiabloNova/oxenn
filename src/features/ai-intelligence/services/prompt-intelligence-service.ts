@@ -17,6 +17,7 @@ import { CitationIntelligenceService } from "./citation-intelligence-service";
 import { AIVisibilityProviderRegistry } from "../../../services/ai/ai-visibility-provider";
 import { AIVisibilityAuditEngine } from "./ai-visibility-audit-engine";
 import { promptVariableValuesSchema } from "../domain/schemas/prompt-variable-values";
+import { TenantContextManager } from "../../../core/database/tenant-context";
 
 export interface ModelDefinition {
   provider: string;
@@ -331,6 +332,10 @@ export class PromptIntelligenceService {
       const latencyMs = result.latencyMs || (Date.now() - startTime);
 
       persisted.status = "succeeded";
+      // Record the provider that actually answered; a requested model can fall back to the simulator.
+      persisted.provider = result.provider || persisted.provider;
+      persisted.model = result.model || persisted.model;
+      persisted.modelVersion = result.version ?? persisted.modelVersion;
       persisted.responseText = result.response;
       persisted.latencyMs = latencyMs;
       persisted.executedAt = result.executedAt;
@@ -340,9 +345,15 @@ export class PromptIntelligenceService {
 
       // 4. Perform position analysis, then persist citations against this completed execution.
       await this.analyzeExecutionPositions(organizationId, persisted, brand, definition.competitors);
+      if (result.simulated) {
+        // Simulated responses contain canned URLs and are never citation evidence.
+        return persisted;
+      }
       try {
         const citationService = this.citationService || new CitationIntelligenceService(undefined, this.brandRepo, this.compRepo, undefined, this.repo);
-        await citationService.discoverCitationsFromExecution(organizationId, persisted.id);
+        await this.runIsolatedFromExecutionTransaction(organizationId, () =>
+          citationService.discoverCitationsFromExecution(organizationId, persisted.id)
+        );
       } catch (citationError: unknown) {
         // Citation analysis must not change the terminal outcome of an AI execution.
         console.error("[PromptIntelligenceService] Citation discovery failed for a successful execution.", {
@@ -356,6 +367,24 @@ export class PromptIntelligenceService {
       await this.transitionExecutionStatus(organizationId, executionId, "failed", errMsg);
       return persisted;
     }
+  }
+
+  /**
+   * Runs work that may fail without invalidating the enclosing tenant transaction.
+   * Inside an active transaction the work runs in a savepoint, so a failed statement
+   * is rolled back on its own and the execution writes can still commit.
+   */
+  private async runIsolatedFromExecutionTransaction<T>(
+    organizationId: string,
+    work: () => Promise<T>
+  ): Promise<T> {
+    const ctx = TenantContextManager.getContext();
+    if (!ctx?.dbClient || ctx.tenantId !== organizationId) {
+      return work();
+    }
+    return TenantContextManager.runWithTenantContext(
+      organizationId, ctx.userId, ctx.requestId, work, { requireNewSavepoint: true }
+    );
   }
 
   /**

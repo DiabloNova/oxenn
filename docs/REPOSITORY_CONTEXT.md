@@ -95,6 +95,7 @@ The repository's documented and agent-enforced database contract is:
 - The canonical schema is defined by Drizzle declarations in `database/schema/index.ts` and its modular exports.
 - `database/schema/_legacy/` is quarantined. Do not import legacy `TableDefinition` objects as the authoritative schema.
 - Workspace migration files belong only in `database/drizzle/` and are generated through `pnpm db:generate`; do not hand-edit generated SQL, snapshots, or `database/drizzle/meta/_journal.json`.
+- The only exception is a commented data-safety preflight placed before the generated DDL, as defined in `AGENTS.md` §13 ("Workspace Migration Preflight Exception"): read-only `RAISE EXCEPTION` checks, `LOCK TABLE` on an altered table, and temporary RLS disabling restored before the generated DDL in the same transaction. Examples: `0015_db_001_composite_tenant_fks.sql`, `0020_majestic_stark_industries.sql`, `0021_nasty_taskmaster.sql`.
 - The Workspace application migration runner is `pnpm db:migrate`, implemented by `src/core/database/migrator.ts`.
 - `pnpm db:push` is Workspace development-only and must pass through `scripts/database/db-push-guard.ts`.
 - Workspace migration connection resolution is `MIGRATION_DATABASE_URL ?? DATABASE_URL`. Workspace runtime code must use `DATABASE_URL` only, never `MIGRATION_DATABASE_URL`.

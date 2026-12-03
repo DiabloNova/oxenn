@@ -1679,11 +1679,7 @@ export class PromptIntelligenceRepository implements IPromptIntelligenceReposito
     enforceTenantContext(organizationId);
     const sql = `SELECT * FROM prompt_executions WHERE prompt_id = $1 AND organization_id = $2 ORDER BY created_at DESC;`;
     const res = await this.pg.query(sql, [promptId, organizationId]);
-    if (res.rowCount && res.rowCount > 0) return paginateArray(res.rows.map(row => this.mapRowToExecution(row)), params);
-    const list = Array.from(db.promptExecutions.values()).filter(
-      v => v.promptId === promptId && v.organizationId === organizationId
-    ).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    return paginateArray(list, params);
+    return paginateArray(res.rows.map(row => this.mapRowToExecution(row)), params);
   }
 
   public async saveExecution(execution: PromptExecution): Promise<PromptExecution> {
@@ -1694,6 +1690,9 @@ export class PromptIntelligenceRepository implements IPromptIntelligenceReposito
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
         ON CONFLICT (id) DO UPDATE SET
           status = EXCLUDED.status,
+          provider = EXCLUDED.provider,
+          model = EXCLUDED.model,
+          model_version = EXCLUDED.model_version,
           response_text = EXCLUDED.response_text,
           latency_ms = EXCLUDED.latency_ms,
           error_message = EXCLUDED.error_message,
