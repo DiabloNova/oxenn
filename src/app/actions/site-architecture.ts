@@ -81,9 +81,6 @@ export async function getSiteArchitectureAction(websiteDomain?: string) {
           );
         }
 
-        // Validate the persisted canonical URL without using it as crawl data.
-        new URL(website.normalizedUrl);
-
         return unavailableResult("real_website_crawl_required");
       },
     );
