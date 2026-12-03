@@ -150,7 +150,7 @@ describe("WebsiteRepository canonical PostgreSQL contract", () => {
     );
   });
 
-  it("upserts against the actual partial unique index and returns the stored row", async () => {
+  it("upserts against the permanent workspace unique index without changing the website domain", async () => {
     const { client, query } = createPostgresMock();
     query.mockResolvedValueOnce({
       rows: [websiteRow({ id: "55555555-5555-4555-8555-555555555555" })],
@@ -169,8 +169,32 @@ describe("WebsiteRepository canonical PostgreSQL contract", () => {
     );
     expect(website.id).toBe("55555555-5555-4555-8555-555555555555");
     const [sql] = query.mock.calls[0] as [string, unknown[]];
-    expect(sql).toContain("ON CONFLICT (organization_id, domain) WHERE deleted_at IS NULL");
+    expect(sql).toContain("ON CONFLICT (organization_id)");
+    expect(sql).toContain("WHERE websites.deleted_at IS NULL AND websites.domain = EXCLUDED.domain");
+    expect(sql).not.toContain("domain = EXCLUDED.domain,");
     expect(sql).toContain("RETURNING *");
+  });
+
+  it("rejects a different domain or a soft-deleted website occupying the permanent slot", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+
+    await expect(inWorkspace(() =>
+      new WebsiteRepository(client).save({
+        id: "66666666-6666-4666-8666-666666666666",
+        organizationId: WORKSPACE_ID,
+        domain: "different.example",
+        normalizedUrl: "https://different.example/",
+        status: "active",
+        cmsType: "wordpress",
+        audit
+      })
+    )).rejects.toThrow("Website save did not return the persisted Workspace-owned Website.");
+
+    const [sql] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain("ON CONFLICT (organization_id)");
+    expect(sql).toContain("websites.deleted_at IS NULL");
+    expect(sql).toContain("websites.domain = EXCLUDED.domain");
   });
 });
 
