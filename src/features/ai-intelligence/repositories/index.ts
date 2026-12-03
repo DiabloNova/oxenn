@@ -1699,12 +1699,6 @@ INSERT INTO prompt_executions (id, organization_id, prompt_id, prompt_version, r
         attempts = EXCLUDED.attempts,
         executed_at = EXCLUDED.executed_at,
         updated_at = EXCLUDED.updated_at;
-        response_text = EXCLUDED.response_text,
-        latency_ms = EXCLUDED.latency_ms,
-        error_message = EXCLUDED.error_message,
-        attempts = EXCLUDED.attempts,
-        executed_at = EXCLUDED.executed_at,
-        updated_at = EXCLUDED.updated_at;
     `;
     await this.pg.query(sql, [
       execution.id,
