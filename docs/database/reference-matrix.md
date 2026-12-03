@@ -2314,6 +2314,7 @@
 | `prompt_version` | `integer` | ✅ | ❌ | NULL |
 | `provider` | `text` | ✅ | ❌ | NULL |
 | `resolved_prompt_text` | `text` | ✅ | ❌ | NULL |
+| `response_origin` | `text` | ✅ | ❌ | `'unknown'` |
 | `response_text` | `text` | ❌ | ❌ | NULL |
 | `scheduled_for` | `timestamp with time zone` | ❌ | ❌ | NULL |
 | `status` | `text` | ✅ | ❌ | `'queued'` |
@@ -2332,6 +2333,7 @@
 
 | Name | Expression |
 |---|---|
+| `prompt_executions_response_origin_check` | `response_origin IN ('live', 'simulated', 'unknown')` |
 | `prompt_executions_status_check` | `status IN ('queued', 'running', 'succeeded', 'failed', 'timed_out', 'cancelled')` |
 
 ### Foreign Keys
@@ -3029,12 +3031,4 @@
 
 | Name | Columns | Foreign Table | Foreign Columns | On Delete |
 |---|---|---|---|---|
-| `websites_organization_id_organizations_id_fk` | `organization_id` | `organizations` | `id` | cascade |
-
----
-
-
-## Summary
-- Total Tables: 72
-- WIRED Tables: 61
-- ORPHAN-TABLE (LEGACY-CANDIDATE) Tables: 11
+| `websites_organization_id_organizations_id_fk`
