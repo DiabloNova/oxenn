@@ -29,6 +29,8 @@
 - [ماتریس هوشمندی رقابتی](./market-research/01-competitive-intelligence-matrix.fa.md)
 - [مدل کسب‌وکار و فرضیه‌های قیمت‌گذاری](./business-model/01-business-model-and-pricing-hypotheses.fa.md)
 - [برنامه آزمایش ورود اولیه به بازار](./go-to-market/01-first-market-experiment-plan.fa.md)
+- [بسته اجرایی کشف مشتری و فهرست نامزدهای نمونه](./go-to-market/02-customer-discovery-execution-kit.fa.md)
+- [ردیاب ۲۰ مصاحبه](./go-to-market/02-customer-discovery-tracker.csv)
 - [فهرست اطلاعات موردنیاز از بنیان‌گذار](./data-room/01-founder-information-requirements.fa.md)
 - داده‌های کلان بازار و نقشه رقبا در سند تحقیق بازار با آخرین داده‌های عمومی بازبینی شده‌اند.
 
