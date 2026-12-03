@@ -130,42 +130,96 @@ beforeEach(() => {
   mocks.release.mockReset();
 });
 
+describe("PromptIntelligenceRepository execution PostgreSQL contract", () => {
+  const execution = {
+    id: "77777777-7777-4777-8777-777777777777",
+    organizationId: WORKSPACE_ID,
+    promptId: "88888888-8888-4888-8888-888888888888",
+    promptVersion: 1,
+    resolvedPromptText: "Describe a reliable source",
+    variablesValues: {},
+    status: "succeeded" as const,
+    provider: "Google",
+    model: "gemini-1.5-flash",
+    modelVersion: "1.5",
+    responseOrigin: "live" as const,
+    responseText: "A response with https://example.com",
+    attempts: 1,
+    maxAttempts: 1,
+    executedAt: "2026-12-03T10:00:00.000Z",
+    createdAt: "2026-12-03T10:00:00.000Z",
+    updatedAt: "2026-12-03T10:00:00.000Z",
+  };
 
-describe("PromptIntelligenceRepository execution persistence", () => {
+  it("does not return process-local executions when PostgreSQL returns no rows", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+
+    const result = await inWorkspace(() =>
+      new PromptIntelligenceRepository(client).findExecutionsByPromptId(
+        WORKSPACE_ID,
+        execution.promptId
+      )
+    );
+
+    expect(result.data).toEqual([]);
+    expect(query).toHaveBeenCalledOnce();
+  });
+
+  it("persists the actual provider identity and response origin", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+
+    await inWorkspace(() =>
+      new PromptIntelligenceRepository(client).saveExecution(execution)
+    );
+
+    const [sql, values] = query.mock.calls[0] as [string, unknown[]];
+
+    expect(sql).toContain("response_origin");
+    expect(sql).toContain("provider = EXCLUDED.provider");
+    expect(sql).toContain("model = EXCLUDED.model");
+    expect(sql).toContain("response_origin = EXCLUDED.response_origin");
+
+    expect(values).toHaveLength(20);
+    expect(values[7]).toBe("Google");
+    expect(values[8]).toBe("gemini-1.5-flash");
+    expect(values[19]).toBe("live");
+  });
+
   it("propagates PostgreSQL persistence failures without falling back to process memory", async () => {
     const { client, query } = createPostgresMock();
     const persistenceError = Object.assign(
-      new Error("insert or update on table prompt_executions violates foreign key constraint"),
+      new Error(
+        "insert or update on table prompt_executions violates foreign key constraint"
+      ),
       { code: "23503" }
     );
+
     query.mockRejectedValueOnce(persistenceError);
 
-    const execution = {
-      id: "77777777-7777-4777-8777-777777777777",
-      organizationId: WORKSPACE_ID,
-      promptId: "88888888-8888-4888-8888-888888888888",
-      promptVersion: 1,
-      resolvedPromptText: "Test prompt",
-      variablesValues: {},
-      status: "failed" as const,
-      provider: "test-provider",
-      model: "test-model",
-      attempts: 1,
-      maxAttempts: 1,
-      createdAt: "2026-12-03T10:00:00.000Z",
-      updatedAt: "2026-12-03T10:00:00.000Z"
-    };
-
-    await expect(inWorkspace(() =>
-      new PromptIntelligenceRepository(client).saveExecution(execution)
-    )).rejects.toBe(persistenceError);
+    await expect(
+      inWorkspace(() =>
+        new PromptIntelligenceRepository(client).saveExecution({
+          ...execution,
+          status: "failed",
+        })
+      )
+    ).rejects.toBe(persistenceError);
 
     expect(query).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith(
       expect.stringContaining("INSERT INTO prompt_executions"),
-      expect.arrayContaining([execution.id, WORKSPACE_ID, execution.promptId])
+      expect.arrayContaining([
+        execution.id,
+        WORKSPACE_ID,
+        execution.promptId,
+      ])
     );
+
     expect("promptExecutions" in db).toBe(false);
+  });
+});
   });
 });
 

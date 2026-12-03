@@ -21,6 +21,14 @@ export class TenantContextViolationException extends Error {
   }
 }
 
+/** A requested savepoint boundary could not be established or safely recovered. */
+export class TenantSavepointError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "TenantSavepointError";
+  }
+}
+
 import { PRIVILEGED_PATHS_REGISTRY, type PrivilegedPurposeTag } from "../privileged-paths";
 import { TENANT_SCOPED_TABLES } from "../tenant-tables.generated";
 export { TENANT_SCOPED_TABLES, type TenantScopedTable } from "../tenant-tables.generated";
@@ -291,7 +299,11 @@ export class TenantContextManager {
         const savepointName =
   `sp_${depth}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         const client = parentCtx.dbClient;
-        await client.query(`SAVEPOINT ${savepointName}`);
+        try {
+          await client.query(`SAVEPOINT ${savepointName}`);
+        } catch (err) {
+          throw new TenantSavepointError("Could not establish the requested tenant savepoint.", { cause: err });
+        }
         try {
           const res = await this.storage.run(nestedCtx, work);
           await client.query(`RELEASE SAVEPOINT ${savepointName}`);
@@ -299,7 +311,7 @@ export class TenantContextManager {
         } catch (err) {
           try {
             await client.query(`ROLLBACK TO SAVEPOINT ${savepointName}`);
-          } catch (rollbackError) {
+} catch (rollbackError) {
             throw new AggregateError(
               [err, rollbackError],
               "Savepoint work failed and rollback could not be completed.",
@@ -316,7 +328,6 @@ export class TenantContextManager {
               { cause: err },
             );
           }
-
           throw err;
         }
       } else {

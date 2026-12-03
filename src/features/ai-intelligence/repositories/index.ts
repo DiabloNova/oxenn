@@ -1442,6 +1442,7 @@ export class PromptIntelligenceRepository implements IPromptIntelligenceReposito
       provider: row.provider as string,
       model: row.model as string,
       modelVersion: (row.model_version as string) || undefined,
+      responseOrigin: (row.response_origin as PromptExecution["responseOrigin"]) || "unknown",
       responseText: (row.response_text as string) || undefined,
       latencyMs: (row.latency_ms as number) || undefined,
       errorMessage: (row.error_message as string) || undefined,
@@ -1684,13 +1685,20 @@ export class PromptIntelligenceRepository implements IPromptIntelligenceReposito
   public async saveExecution(execution: PromptExecution): Promise<PromptExecution> {
     enforceTenantContext(execution.organizationId);
     const sql = `
-      INSERT INTO prompt_executions (id, organization_id, prompt_id, prompt_version, resolved_prompt_text, variables_values, status, provider, model, model_version, response_text, latency_ms, error_message, attempts, max_attempts, scheduled_for, executed_at, created_at, updated_at)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+INSERT INTO prompt_executions (id, organization_id, prompt_id, prompt_version, resolved_prompt_text, variables_values, status, provider, model, model_version, response_text, latency_ms, error_message, attempts, max_attempts, scheduled_for, executed_at, created_at, updated_at, response_origin)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
       ON CONFLICT (id) DO UPDATE SET
-        status = EXCLUDED.status,
         provider = EXCLUDED.provider,
         model = EXCLUDED.model,
         model_version = EXCLUDED.model_version,
+        response_origin = EXCLUDED.response_origin,
+        status = EXCLUDED.status,
+        response_text = EXCLUDED.response_text,
+        latency_ms = EXCLUDED.latency_ms,
+        error_message = EXCLUDED.error_message,
+        attempts = EXCLUDED.attempts,
+        executed_at = EXCLUDED.executed_at,
+        updated_at = EXCLUDED.updated_at;
         response_text = EXCLUDED.response_text,
         latency_ms = EXCLUDED.latency_ms,
         error_message = EXCLUDED.error_message,
@@ -1717,7 +1725,8 @@ export class PromptIntelligenceRepository implements IPromptIntelligenceReposito
       execution.scheduledFor || null,
       execution.executedAt || null,
       execution.createdAt,
-      execution.updatedAt
+      execution.updatedAt,
+      execution.responseOrigin || "unknown"
     ]);
     return execution;
   }

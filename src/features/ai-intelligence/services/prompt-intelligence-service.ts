@@ -17,7 +17,7 @@ import { CitationIntelligenceService } from "./citation-intelligence-service";
 import { AIVisibilityProviderRegistry } from "../../../services/ai/ai-visibility-provider";
 import { AIVisibilityAuditEngine } from "./ai-visibility-audit-engine";
 import { promptVariableValuesSchema } from "../domain/schemas/prompt-variable-values";
-import { TenantContextManager } from "../../../core/database/tenant-context";
+import { TenantContextManager, TenantSavepointError } from "@/core/database/tenant-context";
 
 export interface ModelDefinition {
   provider: string;
@@ -305,6 +305,7 @@ export class PromptIntelligenceService {
       provider: modelDef.provider,
       model: modelDef.model,
       modelVersion: modelDef.version,
+      responseOrigin: "unknown",
       attempts: 0,
       maxAttempts: 3,
       scheduledFor,
@@ -331,6 +332,12 @@ export class PromptIntelligenceService {
 
       const latencyMs = result.latencyMs || (Date.now() - startTime);
 
+      // Record the provider that actually produced the response. A requested live
+      // model may be routed to the simulated fallback when credentials are absent.
+      persisted.provider = result.provider;
+      persisted.model = result.model;
+      persisted.modelVersion = result.version;
+      persisted.responseOrigin = result.responseOrigin;
       persisted.status = "succeeded";
       // Record the provider that actually answered; a requested model can fall back to the simulator.
       persisted.provider = result.provider || persisted.provider;
@@ -345,24 +352,67 @@ export class PromptIntelligenceService {
 
       // 4. Perform position analysis, then persist citations against this completed execution.
       await this.analyzeExecutionPositions(organizationId, persisted, brand, definition.competitors);
-      if (result.simulated) {
-        // Simulated responses contain canned URLs and are never citation evidence.
-        return persisted;
+if (persisted.responseOrigin === "live") {
+        try {
+          const citationService =
+            this.citationService ||
+            new CitationIntelligenceService(
+              undefined,
+              this.brandRepo,
+              this.compRepo,
+              undefined,
+              this.repo
+            );
+
+          await this.runIsolatedFromExecutionTransaction(
+            organizationId,
+            () =>
+              citationService.discoverCitationsFromExecution(
+                organizationId,
+                persisted.id
+              )
+          );
+        } catch (citationError: unknown) {
+          // A savepoint recovery failure leaves the transaction state uncertain.
+          // It must propagate rather than being treated as an optional citation failure.
+          if (citationError instanceof TenantSavepointError) {
+            throw citationError;
+          }
+
+          // Citation analysis must not change the terminal outcome of a successful execution.
+          console.error(
+            "[PromptIntelligenceService] Citation discovery failed for a successful execution.",
+            {
+              organizationId,
+              executionId: persisted.id,
+              error:
+                citationError instanceof Error
+                  ? citationError.message
+                  : String(citationError),
+            }
+          );
+        }
       }
-      try {
-        const citationService = this.citationService || new CitationIntelligenceService(undefined, this.brandRepo, this.compRepo, undefined, this.repo);
-        await this.runIsolatedFromExecutionTransaction(organizationId, () =>
-          citationService.discoverCitationsFromExecution(organizationId, persisted.id)
-        );
-      } catch (citationError: unknown) {
-        // Citation analysis must not change the terminal outcome of an AI execution.
-        console.error("[PromptIntelligenceService] Citation discovery failed for a successful execution.", {
-          organizationId, executionId: persisted.id,
-          error: citationError instanceof Error ? citationError.message : String(citationError),
-        });
+
+      return persisted;
+    } catch (err: unknown) {
+      if (err instanceof TenantSavepointError) {
+        throw err;
+      }
+
+      const errMsg = err instanceof Error ? err.message : String(err);
+      await this.transitionExecutionStatus(
+        organizationId,
+        executionId,
+        "failed",
+        errMsg
+      );
+      return persisted;
+    }
       }
       return persisted;
     } catch (err: unknown) {
+      if (err instanceof TenantSavepointError) throw err;
       const errMsg = err instanceof Error ? err.message : String(err);
       await this.transitionExecutionStatus(organizationId, executionId, "failed", errMsg);
       return persisted;

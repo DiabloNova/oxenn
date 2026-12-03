@@ -155,6 +155,13 @@
       "when": 1796228494951,
       "tag": "0021_nasty_taskmaster",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796302827768,
+      "tag": "0022_lazy_darkhawk",
+      "breakpoints": true
     }
   ]
 }

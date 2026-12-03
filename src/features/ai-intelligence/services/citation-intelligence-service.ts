@@ -89,6 +89,9 @@ export class CitationIntelligenceService {
     if (execution.status !== "succeeded" || !execution.responseText || !execution.executedAt) {
       throw new Error("Citation discovery requires a successful execution with a response and execution timestamp.");
     }
+    if (execution.responseOrigin !== "live") {
+      throw new Error("Citation discovery requires a live provider response; simulated or unverified executions cannot create citation evidence.");
+    }
     if (!execution.resolvedPromptText.trim() || !execution.provider.trim() || !execution.model.trim()) {
       throw new Error("Citation discovery requires resolved prompt text and engine identity from the execution.");
     }

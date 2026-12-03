@@ -4,6 +4,7 @@ export interface AIVisibilityProviderResult {
   provider: string;
   model: string;
   version?: string;
+  responseOrigin: "live" | "simulated";
   prompt: string;
   response: string;
   executedAt: string;
@@ -86,6 +87,7 @@ export class MockAIVisibilityProvider implements IAIVisibilityProvider {
       provider: this.providerName,
       model: this.modelName,
       version: "1.0.0",
+      responseOrigin: "simulated",
       prompt,
       response: responseText,
       executedAt: new Date().toISOString(),
@@ -127,6 +129,7 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
         provider: "Google",
         model: this.modelName,
         version: "1.5",
+        responseOrigin: "live",
         prompt,
         response,
         executedAt: new Date().toISOString(),
@@ -141,6 +144,7 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
       return {
         provider: "Google",
         model: this.modelName,
+        responseOrigin: "live",
         prompt,
         response: "",
         executedAt: new Date().toISOString(),
