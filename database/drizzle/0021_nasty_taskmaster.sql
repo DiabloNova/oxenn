@@ -1,3 +1,27 @@
+-- The new execution reference is required, so legacy occurrences cannot be
+-- assigned fabricated execution IDs. Lock the table before checking so no
+-- old writer can insert a row between the preflight and the NOT NULL change.
+LOCK TABLE "citation_occurrences" IN ACCESS EXCLUSIVE MODE;
+--> statement-breakpoint
+-- The migration role owns this table but is subject to FORCE RLS. Temporarily
+-- disable RLS inside this transaction so the preflight sees every workspace.
+ALTER TABLE "citation_occurrences" DISABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM "citation_occurrences" LIMIT 1) THEN
+    RAISE EXCEPTION
+      'Migration 0021 preflight failed: citation_occurrences contains legacy rows without execution provenance. Resolve or archive these rows explicitly before retrying; no rows were modified.';
+  END IF;
+END
+$$;
+--> statement-breakpoint
+-- Drizzle runs this migration transactionally. If the preflight or any later
+-- statement fails, rollback restores the original RLS state and all DDL.
+ALTER TABLE "citation_occurrences" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "citation_occurrences" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
 ALTER TABLE "citation_occurrences" DROP CONSTRAINT "citation_occurrences_source_id_citation_sources_id_fk";
 --> statement-breakpoint
 DROP INDEX "idx_citation_occurrences_source";
