@@ -47,7 +47,7 @@ export async function assertCitationOccurrencesMigrationSafe(client: Client): Pr
   }
 }
 
-async function isCitationExecutionMigrationPending(pool: Pool, migrationsFolder: string): Promise<boolean> {
+async function isCitationExecutionMigrationPending(pool: Pool | Client, migrationsFolder: string): Promise<boolean> {
   const journal = JSON.parse(
     readFileSync(path.join(migrationsFolder, "meta", "_journal.json"), "utf8"),
   ) as MigrationJournal;
@@ -121,30 +121,39 @@ export async function runMigrations(databaseUrl?: string) {
         await migrationClient.query(
           "LOCK TABLE public.citation_occurrences IN ACCESS EXCLUSIVE MODE;",
         );
-        const rlsState = await migrationClient.query(
-          "SELECT relrowsecurity AS rls_enabled, relforcerowsecurity AS rls_forced " +
-          "FROM pg_class WHERE oid = 'public.citation_occurrences'::regclass;",
+        // Another migration runner may have completed 0021 while this
+        // process was waiting for the table lock. Re-check history after
+        // acquiring the lock so concurrent deploys remain idempotent.
+        const migrationStillPending = await isCitationExecutionMigrationPending(
+          migrationClient,
+          migrationsFolder,
         );
-        const rlsEnabled = Boolean(rlsState.rows[0]?.rls_enabled);
-        const rlsForced = Boolean(rlsState.rows[0]?.rls_forced);
-        if (rlsEnabled) {
-          // The migration role intentionally does not have BYPASSRLS. Temporarily
-          // disable RLS only inside this locked transaction so the preflight can
-          // inspect every tenant row; no other session can access the table.
-          await migrationClient.query(
-            "ALTER TABLE public.citation_occurrences DISABLE ROW LEVEL SECURITY;",
+        if (migrationStillPending) {
+          const rlsState = await migrationClient.query(
+            "SELECT relrowsecurity AS rls_enabled, relforcerowsecurity AS rls_forced " +
+            "FROM pg_class WHERE oid = 'public.citation_occurrences'::regclass;",
           );
-        }
-        await assertCitationOccurrencesMigrationSafe(migrationClient);
-        if (rlsEnabled) {
-          await migrationClient.query(
-            "ALTER TABLE public.citation_occurrences ENABLE ROW LEVEL SECURITY;",
-          );
-          await migrationClient.query(
-            rlsForced
-              ? "ALTER TABLE public.citation_occurrences FORCE ROW LEVEL SECURITY;"
-              : "ALTER TABLE public.citation_occurrences NO FORCE ROW LEVEL SECURITY;",
-          );
+          const rlsEnabled = Boolean(rlsState.rows[0]?.rls_enabled);
+          const rlsForced = Boolean(rlsState.rows[0]?.rls_forced);
+          if (rlsEnabled) {
+            // The migration role intentionally does not have BYPASSRLS. Temporarily
+            // disable RLS only inside this locked transaction so the preflight can
+            // inspect every tenant row; no other session can access the table.
+            await migrationClient.query(
+              "ALTER TABLE public.citation_occurrences DISABLE ROW LEVEL SECURITY;",
+            );
+          }
+          await assertCitationOccurrencesMigrationSafe(migrationClient);
+          if (rlsEnabled) {
+            await migrationClient.query(
+              "ALTER TABLE public.citation_occurrences ENABLE ROW LEVEL SECURITY;",
+            );
+            await migrationClient.query(
+              rlsForced
+                ? "ALTER TABLE public.citation_occurrences FORCE ROW LEVEL SECURITY;"
+                : "ALTER TABLE public.citation_occurrences NO FORCE ROW LEVEL SECURITY;",
+            );
+          }
         }
         await ensureVectorExtension(migrationClient);
         await migrate(drizzle(migrationClient), migrationConfig);
