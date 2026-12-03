@@ -3031,4 +3031,12 @@
 
 | Name | Columns | Foreign Table | Foreign Columns | On Delete |
 |---|---|---|---|---|
-| `websites_organization_id_organizations_id_fk`
+| `websites_organization_id_organizations_id_fk` | `organization_id` | `organizations` | `id` | cascade |
+
+---
+
+
+## Summary
+- Total Tables: 72
+- WIRED Tables: 61
+- ORPHAN-TABLE (LEGACY-CANDIDATE) Tables: 11
