@@ -10,13 +10,14 @@ import {
   PostgresDiagnosticFindingRepository
 } from "@/features/ai-intelligence/repositories";
 import { SiteArchitectureAnalyzerService } from "@/features/ai-intelligence/services/site-architecture-analyzer-service";
+import { getCanonicalHostname } from "@/features/ai-intelligence/domain/hostname";
 
 /**
  * Server Action: Analyzes site architecture intelligence for the active tenant context.
  * Calculates deterministic crawl depth, identifies orphan pages, checks internal link distribution,
  * evaluates URL hierarchy, and returns standardized findings and metrics.
  */
-export async function getSiteArchitectureAction(websiteDomain = "secure-site.com") {
+export async function getSiteArchitectureAction(websiteDomain?: string) {
   let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
     session = await requireWorkspaceSession();
@@ -36,24 +37,26 @@ export async function getSiteArchitectureAction(websiteDomain = "secure-site.com
       const findingRepo = new PostgresDiagnosticFindingRepository();
       const analyzer = new SiteArchitectureAnalyzerService();
 
-      // 1. Fetch website for active tenant
-      let website = await websiteRepo.findByDomain(tenantId, websiteDomain);
-      if (!website) {
-        website = await websiteRepo.save({
-          id: crypto.randomUUID(),
-          organizationId: tenantId,
-          domain: websiteDomain,
-          normalizedUrl: `https://${websiteDomain}`,
-          status: "active",
-          audit: {
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            createdBy: userId,
-            updatedBy: userId,
-            version: 1
-          }
-        });
+      // 1. Reuse the Workspace's permanent Website slot; never create a second Website.
+      const requestedDomain = websiteDomain ? getCanonicalHostname(websiteDomain) : undefined;
+      if (websiteDomain && !requestedDomain) {
+        throw new Error("The requested website domain is invalid.");
       }
+
+      const website = await websiteRepo.findByOrganizationId(tenantId, true);
+      if (!website) {
+        throw new Error("Connect a Website to this Workspace before running Site Architecture analysis.");
+      }
+      if (website.audit.deletedAt) {
+        throw new Error(
+          "The Workspace Website is soft-deleted and still occupies its permanent one-Website slot. " +
+          "Resolve that Website before using this dashboard."
+        );
+      }
+      if (requestedDomain && requestedDomain !== website.domain) {
+        throw new Error("The requested domain does not match the Website connected to this Workspace.");
+      }
+      const websiteOrigin = new URL(website.normalizedUrl).origin;
 
       // 2. Fetch pages for website
       const pagesRes = await pageRepo.findByWebsiteId(tenantId, website.id);
@@ -64,8 +67,8 @@ export async function getSiteArchitectureAction(websiteDomain = "secure-site.com
           id: crypto.randomUUID(),
           organizationId: tenantId,
           websiteId: website.id,
-          url: `https://${websiteDomain}/`,
-          normalizedUrl: `https://${websiteDomain}/`,
+          url: `${websiteOrigin}/`,
+          normalizedUrl: `${websiteOrigin}/`,
           path: "/",
           statusCode: 200,
           indexability: "indexable",
@@ -77,8 +80,8 @@ export async function getSiteArchitectureAction(websiteDomain = "secure-site.com
           id: crypto.randomUUID(),
           organizationId: tenantId,
           websiteId: website.id,
-          url: `https://${websiteDomain}/blog`,
-          normalizedUrl: `https://${websiteDomain}/blog`,
+          url: `${websiteOrigin}/blog`,
+          normalizedUrl: `${websiteOrigin}/blog`,
           path: "/blog",
           statusCode: 200,
           indexability: "indexable",
@@ -92,9 +95,9 @@ export async function getSiteArchitectureAction(websiteDomain = "secure-site.com
       // 3. Construct links from pages
       const links: Array<{ sourceUrl: string; targetUrl: string; normalizedTargetUrl: string; anchorText?: string }> = [
         {
-          sourceUrl: `https://${websiteDomain}/`,
-          targetUrl: `https://${websiteDomain}/blog`,
-          normalizedTargetUrl: `https://${websiteDomain}/blog`,
+          sourceUrl: `${websiteOrigin}/`,
+          targetUrl: `${websiteOrigin}/blog`,
+          normalizedTargetUrl: `${websiteOrigin}/blog`,
           anchorText: "Blog Hub"
         }
       ];
@@ -103,7 +106,7 @@ export async function getSiteArchitectureAction(websiteDomain = "secure-site.com
       const result = analyzer.analyzeArchitecture(tenantId, website.id, {
         pages,
         links,
-        rootUrl: `https://${websiteDomain}/`
+        rootUrl: `${websiteOrigin}/`
       });
 
       // 5. Persist findings to diagnostic repository

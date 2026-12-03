@@ -33,23 +33,17 @@ export async function getAeoContentDashboardDataAction() {
       const service = new AeoContentIntelligenceService();
 
       // 1. Fetch current website and pages for tenant
-      let website = await websiteRepo.findByDomain(tenantId, "secure-site.com");
+      const website = await websiteRepo.findByOrganizationId(tenantId, true);
       if (!website) {
-        website = await websiteRepo.save({
-          id: crypto.randomUUID(),
-          organizationId: tenantId,
-          domain: "secure-site.com",
-          normalizedUrl: "https://secure-site.com",
-          status: "active",
-          audit: {
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            createdBy: userId,
-            updatedBy: userId,
-            version: 1
-          }
-        });
+        throw new Error("Connect a Website to this Workspace before opening AEO Content Intelligence.");
       }
+      if (website.audit.deletedAt) {
+        throw new Error(
+          "The Workspace Website is soft-deleted and still occupies its permanent one-Website slot. " +
+          "Resolve that Website before using this dashboard."
+        );
+      }
+      const websiteOrigin = new URL(website.normalizedUrl).origin;
 
       const pagesRes = await pageRepo.findByWebsiteId(tenantId, website.id);
       let pages = pagesRes.data;
@@ -60,8 +54,8 @@ export async function getAeoContentDashboardDataAction() {
           id: crypto.randomUUID(),
           organizationId: tenantId,
           websiteId: website.id,
-          url: "https://secure-site.com/",
-          normalizedUrl: "https://secure-site.com/",
+          url: `${websiteOrigin}/`,
+          normalizedUrl: `${websiteOrigin}/`,
           path: "/",
           statusCode: 200,
           indexability: "indexable",
@@ -80,8 +74,8 @@ export async function getAeoContentDashboardDataAction() {
           id: crypto.randomUUID(),
           organizationId: tenantId,
           websiteId: website.id,
-          url: "https://secure-site.com/pricing",
-          normalizedUrl: "https://secure-site.com/pricing",
+          url: `${websiteOrigin}/pricing`,
+          normalizedUrl: `${websiteOrigin}/pricing`,
           path: "/pricing",
           statusCode: 200,
           indexability: "indexable",

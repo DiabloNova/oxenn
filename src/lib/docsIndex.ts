@@ -498,6 +498,14 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# PR #146 — Graph provenance and ingestion remediation  ## Scope  This report records the database/ingestion work performed after refreshing PR #146 from \`main\` at commit \`46d0e80d34fb432457e9d89781acd88d9ad96ac3\`.  ## Changes  - Relationship provenance is now represented as the server-managed JSONB array \`source_chunk_ids\`. New graph upserts append the current source atomically in PostgreSQL, and an edge-scoped transaction advisory lock serializes concurrent upserts. Extraction output cannot su`
   },
   {
+    slug: "pr-191-review-findings-remediation",
+    titleEn: "PR #191 review findings remediation",
+    titleFa: "PR #191 review findings remediation",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# PR #191 review findings remediation  Status: Stages 1–4 validation performed on PR head 58c782fdce5ad5b926754c4f765863fe1cf6338f. Stage 3's PostgreSQL integration suite passed in GitHub Actions; Stage 4's source, test, database and migration checks passed. The first final no-drift guard identified two generated documentation artifacts that had not yet been refreshed; their official generator outputs are included in the Stage 4 follow-up commit.  ## Findings and changes  | Finding | Result | | `
+  },
+  {
     slug: "registration-migration-0016-snapshot-ownership-integrity",
     titleEn: "Registration Migration 0016: Snapshot and Ownership Integrity",
     titleFa: "Registration Migration 0016: Snapshot and Ownership Integrity",
