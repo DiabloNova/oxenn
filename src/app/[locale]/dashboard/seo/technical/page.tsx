@@ -52,6 +52,7 @@ export default function TechnicalSeoPage() {
   const [findings, setFindings] = useState<FindingItem[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
   const [auditUnavailable, setAuditUnavailable] = useState(false);
+  const [unavailableReason, setUnavailableReason] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
@@ -67,13 +68,16 @@ export default function TechnicalSeoPage() {
           findings?: FindingItem[];
           recommendations?: RecommendationItem[];
         };
-        setAuditUnavailable(result.status === "unavailable");
+        const isUnavailable = result.status === "unavailable";
+        setAuditUnavailable(isUnavailable);
+        setUnavailableReason(isUnavailable ? result.reason || "real_website_crawl_required" : null);
         setPages(result.pages || []);
         setFindings(result.findings || []);
         setRecommendations(result.recommendations || []);
       } else {
         // Authorization or server-action failures are not evidence of zero findings.
         setAuditUnavailable(false);
+        setUnavailableReason(null);
         setLoadFailed(true);
         setPages([]);
         setFindings([]);
@@ -82,6 +86,7 @@ export default function TechnicalSeoPage() {
     } catch (err) {
       console.error("Failed to load Technical SEO dashboard data:", err);
       setAuditUnavailable(false);
+      setUnavailableReason(null);
       setLoadFailed(true);
       setPages([]);
       setFindings([]);
@@ -189,12 +194,26 @@ export default function TechnicalSeoPage() {
           <CardContent className="p-6 space-y-2">
             <div className="flex items-center gap-2 text-amber-600 font-bold">
               <Info size={18} />
-              <span>{isRtl ? "ارزیابی تکنیکال هنوز آماده نیست" : "Technical audit is not available yet"}</span>
+              <span>
+                {unavailableReason === "registered_website_required"
+                  ? (isRtl ? "ابتدا وب‌سایت Workspace را ثبت کنید" : "Register a Website for this Workspace first")
+                  : unavailableReason === "website_requires_restoration"
+                    ? (isRtl ? "وب‌سایت حذف‌شده نیازمند بازیابی است" : "The deleted Workspace Website must be restored")
+                    : (isRtl ? "ارزیابی تکنیکال هنوز آماده نیست" : "Technical audit is not available yet")}
+              </span>
             </div>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              {isRtl
-                ? "برای ارائه نتیجه معتبر، ابتدا باید یک وب‌سایت ثبت‌شده انتخاب و داده‌های واقعی خزش (Crawl) آن دریافت شود. تا آن زمان هیچ امتیاز، خطا یا نتیجه نمونه‌ای نمایش داده یا ذخیره نمی‌شود."
-                : "A registered Website and real crawl evidence are required before this audit can report findings. No sample scores, findings, or placeholder pages are displayed or stored."}
+              {unavailableReason === "registered_website_required"
+                ? (isRtl
+                    ? "برای این Workspace هنوز وب‌سایتی ثبت نشده است. ابتدا وب‌سایت را در مرحله تکمیل Workspace متصل کنید."
+                    : "No Website is registered for this Workspace. Connect its Website during Workspace completion before running this audit.")
+                : unavailableReason === "website_requires_restoration"
+                  ? (isRtl
+                      ? "وب‌سایت حذف نرم‌شده همچنان جایگاه یکتای Workspace را اشغال می‌کند. ابتدا وضعیت همان وب‌سایت را بازیابی یا تعیین تکلیف کنید."
+                      : "The soft-deleted Website still occupies this Workspace's permanent Website slot. Restore or otherwise resolve that Website before running this audit.")
+                  : (isRtl
+                      ? "برای ارائه نتیجه معتبر، داده‌های واقعی خزش (Crawl) وب‌سایت ثبت‌شده لازم است. تا آن زمان هیچ امتیاز، خطا یا نتیجه نمونه‌ای نمایش داده یا ذخیره نمی‌شود."
+                      : "Real crawl evidence for the registered Website is required before this audit can report findings. No sample scores, findings, or placeholder pages are displayed or stored.")}
             </p>
           </CardContent>
         </Card>
