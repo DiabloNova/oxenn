@@ -4,6 +4,7 @@ export interface AIVisibilityProviderResult {
   provider: string;
   model: string;
   version?: string;
+  responseOrigin: "live" | "simulated";
   prompt: string;
   response: string;
   executedAt: string;
@@ -11,6 +12,8 @@ export interface AIVisibilityProviderResult {
   status: "success" | "failed";
   error?: string;
   reproducibilityMetadata?: Record<string, unknown>;
+  /** True when the response is canned simulator output rather than a real model answer. */
+  simulated?: boolean;
 }
 
 export interface IAIVisibilityProvider {
@@ -84,11 +87,13 @@ export class MockAIVisibilityProvider implements IAIVisibilityProvider {
       provider: this.providerName,
       model: this.modelName,
       version: "1.0.0",
+      responseOrigin: "simulated",
       prompt,
       response: responseText,
       executedAt: new Date().toISOString(),
       latencyMs,
       status: "success",
+      simulated: true,
       reproducibilityMetadata: {
         temperature: 0.1,
         seed: 42
@@ -124,6 +129,7 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
         provider: "Google",
         model: this.modelName,
         version: "1.5",
+        responseOrigin: "live",
         prompt,
         response,
         executedAt: new Date().toISOString(),
@@ -138,6 +144,7 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
       return {
         provider: "Google",
         model: this.modelName,
+        responseOrigin: "live",
         prompt,
         response: "",
         executedAt: new Date().toISOString(),

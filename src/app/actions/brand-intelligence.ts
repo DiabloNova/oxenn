@@ -1,26 +1,22 @@
 "use server";
 
-import { AuthorizationError } from "@/services/auth/authorization";
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+import { getBrandProfileAction } from "@/app/actions/brand-profile";
+
 import { mapErrorToResult } from "@/services/auth/error-mapping";
 import { TenantContextManager } from "@/core/database/tenant-context";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership } from "@/services/auth/authorization";
 import { BrandIntelligenceService } from "@/features/ai-intelligence/services/brand-intelligence-service";
-import type { Brand } from "@/features/ai-intelligence/domain/types";
+import { isLegacySeededAssociationContext } from "@/features/ai-intelligence/domain/legacy-association-context";
 import { BrandIntelligenceRepository, BrandRepository } from "@/features/ai-intelligence/repositories";
 
 /**
- * Exposes intelligence for an explicitly selected, persisted Workspace Brand.
- *
- * This action must never provision demo Brands or seed synthetic associations.
- * When a Workspace has multiple Brands, callers must pass the selected Brand ID.
+ * Returns evidence-backed Brand Intelligence for the explicitly scoped, reviewed
+ * Brand profile. Read requests must never create Brand or association records.
  */
 export async function getBrandIntelligenceOverviewAction(selectedBrandId?: string) {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -29,85 +25,98 @@ export async function getBrandIntelligenceOverviewAction(selectedBrandId?: strin
   const userId = session.user.id;
 
   try {
+    // Reuse the canonical Brand Profile resolver so website ownership, multi-Brand
+    // selection, legacy provenance, and Workspace scope have one source of truth.
+    const profileLoad = await getBrandProfileAction(selectedBrandId);
+
+    if (!profileLoad.success) {
+      return { success: false, error: profileLoad.message };
+    }
+
+    if (profileLoad.status === "empty") {
+      return {
+        success: true,
+        result: {
+          status: "brand-profile-required" as const,
+          brands: profileLoad.brands,
+          message: "ابتدا اطلاعات برند را در صفحه «برند شما» ثبت و ذخیره کنید.",
+        },
+      };
+    }
+
+    if (profileLoad.status === "brand-selection-required") {
+      return {
+        success: true,
+        result: {
+          status: "brand-selection-required" as const,
+          brands: profileLoad.brands,
+          message: "برای جلوگیری از ترکیب داده‌ها، ابتدا برند موردنظر را در همین صفحه انتخاب کنید.",
+        },
+      };
+    }
+
+    if (profileLoad.status !== "ready" || !profileLoad.profile) {
+      return {
+        success: true,
+        result: {
+          status: "profile-not-ready" as const,
+          brands: profileLoad.brands,
+          message: profileLoad.message || "دامنه یا محدوده وب‌سایت برند هنوز برای تحلیل تأیید نشده است.",
+        },
+      };
+    }
+
+    if (
+      !profileLoad.profile.reviewedSections.includes("identity")
+    ) {
+      return {
+        success: true,
+        result: {
+          status: "brand-review-required" as const,
+          brands: profileLoad.brands,
+          message: "پیش از تحلیل، بخش هویت برند را در صفحه «برند شما» بررسی و تأیید کنید.",
+        },
+      };
+    }
+
+    const brandId = profileLoad.profile.id;
     const requestId = `req-brand-intel-${Date.now()}`;
 
     return await TenantContextManager.runWithTenantContext(tenantId, userId, requestId, async () => {
       const brandRepo = new BrandRepository();
+      const brand = await brandRepo.findById(tenantId, brandId);
+
+      // The Brand Profile action validates Website ownership. Re-read this exact
+      // Brand under the tenant context instead of silently choosing the first row.
+      if (!brand) {
+        return { success: false, error: "The selected Brand profile is no longer available. Reload the profile." };
+      }
+
       const service = new BrandIntelligenceService();
       const repo = new BrandIntelligenceRepository();
 
-      const paginated = await brandRepo.findByOrganizationId(tenantId, {
-        limit: 500,
-        offset: 0
-      });
-
-      let brand: Brand | null = null;
-
-      if (selectedBrandId) {
-        // findById is tenant-scoped; never trust a client-supplied Brand ID by itself.
-        brand = await brandRepo.findById(tenantId, selectedBrandId);
-        if (!brand) {
-          return {
-            success: false,
-            error: "BrandNotFound",
-            details: {
-              code: "BRAND_NOT_FOUND",
-              message: "The selected Brand is not available in this Workspace."
-            }
-          };
-        }
-      } else if (paginated.totalCount === 0) {
-        return {
-          success: false,
-          error: "BrandProfileRequired",
-          details: {
-            code: "BRAND_PROFILE_REQUIRED",
-            message: "Create and save a Brand profile before viewing Brand Intelligence."
-          }
-        };
-      } else if (paginated.totalCount !== 1 || paginated.data.length !== 1) {
-        return {
-          success: false,
-          error: "BrandSelectionRequired",
-          details: {
-            code: "BRAND_SELECTION_REQUIRED",
-            message: "This Workspace contains multiple Brands. Select the Brand to analyze.",
-            brands: paginated.data.map(({ id, name }) => ({ id, name }))
-          }
-        };
-      } else {
-        brand = paginated.data[0];
-      }
-
-      if (!brand) {
-        // Defensive guard: do not run analytics without a persisted Brand.
-        return {
-          success: false,
-          error: "BrandProfileRequired",
-          details: {
-            code: "BRAND_PROFILE_REQUIRED",
-            message: "Create and save a Brand profile before viewing Brand Intelligence."
-          }
-        };
-      }
-
-      // Calculate AI Brand Authority & Visibility only for the persisted Brand.
       const authorityMetrics = await service.calculateAIBrandAuthority(tenantId, brand.id);
+      const storedAssociations = await repo.findAssociationsByBrandId(tenantId, brand.id);
 
-      // Load only evidence already recorded for this Brand. Never create baseline associations here.
-      const associations = await repo.findAssociationsByBrandId(tenantId, brand.id);
+      // Exclude the three known onboarding placeholders created by the former
+      // automatic seeding path. Keep historical rows untouched: without reliable
+      // provenance they must not be deleted speculatively.
+      const associations = storedAssociations.filter(
+        (association) => !isLegacySeededAssociationContext(association.supportingContext),
+      );
 
-      // Expose structured alert signals (Task 4.4 Recommendations integration).
       const alerts = await service.detectBrandAlertSignals(tenantId, brand.id);
 
       return {
         success: true,
         result: {
+          status: "ready" as const,
           brand,
+          brands: profileLoad.brands,
           authorityMetrics,
           associations,
-          alerts
-        }
+          alerts,
+        },
       };
     });
   } catch (err: unknown) {

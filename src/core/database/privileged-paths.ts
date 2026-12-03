@@ -50,12 +50,12 @@ export const PRIVILEGED_PATHS_REGISTRY: Record<PrivilegedPurposeTag, PrivilegedP
     "Shared authentication and account-security context for credentials, rate limits, verification/reset tokens, session lifecycle, workspace identity resolution, and account-deactivation audit writes."
   ),
   "sys-register": definePath(
-    ["users", "user_profiles", "user_credentials", "organizations", "organization_members", "auth_rate_limits"],
+    ["users", "user_profiles", "user_credentials", "auth_rate_limits", "audit_records"],
     ["src/app/actions/auth.ts"],
-    "Applies registration rate limits and creates the initial user, credentials, organization, and membership."
+    "Applies registration rate limits and creates the user identity, profile, and credentials. Email-verification token delivery runs under sys-login; Workspace provisioning is deferred until Website onboarding."
   ),
   "sys-auth-check": definePath(
-    ["sessions", "users", "user_profiles", "organizations", "organization_members"],
+    ["sessions", "users", "user_profiles", "organizations", "organization_members", "audit_records"],
     [
       "src/services/auth/session.ts",
       "src/services/auth/authorization.ts",
@@ -65,7 +65,7 @@ export const PRIVILEGED_PATHS_REGISTRY: Record<PrivilegedPurposeTag, PrivilegedP
     "Validates the persisted session and verifies membership in the requested workspace."
   ),
   "sys-auth-role-check": definePath(
-    ["users", "organizations", "organization_members"],
+    ["users", "organizations", "organization_members", "audit_records"],
     ["src/services/auth/authorization.ts"],
     "Reads the authoritative workspace role from organization_members.role; it does not use the frozen-legacy roles table."
   ),
@@ -76,27 +76,27 @@ export const PRIVILEGED_PATHS_REGISTRY: Record<PrivilegedPurposeTag, PrivilegedP
     "unreferenced"
   ),
   "sys-create-workspace": definePath(
-    ["users", "organizations", "organization_members"],
-    ["src/app/actions/workspace.ts"],
-    "Creates a workspace (organizations) and its initial membership (organization_members)."
+    ["users", "organizations", "websites", "brands", "organization_members", "sessions", "audit_records"],
+    ["src/app/actions/brand-onboarding.ts", "src/app/actions/workspace.ts"],
+    "Atomically provisions a Workspace, its initial Website, Brand, and administrator membership; the first-run flow also attaches the user-only session."
   ),
   "sys-list-workspaces": definePath(
-    ["organizations", "organization_members"],
+    ["organizations", "organization_members", "audit_records"],
     ["src/app/actions/workspace.ts"],
     "Lists a user's workspace memberships and associated organization details."
   ),
   "sys-accept-invitation": definePath(
-    ["users", "organization_invitations", "organization_members", "organizations"],
+    ["users", "organization_invitations", "organization_members", "organizations", "sessions", "audit_records"],
     ["src/app/actions/workspace.ts"],
-    "Resolves a pending organization invitation and creates the accepted user's membership."
+    "Locks and verifies the active user and target Workspace, accepts the invitation, and attaches a user-only session to the accepted Workspace in the same transaction."
   ),
   "sys-switch-workspace": definePath(
-    ["users", "organizations", "organization_members", "sessions"],
+    ["users", "organizations", "organization_members", "sessions", "audit_records"],
     ["src/app/actions/workspace.ts"],
     "Re-reads the target workspace role, creates the replacement session, and revokes the previous session."
   ),
   "sys-api-key-auth": definePath(
-    ["api_keys"],
+    ["api_keys", "audit_records"],
     ["src/features/public-api/services/api-service.ts"],
     "Looks up an API key by prefix before switching to its organization-scoped context."
   ),
@@ -109,12 +109,12 @@ export const PRIVILEGED_PATHS_REGISTRY: Record<PrivilegedPurposeTag, PrivilegedP
     "Authenticated single-page free audit route and bounded scheduled cleanup: persist and remove hashed user, trusted ingress IP, global, and idempotency counters; the framework also writes privileged audit metadata; the crawler runs outside system database context."
   ),
   "api-key-issue": definePath(
-    ["api_keys"],
+    ["api_keys", "audit_records"],
     ["scripts/api/issue-key.ts"],
     "CLI operation that inserts a new API key for the supplied organization."
   ),
   "api-key-revoke": definePath(
-    ["api_keys"],
+    ["api_keys", "audit_records"],
     ["scripts/api/revoke-key.ts"],
     "CLI operation that revokes an API key by its identifier."
   ),

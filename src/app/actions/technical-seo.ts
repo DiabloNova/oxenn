@@ -1,9 +1,8 @@
 "use server";
 
-import { AuthorizationError } from "@/services/auth/authorization";
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { mapErrorToResult } from "@/services/auth/error-mapping";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership } from "@/services/auth/authorization";
 import { TenantContextManager } from "@/core/database/tenant-context";
 import { PageRepository, WebsiteRepository, PostgresDiagnosticFindingRepository } from "@/features/ai-intelligence/repositories";
 import { TechnicalSeoAnalyzerService, getDeterministicRecommendation } from "../../services/technical-seo-analyzer";
@@ -14,7 +13,7 @@ import { SeoSignals } from "@/types/seo-signals";
  * Generates highly realistic mock crawl SeoSignals for a given URL and title/desc metadata,
  * ensuring the analyzers have real data to process when a live crawl has not been executed.
  */
-function createMockPageSeoSignals(url: string, title: string, desc: string, isHealthy = true): SeoSignals {
+function createMockPageSeoSignals(url: string, title: string, desc: string, isHealthy = true, websiteOrigin = new URL(url).origin): SeoSignals {
   return {
     page: {
       url,
@@ -55,7 +54,7 @@ function createMockPageSeoSignals(url: string, title: string, desc: string, isHe
     },
     sitemap: {
       discovered: true,
-      url: "https://secure-site.com/sitemap.xml",
+      url: `${websiteOrigin}/sitemap.xml`,
       status: 200,
       parsedSuccessfully: true,
       urlsCount: 15,
@@ -76,14 +75,14 @@ function createMockPageSeoSignals(url: string, title: string, desc: string, isHe
     },
     internalLinks: {
       links: isHealthy
-        ? [{ sourceUrl: url, targetUrl: "https://secure-site.com/pricing", normalizedTargetUrl: "https://secure-site.com/pricing", anchorText: "پلن‌های تعرفه", rel: null, isRelative: true, isExternal: false, isFragmentOnly: false }]
+        ? [{ sourceUrl: url, targetUrl: `${websiteOrigin}/pricing`, normalizedTargetUrl: `${websiteOrigin}/pricing`, anchorText: "پلن‌های تعرفه", rel: null, isRelative: true, isExternal: false, isFragmentOnly: false }]
         : [],
       internalCount: isHealthy ? 1 : 0,
       externalCount: 0,
       relativeCount: isHealthy ? 1 : 0,
       absoluteCount: 0,
       fragmentOnlyCount: 0,
-      uniqueTargets: isHealthy ? ["https://secure-site.com/pricing"] : []
+      uniqueTargets: isHealthy ? [`${websiteOrigin}/pricing`] : []
     },
     http: {
       statusCode: isHealthy ? 200 : 500,
@@ -143,11 +142,9 @@ function createMockPageSeoSignals(url: string, title: string, desc: string, isHe
  * Performs deterministic audits, executes rules over crawl models, and persists findings idempotently.
  */
 export async function getTechnicalSeoDashboardAction() {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -166,23 +163,17 @@ export async function getTechnicalSeoDashboardAction() {
       const diagnosticEngine = new DiagnosticEngine();
 
       // 1. Fetch current website for tenant
-      let website = await websiteRepo.findByDomain(tenantId, "secure-site.com");
+      const website = await websiteRepo.findByOrganizationId(tenantId, true);
       if (!website) {
-        website = await websiteRepo.save({
-          id: crypto.randomUUID(),
-          organizationId: tenantId,
-          domain: "secure-site.com",
-          normalizedUrl: "https://secure-site.com",
-          status: "active",
-          audit: {
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            createdBy: userId,
-            updatedBy: userId,
-            version: 1
-          }
-        });
+        throw new Error("Connect a Website to this Workspace before opening Technical SEO.");
       }
+      if (website.audit.deletedAt) {
+        throw new Error(
+          "The Workspace Website is soft-deleted and still occupies its permanent one-Website slot. " +
+          "Resolve that Website before using this dashboard."
+        );
+      }
+      const websiteOrigin = new URL(website.normalizedUrl).origin;
 
       const pagesRes = await pageRepo.findByWebsiteId(tenantId, website.id);
       let pages = pagesRes.data;
@@ -193,8 +184,8 @@ export async function getTechnicalSeoDashboardAction() {
           id: crypto.randomUUID(),
           organizationId: tenantId,
           websiteId: website.id,
-          url: "https://secure-site.com/",
-          normalizedUrl: "https://secure-site.com/",
+          url: `${websiteOrigin}/`,
+          normalizedUrl: `${websiteOrigin}/`,
           path: "/",
           statusCode: 200,
           indexability: "indexable",
@@ -213,8 +204,8 @@ export async function getTechnicalSeoDashboardAction() {
           id: crypto.randomUUID(),
           organizationId: tenantId,
           websiteId: website.id,
-          url: "https://secure-site.com/pricing",
-          normalizedUrl: "https://secure-site.com/pricing",
+          url: `${websiteOrigin}/pricing`,
+          normalizedUrl: `${websiteOrigin}/pricing`,
           path: "/pricing",
           statusCode: 500, // Make this page have errors for testing
           indexability: "noindex",
@@ -239,7 +230,7 @@ export async function getTechnicalSeoDashboardAction() {
       for (const pg of pages) {
         // Construct SeoSignals for this page (healthy homepage, problematic pricing)
         const isHealthy = pg.statusCode === 200;
-        const signals = createMockPageSeoSignals(pg.url, pg.title || "", pg.description || "", isHealthy);
+        const signals = createMockPageSeoSignals(pg.url, pg.title || "", pg.description || "", isHealthy, websiteOrigin);
 
         // Run analyzer service
         const auditRes = await service.executeTechnicalAudit(tenantId, website.id, signals);
