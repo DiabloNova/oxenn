@@ -1,0 +1,27 @@
+assumption_id,variable,unit,downside,base,upside,source_or_owner,status
+A01,as_of_date,YYYY-MM-DD,,,,Owner,REQUIRED
+A02,reporting_currency,ISO_or_local_currency,,,,Owner,REQUIRED
+A03,funding_target,currency,,,,Owner decision,UNKNOWN
+A04,opening_cash,currency,,,,Financial records,UNKNOWN
+A05,monthly_fixed_cost,currency/month,,,,Budget,UNKNOWN
+A06,loaded_analyst_hour_cost,currency/hour,,,,Payroll/contractor quote,UNKNOWN
+A07,provider_cost_per_assessment,currency/assessment,,,,Provider usage/invoice,TO_MEASURE
+A08,delivery_hours_SEO,hours/order,,,,Pilot time tracking,TO_MEASURE
+A09,delivery_hours_AEO,hours/order,,,,Pilot time tracking,TO_MEASURE
+A10,delivery_hours_GEO,hours/order,,,,Pilot time tracking,TO_MEASURE
+A11,delivery_hours_Product_Value,hours/order,,,,Pilot time tracking,TO_MEASURE
+A12,net_price_SEO,currency/order,,,,Pricing test and owner,UNKNOWN
+A13,net_price_AEO,currency/order,,,,Pricing test and owner,UNKNOWN
+A14,net_price_GEO,currency/order,,,,Pricing test and owner,UNKNOWN
+A15,net_price_Digital_Visibility_Suite,currency/order,,,,Pricing test and owner,UNKNOWN
+A16,net_price_Product_Value,currency/order,,,,Pricing test and owner,UNKNOWN
+A17,qualified_leads,leads/month,,,,CRM,UNKNOWN
+A18,lead_qualification_rate,percent,,,,CRM,UNKNOWN
+A19,proposal_conversion,percent,,,,CRM,UNKNOWN
+A20,proposal_win_rate,percent,,,,CRM,UNKNOWN
+A21,average_collection_delay,days,,,,Invoice/payment records,UNKNOWN
+A22,refund_or_credit_rate,percent,,,,Accounting records,UNKNOWN
+A23,monthly_churn_rate,percent,,,,Cohort data,NOT_ESTABLISHED
+A24,headcount_by_role,FTE,,,,Approved hiring plan,UNKNOWN
+A25,legal_and_compliance_budget,currency,,,,Advisor quote,UNKNOWN
+A26,contingency_reserve,currency,,,,Owner-approved risk plan,UNKNOWN
