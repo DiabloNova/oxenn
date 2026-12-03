@@ -150,6 +150,40 @@ describe("WebsiteRepository canonical PostgreSQL contract", () => {
     );
   });
 
+  it("finds the permanent Workspace Website slot even when its row is soft-deleted", async () => {
+    const { client, query } = createPostgresMock();
+    const deletedAt = new Date("2026-12-01T10:00:00.000Z");
+    query.mockResolvedValueOnce({
+      rows: [websiteRow({ deleted_at: deletedAt })],
+      rowCount: 1
+    });
+
+    const website = await inWorkspace(() =>
+      new WebsiteRepository(client).findByOrganizationId(WORKSPACE_ID, true)
+    );
+
+    expect(website?.audit.deletedAt).toEqual(deletedAt);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("($2::boolean OR deleted_at IS NULL)"),
+      [WORKSPACE_ID, true]
+    );
+  });
+
+  it("excludes soft-deleted Website rows from ordinary workspace lookup", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+
+    const website = await inWorkspace(() =>
+      new WebsiteRepository(client).findByOrganizationId(WORKSPACE_ID)
+    );
+
+    expect(website).toBeNull();
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("($2::boolean OR deleted_at IS NULL)"),
+      [WORKSPACE_ID, false]
+    );
+  });
+
   it("upserts against the permanent workspace unique index without changing the website domain", async () => {
     const { client, query } = createPostgresMock();
     query.mockResolvedValueOnce({
