@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { AuthorizationError, authorizeApiRequest } from "@/services/auth/authorization";
-import type { CompetitiveRadarSnapshot, CompetitiveInsight } from "@/features/ai-intelligence/domain/types";
+import { authorizationErrorResponse, authorizeApiRequest } from "@/services/auth/authorization";
 
 const competitiveRequestSchema = z.object({
   userUrl: z.string().url("لطفاً آدرس وب‌سایت خود را به صورت صحیح وارد کنید."),
@@ -62,6 +61,13 @@ export interface CompetitiveAnalysisResponse {
   radarUnavailableReason?: "brand_not_configured";
 }
 
+/** Stable machine-readable response for the temporary evidence gate. */
+export interface CompetitiveAnalysisUnavailableResponse {
+  error: "evidence_pipeline_unavailable";
+  code: "REAL_CRAWL_EVIDENCE_REQUIRED";
+  message: string;
+}
+
 /**
  * Analysis is deliberately unavailable until URLs are crawled and the resulting
  * observations are linked to an explicitly selected Brand. This endpoint must
@@ -97,25 +103,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: "evidence_pipeline_unavailable",
+        code: "REAL_CRAWL_EVIDENCE_REQUIRED",
         message: "تحلیل رقابتی تا زمان اتصال خزش واقعی به وب‌سایت و پروفایل تأییدشده برند فعال نیست. هیچ امتیاز یا یافته نمونه‌ای ساخته یا ذخیره نشده است.",
       },
       { status: 503 },
     );
   } catch (error: unknown) {
-    const statusCode =
-      typeof error === "object" && error !== null && "statusCode" in error &&
-      typeof (error as { statusCode?: unknown }).statusCode === "number"
-        ? (error as { statusCode: number }).statusCode
-        : 500;
-
-    if (statusCode === 401 || statusCode === 403) {
-      return NextResponse.json(
-        {
-          error: error.statusCode === 401 ? "unauthorized" : "forbidden",
-          message: error.message,
-        },
-        { status: error.statusCode },
-      );
+    const authorizationResponse = authorizationErrorResponse(error);
+    if (authorizationResponse) {
+      return authorizationResponse;
     }
 
     console.error("[Competitive Analysis API Route Error]:", error);
