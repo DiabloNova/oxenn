@@ -43,32 +43,18 @@ export async function getSiteArchitectureAction(websiteDomain?: string) {
         throw new Error("The requested website domain is invalid.");
       }
 
-      let website = await websiteRepo.findByOrganizationId(tenantId, true);
-      if (website?.audit.deletedAt) {
+      const website = await websiteRepo.findByOrganizationId(tenantId, true);
+      if (!website) {
+        throw new Error("Connect a Website to this Workspace before running Site Architecture analysis.");
+      }
+      if (website.audit.deletedAt) {
         throw new Error(
           "The Workspace Website is soft-deleted and still occupies its permanent one-Website slot. " +
           "Resolve that Website before using this dashboard."
         );
       }
-      if (website && requestedDomain && requestedDomain !== website.domain) {
+      if (requestedDomain && requestedDomain !== website.domain) {
         throw new Error("The requested domain does not match the Website connected to this Workspace.");
-      }
-      if (!website) {
-        const domain = requestedDomain ?? "secure-site.com";
-        website = await websiteRepo.save({
-          id: crypto.randomUUID(),
-          organizationId: tenantId,
-          domain,
-          normalizedUrl: `https://${domain}`,
-          status: "active",
-          audit: {
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            createdBy: userId,
-            updatedBy: userId,
-            version: 1
-          }
-        });
       }
       const websiteOrigin = new URL(website.normalizedUrl).origin;
 
