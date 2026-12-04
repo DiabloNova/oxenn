@@ -56,16 +56,6 @@ function tenantPolicy(colName: "organization_id" | "tenant_id" = "organization_i
   ];
 }
 
-function textTenantPolicy() {
-  return [
-    pgPolicy(`crawl_tenant_policy`, {
-      for: "all",
-      using: sql`tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')`,
-      withCheck: sql`tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')`
-    })
-  ];
-}
-
 // ==========================================
 // 1. ORGANIZATIONS
 // ==========================================
@@ -1066,7 +1056,7 @@ export const technicalAudits = pgTable("technical_audits", {
   quickWins: jsonb("quick_wins").notNull(),
   performanceMetrics: jsonb("performance_metrics").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).default(defaultNow),
-}, (table) => [
+}, () => [
   ...tenantPolicy("organization_id")
 ]);
 
@@ -1082,7 +1072,7 @@ export const competitiveAnalyses = pgTable("competitive_analyses", {
   gaps: jsonb("gaps").notNull(),
   opportunities: jsonb("opportunities").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).default(defaultNow),
-}, (table) => [
+}, () => [
   ...tenantPolicy("organization_id")
 ]);
 

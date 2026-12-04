@@ -9,7 +9,6 @@ import {
   TrendingUp,
   Award,
   Link2,
-  Tag,
   AlertTriangle,
   CheckCircle,
   Clock,
@@ -17,7 +16,6 @@ import {
   FileText,
   ChevronDown,
   ChevronUp,
-  Bookmark,
   Receipt,
   HelpCircle
 } from "lucide-react";
