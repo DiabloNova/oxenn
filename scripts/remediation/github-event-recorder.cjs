@@ -217,7 +217,7 @@ function appendEventIfNew(existing, record) {
     try {
       const parsed = JSON.parse(line);
       if (parsed.event_id) known.add(parsed.event_id);
-    } catch (_) {
+    } catch {
       // Preserve malformed historical lines; do not treat them as valid IDs.
     }
   }
@@ -564,7 +564,7 @@ async function loadMonthlyEventState(github, owner, repo, ref, month, eventConte
     state.paths.push(entry.path);
     for (const line of file.content.split(/\r?\n/).filter(Boolean)) {
       try { const parsed = JSON.parse(line); if (parsed.event_id) state.knownIds.add(parsed.event_id); }
-      catch (_) { /* Preserve malformed historical lines; do not treat them as valid IDs. */ }
+      catch { /* Preserve malformed historical lines; do not treat them as valid IDs. */ }
     }
   }
   if (state.paths.length === 0) {

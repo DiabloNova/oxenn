@@ -4,7 +4,7 @@ import React, { use } from "react";
 import { LandingHeader } from "@/components/marketing/LandingHeader";
 import { LandingFooter } from "@/components/marketing/LandingFooter";
 import AppSidebar from "@/components/navigation/AppSidebar";
-import { Sparkles, Users, Award, ShieldCheck, Milestone } from "lucide-react";
+import { Sparkles, Users, Award, Milestone } from "lucide-react";
 
 export default function AboutPage({ params }: { params: Promise<{ locale: string }> }) {
   const resolvedParams = use(params);

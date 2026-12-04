@@ -5,7 +5,6 @@ import { LandingHeader } from "@/components/marketing/LandingHeader";
 import { LandingFooter } from "@/components/marketing/LandingFooter";
 import AppSidebar from "@/components/navigation/AppSidebar";
 import { Sparkles, ArrowRight, Calendar, User, Clock } from "lucide-react";
-import Link from "next/link";
 
 export default function BlogPage({ params }: { params: Promise<{ locale: string }> }) {
   const resolvedParams = use(params);

@@ -1056,7 +1056,7 @@ export const technicalAudits = pgTable("technical_audits", {
   quickWins: jsonb("quick_wins").notNull(),
   performanceMetrics: jsonb("performance_metrics").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).default(defaultNow),
-}, (table) => [
+}, () => [
   ...tenantPolicy("organization_id")
 ]);
 
@@ -1072,7 +1072,7 @@ export const competitiveAnalyses = pgTable("competitive_analyses", {
   gaps: jsonb("gaps").notNull(),
   opportunities: jsonb("opportunities").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).default(defaultNow),
-}, (table) => [
+}, () => [
   ...tenantPolicy("organization_id")
 ]);
 
