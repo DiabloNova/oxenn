@@ -166,7 +166,7 @@ export function AuthProvider({
   const effectiveSession = skipSessionCheck ? PUBLIC_UNAUTHENTICATED_SESSION : session;
 
   const hasPermission = (requiredRole: UserRole): boolean => {
-    if (!effectiveSession.user) return false;
+    if (!effectiveSession.user || !effectiveSession.user.role) return false;
     const roleHierarchy: Record<UserRole, number> = {
       super_admin: 3,
       workspace_admin: 2,

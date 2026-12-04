@@ -51,19 +51,47 @@ export default function TechnicalSeoPage() {
   const [pages, setPages] = useState<unknown[]>([]);
   const [findings, setFindings] = useState<FindingItem[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
+  const [auditUnavailable, setAuditUnavailable] = useState(false);
+  const [unavailableReason, setUnavailableReason] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
   const fetchData = React.useCallback(async () => {
     setLoading(true);
+    setLoadFailed(false);
     try {
       const res = await getTechnicalSeoDashboardAction();
       if (res.success && "result" in res && res.result) {
-        setPages(res.result.pages || []);
-        setFindings((res.result.findings as unknown as FindingItem[]) || []);
-        setRecommendations((res.result.recommendations as unknown as RecommendationItem[]) || []);
+        const result = res.result as {
+          status?: string;
+          reason?: string;
+          pages?: unknown[];
+          findings?: FindingItem[];
+          recommendations?: RecommendationItem[];
+        };
+        const isUnavailable = result.status === "unavailable";
+        setAuditUnavailable(isUnavailable);
+        setUnavailableReason(isUnavailable ? result.reason || "real_website_crawl_required" : null);
+        setPages(result.pages || []);
+        setFindings(result.findings || []);
+        setRecommendations(result.recommendations || []);
+      } else {
+        // Authorization or server-action failures are not evidence of zero findings.
+        setAuditUnavailable(false);
+        setUnavailableReason(null);
+        setLoadFailed(true);
+        setPages([]);
+        setFindings([]);
+        setRecommendations([]);
       }
     } catch (err) {
       console.error("Failed to load Technical SEO dashboard data:", err);
+      setAuditUnavailable(false);
+      setUnavailableReason(null);
+      setLoadFailed(true);
+      setPages([]);
+      setFindings([]);
+      setRecommendations([]);
     } finally {
       setLoading(false);
     }
@@ -131,7 +159,7 @@ export default function TechnicalSeoPage() {
 
         <button
           onClick={fetchData}
-          disabled={loading}
+          disabled={loading || (auditUnavailable && !loadFailed)}
           className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-[var(--card)] hover:bg-[var(--sky-blue-500)]/10 text-[var(--text-primary)] border border-[var(--border)] rounded-lg transition-colors duration-150 self-start sm:self-auto cursor-pointer"
         >
           <RefreshCw size={14} className={loading ? "animate-spin text-[var(--sky-blue-500)]" : ""} />
@@ -139,6 +167,61 @@ export default function TechnicalSeoPage() {
         </button>
       </div>
 
+      {loading && (
+        <div className="py-8 text-center text-xs text-[var(--text-secondary)] flex flex-col items-center gap-2">
+          <RefreshCw size={22} className="animate-spin text-[var(--sky-blue-500)]" />
+          <span>{isRtl ? "در حال دریافت وضعیت ارزیابی..." : "Loading technical audit status..."}</span>
+        </div>
+      )}
+
+      {!loading && loadFailed && (
+        <Card className="border border-red-500/30 bg-red-500/5">
+          <CardContent className="p-6 space-y-2">
+            <div className="flex items-center gap-2 text-red-600 font-bold">
+              <AlertTriangle size={18} />
+              <span>{isRtl ? "دریافت اطلاعات ارزیابی ناموفق بود" : "Could not load technical audit"}</span>
+            </div>
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              {isRtl
+                ? "در دریافت اطلاعات خطایی رخ داد. این وضعیت به معنی سالم بودن وب‌سایت یا صفر بودن خطاها نیست. پس از رفع اختلال می‌توانید دوباره تلاش کنید."
+                : "The request failed. This does not indicate that the Website is healthy or has zero findings. You can retry when the service is available."}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {!loading && auditUnavailable && (
+        <Card className="border border-amber-500/30 bg-amber-500/5">
+          <CardContent className="p-6 space-y-2">
+            <div className="flex items-center gap-2 text-amber-600 font-bold">
+              <Info size={18} />
+              <span>
+                {unavailableReason === "registered_website_required"
+                  ? (isRtl ? "ابتدا وب‌سایت Workspace را ثبت کنید" : "Register a Website for this Workspace first")
+                  : unavailableReason === "website_requires_restoration"
+                    ? (isRtl ? "وب‌سایت حذف‌شده نیازمند بازیابی است" : "The deleted Workspace Website must be restored")
+                    : (isRtl ? "ارزیابی تکنیکال هنوز آماده نیست" : "Technical audit is not available yet")}
+              </span>
+            </div>
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
+              {unavailableReason === "registered_website_required"
+                ? (isRtl
+                    ? "برای این Workspace هنوز وب‌سایتی ثبت نشده است. ابتدا وب‌سایت را در مرحله تکمیل Workspace متصل کنید."
+                    : "No Website is registered for this Workspace. Connect its Website during Workspace completion before running this audit.")
+                : unavailableReason === "website_requires_restoration"
+                  ? (isRtl
+                      ? "وب‌سایت حذف نرم‌شده همچنان جایگاه یکتای Workspace را اشغال می‌کند. ابتدا وضعیت همان وب‌سایت را بازیابی یا تعیین تکلیف کنید."
+                      : "The soft-deleted Website still occupies this Workspace's permanent Website slot. Restore or otherwise resolve that Website before running this audit.")
+                  : (isRtl
+                      ? "برای ارائه نتیجه معتبر، داده‌های واقعی خزش (Crawl) وب‌سایت ثبت‌شده لازم است. تا آن زمان هیچ امتیاز، خطا یا نتیجه نمونه‌ای نمایش داده یا ذخیره نمی‌شود."
+                      : "Real crawl evidence for the registered Website is required before this audit can report findings. No sample scores, findings, or placeholder pages are displayed or stored.")}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {!loading && !auditUnavailable && !loadFailed && (
+        <>
       {/* Overview Stat Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="border border-[var(--border)] bg-[var(--card)]">
@@ -316,6 +399,8 @@ export default function TechnicalSeoPage() {
           })
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

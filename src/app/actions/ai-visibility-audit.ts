@@ -1,9 +1,9 @@
 "use server";
 
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { z } from "zod";
 import { TenantContextManager } from "@/core/database/tenant-context";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership } from "@/services/auth/authorization";
 import { AIVisibilityAuditEngine } from "@/features/ai-intelligence/services/ai-visibility-audit-engine";
 import { AIVisibilityAuditRepository, BrandRepository, db } from "@/features/ai-intelligence/repositories";
 
@@ -25,13 +25,9 @@ export async function createAndRunAuditAction(data: { brandId: string }) {
     return { success: false, error: "Validation failed", details: parsed.error.format() };
   }
 
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) {
-      throw new Error("Unauthorized: Active user not resolved from secure session.");
-    }
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return {
       success: false,
@@ -72,13 +68,9 @@ export async function getAuditDetailsAction(data: { auditId: string }) {
     return { success: false, error: "Validation failed", details: parsed.error.format() };
   }
 
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) {
-      throw new Error("Unauthorized: Active user not resolved from secure session.");
-    }
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return {
       success: false,
@@ -118,13 +110,9 @@ export async function getAuditDetailsAction(data: { auditId: string }) {
  * Retrieves all monitored brands for the active tenant context.
  */
 export async function getBrandsAction() {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) {
-      throw new Error("Unauthorized: Active user not resolved from secure session.");
-    }
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return {
       success: false,
