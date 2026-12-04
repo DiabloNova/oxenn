@@ -43,6 +43,7 @@ describe("competitive analysis API evidence gate", () => {
     expect(response.status).toBe(503);
     expect(body).toMatchObject({
       error: "evidence_pipeline_unavailable",
+      code: "REAL_CRAWL_EVIDENCE_REQUIRED",
     });
     expect(body.message).toContain("هیچ امتیاز یا یافته نمونه‌ای ساخته یا ذخیره نشده است");
     expect(authorizeApiRequestMock).toHaveBeenCalledTimes(1);
@@ -54,8 +55,8 @@ describe("competitive analysis API evidence gate", () => {
       headers: { "content-type": "application/json" },
       body: "{",
     });
-    const response = await POST(request);
 
+    const response = await POST(request);
     expect(response.status).toBe(400);
     expect((await response.json()).error).toBe("invalid_request");
   });
@@ -74,15 +75,21 @@ describe("competitive analysis API evidence gate", () => {
     expect(noCompetitor.status).toBe(400);
   });
 
-  it("preserves authorization failures", async () => {
-    authorizeApiRequestMock.mockRejectedValueOnce(new AuthorizationError(401, "Unauthorized"));
+  it.each([
+    [401, "unauthorized"],
+    [403, "forbidden"],
+    [409, "workspace_required"],
+  ] as const)("preserves authorization status %i", async (status, errorLabel) => {
+    authorizeApiRequestMock.mockRejectedValueOnce(
+      new AuthorizationError(status, errorLabel),
+    );
 
     const response = await POST(makeRequest({
       userUrl: "https://brand.example",
       competitorUrls: ["https://competitor.example"],
     }));
 
-    expect(response.status).toBe(401);
-    expect((await response.json()).error).toBe("unauthorized");
+    expect(response.status).toBe(status);
+    expect((await response.json()).error).toBe(errorLabel);
   });
 });

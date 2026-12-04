@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { AuthorizationError, authorizeApiRequest } from "@/services/auth/authorization";
-import type { CompetitiveRadarSnapshot, CompetitiveInsight } from "@/features/ai-intelligence/domain/types";
 
 const competitiveRequestSchema = z.object({
   userUrl: z.string().url("لطفاً آدرس وب‌سایت خود را به صورت صحیح وارد کنید."),
@@ -58,14 +57,15 @@ export interface CompetitiveAnalysisResponse {
     userRanking: number;
     topIndustryTrends: string[];
   };
-  radar?: {
-    snapshot: CompetitiveRadarSnapshot;
-    benchmarks: unknown;
-    insights: CompetitiveInsight[];
-    score: unknown;
-    historical?: unknown;
-  };
+  radar?: unknown;
   radarUnavailableReason?: "brand_not_configured";
+}
+
+/** Stable machine-readable response for the temporary evidence gate. */
+export interface CompetitiveAnalysisUnavailableResponse {
+  error: "evidence_pipeline_unavailable";
+  code: "REAL_CRAWL_EVIDENCE_REQUIRED";
+  message: string;
 }
 
 /**
@@ -103,15 +103,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: "evidence_pipeline_unavailable",
+        code: "REAL_CRAWL_EVIDENCE_REQUIRED",
         message: "تحلیل رقابتی تا زمان اتصال خزش واقعی به وب‌سایت و پروفایل تأییدشده برند فعال نیست. هیچ امتیاز یا یافته نمونه‌ای ساخته یا ذخیره نشده است.",
       },
       { status: 503 },
     );
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
+      const errorCode =
+        error.statusCode === 401
+          ? "unauthorized"
+          : error.statusCode === 409
+            ? "workspace_required"
+            : "forbidden";
+
       return NextResponse.json(
         {
-          error: error.statusCode === 401 ? "unauthorized" : "forbidden",
+          error: errorCode,
           message: error.message,
         },
         { status: error.statusCode },
