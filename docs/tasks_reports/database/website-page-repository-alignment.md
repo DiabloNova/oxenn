@@ -26,3 +26,10 @@ The canonical pages table has no standalone indexability column. Values are deri
 The application layer now checks same-Workspace Website/Page relationships, but direct SQL writers are not yet protected: the active schema has a single-column pages.website_id -> websites.id foreign key and does not enforce pages.organization_id = websites.organization_id. The composite database invariant requires a separately authorized, generated Drizzle migration, a clean preflight of existing data and positive/negative disposable PostgreSQL isolation tests. It is not claimed implemented here.
 
 The PageRepository keyword/topic/entity association helpers remain outside this repair and still require independent domain/persistence reconciliation.
+
+
+## Owner decision correction — Workspace and Website cardinality (2026-11-30)
+
+The product owner has confirmed that OXENN has no Project entity and that every persisted Workspace must be connected to exactly one Website. The current `websites` partial unique index on `(organization_id, domain)` where `deleted_at IS NULL` does **not** enforce this invariant: it permits two different active domains in one Workspace and permits a replacement after a soft delete. The current `createWorkspaceAction(name)` creates an Organization and membership without a Website, so the onboarding/provisioning path must be redesigned to create the Workspace and its one Website atomically after the URL is provided. A pending user-level onboarding draft must not be treated as a completed Workspace.
+
+The existing PageRepository same-Workspace checks remain application-level only. A composite Page→Website foreign key is still required to make same-tenant ownership database-authoritative. These are Stage 3 acceptance gaps; this note does not authorize migrations or live database changes.

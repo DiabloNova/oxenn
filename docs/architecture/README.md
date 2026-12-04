@@ -26,6 +26,9 @@ The canonical Drizzle schema, generated ownership inventory, migration journal, 
 ### [Feature architecture](./features/README.md)
 Detailed component and service architecture, including AI visibility, acquisition, background processing, and domain models.
 
+### [Workspace–Website domain contract](./features/WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)
+The canonical owner-approved model: each persisted Workspace owns exactly one Website, and all Website data remains isolated within that Workspace.
+
 ### [Dashboard shell](./DASHBOARD_SHELL_ARCHITECTURE.md)
 Unified authenticated-dashboard information architecture and shell behavior.
 

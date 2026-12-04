@@ -1,156 +1,111 @@
 import { TenantContextManager } from "../../src/core/database/tenant-context";
-import { registerAction } from "../../src/app/actions/auth";
 import { requireWorkspaceMembership, requireRole, authorizeApiRequest } from "../../src/services/auth/authorization";
-import {
-  createWorkspaceAction,
-  listWorkspacesAction,
-  acceptInvitationAction,
-  switchWorkspaceAction,
-  inviteUserAction,
-  removeMemberAction,
-  updateMemberRoleAction
-} from "../../src/app/actions/workspace";
-import { setCookiesMock } from "../../src/services/auth/session";
+import { createWorkspaceAction, listWorkspacesAction } from "../../src/app/actions/workspace";
+import { completeBrandOnboardingAction } from "../../src/app/actions/brand-onboarding";
+import { createSession, getSession, setCookiesMock } from "../../src/services/auth/session";
 import { NextRequest } from "next/server";
 
-// Simple in-memory cookie store mock
 function createMockCookieStore() {
   const store = new Map<string, string>();
   return () => Promise.resolve({
     get: (name: string) => store.has(name) ? { name, value: store.get(name)! } : undefined,
     set: (name: string, value: string) => { store.set(name, value); },
-    delete: (name: string) => { store.delete(name); }
+    delete: (name: string) => { store.delete(name); },
   });
+}
+
+async function expectRejected(name: string, work: () => Promise<unknown>, expectedStatusCode: number) {
+  try {
+    await work();
+  } catch (error) {
+    if ((error as { statusCode?: number }).statusCode === expectedStatusCode) {
+      console.log(`PASS: ${name}`);
+      return;
+    }
+    throw error;
+  }
+  throw new Error(`Expected ${name} to reject with status ${expectedStatusCode}.`);
 }
 
 async function runProbe() {
-  process.env.DATABASE_URL = process.env.DATABASE_URL || "postgres://postgres:postgres@localhost:5432/oxenn_test";
-
-  console.log("=== AUTH-03 SYSTEM CONTEXT DB CLIENT RUNTIME PROBE ===");
-  console.log(`DATABASE_URL set to: ${process.env.DATABASE_URL}\n`);
-
-  // Setup cookie store mock
-  const cookieMock = createMockCookieStore();
-  setCookiesMock(cookieMock);
-
-  // Helper to test async functions
-  async function testFunction(name: string, fn: () => Promise<unknown>) {
-    console.log(`Testing ${name}:`);
-    try {
-      const res = await fn();
-      console.log(`   Result: WORKS ->`, res);
-      return { status: "WORKS", result: res };
-    } catch (err: unknown) {
-      const error = err as Error;
-      console.log(`   Result: THROWS -> "${error.message}"`);
-      if (error.stack) {
-        const stackLines = error.stack.split("\n");
-        const throwSite = stackLines.find((l: string) => l.includes("src/") || l.includes("verification/"));
-        if (throwSite) {
-          console.log(`   Throw site: ${throwSite.trim()}`);
-        }
-      }
-      return { status: "THROWS", error: error.message, stack: error.stack };
-    }
+  if (process.env.NODE_ENV === "production") throw new Error("The Phase 0 probe must never run in production.");
+  if (process.env.VERIFICATION_PROBE_ACTIVE !== "1") {
+    throw new Error("Set VERIFICATION_PROBE_ACTIVE=1 to enable the verification-only system purpose.");
   }
 
-  // 1. Direct TenantContextManager
-  console.log("1. Direct TenantContextManager.runWithSystemContext & getDbClient():");
-  await TenantContextManager.runWithSystemContext("test-user", "test-req", async () => {
-    const client = TenantContextManager.getDbClient();
-    console.log(`   TenantContextManager.getDbClient() returned: ${client}\n`);
+  process.env.DATABASE_URL ||= "postgres://postgres:postgres@localhost:5432/oxenn_test";
+  if (!/(test|localhost|127\.0\.0\.1)/i.test(process.env.DATABASE_URL)) {
+    throw new Error("The Phase 0 probe requires a dedicated test or local DATABASE_URL.");
+  }
+
+  const userId = process.env.PHASE0_PROBE_USER_ID;
+  const email = process.env.PHASE0_PROBE_EMAIL;
+  const name = process.env.PHASE0_PROBE_NAME || "Phase 0 Probe";
+  const country = process.env.PHASE0_PROBE_COUNTRY || "Ireland";
+  if (!userId || !email) {
+    throw new Error("Set PHASE0_PROBE_USER_ID and PHASE0_PROBE_EMAIL to an active, unassigned test account.");
+  }
+
+  console.log("=== PHASE 0 USER-ONLY SESSION AND BRAND ONBOARDING PROBE ===");
+  setCookiesMock(createMockCookieStore());
+
+  await TenantContextManager.runWithSystemContext(userId, "test-req", async () => {
+    if (!TenantContextManager.getDbClient()) throw new Error("System context did not expose a database client.");
   });
 
-  // 2. registerAction
-  await testFunction("registerAction('Probe', 'User', 'probe@example.com', '***', 'probeuser', 'en')", () =>
-    registerAction("Probe", "User", "probe@example.com", "Password123!!", "probeuser", "en")
-  );
+  // createSession writes a database-backed user-only session and sets oxenn_session.
+  await createSession({ id: userId, name, email, role: null, workspaceId: null });
+  const before = await getSession();
+  if (!before?.user || before.user.id !== userId || before.user.workspaceId !== null || before.user.role !== null) {
+    throw new Error("Expected an authenticated user-only session before onboarding.");
+  }
 
-  // Login rejection and verification recovery are covered by the auth unit tests.
-  // This historical-only probe intentionally does not call loginAction: that action
-  // writes credential and rate-limit state, which is outside this probe\x27s read-only scope.
-
-  // Set up mock session for session-dependent functions
-  const mockUser = {
-    id: "usr-123",
-    name: "Test User",
-    email: "test@example.com",
-    role: "workspace_admin" as const,
-    workspaceId: "ws-123"
-  };
-
-  // Helper to create valid session cookie
-  const payloadStr = JSON.stringify({
-    user: mockUser,
-    expiresAt: new Date(Date.now() + 3600000).toISOString()
+  const request = new NextRequest("http://localhost:3000/api/workspace", {
+    headers: { "x-user-id": "forged-user", "x-tenant-id": "ws-default" },
   });
-  const payloadBase64 = Buffer.from(payloadStr).toString("base64url");
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-const crypto = require("crypto");
-    const signature = crypto.createHmac("sha256", process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex")).update(payloadBase64).digest("hex");
-  const cookieValue = `${payloadBase64}.${signature}`;
+  await expectRejected("Workspace API rejects user-only session and ignores identity headers", () =>
+    authorizeApiRequest(request), 409);
+  await expectRejected("legacy createWorkspaceAction cannot provision the first Workspace", () =>
+    createWorkspaceAction("Probe Workspace", "https://phase0-probe.example.com"), 409);
 
-  const store = await cookieMock();
-  store.set("seorchable_session", cookieValue);
-
-  // 4. requireWorkspaceMembership
-  await testFunction("requireWorkspaceMembership('usr-123', 'ws-123')", () =>
-    requireWorkspaceMembership("usr-123", "ws-123")
-  );
-
-  // 5. requireRole
-  await testFunction("requireRole('workspace_admin', 'ws-123')", () =>
-    requireRole("workspace_admin", "ws-123")
-  );
-
-  // 6. authorizeApiRequest (header fallback branch)
-  store.delete("seorchable_session"); // Clear session to trigger header branch
-  const req = new NextRequest("http://localhost:3000/api/test", {
-    headers: {
-      "x-user-id": "usr-456",
-      "x-tenant-id": "ws-456"
-    }
+  const safeHost = userId.toLowerCase().replace(/[^a-z0-9]/g, "").slice(-12) || "account";
+  const onboarding = await completeBrandOnboardingAction({
+    organizationType: "brand",
+    websiteUrl: `https://phase0-${safeHost}.example.com/about`,
+    brandName: `Phase 0 Probe ${safeHost}`,
+    aliases: [],
+    marketScope: "global",
+    country,
+    primaryLanguage: "en",
   });
-  await testFunction("authorizeApiRequest(req with headers)", () =>
-    authorizeApiRequest(req)
-  );
-  store.set("seorchable_session", cookieValue); // Restore session
+  if (!onboarding.success || !onboarding.workspaceId) {
+    throw new Error("Guided Brand onboarding did not return a Workspace.");
+  }
 
-  // 7. createWorkspaceAction
-  await testFunction("createWorkspaceAction('New Workspace')", () =>
-    createWorkspaceAction("New Workspace")
-  );
+  const after = await getSession();
+  if (!after?.user || after.user.workspaceId !== onboarding.workspaceId || after.user.role !== "workspace_admin") {
+    throw new Error("Onboarding did not attach the database-backed session to its Workspace.");
+  }
 
-  // 8. listWorkspacesAction
-  await testFunction("listWorkspacesAction()", () =>
-    listWorkspacesAction()
-  );
+  await requireWorkspaceMembership(userId, onboarding.workspaceId);
+  const role = await requireRole("workspace_admin", onboarding.workspaceId);
+  if (role !== "workspace_admin") throw new Error("Expected workspace_admin after onboarding.");
 
-  // 9. acceptInvitationAction
-  await testFunction("acceptInvitationAction('test-token')", () =>
-    acceptInvitationAction("test-token")
-  );
+  const apiIdentity = await authorizeApiRequest(request);
+  if (apiIdentity.userId !== userId || apiIdentity.tenantId !== onboarding.workspaceId) {
+    throw new Error("API identity did not resolve from the verified session after onboarding.");
+  }
 
-  // 10. switchWorkspaceAction
-  await testFunction("switchWorkspaceAction('ws-456')", () =>
-    switchWorkspaceAction("ws-456")
-  );
+  const workspaces = await listWorkspacesAction();
+  if (!workspaces.some((workspace) => workspace.id === onboarding.workspaceId)) {
+    throw new Error("The newly provisioned Workspace was not returned by listWorkspacesAction.");
+  }
 
-  // Additional workspace actions calling system or tenant context dbClient
-  // 11. inviteUserAction
-  await testFunction("inviteUserAction('ws-123', 'invited@example.com', 'viewer')", () =>
-    inviteUserAction("ws-123", "invited@example.com", "viewer")
-  );
-
-  // 12. removeMemberAction
-  await testFunction("removeMemberAction('ws-123', 'usr-456')", () =>
-    removeMemberAction("ws-123", "usr-456")
-  );
-
-  // 13. updateMemberRoleAction
-  await testFunction("updateMemberRoleAction('ws-123', 'usr-456', 'workspace_admin')", () =>
-    updateMemberRoleAction("ws-123", "usr-456", "workspace_admin")
-  );
+  console.log("PASS: user-only session boundary and guided onboarding flow");
+  console.log(`Workspace: ${onboarding.workspaceId}`);
 }
 
-runProbe().catch(console.error);
+runProbe().catch((error: unknown) => {
+  console.error("Phase 0 verification probe failed.", error);
+  process.exitCode = 1;
+});

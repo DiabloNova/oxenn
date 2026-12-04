@@ -1,8 +1,7 @@
 import crypto from "crypto";
 import { Job, JobStatus, JobType } from "./types";
 import { IJobRepository } from "./repository";
-import { requireSession } from "../auth/session";
-import { requireWorkspaceMembership } from "../auth/authorization";
+import { AuthorizationError, requireWorkspaceSession } from "../auth/authorization";
 
 export class JobService {
   constructor(private repository: IJobRepository) {}
@@ -17,16 +16,10 @@ export class JobService {
     maxAttempts?: number;
     metadata?: Record<string, unknown>;
   }): Promise<Job> {
-    const session = await requireSession();
-    if (!session.user) {
-      throw new Error("Unauthorized: No authenticated user session found.");
-    }
+    const session = await requireWorkspaceSession();
 
     const tenantId = session.user.workspaceId;
     const userId = session.user.id;
-
-    // Enforce workspace membership validation
-    await requireWorkspaceMembership(userId, tenantId);
 
     // Enforce tenant-scoped idempotency
     if (options.idempotencyKey) {
@@ -59,6 +52,11 @@ export class JobService {
    * Retrieves a job for a tenant, enforcing strict tenant isolation boundaries.
    */
   async getJobForTenant(jobId: string, tenantId: string): Promise<Job> {
+    const session = await requireWorkspaceSession();
+    if (session.user.workspaceId !== tenantId) {
+      throw new AuthorizationError(403, "Forbidden: Job access is limited to the active Workspace.");
+    }
+
     const job = await this.repository.findByTenantAndId(jobId, tenantId);
     if (!job) {
       throw new Error(`Unauthorized: Job ${jobId} does not exist or does not belong to tenant ${tenantId}.`);

@@ -20,6 +20,18 @@ export async function getCookieStore() {
   return await cookiesFn();
 }
 
+/** Synchronizes the tenant cookie after a Workspace attachment has committed. */
+export async function setTenantCookie(workspaceId: string, expiresAt: Date): Promise<void> {
+  const cookieStore = await cookiesFn();
+  cookieStore.set("tenant_id", workspaceId, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    expires: expiresAt,
+  });
+}
+
 const COOKIE_NAME = "oxenn_session";
 const SESSION_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -43,19 +55,26 @@ export async function createSession(user: User): Promise<void> {
       throw new Error("Cannot create a session for an inactive account.");
     }
 
-    if (!(await lockActiveWorkspace(client, user.workspaceId))) {
-      throw new Error("Cannot create a session for an inactive workspace.");
-    }
+    if (user.workspaceId) {
+      if (!(await lockActiveWorkspace(client, user.workspaceId))) {
+        throw new Error("Cannot create a session for an inactive workspace.");
+      }
 
-    const { rows: memberships } = await client.query(
-      `SELECT 1
-       FROM organization_members
-       WHERE organization_id = $1 AND user_id = $2
-       LIMIT 1`,
-      [user.workspaceId, user.id]
-    );
-    if (memberships.length === 0) {
-      throw new Error("Cannot create a session without an active workspace membership.");
+      const { rows: memberships } = await client.query(
+        `SELECT 1
+         FROM organization_members
+         WHERE organization_id = $1 AND user_id = $2
+         LIMIT 1`,
+        [user.workspaceId, user.id]
+      );
+      if (memberships.length === 0) {
+        throw new Error("Cannot create a session without an active workspace membership.");
+      }
+      if (!user.role) {
+        throw new Error("Cannot create a workspace session without an active role.");
+      }
+    } else if (user.role !== null) {
+      throw new Error("A user without a Workspace cannot have a workspace role.");
     }
 
     await client.query(`
@@ -77,13 +96,17 @@ export async function createSession(user: User): Promise<void> {
   });
 
   // Keep setting plain cookies for legacy compatibility one-cycle deletion requirement
-  cookieStore.set("tenant_id", user.workspaceId, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    expires: expiresAt,
-  });
+  if (user.workspaceId) {
+    cookieStore.set("tenant_id", user.workspaceId, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      expires: expiresAt,
+    });
+  } else {
+    cookieStore.delete("tenant_id");
+  }
   cookieStore.set("user_id", user.id, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -120,10 +143,11 @@ export async function getSession(): Promise<Session | null> {
                m.role
         FROM sessions s
         JOIN users u ON s.user_id = u.id AND u.deleted_at IS NULL
-        JOIN organizations o ON o.id = s.workspace_id AND o.deleted_at IS NULL
+        LEFT JOIN organizations o ON o.id = s.workspace_id AND o.deleted_at IS NULL
         LEFT JOIN user_profiles up ON up.user_id = u.id
          LEFT JOIN organization_members m ON s.workspace_id = m.organization_id AND s.user_id = m.user_id
         WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
+          AND (s.workspace_id IS NULL OR o.id IS NOT NULL)
       `, [tokenHash]);
 
       return rows[0];
@@ -133,7 +157,7 @@ export async function getSession(): Promise<Session | null> {
     // Fail closed if a session was revoked or superseded, even if a query/mock
     // unexpectedly returns such a row.
     if (sessionData.revokedAt || sessionData.replacedBy) return null;
-    if (!sessionData.role) return null; // No active membership for the workspace
+    if (sessionData.workspaceId && !sessionData.role) return null; // Workspace sessions require an active membership and role
 
     return {
       user: {
