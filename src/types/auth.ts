@@ -5,6 +5,11 @@ export interface User {
   name: string;
   email: string;
   username?: string | null;
+  role: UserRole | null;
+  workspaceId: string | null;
+}
+
+export interface WorkspaceUser extends User {
   role: UserRole;
   workspaceId: string;
 }

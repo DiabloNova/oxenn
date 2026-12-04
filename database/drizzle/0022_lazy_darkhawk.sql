@@ -1,0 +1,2 @@
+ALTER TABLE "prompt_executions" ADD COLUMN "response_origin" text DEFAULT 'unknown' NOT NULL;--> statement-breakpoint
+ALTER TABLE "prompt_executions" ADD CONSTRAINT "prompt_executions_response_origin_check" CHECK (response_origin IN ('live', 'simulated', 'unknown'));

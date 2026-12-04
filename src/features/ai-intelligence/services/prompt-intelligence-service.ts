@@ -13,9 +13,11 @@ import {
   Brand
 } from "../domain/types";
 import { PromptIntelligenceRepository, BrandRepository, CompetitorRepository } from "../repositories";
+import { CitationIntelligenceService } from "./citation-intelligence-service";
 import { AIVisibilityProviderRegistry } from "../../../services/ai/ai-visibility-provider";
 import { AIVisibilityAuditEngine } from "./ai-visibility-audit-engine";
 import { promptVariableValuesSchema } from "../domain/schemas/prompt-variable-values";
+import { TenantContextManager, TenantSavepointError } from "@/core/database/tenant-context";
 
 export interface ModelDefinition {
   provider: string;
@@ -60,15 +62,18 @@ export class PromptIntelligenceService {
   private repo: PromptIntelligenceRepository;
   private brandRepo: BrandRepository;
   private compRepo: CompetitorRepository;
+  private citationService?: CitationIntelligenceService;
 
   constructor(
     repo?: PromptIntelligenceRepository,
     brandRepo?: BrandRepository,
-    compRepo?: CompetitorRepository
+    compRepo?: CompetitorRepository,
+    citationService?: CitationIntelligenceService
   ) {
     this.repo = repo || new PromptIntelligenceRepository();
     this.brandRepo = brandRepo || new BrandRepository();
     this.compRepo = compRepo || new CompetitorRepository();
+    this.citationService = citationService;
   }
 
   /**
@@ -300,6 +305,7 @@ export class PromptIntelligenceService {
       provider: modelDef.provider,
       model: modelDef.model,
       modelVersion: modelDef.version,
+      responseOrigin: "unknown",
       attempts: 0,
       maxAttempts: 3,
       scheduledFor,
@@ -326,6 +332,13 @@ export class PromptIntelligenceService {
 
       const latencyMs = result.latencyMs || (Date.now() - startTime);
 
+      // Record the provider that actually answered; a requested model can fall back to the simulator.
+      persisted.provider = result.provider || persisted.provider;
+      persisted.model = result.model || persisted.model;
+      persisted.modelVersion = result.version ?? persisted.modelVersion;
+      // The explicit simulator marker is authoritative if a provider returns
+      // inconsistent metadata; synthetic output must never be persisted as live evidence.
+      persisted.responseOrigin = result.simulated ? "simulated" : result.responseOrigin;
       persisted.status = "succeeded";
       persisted.responseText = result.response;
       persisted.latencyMs = latencyMs;
@@ -334,15 +347,84 @@ export class PromptIntelligenceService {
 
       await this.repo.saveExecution(persisted);
 
-      // 4. Perform Position & Citation Analysis
+      // 4. Perform position analysis, then persist citations against this completed execution.
       await this.analyzeExecutionPositions(organizationId, persisted, brand, definition.competitors);
+
+      if (persisted.responseOrigin === "live") {
+        try {
+          const citationService =
+            this.citationService ||
+            new CitationIntelligenceService(
+              undefined,
+              this.brandRepo,
+              this.compRepo,
+              undefined,
+              this.repo
+            );
+
+          await this.runIsolatedFromExecutionTransaction(
+            organizationId,
+            () =>
+              citationService.discoverCitationsFromExecution(
+                organizationId,
+                persisted.id
+              )
+          );
+        } catch (citationError: unknown) {
+          // A savepoint recovery failure leaves the transaction state uncertain.
+          // It must propagate rather than being treated as an optional citation failure.
+          if (citationError instanceof TenantSavepointError) {
+            throw citationError;
+          }
+
+          // Citation analysis must not change the terminal outcome of a successful execution.
+          console.error(
+            "[PromptIntelligenceService] Citation discovery failed for a successful execution.",
+            {
+              organizationId,
+              executionId: persisted.id,
+              error:
+                citationError instanceof Error
+                  ? citationError.message
+                  : String(citationError),
+            }
+          );
+        }
+      }
 
       return persisted;
     } catch (err: unknown) {
+      if (err instanceof TenantSavepointError) {
+        throw err;
+      }
+
       const errMsg = err instanceof Error ? err.message : String(err);
-      await this.transitionExecutionStatus(organizationId, executionId, "failed", errMsg);
+      await this.transitionExecutionStatus(
+        organizationId,
+        executionId,
+        "failed",
+        errMsg
+      );
       return persisted;
     }
+  }
+
+  /**
+   * Runs work that may fail without invalidating the enclosing tenant transaction.
+   * Inside an active transaction the work runs in a savepoint, so a failed statement
+   * is rolled back on its own and the execution writes can still commit.
+   */
+  private async runIsolatedFromExecutionTransaction<T>(
+    organizationId: string,
+    work: () => Promise<T>
+  ): Promise<T> {
+    const ctx = TenantContextManager.getContext();
+    if (!ctx?.dbClient || ctx.tenantId !== organizationId) {
+      return work();
+    }
+    return TenantContextManager.runWithTenantContext(
+      organizationId, ctx.userId, ctx.requestId, work, { requireNewSavepoint: true }
+    );
   }
 
   /**

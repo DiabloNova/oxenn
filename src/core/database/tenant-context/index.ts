@@ -21,6 +21,14 @@ export class TenantContextViolationException extends Error {
   }
 }
 
+/** A requested savepoint boundary could not be established or safely recovered. */
+export class TenantSavepointError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "TenantSavepointError";
+  }
+}
+
 import { PRIVILEGED_PATHS_REGISTRY, type PrivilegedPurposeTag } from "../privileged-paths";
 import { TENANT_SCOPED_TABLES } from "../tenant-tables.generated";
 export { TENANT_SCOPED_TABLES, type TenantScopedTable } from "../tenant-tables.generated";
@@ -291,13 +299,43 @@ export class TenantContextManager {
         const savepointName =
   `sp_${depth}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         const client = parentCtx.dbClient;
-        await client.query(`SAVEPOINT ${savepointName}`);
+        try {
+          await client.query(`SAVEPOINT ${savepointName}`);
+        } catch (err) {
+          throw new TenantSavepointError("Could not establish the requested tenant savepoint.", { cause: err });
+        }
         try {
           const res = await this.storage.run(nestedCtx, work);
           await client.query(`RELEASE SAVEPOINT ${savepointName}`);
           return res;
         } catch (err) {
-          await client.query(`ROLLBACK TO SAVEPOINT ${savepointName}`);
+          try {
+            await client.query(`ROLLBACK TO SAVEPOINT ${savepointName}`);
+          } catch (rollbackError) {
+            const recoveryError = new AggregateError(
+              [err, rollbackError],
+              "Savepoint work failed and rollback could not be completed.",
+              { cause: err },
+            );
+            throw new TenantSavepointError(
+              "Could not safely recover the tenant savepoint after work failed.",
+              { cause: recoveryError },
+            );
+          }
+
+          try {
+            await client.query(`RELEASE SAVEPOINT ${savepointName}`);
+          } catch (releaseError) {
+            const recoveryError = new AggregateError(
+              [err, releaseError],
+              "Savepoint work failed and the rolled-back savepoint could not be released.",
+              { cause: err },
+            );
+            throw new TenantSavepointError(
+              "Could not safely release the rolled-back tenant savepoint.",
+              { cause: recoveryError },
+            );
+          }
           throw err;
         }
       } else {
