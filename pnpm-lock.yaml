@@ -17,7 +17,7 @@ overrides:
   '@mendable/firecrawl-js>zod': 4.6.7
   firecrawl>zod: 4.6.7
   follow-redirects: '>=1.16.2 <2'
-  'cross-spawn@>=7.0.0 <7.1.0': 7.1.0
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
   systeminformation: 5.33.16
 
 importers:
@@ -34,8 +34,8 @@ importers:
         specifier: ^4.54.0
         version: 4.54.0
       '@vercel/analytics':
-        specifier: 1.6.1
-        version: 1.6.1(next@16.4.6(@babel/core@7.29.16)(@opentelemetry/api@1.10.0)(@types/node@22.20.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: 2.0.1
+        version: 2.0.1(next@16.4.6(@babel/core@7.29.16)(@opentelemetry/api@1.10.0)(@types/node@22.20.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@xyflow/react':
         specifier: ^12.11.2
         version: 12.11.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -6887,7 +6887,7 @@ snapshots:
   '@unrs/resolver-binding-win32-x64-msvc@1.13.0':
     optional: true
 
-  '@vercel/analytics@1.6.1(next@16.4.6(@babel/core@7.29.16)(@opentelemetry/api@1.10.0)(@types/node@22.20.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@vercel/analytics@2.0.1(next@16.4.6(@babel/core@7.29.16)(@opentelemetry/api@1.10.0)(@types/node@22.20.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     optionalDependencies:
       next: 16.4.6(@babel/core@7.29.16)(@opentelemetry/api@1.10.0)(@types/node@22.20.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
