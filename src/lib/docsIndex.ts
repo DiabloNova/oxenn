@@ -287,7 +287,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "Website Operation and Optimization Scope Mapping",
     category: "architecture",
     categoryFa: "Architecture",
-    snippet: `# Website Operation and Optimization Scope Mapping  **Status:** Stage 3 inventory and domain mapping — owner-aligned revision, 2026-11-30   **Canonical contract:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)   **Baseline:** \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`  This document maps the operation and result shapes that exist in the repository. It distinguishes Website-scoped work from Brand-scoped intelligence, infrastructure jobs, source ingestion, and de`
+    snippet: `# Website Operation and Optimization Scope Mapping  **Status:** Stage 3 inventory and domain mapping — owner-aligned revision, 2026-12-05   **Canonical contract:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)   **Baseline:** \`main@54cafdc7813b2581130764e9c739091e1cd1923e\`  This document maps the operation and result shapes that exist in the repository. It distinguishes Website-scoped work from Brand-scoped intelligence, infrastructure jobs, source ingestion, and de`
   },
   {
     slug: "OPTIMIZATION_SCOPE_CONTRACT",
