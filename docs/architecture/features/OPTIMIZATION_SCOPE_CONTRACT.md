@@ -1,12 +1,12 @@
 # Optimization Scope and Operation Run Contract
 
-**Status:** Stage 3 domain contract — owner-aligned revision, 2026-11-30  
+**Status:** Stage 3 domain contract — owner-aligned revision, 2026-12-05  
 **Canonical domain:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)  
 **Applies to:** Website-scoped operations in the Workspace database  
 **Tenant root:** `organizations` (Workspace)  
 **Implementation note:** This is a contract, not evidence that OperationRun persistence or every database invariant is already implemented.
 
-**Workspace–Website enforcement gap:** the current `websites` schema has a partial unique index on `(organization_id, domain)` for non-deleted rows. That is not the required unconditional unique constraint on `organization_id`: it permits multiple Website rows for one Workspace and permits creating another after soft delete. The current declaration also does not make `domain` or `normalized_url` immutable. The product lifecycle is **zero or one Website per Workspace**: Workspace is created during registration, while Website connection is deferred until after registration completion and email verification, dashboard entry, Workspace-information completion, and the user's first entry into **My Brand**. An unconditional unique key on `organization_id` across all Website rows enforces the required at-most-one relationship; no minimum-one constraint or Workspace+Website provisioning transaction is appropriate. The first Website creation and its required initialization must instead be atomic against the already-existing Workspace, and a failure must leave that Workspace intact. These cardinality, immutable-domain, and recoverable-lifecycle rules remain target contract only until separately authorized schema, repository/API, migration, and regression-test work proves enforcement. PostgreSQL must reject direct updates to `domain` and `normalized_url` unconditionally; this is not conditional on whether direct SQL writers are considered an in-scope caller.
+**Workspace–Website enforcement status (verified against `main`):** migration `0020_majestic_stark_industries.sql` and the canonical Drizzle schema already declare the unconditional unique index `idx_websites_organization` on `websites(organization_id)`, covering active and soft-deleted rows, plus the composite Website reference key and the `pages` / `monitoring_configs` → `websites(id, organization_id)` foreign keys. Migration 0020 also contains a fail-closed preflight for duplicate Website rows (including soft-deleted rows) and mismatched Page/monitoring ownership. Do not reintroduce these as missing schema work or generate a duplicate migration. This verifies repository schema/migration state, not that a live operational database has been migrated or that disposable-PostgreSQL regression tests have passed. Still open in the current repository: `domain` and `normalized_url` are not protected against updates by a mandatory PostgreSQL guard, and the Website repository/API has no tenant-scoped Restore operation. The product lifecycle remains **zero or one Website per Workspace**: Workspace is created during registration, while Website connection is deferred until registration completion, email verification, dashboard entry, Workspace-information completion, and the user's first entry into **My Brand**. The first Website creation and its required initialization must be atomic against the already-existing Workspace, and a failure must leave that Workspace intact. PostgreSQL must reject direct updates to `domain` and `normalized_url` unconditionally; this is not conditional on whether direct SQL writers are considered an in-scope caller.
 
 ## 1. Decisions
 
@@ -146,9 +146,9 @@ For explicit Page targets, a tenant-owned `operation_run_scope_pages` relation m
 
 The table contains rows only for `single_page` and `selected_pages`; `whole_website` has no explicit Page rows. A single-page scope has exactly one row; selected-pages has at least two.
 
-The canonical schema must provide matching composite keys and foreign keys so PostgreSQL proves same-Workspace, same-Website ownership. The current schema does not yet prove all of these relationships. The required Website uniqueness and Page→Website composite ownership constraints are Stage 3 acceptance gates described in the canonical domain contract.
+The canonical schema already declares the unconditional `websites(organization_id)` unique index, the composite Website reference key, and the composite Page→Website and monitoring_configs→Website foreign keys introduced by migration 0020. Stage 3 must verify those declarations and exercise their positive/negative behavior in a disposable PostgreSQL database; the remaining new database guard in this contract is immutability of `domain` and `normalized_url`.
 
-Never weaken existing single-column foreign keys before replacement composite constraints are installed and validated. Preserve specialized result and history retention; do not cascade-delete historical OperationRuns merely because a Website or Workspace is deactivated.
+Migration 0020 already replaces the former single-column Page/monitoring Website references with composite tenant-aware foreign keys. Any future change must preserve or strengthen those guarantees and must not weaken ownership while altering constraints. Preserve specialized result and history retention; do not cascade-delete historical OperationRuns merely because a Website or Workspace is deactivated.
 
 ## 6. Existing capability records
 
@@ -189,9 +189,9 @@ This contract does not:
 ## 9. Stage 3 verification sequence
 
 1. Inventory all Website/Page writers and existing operation/result records.
-2. Complete read-only preflight for Website cardinality, orphan/mismatched Pages, and inbound dependencies.
-3. Design and test first-Website creation and required initialization in a transaction against the already-existing Workspace, plus at-most-one Website-per-Workspace enforcement across active and soft-deleted rows.
-4. Design and test composite Page→Website ownership constraints.
+2. Verify migration 0020's fail-closed preflight against disposable PostgreSQL fixtures, including duplicate active/soft-deleted Website rows and mismatched Page/monitoring ownership; confirm the zero-Website Workspace case remains valid.
+3. Design and test first-Website creation and required initialization in a transaction against the already-existing Workspace; this remains a separate application workflow from signup Workspace creation.
+4. Verify the unconditional unique Website index and composite Page/monitoring_configs→Website foreign keys already declared by migration 0020 with positive/negative disposable PostgreSQL tests. Do not author duplicate uniqueness or ownership migrations.
 5. Reconcile operation registry and Brand-versus-Website classification.
 6. Add disposable PostgreSQL positive/negative tests for first Website, second Website, soft-deleted Website, same-Workspace Page, cross-Workspace Page, and scope cardinality.
 7. Verify repositories, actions, API routes, workers, RLS, and result attribution.
