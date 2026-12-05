@@ -343,7 +343,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "OXENN Workspace–Website Domain Contract",
     category: "architecture",
     categoryFa: "Architecture",
-    snippet: `# OXENN Workspace–Website Domain Contract  **Status:** Owner-approved domain direction; documentation baseline updated 2026-12-05   **Repository baseline reviewed:** \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`   **Related records:** Stele \`KNOW-139\`, \`DOC-99\`, \`TASK-106\`, \`DOC-140\`   **Implementation status:** Contract only. This document does not assert that every invariant is already enforced by the current schema or runtime.  ## 1. Canonical decision  OXENN has no Project domain entity. D`
+    snippet: `# OXENN Workspace–Website Domain Contract  **Status:** Owner-approved domain direction; documentation baseline updated 2026-12-05   **Repository baseline reviewed:** \`main@54cafdc7813b2581130764e9c739091e1cd1923e\`   **Related records:** Stele \`KNOW-139\`, \`DOC-99\`, \`TASK-106\`, \`DOC-140\`   **Implementation status:** Contract only. This document does not assert that every invariant is already enforced by the current schema or runtime.  ## 1. Canonical decision  OXENN has no Project domain entity. D`
   },
   {
     slug: "canonical-data-contract",
