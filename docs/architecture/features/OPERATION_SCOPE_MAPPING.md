@@ -93,8 +93,7 @@ The following findings from the reviewed mapping remain independent blockers and
 - Audit Prompts: the canonical `audit_prompts` declaration contains prompt text/category/weight, while repository writes expect `target_entity`, locale, status, response, analysis, and lifecycle fields that are not declared there.
 - Premium Audit: the route writes `updated_at`, `created_by`, `updated_by`, and `version` columns absent from the canonical `premium_audits` declaration, and the save path can swallow persistence failure.
 - Monitoring: `monitoring_configs.targetUrl` semantics and schedule→check identity remain unresolved; Crawl Jobs do not carry the monitoring config ID.
-- Website/Page ownership is checked in application code, but the schema lacks the required composite Page→Website FK.
-- The `websites` partial unique index on `(organization_id, domain)` does not enforce at most one Website per Workspace; it permits multiple distinct Website rows in one Workspace and releases the active-row uniqueness condition after soft deletion.
+- Migration `0020_majestic_stark_industries.sql` and the current Drizzle schema now declare the unconditional unique index `idx_websites_organization` on `websites(organization_id)`, a fail-closed duplicate preflight that includes soft-deleted rows, and composite Page/monitoring_configs→Website ownership foreign keys. These close the previously documented schema-definition gaps. Positive/negative disposable-PostgreSQL tests are still required; this repository evidence does not establish that any live database has been migrated or tested.
 - Existing Workspace creation action creates an Organization without Website provisioning. This is consistent with the accepted lifecycle; Website connection happens later through My Brand, and first-Website creation must be atomic against that existing Workspace.
 - Reports and some audit routes do not establish durable run identity and evidence provenance.
 
@@ -118,8 +117,8 @@ Do not activate `monitoring_check` until target semantics and schedule-to-run li
 ## 8. Work required before Stage 3 closeout
 
 1. Freeze this Website/Brand/Scope mapping. Do not introduce a Project abstraction.
-2. Preserve Workspace creation as an independent signup step with zero Websites initially; connect the first Website later through **My Brand** in a transaction against the existing Workspace, and enforce at most one Website per Workspace across active and soft-deleted rows.
-3. Complete Website/Page composite ownership constraints and disposable PostgreSQL acceptance tests.
+2. Preserve Workspace creation as an independent signup step with zero Websites initially; connect the first Website later through **My Brand** in a transaction against the existing Workspace. The unconditional at-most-one Website index is already declared in migration 0020; verify it with disposable PostgreSQL acceptance tests rather than duplicating it.
+3. Verify the composite Page/monitoring_configs→Website ownership constraints already declared in migration 0020 using positive/negative disposable PostgreSQL tests.
 4. Finalize the operation type registry and Scope compatibility using the Website-scoped candidates above.
 5. Settle `monitoring_configs.targetUrl` semantics and whether premium and technical audits are distinct capabilities.
 6. Implement or explicitly defer durable run identity without weakening existing capability-specific result contracts.
