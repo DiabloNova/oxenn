@@ -40,7 +40,7 @@ No Project entity or `projects` table is part of the domain model. No generic wo
 
 Current canonical Drizzle declarations in `database/schema/index.ts` show:
 
-- Migration `0020_majestic_stark_industries.sql` creates the unconditional unique index `idx_websites_organization` on `websites(organization_id)`, covering active and soft-deleted rows, after a fail-closed preflight that detects duplicate Website rows.
+- Migration `0020_majestic_stark_industries.sql` creates the unconditional unique index `idx_websites_organization` on `websites(organization_id)`, covering active and soft-deleted rows. It contains read-only preflight queries, but they are not a globally reliable fail-closed check under the supported non-`BYPASSRLS` migrator because migration 0005 forces RLS and the migration runner establishes no tenant context. The unique-index DDL itself rejects duplicate Website rows; see the RLS qualification in `WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md`.
 - The same migration creates the composite reference key on `websites(id, organization_id)` and the composite Page→Website and `monitoring_configs`→Website foreign keys. The current canonical Drizzle schema declares those indexes/foreign keys.
 - The migration journal on main contains migrations `0020_majestic_stark_industries`, `0021_nasty_taskmaster`, and `0022_lazy_darkhawk`. Do not plan or generate a duplicate `0020` migration.
 
@@ -102,7 +102,7 @@ Do not:
 - `docs/architecture/features/OPTIMIZATION_SCOPE_CONTRACT.md` and `OPERATION_SCOPE_MAPPING.md` for verified status updates only.
 
 **Migration design and remaining work**
-1. Migration 0020 already includes a read-only, fail-closed preflight for duplicate Website rows across active and soft-deleted records, mismatched Page→Website ownership, and mismatched `monitoring_configs`→Website ownership. Verify these failure paths and the valid zero-Website Workspace case against disposable PostgreSQL fixtures; do not auto-repair records.
+1. Migration 0020 contains read-only preflight queries for duplicate Website rows (including soft-deleted rows) and mismatched Page/monitoring ownership, but FORCE RLS can filter those queries under the supported non-`BYPASSRLS` migrator because no tenant context is established. Do not treat them as a globally fail-closed preflight or as the test failure oracle. In disposable PostgreSQL, run the migration with the supported migrator identity and FORCE RLS enabled; verify that duplicate Website rows are rejected by unique-index creation and cross-Workspace Page/monitoring references are rejected by composite-FK creation/validation. Confirm a valid zero-Website Workspace passes, and do not auto-repair records.
 2. Migration 0020 and the current schema already declare the composite Website reference key and the unconditional unique index on `websites(organization_id)`. Do not regenerate or duplicate these objects. Verify that direct SQL cannot add a second Website row for the same Workspace, including when its first row is soft-deleted.
 3. Migration 0020 and the current schema already declare composite Page→Website and `monitoring_configs`→Website foreign keys. Verify matching references succeed and cross-Workspace references fail at PostgreSQL level. Preserve the existing RLS behavior.
 4. Implement Website `domain` and `normalized_url` immutability through both a narrow repository/API update contract and a mandatory PostgreSQL guard (for example, a narrowly scoped trigger). Reject attempts to change either field after creation; permitted non-domain metadata updates must remain valid. Do not invent a domain migration or Website replacement workaround.
@@ -118,7 +118,7 @@ Do not:
 - Disposable PostgreSQL environment available; never substitute Platform Admin DB or any live tenant DB.
 
 **Acceptance**
-- Preflight reports exactly zero orphan/mismatched Page→Website rows in the disposable fixture dataset; any injected mismatch causes a non-zero/failing preflight and no repair side effect.
+- Under the supported non-`BYPASSRLS` migrator with FORCE RLS enabled, duplicate Website fixtures cause the unconditional unique-index DDL to fail, and cross-Workspace Page/monitoring fixtures cause composite-FK creation/validation to fail. The RLS-filterable preflight SELECTs are not the expected failure signal. A valid zero-Website Workspace and valid same-Workspace references are accepted; no data is auto-repaired.
 - A Workspace may be committed and remain valid with zero Website rows, including when created directly in PostgreSQL.
 - First Website creation is performed in a transaction against the already-existing Workspace; if Website creation or required initial Website setup fails, Website-related writes roll back and the Workspace remains intact.
 - A Workspace may have zero or one Website row across active and soft-deleted states; direct SQL attempts to insert a second Website for the same Workspace are rejected.
@@ -127,7 +127,7 @@ Do not:
 - Permitted non-domain Website metadata updates remain valid.
 - Restore of a soft-deleted Website revives the same row for the same Workspace, preserves its immutable identity/domain/normalized URL, is idempotent, and does not implicitly restore Pages. A cross-Workspace restore is rejected.
 - User-facing Website soft deletion is not available until the tenant-scoped restore operation is implemented.
-- Project-scoped operations reject a soft-deleted Website and accept it again after successful restore.
+- Website-scoped operations reject a soft-deleted Website and accept it again after successful restore.
 - PostgreSQL accepts a Page with matching Website and Workspace.
 - PostgreSQL rejects a Page whose Website belongs to a different Workspace, including a direct SQL insert that bypasses repositories.
 - PostgreSQL rejects a Page update that changes `organization_id` or `website_id` into a mismatched pair.
@@ -242,7 +242,7 @@ Do not:
 - Every Stage 3 acceptance item in TASK-106 is linked to one or more exact files and passing tests/evidence.
 - All mandatory checks for changed areas pass; no unexplained skipped/neutral/failing required check.
 - Positive and negative tenant-ownership behavior is demonstrated at PostgreSQL level, not inferred from mocked repository tests.
-- Migration preflight, SQL, generated snapshot/journal and disposable-DB rehearsal are reviewed.
+- Migration 0020's RLS-limited preflight visibility, unique-index/FK DDL enforcement, generated snapshot/journal and disposable-DB failure-path rehearsal are reviewed.
 - No live DB was connected to or changed.
 - Scope contract and operation map accurately distinguish documented contracts from implemented runtime behavior.
 - Remaining unrelated/cross-cutting work is split into explicit follow-up tasks and not hidden under TASK-106.
@@ -271,7 +271,7 @@ The owner has confirmed that OXENN has no Project domain entity. The target mode
 
 The current main baseline was re-inspected. The following blockers are now explicitly part of the Stage 3 closeout gate:
 
-1. The current main schema and migration 0020 now enforce at most one Website identity per Workspace across active and soft-deleted rows, and include a fail-closed duplicate preflight. Positive/negative disposable-PostgreSQL verification remains part of Gate B.
+1. The current main schema and migration 0020 enforce at most one Website identity per Workspace across active and soft-deleted rows. Migration 0020 contains read-only duplicate/mismatch preflight queries, but they are RLS-filterable under the supported non-`BYPASSRLS` migrator and are not a globally fail-closed guarantee. The unconditional unique-index and composite-FK DDL provide the database integrity enforcement; positive/negative verification of those DDL failure paths under FORCE RLS remains part of Gate B.
 2. The current createWorkspaceAction(name) creates an Organization and membership without a Website. This is consistent with the accepted lifecycle: signup creates the Workspace first, and the Website is connected later through **My Brand**. The first Website and its required initial setup must be created atomically against the already-existing Workspace; a failure must leave the Workspace intact.
 3. Migration 0020 and the current schema now declare composite Page→Website and monitoring_configs→Website foreign keys that enforce same-Workspace ownership. Their positive/negative PostgreSQL test evidence remains required; do not plan a duplicate constraint migration.
 4. Brand and Website both carry organization_id, but the schema does not define a direct Brand→Website foreign key. The URL-based Brand association must be specified without claiming an unimplemented relationship.
