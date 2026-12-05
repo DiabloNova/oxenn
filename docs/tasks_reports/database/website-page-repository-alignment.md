@@ -2,9 +2,19 @@
 
 Branch: feat/stage-3-domain-model-foundation-2026-11-23
 
+## Current canonical correction — 2026-12-05
+
+This report contains historical implementation observations and an earlier owner-decision section. The following is the current authoritative contract and supersedes any conflicting statements below:
+
+- OXENN has no Project domain entity. A Workspace may own **zero or one Website**. Signup creates the Workspace independently; the user connects the Website later through My Brand.
+- The first Website and its required initial setup must be atomic against the already-existing Workspace. Website setup failure must not roll back or invalidate the Workspace created during signup.
+- Migration 0020 and the current Drizzle schema declare the unconditional unique index on `websites(organization_id)` and composite Page/monitoring→Website ownership foreign keys. The earlier claims below that the partial domain index and single-column Page FK remain the current schema are superseded.
+- Migration 0020's read-only preflight is **not** globally fail-closed under the supported non-`BYPASSRLS` migrator: migration 0005 forces RLS, the production workflow rejects `rolbypassrls`, and the migration runner sets no tenant context. The unique-index build and composite-FK creation/validation are the actual database enforcement and reject invalid existing data. See the RLS qualification in [the canonical Workspace–Website contract](../../architecture/features/WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md#rls-qualification-for-the-migration-0020-preflight).
+- The historical sections below are retained as evidence of the original implementation/review state; they are not current implementation instructions where they conflict with this correction.
+
 ## Changes
 - Website and Page reads use PostgreSQL rows, not process-local Maps after discarding the query result.
-- Website upsert targets the actual partial unique index on organization_id + domain when deleted_at IS NULL and returns the persisted row.
+- Historical state at the time this report was first written: Website upsert targeted the then-current partial unique index on organization_id + domain when deleted_at IS NULL. Migration 0020 later replaced that index with the unconditional unique index on organization_id.
 - Page SQL now uses canonical http_status, meta_description, canonical_url, robots_directives and the other declared pages columns. It no longer references non-existent status_code, indexability or description columns.
 - Page reads join Website on both id and organization_id. Page insertion selects only a live Website owned by the same Workspace.
 - Page upsert cannot move a normalized URL to another Website within the same Workspace.
@@ -23,13 +33,13 @@ The canonical pages table has no standalone indexability column. Values are deri
 - No database, schema, migration, snapshot or journal modified. No branch or PR created.
 
 ## Remaining Stage 3 gate
-The application layer now checks same-Workspace Website/Page relationships, but direct SQL writers are not yet protected: the active schema has a single-column pages.website_id -> websites.id foreign key and does not enforce pages.organization_id = websites.organization_id. The composite database invariant requires a separately authorized, generated Drizzle migration, a clean preflight of existing data and positive/negative disposable PostgreSQL isolation tests. It is not claimed implemented here.
+Historical assessment at the time this report was first written: the application layer checked same-Workspace Website/Page relationships, but the schema then used a single-column pages.website_id -> websites.id foreign key. Migration 0020 subsequently replaced it with a composite pages(website_id, organization_id) -> websites(id, organization_id) foreign key. The current canonical Drizzle schema declares that constraint; positive/negative disposable-PostgreSQL verification remains required. Migration 0020's preflight SELECTs are subject to the RLS visibility limitation described above, so the composite-FK DDL failure is the appropriate integrity test.
 
 The PageRepository keyword/topic/entity association helpers remain outside this repair and still require independent domain/persistence reconciliation.
 
 
-## Owner decision correction — Workspace and Website cardinality (2026-11-30)
+## Historical owner decision correction — 2026-11-30 (superseded 2026-12-05)
 
-The product owner has confirmed that OXENN has no Project entity and that every persisted Workspace must be connected to exactly one Website. The current `websites` partial unique index on `(organization_id, domain)` where `deleted_at IS NULL` does **not** enforce this invariant: it permits two different active domains in one Workspace and permits a replacement after a soft delete. The current `createWorkspaceAction(name)` creates an Organization and membership without a Website, so the onboarding/provisioning path must be redesigned to create the Workspace and its one Website atomically after the URL is provided. A pending user-level onboarding draft must not be treated as a completed Workspace.
+The following records the decision as it was understood on 2026-11-30; it is retained for audit history only. Its statements that every Workspace must already have exactly one Website, that the partial `(organization_id, domain)` index is the current uniqueness mechanism, that Workspace and Website creation must be atomic together, and that the composite Page→Website FK is missing are all superseded by the current owner-approved 0..1 lifecycle and migration-0020 schema described at the top of this report.
 
-The existing PageRepository same-Workspace checks remain application-level only. A composite Page→Website foreign key is still required to make same-tenant ownership database-authoritative. These are Stage 3 acceptance gaps; this note does not authorize migrations or live database changes.
+The current Page→Website ownership invariant is declared by the composite foreign key in migration 0020 and the canonical Drizzle schema. Disposable-PostgreSQL positive/negative verification remains required; the migration's read-only preflight queries must not be treated as globally fail-closed under FORCE RLS.
