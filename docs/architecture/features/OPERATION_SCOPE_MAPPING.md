@@ -1,21 +1,22 @@
 # Website Operation and Optimization Scope Mapping
 
-**Status:** Stage 3 inventory and domain mapping — owner-aligned revision, 2026-11-30  
+**Status:** Stage 3 inventory and domain mapping — owner-aligned revision, 2026-12-05  
 **Canonical contract:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)  
-**Baseline:** `main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee`
+**Baseline:** `main@54cafdc7813b2581130764e9c739091e1cd1923e`
 
 This document maps the operation and result shapes that exist in the repository. It distinguishes Website-scoped work from Brand-scoped intelligence, infrastructure jobs, source ingestion, and derived outputs. A name that sounds like an operation is not enough to make a record an OperationRun.
 
 ## 1. Decisions
 
 1. OXENN has no Project domain entity. `websites` is the direct managed Website model.
-2. Every persisted Workspace owns exactly one Website. Each Website belongs to exactly one Workspace. Pages remain children of that Website.
+2. A Workspace may own zero or one Website. Signup creates the Workspace first; the Website is connected later through **My Brand**. Once present, the Website belongs to exactly one Workspace and Pages remain children of that Website.
 3. Website-scoped OperationRun v1 targets one verified Website and exactly one immutable Optimization Scope.
 4. Brand is a distinct business-context entity owned by the same Workspace. Brand-only operations remain outside Website/Page scope unless their verified consumer explicitly targets the managed Website or Page.
 5. Preserve capability-specific execution and result records. A shared run identity may connect them; it must not erase specialized payloads, provider details, worker leases, state machines, or provenance.
 6. A retry is an attempt of the same accepted job/run. A user-requested re-run is a new invocation.
 7. `documentId` remains a server-owned source-document identity. It is not an OperationRun ID, Page ID, or Website ID.
-8. No schema, migration, runtime, database, provider, or UI change is authorized by this mapping.
+8. Website `domain` and `normalized_url` are immutable after creation. Repository/API updates and a mandatory PostgreSQL guard must both reject changes, including direct SQL updates.
+9. No schema, migration, runtime, database, provider, or UI change is authorized by this mapping.
 
 ## 2. Classification rules
 
@@ -48,6 +49,14 @@ This document maps the operation and result shapes that exist in the repository.
 - `selected_pages` requires an explicit unique set of existing Page IDs from the same Website and Workspace. A one-Page set normalizes to `single_page`.
 - A URL is not a Page identity. URL-only endpoints must resolve the URL to the Workspace's canonical managed Website before creating a Website-scoped run.
 - A Website-scoped run cannot span Workspaces or Websites.
+
+### Workspace–Website lifecycle constraints
+
+- The relationship is **zero or one Website per Workspace**. A Workspace created at signup may validly have no Website; its first Website is connected later through **My Brand**.
+- First Website creation and any required initialization run atomically against the already-existing Workspace. Failure rolls back Website-related writes but does not remove or invalidate the Workspace.
+- A Website soft delete does not release the Workspace's unique Website slot. A replacement Website is forbidden. Recovery is allowed only by restoring that same row for its owning Workspace, preserving `id`, `domain`, and `normalized_url`; restore must be explicit, tenant-scoped, and idempotent, and must not implicitly restore independently deleted Pages.
+- Until a tenant-scoped restore operation exists in the repository/API, user-facing Website soft deletion must not be exposed.
+- The Website's `domain` and `normalized_url` are immutable after creation. Repository/API operations and a mandatory PostgreSQL guard must reject changes, including direct SQL updates.
 
 ## 4. Brand-scoped operations
 
@@ -84,9 +93,8 @@ The following findings from the reviewed mapping remain independent blockers and
 - Audit Prompts: the canonical `audit_prompts` declaration contains prompt text/category/weight, while repository writes expect `target_entity`, locale, status, response, analysis, and lifecycle fields that are not declared there.
 - Premium Audit: the route writes `updated_at`, `created_by`, `updated_by`, and `version` columns absent from the canonical `premium_audits` declaration, and the save path can swallow persistence failure.
 - Monitoring: `monitoring_configs.targetUrl` semantics and schedule→check identity remain unresolved; Crawl Jobs do not carry the monitoring config ID.
-- Website/Page ownership is checked in application code, but the schema lacks the required composite Page→Website FK.
-- The `websites` partial unique index on `(organization_id, domain)` does not enforce exactly one Website per Workspace.
-- Existing Workspace creation action creates an Organization without Website provisioning; this violates the target model unless onboarding owns the atomic Website-first flow.
+- Migration `0020_majestic_stark_industries.sql` and the current Drizzle schema declare the unconditional unique index `idx_websites_organization` on `websites(organization_id)` and the composite Page/monitoring_configs→Website ownership foreign keys. Migration 0020 also contains read-only preflight queries, but they are not a globally reliable fail-closed check: migration 0005 forces RLS, the supported production migrator is explicitly non-`BYPASSRLS`, and the runner sets no tenant context. The unique-index build and composite-FK creation/validation are the actual database enforcement and reject duplicate or cross-Workspace data. Verify those DDL failure paths under the supported migration identity in disposable PostgreSQL; see the RLS qualification in `WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md`. This is repository evidence only, not proof that any live database has been migrated or tested.
+- Existing Workspace creation action creates an Organization without Website provisioning. This is consistent with the accepted lifecycle; Website connection happens later through My Brand, and first-Website creation must be atomic against that existing Workspace.
 - Reports and some audit routes do not establish durable run identity and evidence provenance.
 
 Resolve each conflict as its own evidence-backed task. Do not add a run FK to an unreconciled table. Any schema or migration change requires separate authorization and disposable PostgreSQL validation.
@@ -109,8 +117,8 @@ Do not activate `monitoring_check` until target semantics and schedule-to-run li
 ## 8. Work required before Stage 3 closeout
 
 1. Freeze this Website/Brand/Scope mapping. Do not introduce a Project abstraction.
-2. Resolve the Website-first Workspace provisioning flow and enforce exactly one Website per Workspace.
-3. Complete Website/Page composite ownership constraints and disposable PostgreSQL acceptance tests.
+2. Preserve Workspace creation as an independent signup step with zero Websites initially; connect the first Website later through **My Brand** in a transaction against the existing Workspace. The unconditional at-most-one Website index is already declared in migration 0020; verify it with disposable PostgreSQL acceptance tests rather than duplicating it.
+3. Verify the composite Page/monitoring_configs→Website ownership constraints already declared in migration 0020 using positive/negative disposable PostgreSQL tests.
 4. Finalize the operation type registry and Scope compatibility using the Website-scoped candidates above.
 5. Settle `monitoring_configs.targetUrl` semantics and whether premium and technical audits are distinct capabilities.
 6. Implement or explicitly defer durable run identity without weakening existing capability-specific result contracts.
