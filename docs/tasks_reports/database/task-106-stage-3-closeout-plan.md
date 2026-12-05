@@ -36,7 +36,7 @@ No Project entity or `projects` table is part of the domain model. No generic wo
 - `OPTIMIZATION_SCOPE_CONTRACT.md` defines `whole_website`, `single_page`, and `selected_pages`, but explicitly labels persistence/runtime enforcement as not implemented.
 - `OPERATION_SCOPE_MAPPING.md` classifies current operations and records schema/repository mismatches that must be reconciled before durable shared-run linkage.
 
-### 2.2 Confirmed relational gap
+### 2.2 Existing migration-backed ownership constraints and remaining validation
 
 Current canonical Drizzle declarations in `database/schema/index.ts` show:
 
@@ -265,7 +265,7 @@ Before authoring any future migration for the remaining immutability guard:
 This plan was prepared from read-only GitHub and Stele inspection at the stated baseline. The new branch was created from `main`. This document does not assert that any tests were executed, that any live database was inspected, or that any migration/runtime behavior was exercised. The only repository change in this planning step is this document.
 
 
-## Owner decision correction and current Stage 3 blockers — 2026-11-30
+## Owner decision correction and current Stage 3 status — 2026-12-05
 
 The owner has confirmed that OXENN has no Project domain entity. The target model is User membership → Workspace → zero or one Website → Pages. Workspace is the strict tenant/data boundary; no data may be exposed or transferred to another Workspace. A Workspace is valid before Website connection. The Website is first connected after signup completion, email verification, dashboard entry, and Workspace-information completion, when the user enters **My Brand**. Website-scoped operations and Optimization Scope reference that Website only after it exists.
 
