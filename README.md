@@ -2,6 +2,15 @@
 
 **Oxenn** (اوژن) is a bilingual (fa/en) AI visibility and AEO (Artificial Intelligence Engine Optimization) platform. This project is designed to monitor, analyze, and improve brand visibility in the era of modern AI-driven search engines and Large Language Models.
 
+## Project Status
+
+[![CI](https://github.com/DiabloNova/oxenn/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DiabloNova/oxenn/actions/workflows/ci.yml)
+[![Maintainability](https://qlty.sh/gh/DiabloNova/projects/oxenn/maintainability.svg)](https://qlty.sh/gh/DiabloNova/projects/oxenn)
+[![Code Coverage](https://qlty.sh/gh/DiabloNova/projects/oxenn/coverage.svg)](https://qlty.sh/gh/DiabloNova/projects/oxenn)
+[![Codacy Grade](https://app.codacy.com/project/badge/Grade/bd3e1e94dcc64c7ab35d2bc12285d4ce)](https://app.codacy.com/gh/DiabloNova/oxenn/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=gh_badge)
+
+These badges report separate signals from their respective providers. The CI badge tracks the workflow on `main`; maintainability, coverage, and code-quality metrics are provider-reported and should not be interpreted as a single overall compatibility score. Dependency-specific compatibility scores belong on the relevant pull requests.
+
 ## 1. Product Overview
 
 The core audience includes SEO specialists, marketing managers, and technical teams who need deep insights into how their brand and content are perceived and processed by AI platforms. Oxenn provides a robust multi-tenant architecture, AI analysis features, web crawling, and comprehensive reporting.
@@ -56,16 +65,12 @@ Under our single-runner doctrine, database migrations exist exclusively in `data
 ## 6. Project Structure Overview
 
 - `src/app/`: Next.js App Router endpoints and pages (Bilingual support via `[locale]`).
-- `src/components/`: Reusable React UI components and layouts.
+- `src/components/`: Reusable React components and layouts.
 - `src/lib/`: Core utilities, engine logic (e.g., `audit-engine`), and external service integrations.
 - `src/services/`: Business logic layer handling intelligence, web crawling, analytics, caching, and AI integrations.
 - `database/`: Database configuration, schemas, and Drizzle migrations.
 - `tests/`: Automated test suites covering core logic and features.
 - `docs/`: Extensive project documentation and historical artifacts.
-
-[![Maintainability](https://qlty.sh/gh/DiabloNova/projects/oxenn/maintainability.svg)](https://qlty.sh/gh/DiabloNova/projects/oxenn)
-[![Code Coverage](https://qlty.sh/gh/DiabloNova/projects/oxenn/coverage.svg)](https://qlty.sh/gh/DiabloNova/projects/oxenn)  
-[![Codacy Badge](https://app.codacy.com/project/badge/Grade/bd3e1e94dcc64c7ab35d2bc12285d4ce)](https://app.codacy.com/gh/DiabloNova/oxenn/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 
 ## 7. Documentation Portal
 
