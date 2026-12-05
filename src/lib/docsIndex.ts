@@ -287,7 +287,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "Website Operation and Optimization Scope Mapping",
     category: "architecture",
     categoryFa: "Architecture",
-    snippet: `# Website Operation and Optimization Scope Mapping  **Status:** Stage 3 inventory and domain mapping — owner-aligned revision, 2026-11-30   **Canonical contract:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)   **Baseline:** \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`  This document maps the operation and result shapes that exist in the repository. It distinguishes Website-scoped work from Brand-scoped intelligence, infrastructure jobs, source ingestion, and de`
+    snippet: `# Website Operation and Optimization Scope Mapping  **Status:** Stage 3 inventory and domain mapping — owner-aligned revision, 2026-12-05   **Canonical contract:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)   **Baseline:** \`main@54cafdc7813b2581130764e9c739091e1cd1923e\`  This document maps the operation and result shapes that exist in the repository. It distinguishes Website-scoped work from Brand-scoped intelligence, infrastructure jobs, source ingestion, and de`
   },
   {
     slug: "OPTIMIZATION_SCOPE_CONTRACT",
@@ -295,7 +295,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "Optimization Scope and Operation Run Contract",
     category: "architecture",
     categoryFa: "Architecture",
-    snippet: `# Optimization Scope and Operation Run Contract  **Status:** Stage 3 domain contract — owner-aligned revision, 2026-11-30   **Canonical domain:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)   **Applies to:** Website-scoped operations in the Workspace database   **Tenant root:** \`organizations\` (Workspace)   **Implementation note:** This is a contract, not evidence that OperationRun persistence or every database invariant is already implemented.  ## 1. Decisions  1.`
+    snippet: `# Optimization Scope and Operation Run Contract  **Status:** Stage 3 domain contract — owner-aligned revision, 2026-12-05   **Canonical domain:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)   **Applies to:** Website-scoped operations in the Workspace database   **Tenant root:** \`organizations\` (Workspace)   **Implementation note:** This is a contract, not evidence that OperationRun persistence or every database invariant is already implemented.  **Workspace–Websit`
   },
   {
     slug: "PERSISTENCE_MODEL",
@@ -343,7 +343,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "OXENN Workspace–Website Domain Contract",
     category: "architecture",
     categoryFa: "Architecture",
-    snippet: `# OXENN Workspace–Website Domain Contract  **Status:** Owner-approved domain direction; documentation baseline updated 2026-11-30   **Repository baseline reviewed:** \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`   **Related records:** Stele \`KNOW-139\`, \`DOC-99\`, \`TASK-106\`, \`DOC-140\`   **Implementation status:** Contract only. This document does not assert that every invariant is already enforced by the current schema or runtime.  ## 1. Canonical decision  OXENN has no Project domain entity. D`
+    snippet: `# OXENN Workspace–Website Domain Contract  **Status:** Owner-approved domain direction; documentation baseline updated 2026-12-05   **Repository baseline reviewed:** \`main@54cafdc7813b2581130764e9c739091e1cd1923e\`   **Related records:** Stele \`KNOW-139\`, \`DOC-99\`, \`TASK-106\`, \`DOC-140\`   **Implementation status:** Contract only. This document does not assert that every invariant is already enforced by the current schema or runtime.  ## 1. Canonical decision  OXENN has no Project domain entity. D`
   },
   {
     slug: "canonical-data-contract",
@@ -527,7 +527,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
     category: "tasks_reports",
     categoryFa: "tasks_reports",
-    snippet: `> **Owner decision correction — 2026-11-30:** OXENN has no Project domain entity. The canonical ownership model is User membership → Workspace → exactly one Website → Pages. This correction supersedes the earlier Website-as-Project and multiple-Websites-per-Workspace wording below. Operation targets and Optimization Scope now reference Website directly. The current repository baseline was rechecked at \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`. This is a documentation/domain correction only`
+    snippet: `> **Owner decision correction — 2026-12-05:** OXENN has no Project domain entity. The canonical ownership model is User membership → Workspace → zero or one Website → Pages (Pages belong to an existing Website). Workspace creation during signup is independent of later Website connection through **My Brand**. This correction supersedes earlier Website-as-Project, multiple-Websites-per-Workspace, and Website-first Workspace provisioning wording. Operation targets and Optimization Scope reference a`
   },
   {
     slug: "task-106-stage-3-design-review",

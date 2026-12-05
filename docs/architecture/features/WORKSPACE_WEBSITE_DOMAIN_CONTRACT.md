@@ -1,7 +1,7 @@
 # OXENN Workspace–Website Domain Contract
 
-**Status:** Owner-approved domain direction; documentation baseline updated 2026-11-30  
-**Repository baseline reviewed:** `main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee`  
+**Status:** Owner-approved domain direction; documentation baseline updated 2026-12-05  
+**Repository baseline reviewed:** `main@54cafdc7813b2581130764e9c739091e1cd1923e`  
 **Related records:** Stele `KNOW-139`, `DOC-99`, `TASK-106`, `DOC-140`  
 **Implementation status:** Contract only. This document does not assert that every invariant is already enforced by the current schema or runtime.
 
@@ -14,7 +14,7 @@ The canonical website ownership chain is:
 ```
 User
   └── Workspace (organizations; tenant and data-isolation boundary)
-        └── exactly one Website
+        └── zero or one Website
               └── Pages
 ```
 
@@ -22,13 +22,13 @@ A user may participate in more than one Workspace through `organization_members`
 
 ## 2. Onboarding and entity meaning
 
-1. A user registers and authenticates.
-2. The first required business input is the Website URL. The URL is used to identify, select, or create the Brand context and the managed Website.
-3. The user confirms the primary Brand name and may add alternate names as aliases of that Brand. Aliases are not separate Brands.
-4. OXENN provisions the Workspace together with its one Website. A partially completed onboarding may be kept as a user-level onboarding draft; it must not be represented as a persisted Workspace with no Website.
-5. The Website URL is normalized and resolved to the canonical Website identity before website-scoped work is queued.
+1. A user registers; OXENN creates the Workspace and its membership. A Workspace without a Website is a valid state.
+2. After signup is completed and email verification succeeds, the user enters the dashboard.
+3. The user completes the Workspace information.
+4. When the user first enters **My Brand**, they connect the Website address to the already-existing Workspace. This creates that Workspace's first Website.
+5. The Website URL is normalized and resolved to the canonical Website identity before Website-scoped work is queued.
 
-A Workspace must never be created as a general-purpose container for multiple websites. A Workspace without a Website is not a valid completed operating environment.
+Workspace creation and Website connection are separate lifecycle steps. Signup must not require a Website URL, and a persisted Workspace must not be treated as incomplete merely because it has no Website yet. The first Website row and any required initial Website setup must be atomic against the existing Workspace. If Website creation or initialization fails, all Website-related writes roll back and the Workspace remains intact.
 
 ### Brand relationship — implementation boundary
 
@@ -41,11 +41,11 @@ The onboarding flow selects or establishes the primary Brand context from the en
 | Relationship | Required invariant |
 |---|---|
 | User ↔ Workspace | Membership is explicit and role-authorized through `organization_members`. |
-| Workspace ↔ Website | One-to-one. Every persisted Workspace has exactly one Website; a Website belongs to exactly one Workspace. |
+| Workspace ↔ Website | Zero-to-one. A Workspace may validly have no Website; once connected, it owns at most one Website across active and soft-deleted states. A Website belongs to exactly one Workspace. |
 | Website → Pages | One Website may have many Pages. Every Page belongs to that Website and the same Workspace. |
 | Workspace → Brand context | Brand records are tenant-owned by the Workspace. The active onboarding path resolves one primary Brand context for its Website; direct FK/cardinality enforcement remains a Stage 3 design item. |
 
-The one-Website rule includes soft-deleted Website identities. Soft-deleting or deactivating the Website does not free the Workspace to acquire a second Website. A domain change, if supported, must be an explicit, versioned lifecycle event on the existing Website identity; it must not create a second Website in the same Workspace.
+The at-most-one rule includes soft-deleted Website identities. Soft deletion does not free the Workspace to acquire a second Website. Recovery is possible only by explicitly restoring the same Website row for the owning Workspace, preserving `id`, `organization_id`, `domain`, and `normalized_url`; the operation must be idempotent and must not implicitly restore independently deleted Pages. Until a tenant-scoped restore operation exists in the repository/API, user-facing Website soft deletion must not be exposed. The `domain` and `normalized_url` values are immutable after creation: repository/API updates and direct PostgreSQL updates must both reject changes. Domain changes and Website replacement are unsupported.
 
 ## 4. Workspace as a strict data silo
 
@@ -73,7 +73,7 @@ Required behavior:
 
 An Operation is a capability. An OperationRun is one concrete invocation, if and when durable run persistence is implemented. An Optimization Scope is an immutable value attached to one run; it is not a separate entity or permanent property of a Website.
 
-Website-scoped runs target exactly one Workspace and its one Website. Supported scope forms remain:
+Each Website-scoped run belongs to exactly one Workspace and targets exactly that Workspace's active canonical Website. A Workspace may validly have no Website before the user connects one through My Brand; Website-scoped runs cannot be accepted until that connection exists. Supported scope forms remain:
 
 - `whole_website`: targets the canonical Website; caller-supplied Page IDs are not accepted as a substitute for the Website target.
 - `single_page`: targets exactly one existing Page belonging to the run's Website and Workspace.
@@ -85,14 +85,14 @@ Brand-only intelligence remains Brand/Workspace-scoped and must not receive a fa
 
 ## 6. Current repository facts and Stage 3 gaps
 
-The following were verified against `main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee`:
+The following were re-verified against `main@54cafdc7813b2581130764e9c739091e1cd1923e`:
 
 1. No Project domain model or Project-named path exists under `src/`, `database/`, or `tests/`. `database/schema/index.ts` contains no Project definition or reference.
 2. `organizations` is the current Workspace/tenant root. `organization_members` links users to Workspaces.
 3. `brands` and `websites` both carry `organization_id`; the current schema has no direct Brand-to-Website FK.
-4. `websites` currently has a partial unique index on `(organization_id, domain)` where `deleted_at IS NULL`. This prevents a duplicate active domain, but it does not prevent two different Websites in one Workspace or a replacement after soft deletion.
-5. `pages.website_id` currently references only `websites.id`. The reviewed schema does not prove that the Page and Website have the same `organization_id` at the database level. The repository has an application-level same-Workspace check; that does not protect direct SQL writers.
-6. `createWorkspaceAction(name)` currently creates an `organizations` row and membership without a Website URL or Website row. That creation path is incompatible with the invariant that every persisted Workspace has exactly one Website.
+4. Migration `0020_majestic_stark_industries.sql` drops the former partial domain/organization index and creates the unconditional unique index `idx_websites_organization` on `websites(organization_id)`. The current Drizzle schema declares this index without a soft-delete predicate, so it covers active and soft-deleted Website rows. The migration includes a fail-closed preflight that rejects pre-existing duplicate Website rows; a Workspace with zero Website rows remains valid.
+5. Migration 0020 also adds the composite `pages(website_id, organization_id) → websites(id, organization_id)` foreign key and the equivalent composite ownership FK for `monitoring_configs`. These constraints are declared in the current schema and protect direct SQL writers from cross-Workspace Website references. They still require positive/negative disposable-PostgreSQL test evidence before being treated as validated operational behavior.
+6. `createWorkspaceAction(name)` currently creates an `organizations` row and membership without a Website URL or Website row. This is consistent with the accepted lifecycle: signup creates the Workspace first, and Website connection occurs later through My Brand. The first Website and its required initial setup must be created atomically against that existing Workspace.
 
 These are repository/schema observations, not statements about the live operational database.
 
@@ -100,13 +100,17 @@ These are repository/schema observations, not statements about the live operatio
 
 Stage 3 is not accepted until all of the following are evidenced:
 
-- Workspace provisioning is Website-first and atomic: a persisted Workspace cannot exist without its one canonical Website.
-- PostgreSQL enforces one Website identity per Workspace across active and soft-deleted records, after a read-only preflight confirms existing data can satisfy the rule.
+- Signup can create a valid Workspace with zero Website rows; this remains a supported state before Website connection.
+- The first Website is connected later through **My Brand** and its creation plus required initial setup is atomic against the pre-existing Workspace; a failure leaves the Workspace intact.
+- The unconditional unique index `idx_websites_organization` and fail-closed duplicate preflight are already present in migration 0020 and the canonical schema. Verify their behavior with direct-SQL positive/negative tests in a disposable PostgreSQL database; do not create a duplicate migration.
 - Brand-to-Website association semantics are explicitly resolved and enforced consistently; documentation does not overstate the current schema.
-- PostgreSQL proves same-Workspace ownership for Page-to-Website references using appropriate composite keys/foreign keys.
+- The composite Page→Website and monitoring_configs→Website foreign keys from migration 0020 are present in the canonical schema; verify valid inserts and cross-Workspace rejection in disposable PostgreSQL tests.
 - Page ownership cannot be reassigned across Websites or Workspaces through repository, API, worker, or direct SQL paths.
+- Repository/API updates and direct PostgreSQL updates both reject changes to `domain` and `normalized_url`; permitted non-domain metadata updates remain valid.
+- A soft-deleted Website is restored by reviving the same row for the owning Workspace, preserving its identity and immutable URL fields; cross-Workspace restore is rejected and independent Page deletions are not implicitly undone.
+- User-facing Website deletion remains unavailable until that restore operation is implemented.
 - Tenant ownership inventory, RLS policies, background jobs, caches, evidence, and downstream records are verified against the Workspace boundary.
-- Positive and negative disposable-PostgreSQL tests prove the one-Website, Page/Website, and cross-Workspace invariants. Tests must fail closed and must not silently pass with zero discovered tests.
+- Positive and negative disposable-PostgreSQL tests prove the migration-0020 at-most-one Website and composite-ownership constraints, plus the new immutability guard and tenant-scoped Restore behavior. Tests must fail closed and must not silently pass with zero discovered tests.
 - Scope contracts validate the Website and Page targets described above. No Project identifier or Project abstraction is introduced.
 
 Any required schema change must be preceded by a read-only data inventory and disposable-database rehearsal. Production or operational database migrations, backfills, and DDL/DML require a separate explicit authorization. This documentation update does not authorize them.
