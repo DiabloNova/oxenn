@@ -1,6 +1,6 @@
 import { UsageRecord, RequestBudget } from "./types";
 import { CostCalculator } from "./pricing";
-import { requireSession } from "../auth/session";
+import { requireWorkspaceSession } from "../auth/authorization";
 
 export class BudgetService {
   private records: UsageRecord[] = [];
@@ -58,10 +58,7 @@ export class BudgetService {
    * High-security boundary checker: ensures identity is resolved strictly from server-side context.
    */
   async checkSecureRequest(estimatedCost: number): Promise<{ allowed: boolean; remaining: number }> {
-    const session = await requireSession();
-    if (!session.user) {
-      throw new Error("Unauthorized: Active session user required.");
-    }
+    const session = await requireWorkspaceSession();
     const tenantId = session.user.workspaceId;
 
     return await this.checkAndReserve({

@@ -1,23 +1,20 @@
 "use server";
 
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { z } from "zod";
 import { TenantContextManager } from "@/core/database/tenant-context";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership, AuthorizationError } from "@/services/auth/authorization";
 import { mapErrorToResult } from "@/services/auth/error-mapping";
 import { CitationIntelligenceService } from "@/features/ai-intelligence/services/citation-intelligence-service";
 import { CitationIntelligenceRepository } from "@/features/ai-intelligence/repositories";
-import { CitationSource } from "@/features/ai-intelligence/domain/types";
 
 /**
  * Exposes aggregated citation intelligence and trends metrics for the active workspace.
  */
 export async function getCitationsDashboardDataAction() {
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) throw new AuthorizationError(401, "Unauthorized: No active session user.");
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return mapErrorToResult(err);
   }
@@ -58,77 +55,11 @@ export async function getCitationsDashboardDataAction() {
       // 2. Discover Citation Gaps (Task 4.4 Recommendations integration)
       const gaps = await service.detectCitationGaps(tenantId);
 
-      // 3. Populate default/baseline citation sources if empty to provide a beautiful initial onboarding
-      let activeSources = [...sources];
-      if (activeSources.length === 0) {
-        // Build mock baseline sources list
-        const wikipediaId = crypto.randomUUID();
-        const secureSiteId = crypto.randomUUID();
-        const compSiteId = crypto.randomUUID();
+      // Keep an empty Workspace empty. Dashboard reads must not manufacture citation
+      // sources or occurrences that later analytics would mistake for evidence.
+      const activeSources = [...sources];
 
-        const seedSources: CitationSource[] = [
-          {
-            id: wikipediaId,
-            organizationId: tenantId,
-            domain: "wikipedia.org",
-            classification: "reference_encyclopedia",
-            qualityScore: 90,
-            authorityScore: 88,
-            occurrenceCount: 8,
-            firstSeenAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-            lastSeenAt: new Date().toISOString(),
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          },
-          {
-            id: secureSiteId,
-            organizationId: tenantId,
-            domain: "secure-site.com",
-            classification: "owned",
-            qualityScore: 85,
-            authorityScore: 75,
-            occurrenceCount: 5,
-            firstSeenAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-            lastSeenAt: new Date().toISOString(),
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          },
-          {
-            id: compSiteId,
-            organizationId: tenantId,
-            domain: "external-competitor.com",
-            classification: "competitor",
-            qualityScore: 75,
-            authorityScore: 70,
-            occurrenceCount: 12,
-            firstSeenAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-            lastSeenAt: new Date().toISOString(),
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          }
-        ];
-
-        for (const s of seedSources) {
-          await repo.saveSource(s);
-
-          // Save mock occurrences
-          for (let i = 0; i < s.occurrenceCount; i++) {
-            await repo.saveOccurrence({
-              id: crypto.randomUUID(),
-              organizationId: tenantId,
-              sourceId: s.id,
-              url: `https://${s.domain}/ref-${i}`,
-              position: i + 1,
-              confidence: 0.95,
-              createdAt: new Date(Date.now() - (s.occurrenceCount - i) * 12 * 60 * 60 * 1000).toISOString()
-            });
-          }
-        }
-
-        activeSources = seedSources;
-      }
-
-      // Reload occurrences to include the freshly seeded ones if applicable
+      // Read persisted occurrences only; no onboarding/demo evidence is inserted here.
       const finalOccurrences = await repo.findAllOccurrences(tenantId);
 
       // 4. Construct time series trend

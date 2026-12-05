@@ -56,16 +56,6 @@ function tenantPolicy(colName: "organization_id" | "tenant_id" = "organization_i
   ];
 }
 
-function textTenantPolicy() {
-  return [
-    pgPolicy(`crawl_tenant_policy`, {
-      for: "all",
-      using: sql`tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')`,
-      withCheck: sql`tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')`
-    })
-  ];
-}
-
 // ==========================================
 // 1. ORGANIZATIONS
 // ==========================================
@@ -441,15 +431,15 @@ export const websites = pgTable("websites", {
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
 }, (table) => [
-  index("idx_websites_organization").on(table.organizationId),
-  uniqueIndex("idx_websites_domain_org").on(table.organizationId, table.domain).where(sql`deleted_at IS NULL`),
+  uniqueIndex("idx_websites_organization").on(table.organizationId),
+  uniqueIndex("idx_websites_id_organization_id_fk").on(table.id, table.organizationId),
   ...tenantPolicy("organization_id")
 ]);
 
 export const pages = pgTable("pages", {
   id: uuid("id").primaryKey().default(defaultUuid),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  websiteId: uuid("website_id").notNull().references(() => websites.id, { onDelete: "cascade" }),
+  websiteId: uuid("website_id").notNull(),
   url: text("url").notNull(),
   normalizedUrl: text("normalized_url").notNull(),
   path: text("path").notNull(),
@@ -474,6 +464,11 @@ export const pages = pgTable("pages", {
   index("idx_pages_organization").on(table.organizationId),
   index("idx_pages_website").on(table.websiteId),
   uniqueIndex("idx_pages_id_organization_id_fk").on(table.id, table.organizationId),
+  foreignKey({
+    name: "pages_website_id_organization_id_websites_id_organization_id_fk",
+    columns: [table.websiteId, table.organizationId],
+    foreignColumns: [websites.id, websites.organizationId]
+  }).onDelete("cascade"),
   uniqueIndex("idx_pages_url_org").on(table.organizationId, table.normalizedUrl).where(sql`deleted_at IS NULL`),
   ...tenantPolicy("organization_id")
 ]);
@@ -768,6 +763,7 @@ export const promptExecutions = pgTable("prompt_executions", {
   provider: text("provider").notNull(),
   model: text("model").notNull(),
   modelVersion: text("model_version"),
+  responseOrigin: text("response_origin").notNull().default("unknown"),
   responseText: text("response_text"),
   latencyMs: integer("latency_ms"),
   errorMessage: text("error_message"),
@@ -779,8 +775,10 @@ export const promptExecutions = pgTable("prompt_executions", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().default(defaultNow),
 }, (table) => [
   index("idx_prompt_executions_tenant").on(table.organizationId),
+  uniqueIndex("uq_prompt_executions_organization_id_id").on(table.organizationId, table.id),
   index("idx_prompt_executions_status").on(table.status),
   check("prompt_executions_status_check", sql`status IN ('queued', 'running', 'succeeded', 'failed', 'timed_out', 'cancelled')`),
+  check("prompt_executions_response_origin_check", sql`response_origin IN ('live', 'simulated', 'unknown')`),
   ...tenantPolicy("organization_id")
 ]);
 
@@ -882,24 +880,30 @@ export const citationSources = pgTable("citation_sources", {
 }, (table) => [
   index("idx_citation_sources_tenant").on(table.organizationId),
   uniqueIndex("idx_citation_sources_url_org").on(table.organizationId, table.url),
+  uniqueIndex("uq_citation_sources_organization_id_id").on(table.organizationId, table.id),
   ...tenantPolicy("organization_id")
 ]);
 
 export const citationOccurrences = pgTable("citation_occurrences", {
   id: uuid("id").primaryKey().default(defaultUuid),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  sourceId: uuid("source_id").notNull().references(() => citationSources.id, { onDelete: "cascade" }),
+  sourceId: uuid("source_id").notNull(),
+  executionId: uuid("execution_id").notNull(),
   engineId: text("engine_id").notNull(),
   promptText: text("prompt_text").notNull(),
-  citationPosition: integer("citation_position").notNull().default(1),
+  citationPosition: integer("citation_position").notNull(),
   excerptText: text("excerpt_text"),
   sentimentScore: doublePrecision("sentiment_score").notNull().default(0.0),
   isBrandMentioned: boolean("is_brand_mentioned").notNull().default(false),
-  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().default(defaultNow),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(defaultNow),
 }, (table) => [
   index("idx_citation_occurrences_tenant").on(table.organizationId),
-  index("idx_citation_occurrences_source").on(table.sourceId),
+  index("idx_citation_occurrences_source").on(table.organizationId, table.sourceId),
+  index("idx_citation_occurrences_execution").on(table.organizationId, table.executionId),
+  uniqueIndex("uq_citation_occurrences_execution_position").on(table.organizationId, table.executionId, table.citationPosition),
+  foreignKey({ columns: [table.organizationId, table.sourceId], foreignColumns: [citationSources.organizationId, citationSources.id], name: "fk_citation_occurrences_source_tenant" }).onDelete("cascade"),
+  foreignKey({ columns: [table.organizationId, table.executionId], foreignColumns: [promptExecutions.organizationId, promptExecutions.id], name: "fk_citation_occurrences_execution_tenant" }).onDelete("cascade"),
   ...tenantPolicy("organization_id")
 ]);
 
@@ -1052,7 +1056,7 @@ export const technicalAudits = pgTable("technical_audits", {
   quickWins: jsonb("quick_wins").notNull(),
   performanceMetrics: jsonb("performance_metrics").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).default(defaultNow),
-}, (table) => [
+}, () => [
   ...tenantPolicy("organization_id")
 ]);
 
@@ -1068,7 +1072,7 @@ export const competitiveAnalyses = pgTable("competitive_analyses", {
   gaps: jsonb("gaps").notNull(),
   opportunities: jsonb("opportunities").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).default(defaultNow),
-}, (table) => [
+}, () => [
   ...tenantPolicy("organization_id")
 ]);
 
@@ -1328,7 +1332,7 @@ export const crawlCache = pgTable("crawl_cache", {
 export const monitoringConfigs = pgTable("monitoring_configs", {
   id: uuid("id").default(defaultUuid).primaryKey(),
   organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  websiteId: uuid("website_id").notNull().references(() => websites.id, { onDelete: "cascade" }),
+  websiteId: uuid("website_id").notNull(),
   targetUrl: text("target_url").notNull(),
   enabled: boolean("enabled").notNull().default(true),
   crawlPolicy: jsonb("crawl_policy").notNull(),
@@ -1338,6 +1342,11 @@ export const monitoringConfigs = pgTable("monitoring_configs", {
   return [
     index("idx_monitoring_configs_org").on(t.organizationId),
     index("idx_monitoring_configs_website").on(t.websiteId),
+    foreignKey({
+      name: "monitoring_configs_website_id_organization_id_websites_id_organization_id_fk",
+      columns: [t.websiteId, t.organizationId],
+      foreignColumns: [websites.id, websites.organizationId]
+    }).onDelete("cascade"),
     ...tenantPolicy("organization_id")
   ];
 });

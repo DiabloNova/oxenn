@@ -1,7 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+const providerMocks = vi.hoisted(() => ({ getProvider: vi.fn() }));
+const tenantContextMocks = vi.hoisted(() => ({
+  runWithTenantContext: vi.fn(async (...args: unknown[]) => (args[3] as () => Promise<unknown>)()),
+}));
+vi.mock("@/services/ai/ai-visibility-provider", () => ({ AIVisibilityProviderRegistry: { getProvider: providerMocks.getProvider } }));
+vi.mock("@/core/database/tenant-context", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/core/database/tenant-context")>();
+  return {
+    ...actual,
+    TenantContextManager: Object.assign(actual.TenantContextManager, {
+      runWithTenantContext: tenantContextMocks.runWithTenantContext,
+    }),
+  };
+});
 import { PromptIntelligenceService } from "@/features/ai-intelligence/services/prompt-intelligence-service";
 import type { PromptIntelligenceRepository, BrandRepository, CompetitorRepository } from "@/features/ai-intelligence/repositories";
-import type { PromptDefinition } from "@/features/ai-intelligence/domain/types";
+import type { PromptDefinition, PromptExecution, Brand } from "@/features/ai-intelligence/domain/types";
+import type { CitationIntelligenceService } from "@/features/ai-intelligence/services/citation-intelligence-service";
+import { TenantContextManager } from "@/core/database/tenant-context";
 
 describe("PromptIntelligenceService execution input guard", () => {
   const definition = {
@@ -75,4 +91,243 @@ describe("PromptIntelligenceService execution input guard", () => {
     expect(findBrandById).not.toHaveBeenCalled();
     expect(saveExecution).not.toHaveBeenCalled();
   });
+  function createCitationDiscoveryHarness(
+    discovery: ReturnType<typeof vi.fn>,
+    providerResult: Record<string, unknown> = {},
+  ) {
+    const rows = new Map<string, PromptExecution>();
+    const promptDefinition: PromptDefinition = {
+      ...definition,
+      organizationId: "tenant-test",
+      brandId: "brand-test",
+      locale: "en",
+      competitors: [],
+    };
+    const saveExecutionMock = vi.fn(async (execution: PromptExecution) => {
+      rows.set(execution.id, { ...execution });
+      return execution;
+    });
+    const repository = {
+      findDefinitionById: vi.fn().mockResolvedValue(promptDefinition),
+      saveExecution: saveExecutionMock,
+      findExecutionById: vi.fn(async (_organizationId: string, id: string) => rows.get(id) ?? null),
+      savePosition: vi.fn(),
+    } as unknown as PromptIntelligenceRepository;
+    const brand: Brand = {
+      id: "brand-test",
+      organizationId: "tenant-test",
+      name: "Example Brand",
+      website: "https://example.com",
+      audit: {
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        createdBy: "test",
+        updatedBy: "test",
+        version: 1,
+      },
+    };
+    const brandRepository = {
+      findById: vi.fn().mockResolvedValue(brand),
+    } as unknown as BrandRepository;
+    const citationService = {
+      discoverCitationsFromExecution: discovery,
+    } as unknown as CitationIntelligenceService;
+
+    providerMocks.getProvider.mockReturnValue({
+      executePrompt: vi.fn().mockResolvedValue({
+        status: "success",
+        provider: "Google",
+        model: "gemini-1.5-flash",
+        version: "1.5",
+        responseOrigin: "live",
+        response: "No links here",
+        latencyMs: 1,
+        executedAt: new Date().toISOString(),
+        ...providerResult,
+      }),
+    });
+
+    return {
+      service: new PromptIntelligenceService(
+        repository,
+        brandRepository,
+        {} as CompetitorRepository,
+        citationService,
+      ),
+      repository,
+      citationService,
+    };
+  }
+
+  it("runs citation discovery after successful execution persistence", async () => {
+    const discovery = vi.fn().mockResolvedValue([]);
+    const { service, repository, citationService } = createCitationDiscoveryHarness(discovery);
+
+    const execution = await service.executePrompt(
+      "tenant-test",
+      "prompt-test",
+      { topic: "SEO" },
+      "gemini-1.5-flash",
+    );
+
+    expect(execution.status).toBe("succeeded");
+    expect(citationService.discoverCitationsFromExecution).toHaveBeenCalledWith(
+      "tenant-test",
+      execution.id,
+    );
+    // Without an enclosing tenant transaction, citation discovery runs directly;
+    // it must not open a second transaction just to perform optional analysis.
+    expect(tenantContextMocks.runWithTenantContext).not.toHaveBeenCalled();
+    expect(repository.saveExecution).toHaveBeenCalledTimes(3);
+  });
+
+  it("records a Mock fallback for a requested live model and skips citation evidence", async () => {
+    const discovery = vi.fn().mockResolvedValue([]);
+    const { service, repository } = createCitationDiscoveryHarness(discovery);
+    providerMocks.getProvider.mockReturnValue({
+      executePrompt: vi.fn().mockResolvedValue({
+        status: "success",
+        provider: "MockEngine",
+        model: "sonar-medium",
+        version: "1.0.0",
+        responseOrigin: "simulated",
+        response: "Synthetic result with https://secure-site.com",
+        executedAt: new Date().toISOString(),
+      }),
+    });
+
+    const execution = await service.executePrompt(
+      "tenant-test", "prompt-test", { topic: "SEO" }, "gemini-1.5-flash",
+    );
+
+    expect(providerMocks.getProvider).toHaveBeenCalledWith("gemini");
+    expect(execution).toMatchObject({
+      provider: "MockEngine",
+      model: "sonar-medium",
+      modelVersion: "1.0.0",
+      responseOrigin: "simulated",
+      status: "succeeded",
+    });
+    expect(repository.saveExecution).toHaveBeenLastCalledWith(
+      expect.objectContaining({ provider: "MockEngine", responseOrigin: "simulated" }),
+    );
+    expect(discovery).not.toHaveBeenCalled();
+    expect(tenantContextMocks.runWithTenantContext).not.toHaveBeenCalled();
+  });
+
+  it("does not mark a successful execution failed when citation discovery fails", async () => {
+    const discovery = vi.fn().mockRejectedValue(new Error("citation persistence unavailable"));
+    const { service, citationService } = createCitationDiscoveryHarness(discovery);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      const execution = await service.executePrompt(
+        "tenant-test",
+        "prompt-test",
+        { topic: "SEO" },
+        "gemini-1.5-flash",
+      );
+
+      expect(execution.status).toBe("succeeded");
+      expect(citationService.discoverCitationsFromExecution).toHaveBeenCalledOnce();
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("records the answering provider and skips citation discovery for simulated responses", async () => {
+    const discovery = vi.fn().mockResolvedValue([]);
+    const { service, repository } = createCitationDiscoveryHarness(discovery, {
+      provider: "MockEngine",
+      model: "sonar-medium",
+      version: "1.0.0",
+      response: "Learn more at https://secure-site.com.",
+      // A provider's explicit simulator marker wins over inconsistent origin metadata.
+      responseOrigin: "live",
+      simulated: true,
+    });
+
+    // Requesting a Google model without a key falls back to the simulator.
+    const execution = await service.executePrompt(
+      "tenant-test",
+      "prompt-test",
+      { topic: "SEO" },
+      "gemini-1.5-flash",
+    );
+
+    expect(execution.status).toBe("succeeded");
+    expect(execution).toMatchObject({
+      provider: "MockEngine",
+      model: "sonar-medium",
+      modelVersion: "1.0.0",
+      responseOrigin: "simulated",
+    });
+    expect(await repository.findExecutionById("tenant-test", execution.id)).toMatchObject({
+      provider: "MockEngine",
+      responseOrigin: "simulated",
+    });
+    expect(discovery).not.toHaveBeenCalled();
+  });
+
+  describe("inside an active tenant transaction", () => {
+    function withActiveTransaction() {
+      const dbClient = { query: vi.fn().mockResolvedValue({ rows: [], rowCount: 0 }) };
+      const context = vi.spyOn(TenantContextManager, "getContext").mockReturnValue({
+        tenantId: "tenant-test",
+        userId: "user-test",
+        requestId: "request-test",
+        executionMode: "tenant",
+        dbClient,
+      });
+      return { context };
+    }
+
+    it("runs citation discovery in a savepoint that is released on success", async () => {
+      const { context } = withActiveTransaction();
+      try {
+        const discovery = vi.fn().mockResolvedValue([]);
+        const { service } = createCitationDiscoveryHarness(discovery);
+        const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "sonar-medium");
+
+        expect(execution.status).toBe("succeeded");
+        expect(discovery).toHaveBeenCalledOnce();
+        expect(tenantContextMocks.runWithTenantContext).toHaveBeenCalledOnce();
+        expect(tenantContextMocks.runWithTenantContext).toHaveBeenCalledWith(
+          "tenant-test",
+          "user-test",
+          "request-test",
+          expect.any(Function),
+          { requireNewSavepoint: true },
+        );
+      } finally {
+        context.mockRestore();
+      }
+    });
+
+    it("keeps the execution successful when citation discovery fails inside an isolated tenant savepoint", async () => {
+      const { context } = withActiveTransaction();
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      try {
+        const discovery = vi.fn().mockRejectedValue(new Error("statement timeout"));
+        const { service } = createCitationDiscoveryHarness(discovery);
+        const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "sonar-medium");
+
+        expect(execution.status).toBe("succeeded");
+        expect(tenantContextMocks.runWithTenantContext).toHaveBeenCalledOnce();
+        expect(tenantContextMocks.runWithTenantContext).toHaveBeenCalledWith(
+          "tenant-test",
+          "user-test",
+          "request-test",
+          expect.any(Function),
+          { requireNewSavepoint: true },
+        );
+        expect(log).toHaveBeenCalled();
+      } finally {
+        log.mockRestore();
+        context.mockRestore();
+      }
+    });
+  });
+
 });

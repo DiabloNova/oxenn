@@ -74,6 +74,8 @@ jobs:
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-latest
+    outputs:
+      coverage-artifact-name: ${{ steps.coverage-artifact.outputs.name }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -90,14 +92,68 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run unit tests
-        run: pnpm test:unit
+      # Keep the existing suites sequential, but write each LCOV report to a
+      # separate directory so they can be merged without rerunning tests.
+      - name: Run unit tests with coverage
+        run: pnpm exec vitest run --project unit --coverage --coverage.reportsDirectory=coverage/unit
 
-      - name: Run UI tests
-        run: pnpm test:ui
+      - name: Run UI tests with coverage
+        run: pnpm exec vitest run --project ui --coverage --coverage.reportsDirectory=coverage/ui
 
-      - name: Run database guard tests (must discover at least one test)
-        run: pnpm test:db
+      - name: Run database guard tests with coverage (must discover at least one test)
+        run: pnpm exec vitest run --project db --coverage --coverage.reportsDirectory=coverage/db
+
+      # Export the artifact identity from the producing job. A publish-only
+      # retry reuses this value instead of guessing from its newer run_attempt.
+      - name: Set coverage artifact name
+        id: coverage-artifact
+        run: echo "name=qlty-coverage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload coverage reports
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ steps.coverage-artifact.outputs.name }}
+          path: |
+            coverage/unit/lcov.info
+            coverage/ui/lcov.info
+            coverage/db/lcov.info
+          if-no-files-found: error
+          retention-days: 1
+
+  # PRs still collect and retain coverage as CI artifacts, but never receive
+  # the OIDC-enabled publisher. Only trusted runs on main can request an
+  # identity token and send coverage to Qlty.
+  publish-coverage:
+    name: Publish coverage to Qlty
+    needs: unit-tests
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Download coverage reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ needs.unit-tests.outputs.coverage-artifact-name }}
+          path: coverage
+
+      - name: Publish merged coverage to Qlty
+        uses: qltysh/qlty-action/coverage@56bee2d751c94b7bd8de22f64c9b5f398048e13f
+        with:
+          oidc: true
+          files: |
+            coverage/unit/lcov.info
+            coverage/ui/lcov.info
+            coverage/db/lcov.info
+          # Qlty outages or upload errors should not block application CI.
+          skip-errors: true
 
   isolation-suite:
     name: Isolation Suite
