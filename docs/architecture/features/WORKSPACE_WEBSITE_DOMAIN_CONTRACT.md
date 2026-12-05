@@ -85,13 +85,13 @@ Brand-only intelligence remains Brand/Workspace-scoped and must not receive a fa
 
 ## 6. Current repository facts and Stage 3 gaps
 
-The following were verified against `main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee`:
+The following were re-verified against `main@54cafdc7813b2581130764e9c739091e1cd1923e`:
 
 1. No Project domain model or Project-named path exists under `src/`, `database/`, or `tests/`. `database/schema/index.ts` contains no Project definition or reference.
 2. `organizations` is the current Workspace/tenant root. `organization_members` links users to Workspaces.
 3. `brands` and `websites` both carry `organization_id`; the current schema has no direct Brand-to-Website FK.
-4. `websites` currently has a partial unique index on `(organization_id, domain)` where `deleted_at IS NULL`. This prevents a duplicate active domain, but it does not prevent two different Websites in one Workspace or a replacement after soft deletion.
-5. `pages.website_id` currently references only `websites.id`. The reviewed schema does not prove that the Page and Website have the same `organization_id` at the database level. The repository has an application-level same-Workspace check; that does not protect direct SQL writers.
+4. Migration `0020_majestic_stark_industries.sql` drops the former partial domain/organization index and creates the unconditional unique index `idx_websites_organization` on `websites(organization_id)`. The current Drizzle schema declares this index without a soft-delete predicate, so it covers active and soft-deleted Website rows. The migration includes a fail-closed preflight that rejects pre-existing duplicate Website rows; a Workspace with zero Website rows remains valid.
+5. Migration 0020 also adds the composite `pages(website_id, organization_id) → websites(id, organization_id)` foreign key and the equivalent composite ownership FK for `monitoring_configs`. These constraints are declared in the current schema and protect direct SQL writers from cross-Workspace Website references. They still require positive/negative disposable-PostgreSQL test evidence before being treated as validated operational behavior.
 6. `createWorkspaceAction(name)` currently creates an `organizations` row and membership without a Website URL or Website row. This is consistent with the accepted lifecycle: signup creates the Workspace first, and Website connection occurs later through My Brand. The first Website and its required initial setup must be created atomically against that existing Workspace.
 
 These are repository/schema observations, not statements about the live operational database.
@@ -102,15 +102,15 @@ Stage 3 is not accepted until all of the following are evidenced:
 
 - Signup can create a valid Workspace with zero Website rows; this remains a supported state before Website connection.
 - The first Website is connected later through **My Brand** and its creation plus required initial setup is atomic against the pre-existing Workspace; a failure leaves the Workspace intact.
-- PostgreSQL enforces at most one Website identity per Workspace across active and soft-deleted records, after a read-only preflight confirms existing data can satisfy the rule.
+- The unconditional unique index `idx_websites_organization` and fail-closed duplicate preflight are already present in migration 0020 and the canonical schema. Verify their behavior with direct-SQL positive/negative tests in a disposable PostgreSQL database; do not create a duplicate migration.
 - Brand-to-Website association semantics are explicitly resolved and enforced consistently; documentation does not overstate the current schema.
-- PostgreSQL proves same-Workspace ownership for Page-to-Website references using appropriate composite keys/foreign keys.
+- The composite Page→Website and monitoring_configs→Website foreign keys from migration 0020 are present in the canonical schema; verify valid inserts and cross-Workspace rejection in disposable PostgreSQL tests.
 - Page ownership cannot be reassigned across Websites or Workspaces through repository, API, worker, or direct SQL paths.
 - Repository/API updates and direct PostgreSQL updates both reject changes to `domain` and `normalized_url`; permitted non-domain metadata updates remain valid.
 - A soft-deleted Website is restored by reviving the same row for the owning Workspace, preserving its identity and immutable URL fields; cross-Workspace restore is rejected and independent Page deletions are not implicitly undone.
 - User-facing Website deletion remains unavailable until that restore operation is implemented.
 - Tenant ownership inventory, RLS policies, background jobs, caches, evidence, and downstream records are verified against the Workspace boundary.
-- Positive and negative disposable-PostgreSQL tests prove the at-most-one Website, Page/Website, restore, immutability, and cross-Workspace invariants. Tests must fail closed and must not silently pass with zero discovered tests.
+- Positive and negative disposable-PostgreSQL tests prove the migration-0020 at-most-one Website and composite-ownership constraints, plus the new immutability guard and tenant-scoped Restore behavior. Tests must fail closed and must not silently pass with zero discovered tests.
 - Scope contracts validate the Website and Page targets described above. No Project identifier or Project abstraction is introduced.
 
 Any required schema change must be preceded by a read-only data inventory and disposable-database rehearsal. Production or operational database migrations, backfills, and DDL/DML require a separate explicit authorization. This documentation update does not authorize them.
