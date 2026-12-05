@@ -295,7 +295,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "Optimization Scope and Operation Run Contract",
     category: "architecture",
     categoryFa: "Architecture",
-    snippet: `# Optimization Scope and Operation Run Contract  **Status:** Stage 3 domain contract — owner-aligned revision, 2026-11-30   **Canonical domain:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)   **Applies to:** Website-scoped operations in the Workspace database   **Tenant root:** \`organizations\` (Workspace)   **Implementation note:** This is a contract, not evidence that OperationRun persistence or every database invariant is already implemented.  **Workspace–Websit`
+    snippet: `# Optimization Scope and Operation Run Contract  **Status:** Stage 3 domain contract — owner-aligned revision, 2026-12-05   **Canonical domain:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)   **Applies to:** Website-scoped operations in the Workspace database   **Tenant root:** \`organizations\` (Workspace)   **Implementation note:** This is a contract, not evidence that OperationRun persistence or every database invariant is already implemented.  **Workspace–Websit`
   },
   {
     slug: "PERSISTENCE_MODEL",
@@ -527,7 +527,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
     category: "tasks_reports",
     categoryFa: "tasks_reports",
-    snippet: `> **Owner decision correction — 2026-11-30:** OXENN has no Project domain entity. The canonical ownership model is User membership → Workspace → zero or one Website → Pages (Pages belong to an existing Website). This correction supersedes the earlier Website-as-Project and multiple-Websites-per-Workspace wording below. Operation targets and Optimization Scope now reference Website directly. The current repository baseline was rechecked at \`main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`. This is `
+    snippet: `> **Owner decision correction — 2026-12-05:** OXENN has no Project domain entity. The canonical ownership model is User membership → Workspace → zero or one Website → Pages (Pages belong to an existing Website). Workspace creation during signup is independent of later Website connection through **My Brand**. This correction supersedes earlier Website-as-Project, multiple-Websites-per-Workspace, and Website-first Workspace provisioning wording. Operation targets and Optimization Scope reference a`
   },
   {
     slug: "task-106-stage-3-design-review",
