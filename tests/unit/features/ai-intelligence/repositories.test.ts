@@ -12,7 +12,7 @@ vi.mock("@/features/admin/infrastructure/persistence/postgres", () => ({
 
 import { TenantContextManager } from "@/core/database/tenant-context";
 import type { PostgresClient } from "@/features/admin/infrastructure/persistence/postgres";
-import { db, PageRepository, WebsiteRepository, EntityRepository, BrandRepository, BrandEntityAssociationRepository } from "@/features/ai-intelligence/repositories";
+import { db, PageRepository, WebsiteRepository, EntityRepository, BrandRepository, BrandEntityAssociationRepository, PromptIntelligenceRepository } from "@/features/ai-intelligence/repositories";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const USER_ID = "22222222-2222-4222-8222-222222222222";
@@ -130,6 +130,101 @@ beforeEach(() => {
   mocks.release.mockReset();
 });
 
+describe("PromptIntelligenceRepository execution PostgreSQL contract", () => {
+  const execution = {
+    id: "77777777-7777-4777-8777-777777777777",
+    organizationId: WORKSPACE_ID,
+    promptId: "88888888-8888-4888-8888-888888888888",
+    promptVersion: 1,
+    resolvedPromptText: "Describe a reliable source",
+    variablesValues: {},
+    status: "succeeded" as const,
+    provider: "Google",
+    model: "gemini-1.5-flash",
+    modelVersion: "1.5",
+    responseOrigin: "live" as const,
+    responseText: "A response with https://example.com",
+    attempts: 1,
+    maxAttempts: 1,
+    executedAt: "2026-12-03T10:00:00.000Z",
+    createdAt: "2026-12-03T10:00:00.000Z",
+    updatedAt: "2026-12-03T10:00:00.000Z",
+  };
+
+  it("does not return process-local executions when PostgreSQL returns no rows", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+
+    const result = await inWorkspace(() =>
+      new PromptIntelligenceRepository(client).findExecutionsByPromptId(
+        WORKSPACE_ID,
+        execution.promptId
+      )
+    );
+
+    expect(result.data).toEqual([]);
+    expect(query).toHaveBeenCalledOnce();
+  });
+
+  it("persists the actual provider identity and response origin", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+
+    await inWorkspace(() =>
+      new PromptIntelligenceRepository(client).saveExecution(execution)
+    );
+
+    const [sql, values] = query.mock.calls[0] as [string, unknown[]];
+
+    expect(sql).toContain("response_origin");
+    expect(sql).toContain("provider = EXCLUDED.provider");
+    expect(sql).toContain("model = EXCLUDED.model");
+    expect(sql).toContain("response_origin = EXCLUDED.response_origin");
+    // saveExecution must issue exactly one complete INSERT ... ON CONFLICT statement.
+    // This catches detached assignments after the statement terminator.
+    expect((sql.match(/;/g) ?? [])).toHaveLength(1);
+    expect(sql.trim()).toMatch(/updated_at = EXCLUDED\.updated_at;$/);
+
+    expect(values).toHaveLength(20);
+    expect(values[7]).toBe("Google");
+    expect(values[8]).toBe("gemini-1.5-flash");
+    expect(values[19]).toBe("live");
+  });
+
+  it("propagates PostgreSQL persistence failures without falling back to process memory", async () => {
+    const { client, query } = createPostgresMock();
+    const persistenceError = Object.assign(
+      new Error(
+        "insert or update on table prompt_executions violates foreign key constraint"
+      ),
+      { code: "23503" }
+    );
+
+    query.mockRejectedValueOnce(persistenceError);
+
+    await expect(
+      inWorkspace(() =>
+        new PromptIntelligenceRepository(client).saveExecution({
+          ...execution,
+          status: "failed",
+        })
+      )
+    ).rejects.toBe(persistenceError);
+
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("INSERT INTO prompt_executions"),
+      expect.arrayContaining([
+        execution.id,
+        WORKSPACE_ID,
+        execution.promptId,
+      ])
+    );
+
+    expect("promptExecutions" in db).toBe(false);
+  });
+});
+
 describe("WebsiteRepository canonical PostgreSQL contract", () => {
   it("maps the PostgreSQL row instead of reading the process-local Map", async () => {
     const { client, query } = createPostgresMock();
@@ -150,7 +245,41 @@ describe("WebsiteRepository canonical PostgreSQL contract", () => {
     );
   });
 
-  it("upserts against the actual partial unique index and returns the stored row", async () => {
+  it("finds the permanent Workspace Website slot even when its row is soft-deleted", async () => {
+    const { client, query } = createPostgresMock();
+    const deletedAt = new Date("2026-12-01T10:00:00.000Z");
+    query.mockResolvedValueOnce({
+      rows: [websiteRow({ deleted_at: deletedAt })],
+      rowCount: 1
+    });
+
+    const website = await inWorkspace(() =>
+      new WebsiteRepository(client).findByOrganizationId(WORKSPACE_ID, true)
+    );
+
+    expect(website?.audit.deletedAt).toBe(deletedAt.toISOString());
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("($2::boolean OR deleted_at IS NULL)"),
+      [WORKSPACE_ID, true]
+    );
+  });
+
+  it("excludes soft-deleted Website rows from ordinary workspace lookup", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+
+    const website = await inWorkspace(() =>
+      new WebsiteRepository(client).findByOrganizationId(WORKSPACE_ID)
+    );
+
+    expect(website).toBeNull();
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining("($2::boolean OR deleted_at IS NULL)"),
+      [WORKSPACE_ID, false]
+    );
+  });
+
+  it("upserts against the permanent workspace unique index without changing the website domain", async () => {
     const { client, query } = createPostgresMock();
     query.mockResolvedValueOnce({
       rows: [websiteRow({ id: "55555555-5555-4555-8555-555555555555" })],
@@ -169,8 +298,32 @@ describe("WebsiteRepository canonical PostgreSQL contract", () => {
     );
     expect(website.id).toBe("55555555-5555-4555-8555-555555555555");
     const [sql] = query.mock.calls[0] as [string, unknown[]];
-    expect(sql).toContain("ON CONFLICT (organization_id, domain) WHERE deleted_at IS NULL");
+    expect(sql).toContain("ON CONFLICT (organization_id)");
+    expect(sql).toContain("WHERE websites.deleted_at IS NULL AND websites.domain = EXCLUDED.domain");
+    expect(sql).not.toContain("domain = EXCLUDED.domain,");
     expect(sql).toContain("RETURNING *");
+  });
+
+  it("rejects a different domain or a soft-deleted website occupying the permanent slot", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+
+    await expect(inWorkspace(() =>
+      new WebsiteRepository(client).save({
+        id: "66666666-6666-4666-8666-666666666666",
+        organizationId: WORKSPACE_ID,
+        domain: "different.example",
+        normalizedUrl: "https://different.example/",
+        status: "active",
+        cmsType: "wordpress",
+        audit
+      })
+    )).rejects.toThrow("Website save did not return the persisted Workspace-owned Website.");
+
+    const [sql] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain("ON CONFLICT (organization_id)");
+    expect(sql).toContain("websites.deleted_at IS NULL");
+    expect(sql).toContain("websites.domain = EXCLUDED.domain");
   });
 });
 

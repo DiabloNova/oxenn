@@ -187,6 +187,9 @@ describe("Privileged paths documentation consistency", () => {
     expect(documentedPurposes).toEqual(registryPurposes);
   });
 
+  // This repository-wide TypeScript AST audit reads and parses source, scripts,
+  // tests, and verification files. Give it additional headroom when V8 coverage
+  // is enabled for the surrounding unit-test run.
   it("reconciles every direct AST call site with the registry and documentation", () => {
     const callerModules = new Map<string, Set<string>>();
     const invalidCallSites: string[] = [];
@@ -239,7 +242,7 @@ describe("Privileged paths documentation consistency", () => {
 
       expect(documentedEntry?.tables.sort()).toEqual([...registryEntry.allowedTables].sort());
     }
-  });
+  }, 15_000);
 
   it("recognizes real calls and ignores comments and string lookalikes", () => {
     const fixture = `

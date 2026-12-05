@@ -1,8 +1,8 @@
 "use server";
 
+import { requireWorkspaceSession } from "@/services/auth/authorization";
+
 import { DocumentIngestionService } from "@/services/ingestion/document-ingestion";
-import { requireSession } from "@/services/auth/session";
-import { requireWorkspaceMembership } from "@/services/auth/authorization";
 import { ingestionRequestSchema } from "@/services/ai/resource-limits";
 
 export async function ingestDocumentAction(data: {
@@ -15,13 +15,9 @@ export async function ingestDocumentAction(data: {
     return { success: false, error: "Validation failed", details: parsed.error.format() };
   }
 
-  let session;
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
   try {
-    session = await requireSession();
-    if (!session.user) {
-      throw new Error("Unauthorized: Active user not resolved from secure session.");
-    }
-    await requireWorkspaceMembership(session.user.id, session.user.workspaceId);
+    session = await requireWorkspaceSession();
   } catch (err: unknown) {
     return {
       success: false,

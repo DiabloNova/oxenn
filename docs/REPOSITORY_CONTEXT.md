@@ -94,7 +94,21 @@ The repository's documented and agent-enforced database contract is:
 **Workspace database (default):**
 - The canonical schema is defined by Drizzle declarations in `database/schema/index.ts` and its modular exports.
 - `database/schema/_legacy/` is quarantined. Do not import legacy `TableDefinition` objects as the authoritative schema.
-- Workspace migration files belong only in `database/drizzle/` and are generated through `pnpm db:generate`; do not hand-edit generated SQL, snapshots, or `database/drizzle/meta/_journal.json`.
+- **Workspace migration ownership**: Workspace migration files MUST exist only in `database/drizzle/` and MUST be generated through the supported Drizzle workflow (`pnpm db:generate`). Schema-derived DDL, Drizzle snapshots, and `database/drizzle/meta/_journal.json` MUST remain Drizzle-owned and MUST NOT be hand-edited.
+
+- **Strictly scoped transactional preflight exception**: When a required lock or read-only data-safety preflight cannot be represented through Drizzle schema declarations and must execute atomically with schema DDL, only the necessary guard statements MAY be added to the corresponding Drizzle-generated migration. This is a narrowly scoped exception, NOT permission for handwritten schema DDL, a separate custom migration system, or a general RLS bypass. The complete requirements are defined in `AGENTS.md` §13 ("Strictly Scoped Transactional Preflight Exception").
+
+  In particular:
+  - Guards MUST be read-only and MUST NOT modify application data or RLS policies.
+  - Global checks against tenant-scoped tables MUST acquire the exact required `ACCESS EXCLUSIVE` table locks before reading those tables and before changing RLS state.
+  - For every new preflight, temporary RLS changes MUST be limited to the exact tables necessary for a complete preflight. The actual original `ENABLE` and `FORCE` flags MUST be captured and restored exactly and immediately after the check, before generated schema DDL.
+  - Locks, preflight execution, RLS changes and restoration, and generated DDL MUST execute in the same transaction through `pnpm db:migrate`. If transactional rollback cannot be guaranteed, temporary RLS disabling is prohibited.
+  - Each guard MUST document its invariant, table scope, and failure behavior, and MUST have appropriate static and PostgreSQL integration coverage.
+  - Schema-derived DDL, snapshots, and the migration journal MUST remain unchanged from their officially generated Drizzle output.
+
+- **Historical preflight caveat**: Migrations `0015_db_001_composite_tenant_fks.sql` and `0020_majestic_stark_industries.sql` query tenant-scoped parent tables while RLS/FORCE RLS remains active. They do NOT establish complete all-workspace visibility. For a migration role subject to FORCE RLS and without `BYPASSRLS`, these checks can return incomplete results and miss cross-workspace inconsistencies or duplicate rows. Do NOT copy or cite these two preflights as examples of complete global checks. Their subsequent generated foreign-key and unique-index DDL still enforces database constraints and can reject inconsistent data, but that does not make the preflight itself complete.
+
+- **Existing historical fixed-state preflight exception**: `0021_nasty_taskmaster.sql` is the narrowly scoped citation-integrity preflight instance. The migration journal applies `0005_force_rls` before `0021`, and `0005` enables and forces RLS on `citation_occurrences`. Accordingly, `0021` locks the affected table, disables RLS only for its check, and explicitly reapplies `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` before generated DDL. It does NOT dynamically capture the table's catalog flags; this fixed-state restoration assumes the state established by `0005` has not been changed out of band before `0021` runs. Treat it as an approved historical exception, not a template for future preflights or blanket authorization to disable RLS. Future preflights MUST capture and restore the actual original RLS flags as required by `AGENTS.md` §13 and undergo explicit review.
 - The Workspace application migration runner is `pnpm db:migrate`, implemented by `src/core/database/migrator.ts`.
 - `pnpm db:push` is Workspace development-only and must pass through `scripts/database/db-push-guard.ts`.
 - Workspace migration connection resolution is `MIGRATION_DATABASE_URL ?? DATABASE_URL`. Workspace runtime code must use `DATABASE_URL` only, never `MIGRATION_DATABASE_URL`.
