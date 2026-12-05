@@ -11,7 +11,7 @@
 ## 1. Decisions
 
 1. OXENN has no Project entity. The existing `websites` model is the direct Website identity; do not call it a Project.
-2. A persisted Workspace owns exactly one Website. A Website belongs to exactly one Workspace. Website identity includes soft-deleted history; soft deletion does not free the Workspace for a second Website.
+2. A Workspace may own zero or one Website. A Workspace without a Website is valid, including during signup and onboarding. Once a Website is created, it is the Workspace's sole Website identity for its lifetime; soft deletion does not free the slot for a replacement.
 3. Pages are children of the Website and must have the same Workspace owner.
 4. An Operation is a registered capability. An **OperationRun** is one concrete invocation of that capability.
 5. A Website-scoped OperationRun belongs to exactly one Workspace and exactly its one Website.
@@ -27,7 +27,7 @@ User
   1 ───── 0..N Workspace membership (organization_members)
 
 Workspace (organizations)
-  1 ───── 1 Website (websites)
+  1 ───── 0..1 Website (websites)
                     1 ───── 0..N Page (pages)
 
 Website
@@ -37,8 +37,8 @@ Website
 Brand-only capabilities and records remain inside the same Workspace boundary.
 ```
 
-- **Workspace:** the tenant, authorization, and data-isolation boundary.
-- **Website:** the sole managed website identity owned by that Workspace.
+- **Workspace:** the tenant, authorization, and data-isolation boundary; it may exist before any Website is connected.
+- **Website:** when present, the sole managed website identity owned by that Workspace.
 - **Page:** an existing `pages.id` owned by the same Website and Workspace as the run.
 - **OperationRun:** the durable record of one invocation, its lifecycle, and attribution. Do not assume it exists in persistence until schema/runtime evidence proves it.
 - **OptimizationScope:** an immutable value object inside one OperationRun. It states which part of that run's Website is in scope.
@@ -113,7 +113,7 @@ A Website-scoped invocation creates one OperationRun with, at minimum, these log
 |---|---|
 | `id` | Stable UUID for this invocation |
 | `organizationId` | Derived from trusted Workspace context |
-| `websiteId` | Required reference to the Workspace's sole Website |
+| `websiteId` | Required reference to the Workspace's active canonical Website for a Website-scoped run; the Workspace itself may validly have no Website before connection |
 | `operationType` | Stable registered capability key |
 | `scope` | Exactly one OptimizationScope validated against the Website and run |
 | `status` | `queued`, `running`, `succeeded`, `partial`, `failed`, or `cancelled`; reconcile with child state machines before implementation |
@@ -190,9 +190,18 @@ This contract does not:
 
 1. Inventory all Website/Page writers and existing operation/result records.
 2. Complete read-only preflight for Website cardinality, orphan/mismatched Pages, and inbound dependencies.
-3. Design and test Workspace+Website atomic provisioning and one-Website-per-Workspace enforcement.
+3. Design and test first-Website creation and required initialization in a transaction against the already-existing Workspace, plus at-most-one Website-per-Workspace enforcement across active and soft-deleted rows.
 4. Design and test composite Page→Website ownership constraints.
 5. Reconcile operation registry and Brand-versus-Website classification.
 6. Add disposable PostgreSQL positive/negative tests for first Website, second Website, soft-deleted Website, same-Workspace Page, cross-Workspace Page, and scope cardinality.
 7. Verify repositories, actions, API routes, workers, RLS, and result attribution.
 8. Obtain separate approval before authoring migrations or touching any operational database.
+
+
+## 10. Website lifecycle and deletion
+
+- A Workspace may remain without a Website until the user connects one through **My Brand**; this is a valid lifecycle state, not incomplete or corrupt data. Once created, soft-deleting a Website does not release the Workspace's unique Website slot and must not permit a replacement Website. Its soft-deleted row continues to be the sole Website identity for that Workspace.
+- Recovery from a Website soft delete is a restore of that same Website identity: clear `deleted_at` on the existing row while keeping its `id`, `organization_id`, `domain` and `normalized_url` unchanged. Restore is the only path back to Website-scoped runs for that Workspace. Until a tenant-scoped restore operation exists in the repository/API, user-facing Website soft deletion must not be exposed.
+- A Website's `domain` and `normalized_url` are immutable after creation. Repository/API update operations and PostgreSQL must both reject changes, including direct SQL updates. Permitted non-domain Website metadata updates remain valid.
+- Restoring a Website must be tenant-scoped and idempotent, must reject cross-Workspace restore attempts, and must not implicitly restore independently soft-deleted Pages.
+- Soft-deleting a Website or Page must not rewrite historical runs or their target manifests.
