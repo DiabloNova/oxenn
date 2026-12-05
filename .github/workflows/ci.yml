@@ -74,6 +74,8 @@ jobs:
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-latest
+    outputs:
+      coverage-artifact-name: ${{ steps.coverage-artifact.outputs.name }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -101,11 +103,17 @@ jobs:
       - name: Run database guard tests with coverage (must discover at least one test)
         run: pnpm exec vitest run --project db --coverage --coverage.reportsDirectory=coverage/db
 
+      # Export the artifact identity from the producing job. A publish-only
+      # retry reuses this value instead of guessing from its newer run_attempt.
+      - name: Set coverage artifact name
+        id: coverage-artifact
+        run: echo "name=qlty-coverage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
       - name: Upload coverage reports
         if: success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: qlty-coverage-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.coverage-artifact.outputs.name }}
           path: |
             coverage/unit/lcov.info
             coverage/ui/lcov.info
@@ -113,17 +121,15 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # OIDC is intentionally isolated from test execution. This job only checks
-  # out the repository, downloads the generated reports, and uploads them.
-  # Fork PRs are excluded because GitHub does not grant their workflows an
-  # OIDC token for the upstream repository.
+  # PRs still collect and retain coverage as CI artifacts, but never receive
+  # the OIDC-enabled publisher. Only trusted runs on main can request an
+  # identity token and send coverage to Qlty.
   publish-coverage:
     name: Publish coverage to Qlty
     needs: unit-tests
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -135,7 +141,7 @@ jobs:
       - name: Download coverage reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: qlty-coverage-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.unit-tests.outputs.coverage-artifact-name }}
           path: coverage
 
       - name: Publish merged coverage to Qlty
