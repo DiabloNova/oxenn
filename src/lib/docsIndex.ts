@@ -543,7 +543,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "Website and Page Repository Alignment — Stage 3",
     category: "tasks_reports",
     categoryFa: "tasks_reports",
-    snippet: `# Website and Page Repository Alignment — Stage 3  Branch: feat/stage-3-domain-model-foundation-2026-11-23  ## Changes - Website and Page reads use PostgreSQL rows, not process-local Maps after discarding the query result. - Website upsert targets the actual partial unique index on organization_id + domain when deleted_at IS NULL and returns the persisted row. - Page SQL now uses canonical http_status, meta_description, canonical_url, robots_directives and the other declared pages columns. It no`
+    snippet: `# Website and Page Repository Alignment — Stage 3  Branch: feat/stage-3-domain-model-foundation-2026-11-23  ## Current canonical correction — 2026-12-05  This report contains historical implementation observations and an earlier owner-decision section. The following is the current authoritative contract and supersedes any conflicting statements below:  - OXENN has no Project domain entity. A Workspace may own **zero or one Website**. Signup creates the Workspace independently; the user connects `
   },
   {
     slug: "phase-2-code-security",
