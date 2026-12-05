@@ -103,7 +103,7 @@
       "firecrawl>zod": "4.6.7",
       "systeminformation": "5.33.16",
       "follow-redirects": ">=1.16.2 <2",
-      "cross-spawn@>=7.0.0 <7.1.0": "7.1.0"
+      "cross-spawn@>=7.0.0 <7.1.1": "7.1.2"
     }
   }
 }
