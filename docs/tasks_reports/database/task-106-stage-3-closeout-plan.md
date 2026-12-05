@@ -1,4 +1,4 @@
-> **Owner decision correction — 2026-11-30:** OXENN has no Project domain entity. The canonical ownership model is User membership → Workspace → exactly one Website → Pages. This correction supersedes the earlier Website-as-Project and multiple-Websites-per-Workspace wording below. Operation targets and Optimization Scope now reference Website directly. The current repository baseline was rechecked at `main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee`. This is a documentation/domain correction only; no operational database was changed.
+> **Owner decision correction — 2026-11-30:** OXENN has no Project domain entity. The canonical ownership model is User membership → Workspace → zero or one Website → Pages (Pages belong to an existing Website). This correction supersedes the earlier Website-as-Project and multiple-Websites-per-Workspace wording below. Operation targets and Optimization Scope now reference Website directly. The current repository baseline was rechecked at `main@a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee`. This is a documentation/domain correction only; no operational database was changed.
 
 # TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates
 
@@ -16,7 +16,7 @@ TASK-106 is not ready to close solely because Stage 3 PR #153 was merged. The cu
 This closeout plan keeps the owner-approved domain boundaries:
 
 - `organizations` is the Workspace/tenant root.
-- `websites` is the canonical Website identity. Each persisted Workspace owns exactly one Website, and each Website belongs to exactly one Workspace.
+- `websites` is the canonical Website identity. Each Workspace may own zero or one Website; signup creates the Workspace first, and the Website is connected later through **My Brand**. Once created, the Website belongs to exactly one Workspace and its soft-deleted row continues to occupy that Workspace's unique Website slot.
 - `pages` belong to one Website and the same Workspace.
 - Brand is a separate reusable business-context root; Brand-only operations do not receive fabricated Website IDs.
 - Offer/Product/Service remains optional and is not a prerequisite for initial website discovery.
@@ -109,8 +109,9 @@ Do not:
 4. Only after the composite FK is validated, remove the old single-column Page→Website FK if it is redundant. Do not weaken integrity during transition.
 5. Keep RLS policy behavior unchanged. A composite FK is relational integrity, not a replacement for RLS.
 6. Enforce Website domain and normalized-URL immutability through both a narrow repository/API update contract and a mandatory PostgreSQL guard (for example, a narrowly scoped trigger). Reject attempts to change either field after creation; do not make database enforcement conditional on direct SQL being in scope. Do not invent a domain migration, Website replacement, or delete-and-recreate workaround.
-7. Generate migration, snapshot, and journal using the repository's pinned Drizzle workflow. Review SQL manually and compare generated schema metadata.
-8. Evaluate index/constraint lock impact and table size before choosing a blocking index build or a staged concurrent-index strategy; do not assume a migration is operationally safe from syntax alone.
+7. Implement a tenant-scoped, idempotent Website restore operation that clears `deleted_at` on the same soft-deleted row without changing its `id`, `organization_id`, `domain`, or `normalized_url`. Until this repository/API operation exists, do not expose user-facing Website soft deletion. Restore must not implicitly restore independently soft-deleted Pages.
+8. Generate migration, snapshot, and journal using the repository's pinned Drizzle workflow. Review SQL manually and compare generated schema metadata.
+9. Evaluate index/constraint lock impact and table size before choosing a blocking index build or a staged concurrent-index strategy; do not assume a migration is operationally safe from syntax alone.
 
 **Dependencies**
 - Gate A domain boundary frozen.
@@ -127,7 +128,8 @@ Do not:
 - Soft-deleting the Website does not permit creating a replacement Website; a Workspace with no Website because it has not yet been connected remains valid.
 - Direct SQL UPDATE attempts to change Website `domain` or `normalized_url` are rejected by PostgreSQL; the same changes are rejected through repository/API paths.
 - Permitted non-domain Website metadata updates remain valid.
-- Restore of a soft-deleted Website revives the same row for the same Workspace, preserves its immutable identity/domain, is idempotent, and does not implicitly restore Pages. A cross-Workspace restore is rejected.
+- Restore of a soft-deleted Website revives the same row for the same Workspace, preserves its immutable identity/domain/normalized URL, is idempotent, and does not implicitly restore Pages. A cross-Workspace restore is rejected.
+- User-facing Website soft deletion is not available until the tenant-scoped restore operation is implemented.
 - Project-scoped operations reject a soft-deleted Website and accept it again after successful restore.
 - PostgreSQL accepts a Page with matching Website and Workspace.
 - PostgreSQL rejects a Page whose Website belongs to a different Workspace, including a direct SQL insert that bypasses repositories.
@@ -268,12 +270,12 @@ This plan was prepared from read-only GitHub and Stele inspection at the stated 
 
 ## Owner decision correction and current Stage 3 blockers — 2026-11-30
 
-The owner has confirmed that OXENN has no Project domain entity. The target model is User membership → Workspace → exactly one Website → Pages. Workspace is the strict tenant/data boundary; no data may be exposed or transferred to another Workspace. Website-scoped operations and Optimization Scope reference the Website directly.
+The owner has confirmed that OXENN has no Project domain entity. The target model is User membership → Workspace → zero or one Website → Pages. Workspace is the strict tenant/data boundary; no data may be exposed or transferred to another Workspace. A Workspace is valid before Website connection. The Website is first connected after signup completion, email verification, dashboard entry, and Workspace-information completion, when the user enters **My Brand**. Website-scoped operations and Optimization Scope reference that Website only after it exists.
 
 The current main baseline was re-inspected. The following blockers are now explicitly part of the Stage 3 closeout gate:
 
 1. The current partial unique index on (organization_id, domain) for active Website rows does not enforce one Website per Workspace. It permits different domains in the same Workspace and permits a replacement after soft deletion.
-2. The current createWorkspaceAction(name) creates an Organization and membership without a Website. Workspace provisioning must become Website-first and atomic; an incomplete onboarding draft belongs to the User, not an empty Workspace.
+2. The current createWorkspaceAction(name) creates an Organization and membership without a Website. This is consistent with the accepted lifecycle: signup creates the Workspace first, and the Website is connected later through **My Brand**. The first Website and its required initial setup must be created atomically against the already-existing Workspace; a failure must leave the Workspace intact.
 3. The current pages.website_id foreign key references websites.id only. PostgreSQL does not yet prove that the Page and Website have the same organization_id. Add an appropriate composite ownership constraint only after inventory and disposable-database rehearsal.
 4. Brand and Website both carry organization_id, but the schema does not define a direct Brand→Website foreign key. The URL-based Brand association must be specified without claiming an unimplemented relationship.
 5. Every tenant-owned writer, background worker, cache, report, evidence record, and API must enforce the originating Workspace boundary. No cross-Workspace transfer is permitted, even for the same User.
