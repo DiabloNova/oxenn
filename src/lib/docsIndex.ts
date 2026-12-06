@@ -1,6 +1,7 @@
 // Auto-generated metadata index for navigation and search
 export interface DocMeta {
   slug: string;
+  path: string;
   titleEn: string;
   titleFa: string;
   category: string;
@@ -10,7 +11,8 @@ export interface DocMeta {
 
 export const DOCS_INDEX: DocMeta[] = [
   {
-    slug: "product",
+    slug: "docs-home",
+    path: "README.md",
     titleEn: "OXENN Documentation",
     titleFa: "OXENN Documentation",
     category: "product",
@@ -19,6 +21,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "api",
+    path: "api/README.md",
     titleEn: "API Documentation",
     titleFa: "API Documentation",
     category: "api",
@@ -27,6 +30,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "CACHING_AND_COST_CONTROL",
+    path: "architecture/CACHING_AND_COST_CONTROL.md",
     titleEn: "Caching & AI Cost Governance Architecture",
     titleFa: "Caching & AI Cost Governance Architecture",
     category: "architecture",
@@ -35,6 +39,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "DASHBOARD_SHELL_ARCHITECTURE",
+    path: "architecture/DASHBOARD_SHELL_ARCHITECTURE.md",
     titleEn: "Seorchable — Dashboard Shell Architecture & Specification",
     titleFa: "Seorchable — Dashboard Shell Architecture & Specification",
     category: "architecture",
@@ -43,6 +48,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "OBSERVABILITY_AND_GOVERNANCE",
+    path: "architecture/OBSERVABILITY_AND_GOVERNANCE.md",
     titleEn: "Observability & Cost Governance Architecture Reference",
     titleFa: "Observability & Cost Governance Architecture Reference",
     category: "architecture",
@@ -51,6 +57,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "OXENN_PRODUCT_ARCHITECTURE",
+    path: "architecture/OXENN_PRODUCT_ARCHITECTURE.md",
     titleEn: "OXENN Product Architecture — Architecture-Aligned Remediation Baseline",
     titleFa: "OXENN Product Architecture — Architecture-Aligned Remediation Baseline",
     category: "architecture",
@@ -59,6 +66,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "architecture",
+    path: "architecture/README.md",
     titleEn: "OXENN Architecture Documentation",
     titleFa: "OXENN Architecture Documentation",
     category: "architecture",
@@ -67,6 +75,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "SITEMAP_AND_ROUTE_SPECIFICATION",
+    path: "architecture/SITEMAP_AND_ROUTE_SPECIFICATION.md",
     titleEn: "Seorchable — Sitemap, Route Architecture & Legacy Redirect Specification",
     titleFa: "Seorchable — Sitemap, Route Architecture & Legacy Redirect Specification",
     category: "architecture",
@@ -74,7 +83,8 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Seorchable — Sitemap, Route Architecture & Legacy Redirect Specification  **Execution Phase:** Phase 1 — Target Product Architecture **Task ID:** 1.1 **Execution Agent:** Jules **Document Version:** 1.0.0 **Date:** August 2026 **Status:** Authoritative Specification (Read-Only Planning Blueprint)  ---  ## 1. Executive Summary  This document establishes the canonical sitemap, route architecture, and redirect policy for the **Seorchable** SaaS platform. It acts as the single source of truth for `
   },
   {
-    slug: "architecture",
+    slug: "architecture-database",
+    path: "architecture/database/README.md",
     titleEn: "Database Architecture",
     titleFa: "Database Architecture",
     category: "architecture",
@@ -83,6 +93,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "connection-pooling",
+    path: "architecture/database/connection-pooling.md",
     titleEn: "PostgreSQL connection pool budgeting",
     titleFa: "PostgreSQL connection pool budgeting",
     category: "architecture",
@@ -91,6 +102,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "data-lifecycle",
+    path: "architecture/database/data-lifecycle.md",
     titleEn: "Database data lifecycle and retention",
     titleFa: "Database data lifecycle and retention",
     category: "architecture",
@@ -99,6 +111,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "migration-strategy",
+    path: "architecture/database/migration-strategy.md",
     titleEn: "Relational Database Migration Strategy",
     titleFa: "Relational Database Migration Strategy",
     category: "architecture",
@@ -107,6 +120,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "performance-testing",
+    path: "architecture/database/performance-testing.md",
     titleEn: "Database performance smoke testing",
     titleFa: "Database performance smoke testing",
     category: "architecture",
@@ -115,6 +129,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "query-telemetry",
+    path: "architecture/database/query-telemetry.md",
     titleEn: "Privacy-safe database query telemetry",
     titleFa: "Privacy-safe database query telemetry",
     category: "architecture",
@@ -123,6 +138,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "reconciliation-report",
+    path: "architecture/database/reconciliation-report.md",
     titleEn: "Database Reconciliation Report & Implementation Plan",
     titleFa: "Database Reconciliation Report & Implementation Plan",
     category: "architecture",
@@ -131,6 +147,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "tenant-context-spec",
+    path: "architecture/database/tenant-context-spec.md",
     titleEn: "PostgreSQL Row Level Security (RLS) & Tenant Context Specification",
     titleFa: "PostgreSQL Row Level Security (RLS) & Tenant Context Specification",
     category: "architecture",
@@ -139,6 +156,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "ADMIN_ARCHITECTURE",
+    path: "architecture/features/ADMIN_ARCHITECTURE.md",
     titleEn: "Admin Module Architectural Blueprint",
     titleFa: "Admin Module Architectural Blueprint",
     category: "architecture",
@@ -147,6 +165,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "AI_CITATION_INTELLIGENCE_ARCHITECTURE",
+    path: "architecture/features/AI_CITATION_INTELLIGENCE_ARCHITECTURE.md",
     titleEn: "AI Citation Intelligence Architecture",
     titleFa: "AI Citation Intelligence Architecture",
     category: "architecture",
@@ -155,6 +174,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "AI_PIPELINE_ARCHITECTURE",
+    path: "architecture/features/AI_PIPELINE_ARCHITECTURE.md",
     titleEn: "AI Processing Pipeline Architecture",
     titleFa: "AI Processing Pipeline Architecture",
     category: "architecture",
@@ -163,6 +183,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "AI_PROMPT_INTELLIGENCE_ARCHITECTURE",
+    path: "architecture/features/AI_PROMPT_INTELLIGENCE_ARCHITECTURE.md",
     titleEn: "AI Prompt Intelligence Architecture",
     titleFa: "AI Prompt Intelligence Architecture",
     category: "architecture",
@@ -171,6 +192,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "AI_VISIBILITY_ENGINE_ARCHITECTURE",
+    path: "architecture/features/AI_VISIBILITY_ENGINE_ARCHITECTURE.md",
     titleEn: "AI Visibility Engine Architecture",
     titleFa: "AI Visibility Engine Architecture",
     category: "architecture",
@@ -179,6 +201,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "APPLICATION_LAYER",
+    path: "architecture/features/APPLICATION_LAYER.md",
     titleEn: "Application Layer Design Specification",
     titleFa: "Application Layer Design Specification",
     category: "architecture",
@@ -187,6 +210,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "ARCHITECTURE",
+    path: "architecture/features/ARCHITECTURE.md",
     titleEn: "Clean & Multi-Tenant Architecture Specification",
     titleFa: "Clean & Multi-Tenant Architecture Specification",
     category: "architecture",
@@ -195,6 +219,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "AUDIT_DESIGN",
+    path: "architecture/features/AUDIT_DESIGN.md",
     titleEn: "Immutable Administrative Audit Trail",
     titleFa: "Immutable Administrative Audit Trail",
     category: "architecture",
@@ -203,6 +228,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "CQRS_DESIGN",
+    path: "architecture/features/CQRS_DESIGN.md",
     titleEn: "Command Query Responsibility Segregation (CQRS) Design",
     titleFa: "Command Query Responsibility Segregation (CQRS) Design",
     category: "architecture",
@@ -211,6 +237,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "CRAWL_ACQUISITION",
+    path: "architecture/features/CRAWL_ACQUISITION.md",
     titleEn: "Crawl acquisition",
     titleFa: "Crawl acquisition",
     category: "architecture",
@@ -219,6 +246,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "DATA_FLOW",
+    path: "architecture/features/DATA_FLOW.md",
     titleEn: "Data Flow & Pipelines",
     titleFa: "Data Flow & Pipelines",
     category: "architecture",
@@ -227,6 +255,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "DEPENDENCY_INJECTION",
+    path: "architecture/features/DEPENDENCY_INJECTION.md",
     titleEn: "Dependency Injection and IoC Container",
     titleFa: "Dependency Injection and IoC Container",
     category: "architecture",
@@ -235,6 +264,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "DOMAIN_MODEL",
+    path: "architecture/features/DOMAIN_MODEL.md",
     titleEn: "Domain Model Design Specification",
     titleFa: "Domain Model Design Specification",
     category: "architecture",
@@ -243,6 +273,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "EVENT_ARCHITECTURE",
+    path: "architecture/features/EVENT_ARCHITECTURE.md",
     titleEn: "Event-Driven Architecture (EDA) Blueprint",
     titleFa: "Event-Driven Architecture (EDA) Blueprint",
     category: "architecture",
@@ -251,6 +282,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "EVENT_PIPELINE",
+    path: "architecture/features/EVENT_PIPELINE.md",
     titleEn: "Domain and Audit Event Pipelines",
     titleFa: "Domain and Audit Event Pipelines",
     category: "architecture",
@@ -259,6 +291,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "FUTURE_EVOLUTION",
+    path: "architecture/features/FUTURE_EVOLUTION.md",
     titleEn: "Future Platform Evolution Guidelines",
     titleFa: "Future Platform Evolution Guidelines",
     category: "architecture",
@@ -267,6 +300,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "INFRASTRUCTURE_ARCHITECTURE",
+    path: "architecture/features/INFRASTRUCTURE_ARCHITECTURE.md",
     titleEn: "Infrastructure and Services Architecture",
     titleFa: "Infrastructure and Services Architecture",
     category: "architecture",
@@ -275,6 +309,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "KNOWLEDGE_GRAPH_DESIGN",
+    path: "architecture/features/KNOWLEDGE_GRAPH_DESIGN.md",
     titleEn: "Semantic Knowledge Graph Architecture Design",
     titleFa: "Semantic Knowledge Graph Architecture Design",
     category: "architecture",
@@ -283,6 +318,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "OPERATION_SCOPE_MAPPING",
+    path: "architecture/features/OPERATION_SCOPE_MAPPING.md",
     titleEn: "Website Operation and Optimization Scope Mapping",
     titleFa: "Website Operation and Optimization Scope Mapping",
     category: "architecture",
@@ -291,6 +327,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "OPTIMIZATION_SCOPE_CONTRACT",
+    path: "architecture/features/OPTIMIZATION_SCOPE_CONTRACT.md",
     titleEn: "Optimization Scope and Operation Run Contract",
     titleFa: "Optimization Scope and Operation Run Contract",
     category: "architecture",
@@ -299,6 +336,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PERSISTENCE_MODEL",
+    path: "architecture/features/PERSISTENCE_MODEL.md",
     titleEn: "Relational Database Persistence Model",
     titleFa: "Relational Database Persistence Model",
     category: "architecture",
@@ -307,6 +345,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PLATFORM_MONITORING",
+    path: "architecture/features/PLATFORM_MONITORING.md",
     titleEn: "Platform Monitoring and Telemetry Design",
     titleFa: "Platform Monitoring and Telemetry Design",
     category: "architecture",
@@ -314,7 +353,8 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Platform Monitoring and Telemetry Design  This document describes how our system tracks operational health, background worker status, and external AI adapters.  ## Health Probes  The \`SystemOperationsConsole\` runs real-time diagnostic checks across four core infrastructural vectors:  1. **Transactional DB Latency**: Check connection pool response times. 2. **Redis Message Queue**: Evaluate backlog and processing queue sizes. 3. **ElasticSearch Indexes**: Check hybrid and full-text search avail`
   },
   {
-    slug: "architecture",
+    slug: "architecture-features",
+    path: "architecture/features/README.md",
     titleEn: "Feature Architectures",
     titleFa: "Feature Architectures",
     category: "architecture",
@@ -323,6 +363,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "SERVICE_BOUNDARIES",
+    path: "architecture/features/SERVICE_BOUNDARIES.md",
     titleEn: "Service Boundaries & Use Cases",
     titleFa: "Service Boundaries & Use Cases",
     category: "architecture",
@@ -331,6 +372,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "TENANT_OPERATIONS",
+    path: "architecture/features/TENANT_OPERATIONS.md",
     titleEn: "Tenant Operations Guide",
     titleFa: "Tenant Operations Guide",
     category: "architecture",
@@ -339,6 +381,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "WORKSPACE_WEBSITE_DOMAIN_CONTRACT",
+    path: "architecture/features/WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md",
     titleEn: "OXENN Workspace–Website Domain Contract",
     titleFa: "OXENN Workspace–Website Domain Contract",
     category: "architecture",
@@ -347,6 +390,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "canonical-data-contract",
+    path: "database/canonical-data-contract.md",
     titleEn: "Canonical Data Contract",
     titleFa: "Canonical Data Contract",
     category: "database",
@@ -355,6 +399,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "reference-matrix",
+    path: "database/reference-matrix.md",
     titleEn: "Database Reference Matrix",
     titleFa: "Database Reference Matrix",
     category: "database",
@@ -363,6 +408,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "table-ownership-registry",
+    path: "database/table-ownership-registry.md",
     titleEn: "Canonical Table Ownership Registry",
     titleFa: "Canonical Table Ownership Registry",
     category: "database",
@@ -371,6 +417,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "OXENN_MVP_PRODUCT_SPECIFICATION",
+    path: "product/OXENN_MVP_PRODUCT_SPECIFICATION.md",
     titleEn: "OXENN — MVP Product Specification",
     titleFa: "OXENN — MVP Product Specification",
     category: "product",
@@ -379,6 +426,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "product",
+    path: "product/README.md",
     titleEn: "OXENN Product Documentation",
     titleFa: "OXENN Product Documentation",
     category: "product",
@@ -387,6 +435,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PHASE-01-PRODUCT-DESIGN-AUDIT",
+    path: "redesign/PHASE-01-PRODUCT-DESIGN-AUDIT.md",
     titleEn: "Phase 01 — Product and Design Audit",
     titleFa: "Phase 01 — Product and Design Audit",
     category: "redesign",
@@ -395,6 +444,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PHASE-01-STYLEGUIDE-AND-CODEBASE-AUDIT",
+    path: "redesign/PHASE-01-STYLEGUIDE-AND-CODEBASE-AUDIT.md",
     titleEn: "Phase 01 — Existing Product & Design-System Audit",
     titleFa: "Phase 01 — Existing Product & Design-System Audit",
     category: "redesign",
@@ -403,6 +453,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PHASE-02-CREATIVE-DIRECTION",
+    path: "redesign/PHASE-02-CREATIVE-DIRECTION.md",
     titleEn: "Phase 02 — Creative Concept and Design Direction",
     titleFa: "Phase 02 — Creative Concept and Design Direction",
     category: "redesign",
@@ -411,6 +462,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "CSP_REPORTING",
+    path: "security/CSP_REPORTING.md",
     titleEn: "CSP Report-Only Discovery",
     titleFa: "CSP Report-Only Discovery",
     category: "security",
@@ -419,6 +471,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PLATFORM_ADMIN_AUTHENTICATION",
+    path: "security/PLATFORM_ADMIN_AUTHENTICATION.md",
     titleEn: "Platform Admin Authentication and Persistence Boundary",
     titleFa: "Platform Admin Authentication and Persistence Boundary",
     category: "security",
@@ -427,6 +480,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "RBAC_MODEL",
+    path: "security/RBAC_MODEL.md",
     titleEn: "Role-Based Access Control (RBAC) Model",
     titleFa: "Role-Based Access Control (RBAC) Model",
     category: "security",
@@ -435,6 +489,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "security",
+    path: "security/README.md",
     titleEn: "Security Documentation",
     titleFa: "Security Documentation",
     category: "security",
@@ -443,6 +498,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "SECURITY_MODEL",
+    path: "security/SECURITY_MODEL.md",
     titleEn: "Security Architecture Model",
     titleFa: "Security Architecture Model",
     category: "security",
@@ -451,6 +507,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "kg-migration-auditor-and-backfill",
+    path: "security/kg-migration-auditor-and-backfill.md",
     titleEn: "Workspace Knowledge Graph Migration Auditor and Backfill",
     titleFa: "Workspace Knowledge Graph Migration Auditor and Backfill",
     category: "security",
@@ -459,6 +516,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "privileged-paths",
+    path: "security/privileged-paths.md",
     titleEn: "Privileged Database Paths",
     titleFa: "Privileged Database Paths",
     category: "security",
@@ -467,6 +525,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "services",
+    path: "services/README.md",
     titleEn: "Service Documentation",
     titleFa: "Service Documentation",
     category: "services",
@@ -475,6 +534,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PR-137-derived-chunk-overlap",
+    path: "tasks_reports/ai/PR-137-derived-chunk-overlap.md",
     titleEn: "PR #137 — Derived Chunk Overlap Remediation",
     titleFa: "PR #137 — Derived Chunk Overlap Remediation",
     category: "tasks_reports",
@@ -483,6 +543,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "api-keys-prefix-index-reconciliation",
+    path: "tasks_reports/database/api-keys-prefix-index-reconciliation.md",
     titleEn: "Remove Redundant API-Key Prefix Index",
     titleFa: "Remove Redundant API-Key Prefix Index",
     category: "tasks_reports",
@@ -491,6 +552,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "pr-146-graph-ingestion-remediation-2026-11-17",
+    path: "tasks_reports/database/pr-146-graph-ingestion-remediation-2026-11-17.md",
     titleEn: "PR #146 — Graph provenance and ingestion remediation",
     titleFa: "PR #146 — Graph provenance and ingestion remediation",
     category: "tasks_reports",
@@ -499,6 +561,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "pr-191-review-findings-remediation",
+    path: "tasks_reports/database/pr-191-review-findings-remediation.md",
     titleEn: "PR #191 review findings remediation",
     titleFa: "PR #191 review findings remediation",
     category: "tasks_reports",
@@ -507,6 +570,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "registration-migration-0016-snapshot-ownership-integrity",
+    path: "tasks_reports/database/registration-migration-0016-snapshot-ownership-integrity.md",
     titleEn: "Registration Migration 0016: Snapshot and Ownership Integrity",
     titleFa: "Registration Migration 0016: Snapshot and Ownership Integrity",
     category: "tasks_reports",
@@ -515,6 +579,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "task-106-isolation-safety-implementation",
+    path: "tasks_reports/database/task-106-isolation-safety-implementation.md",
     titleEn: "TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation",
     titleFa: "TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation",
     category: "tasks_reports",
@@ -523,6 +588,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "task-106-stage-3-closeout-plan",
+    path: "tasks_reports/database/task-106-stage-3-closeout-plan.md",
     titleEn: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
     titleFa: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
     category: "tasks_reports",
@@ -531,6 +597,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "task-106-stage-3-design-review",
+    path: "tasks_reports/database/task-106-stage-3-design-review.md",
     titleEn: "TASK-106 Stage 3 — Design-Only Review Addendum",
     titleFa: "TASK-106 Stage 3 — Design-Only Review Addendum",
     category: "tasks_reports",
@@ -539,6 +606,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "website-page-repository-alignment",
+    path: "tasks_reports/database/website-page-repository-alignment.md",
     titleEn: "Website and Page Repository Alignment — Stage 3",
     titleFa: "Website and Page Repository Alignment — Stage 3",
     category: "tasks_reports",
@@ -547,6 +615,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "phase-2-code-security",
+    path: "tasks_reports/front_end_reports/phase-2-code-security.md",
     titleEn: "Phase 2 — Code Security (H1, M8)",
     titleFa: "Phase 2 — Code Security (H1, M8)",
     category: "tasks_reports",
@@ -555,6 +624,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "pr-146-dashboard-audit-remediation-2026-11-17",
+    path: "tasks_reports/front_end_reports/pr-146-dashboard-audit-remediation-2026-11-17.md",
     titleEn: "PR #146 — Dashboard and UI remediation",
     titleFa: "PR #146 — Dashboard and UI remediation",
     category: "tasks_reports",
@@ -563,6 +633,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "pr-98-language-routing-navigation-flash",
+    path: "tasks_reports/front_end_reports/pr-98-language-routing-navigation-flash.md",
     titleEn: "PR #98 — Language routing and workspace navigation flash",
     titleFa: "PR #98 — Language routing and workspace navigation flash",
     category: "tasks_reports",
@@ -571,6 +642,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "site-map-information-architecture-audit",
+    path: "tasks_reports/front_end_reports/site-map-information-architecture-audit.md",
     titleEn: "Site Map and Product Information Architecture Audit — Oxenn / Seorchable",
     titleFa: "ممیزی معماری اطلاعات و نقشه سایت Oxenn / Seorchable",
     category: "tasks_reports",
@@ -579,6 +651,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "phase-3-repository-configuration-hygiene",
+    path: "tasks_reports/repository_hygiene/phase-3-repository-configuration-hygiene.md",
     titleEn: "Phase 3 — Repository and Configuration Hygiene",
     titleFa: "Phase 3 — Repository and Configuration Hygiene",
     category: "tasks_reports",
@@ -587,6 +660,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "pr-113-phase-0-baseline-verification",
+    path: "tasks_reports/repository_hygiene/pr-113-phase-0-baseline-verification.md",
     titleEn: "PR #113 — Phase 0 Baseline and Documentation Link Guards",
     titleFa: "PR #113 — Phase 0 Baseline and Documentation Link Guards",
     category: "tasks_reports",
@@ -595,6 +669,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "audit-gate-stage3-regression-tests",
+    path: "tasks_reports/security/audit-gate-stage3-regression-tests.md",
     titleEn: "Stage 3 — Audit Gate Regression Tests and Verification",
     titleFa: "Stage 3 — Audit Gate Regression Tests and Verification",
     category: "tasks_reports",
@@ -603,6 +678,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "doc-008-platform-admin-boundary-stage-1",
+    path: "tasks_reports/security/doc-008-platform-admin-boundary-stage-1.md",
     titleEn: "DOC-008 — Platform Admin Boundary (Stage 1) Report",
     titleFa: "DOC-008 — Platform Admin Boundary (Stage 1) Report",
     category: "tasks_reports",
@@ -611,6 +687,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "doc-008-platform-admin-boundary-stage-2",
+    path: "tasks_reports/security/doc-008-platform-admin-boundary-stage-2.md",
     titleEn: "DOC-008 — Platform Admin Boundary (Stage 2) Report",
     titleFa: "DOC-008 — Platform Admin Boundary (Stage 2) Report",
     category: "tasks_reports",
@@ -619,6 +696,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "zod-firecrawl-remediation",
+    path: "tasks_reports/security/zod-firecrawl-remediation.md",
     titleEn: "Firecrawl and Zod dependency remediation",
     titleFa: "Firecrawl and Zod dependency remediation",
     category: "tasks_reports",
@@ -627,6 +705,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "conductor-review-fixes",
+    path: "tasks_reports/skills/conductor-review-fixes.md",
     titleEn: "Conductor PR #57 review fixes",
     titleFa: "Conductor PR #57 review fixes",
     category: "tasks_reports",
@@ -635,6 +714,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "user-guides",
+    path: "user-guides/README.md",
     titleEn: "User Guides",
     titleFa: "User Guides",
     category: "user-guides",

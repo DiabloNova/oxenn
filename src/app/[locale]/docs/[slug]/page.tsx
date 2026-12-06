@@ -29,18 +29,7 @@ export default function DocDetailPage({ params }: DocDetailPageProps) {
   useEffect(() => {
     async function loadContent() {
       try {
-        let fetchSlug = slug;
-        let domain = "";
-
-        // Handle README specially if needed
-        if (slug === 'product' || slug === 'user-guides' || slug === 'services' || slug === 'api' || slug === 'architecture' || slug === 'security' || slug === 'database') {
-           fetchSlug = "README";
-           domain = slug;
-        } else if (slug === 'README') {
-           domain = "root";
-        }
-
-        const res = await fetch(`/api/v1/docs?slug=${fetchSlug}&domain=${domain}`);
+        const res = await fetch(`/api/v1/docs?slug=${encodeURIComponent(slug)}`);
         if (!res.ok) {
           setContent(null);
           setContentPath(null);

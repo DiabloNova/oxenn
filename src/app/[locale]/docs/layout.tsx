@@ -41,7 +41,7 @@ export default function DocsLayout({ children, params }: DocsLayoutProps) {
 
   const categories = Object.keys(categoriesMap);
 
-  const isActiveDoc = (slug: string) => pathname?.includes(`/docs/${slug}`);
+  const isActiveDoc = (slug: string) => pathname === `/${locale}/docs/${slug}`;
 
   const renderSidebarContent = () => (
     <div className="flex flex-col h-full bg-slate-950 text-white border-r border-l border-white/10">
