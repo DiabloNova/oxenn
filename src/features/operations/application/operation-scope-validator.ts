@@ -16,8 +16,10 @@ export class OperationScopeValidator {
     private readonly pages: Pick<IPageRepository, "findById">
   ) {}
   public async validate(operationType: string, scopeInput: unknown): Promise<ValidatedOperationScope> {
+    if (!Object.prototype.hasOwnProperty.call(WEBSITE_OPERATION_REGISTRY, operationType)) {
+      throw new OperationScopeResolutionError("UNKNOWN_OPERATION_TYPE", "Operation type is not registered.");
+    }
     const contract = WEBSITE_OPERATION_REGISTRY[operationType];
-    if (!contract) throw new OperationScopeResolutionError("UNKNOWN_OPERATION_TYPE", "Operation type is not registered.");
     const organizationId = TenantContextManager.getRequiredTenantId();
     const scope = normalizeOptimizationScope(scopeInput, { allowSinglePageNormalization: contract.allowSinglePageNormalization });
     if (!contract.allowedScopeKinds.includes(scope.kind)) throw new OperationScopeResolutionError("INCOMPATIBLE_SCOPE", "Operation does not allow this scope kind.");

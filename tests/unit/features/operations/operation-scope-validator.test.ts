@@ -33,10 +33,15 @@ describe("OperationScopeValidator", () => {
     const result = await tenant(() => validator.validate("aeo_page_analysis", { kind: "selected_pages", websiteId: W, pageIds: [P], version: 1 }));
     expect(result.scope).toMatchObject({ kind: "single_page", pageId: P });
   });
-  it("rejects unknown operation before repository access", async () => {
-    await expect(tenant(() => validator.validate("unknown", { kind: "whole_website", websiteId: W, version: 1 }))).rejects.toMatchObject({ code: "UNKNOWN_OPERATION_TYPE" });
-    expect(websites.findByOrganizationId).not.toHaveBeenCalled();
-  });
+  it.each(["unknown", "toString", "constructor", "__proto__"])(
+    "rejects unregistered operation key %s before repository access",
+    async (operationType) => {
+      await expect(tenant(() => validator.validate(operationType, {
+        kind: "whole_website", websiteId: W, version: 1
+      }))).rejects.toMatchObject({ code: "UNKNOWN_OPERATION_TYPE" });
+      expect(websites.findByOrganizationId).not.toHaveBeenCalled();
+    }
+  );
   it("rejects incompatible scope before repository access", async () => {
     await expect(tenant(() => validator.validate("site_architecture_analysis", { kind: "selected_pages", websiteId: W, pageIds: [P, "44444444-4444-4444-8444-444444444444"], version: 1 }))).rejects.toMatchObject({ code: "INCOMPATIBLE_SCOPE" });
     expect(websites.findByOrganizationId).not.toHaveBeenCalled();
