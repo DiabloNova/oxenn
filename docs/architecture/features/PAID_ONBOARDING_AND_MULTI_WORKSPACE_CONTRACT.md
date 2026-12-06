@@ -176,7 +176,11 @@ The agency path is deliberately specified for architectural compatibility but mu
 
 - The guest registers their own user identity and verifies their own email.
 - A valid, unexpired, unrevoked invitation tied to the paid Workspace and invited email is required before membership is granted.
-- After successful acceptance and email verification, the guest sees the agency Workspace in their dashboard and can enter it directly. The guest must not be forced into the "My Brand" first-Workspace onboarding merely because they have no personally created Workspace.
+- After successful acceptance and email verification, the guest is routed into the normal authenticated dashboard with the accepted agency Workspace available as their active/selected Workspace. They must not be forced through first-run personal-brand onboarding merely because they have not created a personally owned Workspace.
+- The guest must use the same dashboard sidebar information architecture as other members. Under the sidebar section **"My Brand" ("برند من")**, the **"View Brand Information" ("مشاهده اطلاعات برند")** submenu must display the Brand information belonging to the agency Workspace they are currently viewing. It must not display an empty personal-brand state or ask the guest to create a personal Brand as a condition of entering the agency Workspace.
+- The **"View Brand Information"** page is read-only for ordinary users, agency creators, and invited guests: it presents the Brand details captured during the onboarding that created that Brand context, but does not offer editing of those details. Changes to those details are not made through this page.
+- The second submenu, **"Create New Brand" ("ساخت برند جدید")**, remains available in the sidebar. Selecting it explicitly starts the onboarding flow again for a new Brand creation request; the user completes the applicable setup, quote, and payment flow before any newly paid Workspace/Brand resources are provisioned. An invited guest may use this path to create a separately owned Workspace/Brand without changing or losing their agency membership. The exact Brand-to-Workspace cardinality must continue to follow the separately recorded owner decision; this menu behavior must not be used to silently bypass payment or tenant boundaries.
+- The same two-submenu behavior applies to an individual user or agency creator after their own onboarding: **"View Brand Information"** shows the Brand information submitted during that onboarding and is read-only; **"Create New Brand"** starts a fresh onboarding flow for another Brand creation.
 - The guest's permissions are the role/permission set selected by the agency creator at invitation time, stored with the invitation and enforced server-side for every action and data query. UI hiding is not authorization.
 - The dashboard must show the invited Workspace with a clear role/access context. The guest must not receive owner/admin capabilities unless explicitly granted by an allowed policy.
 - Invitation acceptance must be idempotent and must not permit email substitution, token replay, cross-Workspace attachment, or seat-count overrun.
@@ -203,7 +207,7 @@ Explicitly excluded from this current work:
 - agency guest invitation UI and bulk invite;
 - invitation email dispatch and acceptance workflow changes;
 - agency-specific role/permission matrix and guest seat billing;
-- agency guest dashboard routing and role-specific access UI;
+- implementation of agency guest dashboard routing and role-specific access UI (the required sidebar/read-only Brand behavior is specified as a future acceptance contract in section 4.2);
 - changes to generic invitation behavior merely to anticipate the future agency flow.
 
 Do not remove or refactor existing invitation functionality as part of the individual-user scope. Audit it separately when the agency phase is authorized.
@@ -278,6 +282,6 @@ This new contract is the proposed lifecycle correction. The older document shoul
 
 - Branch created from the exact `main` SHA stated above.
 - This change adds/updates this architecture and audit document only.
-- The document was clarified to require invitation-time role selection, guest dashboard entry without forced Brand onboarding, independent Workspace creation by invited users, platform-wide Website-domain uniqueness, and exact Iranian bank-gateway amount/payment verification.
+- The document was clarified to require invitation-time role selection; guest dashboard entry without forced personal-brand onboarding; display of the agency Brand under sidebar "My Brand" > "View Brand Information" in read-only mode; the shared "Create New Brand" submenu that starts a fresh onboarding flow; independent Workspace creation by invited users; platform-wide Website-domain uniqueness; and exact Iranian bank-gateway amount/payment verification.
 - No source code, schema, migration, tests, payment provider, invitation path, database, Neon branch, or production configuration was changed.
 - No test suite or CI run was executed because no application code changed.
