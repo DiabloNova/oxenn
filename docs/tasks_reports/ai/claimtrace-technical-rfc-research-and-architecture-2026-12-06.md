@@ -148,7 +148,7 @@ The formatting correction removed escaped backticks from Markdown code spans. Th
 | Runtime/build/typecheck/tests | SKIPPED | Documentation-only change; no code or runtime behavior was changed, and CI was not run |
 | Markdown renderer/linter | SKIPPED | No local repository checkout or Markdown lint command was executed in this remote GitHub editing path |
 
-The final compare must be re-run after this report is committed. A GitHub compare is used as the remote diff/status evidence; no claim is made about a local Git working tree.
+A post-report GitHub compare was performed after this report was committed. It confirms the branch is based directly on the recorded main SHA and contains exactly the RFC, the feature architecture index update, and this task report. A GitHub compare is the remote diff/status evidence; no claim is made about a local Git working tree.
 
 ## 9. Remaining limitations and required decisions
 
