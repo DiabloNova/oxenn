@@ -19,6 +19,8 @@
 8. Successful Workspace provisioning creates the Workspace, its first Website, its initial Brand context, the creator's owner/admin membership, and the initial Workspace subscription/entitlements as one coherent, idempotent fulfillment operation.
 9. Each Workspace is an independent tenant and commercial boundary. A user may have a different subscription and lifecycle state in each Workspace.
 10. The existing Workspace–Website invariant remains: a Workspace has at most one Website identity, including soft-deleted Websites; Website domain identity is immutable. The initial Brand context is associated with that Workspace and Website. Exact Brand cardinality and a direct relational FK must not be invented without a separate decision.
+11. Website identity is globally unique across the entire Oxenn platform, not merely unique within one Workspace or user. A user must not register a canonical Website domain already claimed by any other Workspace/user. The uniqueness check must include retained soft-deleted Website identities unless a later explicit domain-release policy is approved.
+12. Workspace creation rights are independent of account origin or membership type. A user invited into an agency Workspace remains eligible to create one or more separate Workspaces for themselves by completing the same paid onboarding and checkout process.
 
 ## 2. Canonical individual-user flow (current release)
 
@@ -68,19 +70,28 @@ Enter the normal dashboard
 - Email verification activates the account identity; it does not create or activate a Workspace.
 - Onboarding data is a draft until checkout is completed. It must not be treated as an active tenant or as proof of payment.
 - The server must validate and normalize the Website and Brand data before creating a payable order.
+- Website availability must be checked globally before checkout. The UI check is advisory only; the server must repeat the check when creating/reserving the order and the database must enforce a race-safe global unique constraint on the canonical domain.
+- To avoid two users paying for the same domain concurrently, the checkout flow should acquire a durable, expiring domain reservation bound to the order before redirecting to the bank. An active reservation blocks competing orders; failed/expired/cancelled orders release it safely. A successful paid order converts the reservation into the permanent Website claim atomically.
 - A durable server-side order/provisioning intent is required so that a payment return, webhook retry, browser close, or delayed fulfillment cannot lose the onboarding data. Browser localStorage may be used as a convenience draft, but it is not the authoritative order record.
 - The user must not reach tenant-scoped dashboard features before the Workspace has been successfully provisioned and attached to an authenticated session.
 
 ### 2.2 Pricing and payment
 
 - The server, not the browser, determines the selected plan, price, currency, billing interval, taxes/fees if applicable, and any add-ons.
+- The user must see a complete itemized quote before confirming: plan/base Workspace creation charge, subscription period/renewal amount, any additional seats or invited-user charges (agency phase only), discounts, taxes/fees, currency, and the final payable total. The user must explicitly accept that exact quote before payment initiation.
+- For an agency creator in the future agency phase, each invited guest seat and its selected access role must be included in the quote according to the approved pricing catalog. The creator pays the complete amount; invited guests are never charged separately for seats already purchased by the creator.
+- The bank redirect must carry the exact server-calculated payable amount and an order reference. The amount displayed by the Iranian bank gateway must match the accepted Oxenn quote exactly after explicit currency-unit conversion (for example, Rial versus Toman); rounding or unit ambiguity is not acceptable.
+- The Iranian payment gateway/provider is not selected by this document. Provider-specific initiation and verification contracts must be researched and approved before implementation.
 - The order stores an immutable price/entitlement snapshot. Later catalog changes must not rewrite an already-created order.
 - A browser redirect or client-side "success" state is not proof of payment.
-- Payment success must be confirmed using the provider's authenticated server-to-server notification or a server-side provider verification call.
+- Payment success must be confirmed by a server-to-server verification call to the Iranian bank/payment gateway using the provider's documented verification API and the stored order/authority reference. A browser callback, query parameter, screenshot, client state, or redirect to a success page is never sufficient.
+- Verification must check the gateway's authoritative success result, merchant/terminal identity, order/authority reference, exact amount, currency/unit, and transaction uniqueness against the immutable order snapshot. The verified bank transaction reference must be stored with a unique constraint to prevent replay or double fulfillment.
+- The callback handler must tolerate duplicate, delayed, forged, and out-of-order callbacks. A callback that does not verify or whose amount differs from the accepted quote must not provision a Workspace; it must enter a controlled exception/reconciliation path.
 - Payment events and fulfillment must be idempotent. Repeated callbacks for one payment must not create duplicate Workspaces, Websites, Brands, subscriptions, or membership rows.
 - A paid order whose provisioning temporarily fails must remain recoverable (for example, paid/fulfillment-pending) and be retried safely. Do not mark the user as fully provisioned until all required resources are committed.
 - If payment fails, expires, or is cancelled, no active Workspace should be created. The user may resume or retry checkout from the retained order/draft according to the payment policy.
 - Refund, chargeback, and cancellation behavior must be specified before production payment integration; this document does not silently choose whether those events delete, suspend, or preserve a Workspace.
+- The successful payment verification for an agency order must establish that the creator paid both the Workspace/project charge and the full invited-seat charge. No payment collection flow is initiated for invited guests.
 
 ### 2.3 Atomic fulfillment boundary
 
@@ -154,19 +165,24 @@ The agency path is deliberately specified for architectural compatibility but mu
 2. In mandatory onboarding, the user selects "Advertising agency".
 3. The creator completes the same initial Website and Brand setup stages as an individual user for the Workspace being created.
 4. Immediately before pricing/checkout, the creator may enter the email addresses or usernames of intended guest members.
-5. The server validates and normalizes invitee identities, calculates the base Workspace price plus the applicable guest/member charges, and stores the complete quote in the order snapshot.
-6. After verified successful payment, the Workspace, Website, Brand, owner membership, subscription, and paid seat entitlements are provisioned.
-7. Only after the Workspace is committed and paid entitlements are active may invitation records be created and invitation emails dispatched.
-8. Invitation dispatch should use a durable outbox/retry mechanism. Email delivery failure must not roll back a paid Workspace or cause a second charge; the invitation remains retryable/recoverable.
+5. For every invitee, the creator must be able to select the intended access level while entering the username/email. The UI must show the selected role/permission summary and any role-dependent price impact before checkout. The server validates invitee identity and role against a centrally defined permission catalog; the browser cannot submit arbitrary permission names or elevate privileges.
+6. The server normalizes invitee identities, calculates the base Workspace/project charge plus the applicable invited-seat charges, and stores the complete itemized quote, invitee list, and selected role/permission snapshot in the immutable order.
+7. The creator explicitly confirms the exact total. After the Iranian bank gateway has verified successful payment for that exact total, the Workspace, Website, Brand, owner membership, subscription, and paid seat entitlements are provisioned.
+8. Only after the Workspace is committed and paid entitlements are active may invitation records be created and invitation emails dispatched. Invitation records preserve the role/permission selection made by the creator, subject to server-side validation and later authorized changes.
+9. Invitation dispatch should use a durable outbox/retry mechanism. Email delivery failure must not roll back a paid Workspace or cause a second charge; the invitation remains retryable/recoverable.
+10. The agency creator pays for the Workspace/project and all invited seats in one clearly itemized payment (or another explicitly approved payment schedule). Guests are not redirected to a bank gateway and are not charged for the invitation/seat already paid by the creator.
 
 ### 4.2 Invited guest
 
 - The guest registers their own user identity and verifies their own email.
 - A valid, unexpired, unrevoked invitation tied to the paid Workspace and invited email is required before membership is granted.
-- After successful acceptance, the guest enters the inviter's Workspace directly, without creating a separate Workspace, repeating owner onboarding, or buying an independent subscription for that invited seat.
-- The guest's permissions are the explicitly assigned role/entitlements for that Workspace and must be enforced server-side.
+- After successful acceptance and email verification, the guest sees the agency Workspace in their dashboard and can enter it directly. The guest must not be forced into the "My Brand" first-Workspace onboarding merely because they have no personally created Workspace.
+- The guest's permissions are the role/permission set selected by the agency creator at invitation time, stored with the invitation and enforced server-side for every action and data query. UI hiding is not authorization.
+- The dashboard must show the invited Workspace with a clear role/access context. The guest must not receive owner/admin capabilities unless explicitly granted by an allowed policy.
 - Invitation acceptance must be idempotent and must not permit email substitution, token replay, cross-Workspace attachment, or seat-count overrun.
-- The agency creator pays for the applicable guest seats. Seat capacity and invitation state must be reconciled atomically.
+- The creator pays for the applicable guest seats. The guest must never be asked to pay again for the invited Workspace or the seat already purchased by the creator.
+- Being an invited member does not consume or remove the guest's ability to create their own independent Workspace. When the guest chooses "Create Workspace", they start the normal individual onboarding, select a unique Website domain, accept the applicable quote, pay through the bank gateway, and receive a separate Workspace under their own ownership. This new Workspace is independent of the agency Workspace and does not alter the guest's agency membership or role.
+- If a guest has both invited and personally owned Workspaces, the dashboard must list all accessible Workspaces and support explicit switching. The active Workspace context and permission checks are always membership-specific.
 
 These are future acceptance requirements only. Existing generic invitation code is not automatically considered compliant with this paid agency-invitation contract.
 
@@ -179,6 +195,7 @@ Included in the current individual-user work:
 - server-side order/quote and verified payment integration (once the payment provider and commercial rules are approved);
 - paid Workspace + Website + Brand + owner membership + subscription provisioning;
 - multiple independent Workspaces per user at the data/session/domain level, with safe active-Workspace selection;
+- global Website-domain uniqueness validation and race-safe database enforcement;
 - regression tests for payment gating, idempotent fulfillment, rollback/retry, and tenant isolation.
 
 Explicitly excluded from this current work:
@@ -186,6 +203,7 @@ Explicitly excluded from this current work:
 - agency guest invitation UI and bulk invite;
 - invitation email dispatch and acceptance workflow changes;
 - agency-specific role/permission matrix and guest seat billing;
+- agency guest dashboard routing and role-specific access UI;
 - changes to generic invitation behavior merely to anticipate the future agency flow.
 
 Do not remove or refactor existing invitation functionality as part of the individual-user scope. Audit it separately when the agency phase is authorized.
@@ -201,6 +219,7 @@ Do not remove or refactor existing invitation functionality as part of the indiv
 | User identity without Workspace | `registerAction` inserts user, profile, credentials only; email verification can establish a session with `workspaceId: null` | Aligned with post-verification onboarding |
 | Atomic initial tenant setup | `completeBrandOnboardingAction` creates organization, Website, Brand, membership, and session binding in one system-context transaction | Transaction boundary is useful, but it currently runs before verified payment |
 | Multiple memberships in data model | `organization_members` has unique `(organization_id, user_id)`, not unique `user_id`; `listWorkspacesAction` queries all memberships | Schema can represent multiple Workspaces |
+| Global Website-domain uniqueness | `database/schema/index.ts` defines a unique index on `websites.organization_id` and the `(id, organization_id)` composite key, but no unique index on canonical `websites.domain` across organizations | Not aligned; current schema does not enforce the newly clarified global domain-uniqueness rule |
 
 ### 6.2 Confirmed gaps or conflicts
 
@@ -212,6 +231,7 @@ Do not remove or refactor existing invitation functionality as part of the indiv
 | P1 | `completeBrandOnboardingAction` returns the first existing membership as `existing_workspace` instead of allowing an explicitly requested new paid Workspace | An existing membership blocks a legitimate additional Workspace creation |
 | P1 | `loginAction` and `completeEmailVerification` select the first membership using `ORDER BY created_at ... LIMIT 1` | No explicit active-Workspace selection for multi-Workspace accounts |
 | P1 | `createWorkspaceAction` rejects users with no `session.user.workspaceId`, creates Workspace + Website + membership but no initial Brand and no paid-order check | Additional-Workspace path has a precondition inconsistent with user-only sessions and does not share the full paid onboarding aggregate |
+| P0 | `database/schema/index.ts` has no global unique index for `websites.domain`; `createWorkspaceAction` and first-run onboarding normalize input but do not establish a race-safe global claim | Two different users/Workspaces can attempt to claim the same Website domain; application pre-check alone would remain race-prone |
 | P1 | `GuidedBrandOnboarding` supports local draft persistence only; no durable server-side order snapshot is created by the inspected flow | Payment redirect/retry cannot safely rely on browser state as the source of truth |
 | P1 | The onboarding component has `brand` and `agency` choices, but `next()` explicitly blocks agency; server schema accepts only `organizationType: "brand"` | Agency is visibly deferred, not implemented |
 | P2 | `organizationType` is currently hard-coded as `"brand"` in the onboarding server action and stored in Brand properties | Business type should be scoped to each Workspace/order, not treated as a global user attribute |
@@ -235,14 +255,16 @@ This new contract is the proposed lifecycle correction. The older document shoul
 ## 7. Recommended implementation sequence
 
 1. **Resolve the Free-plan exception.** Decide whether a zero-cost order can provision a Workspace or whether every Workspace requires a non-zero successful payment.
-2. **Define the order and payment state machine.** Select provider, supported currencies, billing interval, cancellation/refund/chargeback behavior, and server-side verification mechanism.
-3. **Persist onboarding/checkout intent.** Store normalized Website/Brand input and an immutable price snapshot server-side, bound to the authenticated user and idempotency key.
-4. **Refactor provisioning behind paid fulfillment.** Replace direct browser-triggered Workspace creation with one idempotent server fulfillment operation invoked only after verified payment.
-5. **Preserve atomicity.** Workspace, Website, Brand, owner membership, subscription/entitlements and active-session binding must commit consistently. Use retryable fulfillment for external payment events; do not hold DB transactions open across provider calls.
-6. **Enable multiple Workspaces.** Remove the "any existing membership means onboarding already completed" shortcut for an explicit new-workspace purchase. Add safe Workspace selection/switching and stop silently selecting the first membership as the only account context.
-7. **Align pricing UI.** The current simulated pricing flow must not be mistaken for checkout. Wire the UI to server-created order intents and provider-confirmed payment.
-8. **Test before production.** Cover unverified user, onboarding abandonment, failed/cancelled payment, forged client success, duplicate/out-of-order webhook, fulfillment retry, partial DB failure, second Workspace for same user, independent subscription per Workspace, session switching, cross-tenant access, and fa/en routing/RTL/LTR.
-9. **Only in the later agency phase**, design paid guest seats, invitation outbox, acceptance, and role/permission enforcement. Do not implement those in this current branch.
+2. **Define the commercial catalog and quote.** Decide plan prices, billing interval, seat pricing, discounts, taxes/fees, supported currency and the exact Rial/Toman representation shown to the customer.
+3. **Select and research an Iranian payment gateway.** Document its official initiation, callback, verification, reconciliation, idempotency and refund APIs. Do not infer the bank's displayed amount from client input.
+4. **Persist onboarding/checkout intent.** Store normalized Website/Brand input, globally unique domain reservation, invitee/role snapshot for the future agency flow, and immutable itemized price snapshot server-side, bound to the authenticated user and idempotency key.
+5. **Enforce global Website uniqueness.** Add a Drizzle-generated migration for a canonical-domain unique constraint/index across all Workspaces and users, including retained soft-deleted claims unless a domain-release policy is explicitly approved. Add expiring reservations to serialize concurrent unpaid checkout attempts. Preflight checks improve UX but the database constraint is authoritative.
+6. **Refactor provisioning behind verified payment.** Replace direct browser-triggered Workspace creation with one idempotent server fulfillment operation invoked only after authoritative bank verification of the exact order amount.
+7. **Preserve atomicity.** Workspace, Website, Brand, owner membership, subscription/entitlements and active-session binding must commit consistently. Use retryable fulfillment for external payment events; do not hold DB transactions open across provider calls.
+8. **Enable multiple Workspaces.** Remove the "any existing membership means onboarding already completed" shortcut for an explicit new-workspace purchase. Add safe Workspace selection/switching and stop silently selecting the first membership as the only account context. A guest membership must not prevent the guest from purchasing and creating an independent Workspace.
+9. **Align pricing UI.** The current simulated pricing flow must not be mistaken for checkout. Show the complete itemized amount, require explicit confirmation, redirect with the server-calculated amount, and reconcile the bank's verified amount with the stored quote.
+10. **Test before production.** Cover duplicate domain attempts by two users, normalization collisions, concurrent checkout reservations, soft-deleted domain claims, failed/cancelled payment, forged/mismatched bank callback amount, duplicate verification, fulfillment retry, guest role enforcement, invited guest dashboard routing, guest's own Workspace creation, independent subscriptions, session switching, cross-tenant access, and fa/en routing/RTL/LTR.
+11. **Only in the later agency phase**, implement role selection at invite time, paid seat quote, invitation outbox, guest dashboard access, and invitation acceptance. Do not implement those in this current individual-user branch.
 
 ## 8. Open owner decisions before implementation
 
@@ -255,6 +277,7 @@ This new contract is the proposed lifecycle correction. The older document shoul
 ## 9. Change log and verification boundary
 
 - Branch created from the exact `main` SHA stated above.
-- This change adds this architecture/audit document only.
+- This change adds/updates this architecture and audit document only.
+- The document was clarified to require invitation-time role selection, guest dashboard entry without forced Brand onboarding, independent Workspace creation by invited users, platform-wide Website-domain uniqueness, and exact Iranian bank-gateway amount/payment verification.
 - No source code, schema, migration, tests, payment provider, invitation path, database, Neon branch, or production configuration was changed.
 - No test suite or CI run was executed because no application code changed.
