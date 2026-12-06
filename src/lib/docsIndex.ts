@@ -1,6 +1,7 @@
 // Auto-generated metadata index for navigation and search
 export interface DocMeta {
   slug: string;
+  path: string;
   titleEn: string;
   titleFa: string;
   category: string;
@@ -10,7 +11,8 @@ export interface DocMeta {
 
 export const DOCS_INDEX: DocMeta[] = [
   {
-    slug: "product",
+    slug: "README.m",
+    path: "README.md",
     titleEn: "OXENN Documentation",
     titleFa: "OXENN Documentation",
     category: "product",
@@ -19,6 +21,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "api",
+    path: "api/README.md",
     titleEn: "API Documentation",
     titleFa: "API Documentation",
     category: "api",
@@ -27,6 +30,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "CACHING_AND_COST_CONTROL",
+    path: "architecture/CACHING_AND_COST_CONTROL.md",
     titleEn: "Caching & AI Cost Governance Architecture",
     titleFa: "Caching & AI Cost Governance Architecture",
     category: "architecture",
@@ -35,6 +39,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "DASHBOARD_SHELL_ARCHITECTURE",
+    path: "architecture/DASHBOARD_SHELL_ARCHITECTURE.md",
     titleEn: "Seorchable — Dashboard Shell Architecture & Specification",
     titleFa: "Seorchable — Dashboard Shell Architecture & Specification",
     category: "architecture",
@@ -43,6 +48,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "OBSERVABILITY_AND_GOVERNANCE",
+    path: "architecture/OBSERVABILITY_AND_GOVERNANCE.md",
     titleEn: "Observability & Cost Governance Architecture Reference",
     titleFa: "Observability & Cost Governance Architecture Reference",
     category: "architecture",
@@ -51,6 +57,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "OXENN_PRODUCT_ARCHITECTURE",
+    path: "architecture/OXENN_PRODUCT_ARCHITECTURE.md",
     titleEn: "OXENN Product Architecture — Architecture-Aligned Remediation Baseline",
     titleFa: "OXENN Product Architecture — Architecture-Aligned Remediation Baseline",
     category: "architecture",
@@ -59,6 +66,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "architecture",
+    path: "architecture/README.md",
     titleEn: "OXENN Architecture Documentation",
     titleFa: "OXENN Architecture Documentation",
     category: "architecture",
@@ -67,6 +75,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "SITEMAP_AND_ROUTE_SPECIFICATION",
+    path: "architecture/SITEMAP_AND_ROUTE_SPECIFICATION.md",
     titleEn: "Seorchable — Sitemap, Route Architecture & Legacy Redirect Specification",
     titleFa: "Seorchable — Sitemap, Route Architecture & Legacy Redirect Specification",
     category: "architecture",
@@ -74,7 +83,8 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Seorchable — Sitemap, Route Architecture & Legacy Redirect Specification  **Execution Phase:** Phase 1 — Target Product Architecture **Task ID:** 1.1 **Execution Agent:** Jules **Document Version:** 1.0.0 **Date:** August 2026 **Status:** Authoritative Specification (Read-Only Planning Blueprint)  ---  ## 1. Executive Summary  This document establishes the canonical sitemap, route architecture, and redirect policy for the **Seorchable** SaaS platform. It acts as the single source of truth for `
   },
   {
-    slug: "architecture",
+    slug: "architecture-database",
+    path: "architecture/database/README.md",
     titleEn: "Database Architecture",
     titleFa: "Database Architecture",
     category: "architecture",
@@ -83,6 +93,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "connection-pooling",
+    path: "architecture/database/connection-pooling.md",
     titleEn: "PostgreSQL connection pool budgeting",
     titleFa: "PostgreSQL connection pool budgeting",
     category: "architecture",
@@ -91,6 +102,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "data-lifecycle",
+    path: "architecture/database/data-lifecycle.md",
     titleEn: "Database data lifecycle and retention",
     titleFa: "Database data lifecycle and retention",
     category: "architecture",
@@ -99,6 +111,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "migration-strategy",
+    path: "architecture/database/migration-strategy.md",
     titleEn: "Relational Database Migration Strategy",
     titleFa: "Relational Database Migration Strategy",
     category: "architecture",
@@ -107,6 +120,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "performance-testing",
+    path: "architecture/database/performance-testing.md",
     titleEn: "Database performance smoke testing",
     titleFa: "Database performance smoke testing",
     category: "architecture",
@@ -115,6 +129,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "query-telemetry",
+    path: "architecture/database/query-telemetry.md",
     titleEn: "Privacy-safe database query telemetry",
     titleFa: "Privacy-safe database query telemetry",
     category: "architecture",
@@ -123,6 +138,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "reconciliation-report",
+    path: "architecture/database/reconciliation-report.md",
     titleEn: "Database Reconciliation Report & Implementation Plan",
     titleFa: "Database Reconciliation Report & Implementation Plan",
     category: "architecture",
@@ -131,6 +147,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "tenant-context-spec",
+    path: "architecture/database/tenant-context-spec.md",
     titleEn: "PostgreSQL Row Level Security (RLS) & Tenant Context Specification",
     titleFa: "PostgreSQL Row Level Security (RLS) & Tenant Context Specification",
     category: "architecture",
@@ -139,6 +156,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "ADMIN_ARCHITECTURE",
+    path: "architecture/features/ADMIN_ARCHITECTURE.md",
     titleEn: "Admin Module Architectural Blueprint",
     titleFa: "Admin Module Architectural Blueprint",
     category: "architecture",
@@ -147,6 +165,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "AI_CITATION_INTELLIGENCE_ARCHITECTURE",
+    path: "architecture/features/AI_CITATION_INTELLIGENCE_ARCHITECTURE.md",
     titleEn: "AI Citation Intelligence Architecture",
     titleFa: "AI Citation Intelligence Architecture",
     category: "architecture",
@@ -155,6 +174,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "AI_PIPELINE_ARCHITECTURE",
+    path: "architecture/features/AI_PIPELINE_ARCHITECTURE.md",
     titleEn: "AI Processing Pipeline Architecture",
     titleFa: "AI Processing Pipeline Architecture",
     category: "architecture",
@@ -163,6 +183,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "AI_PROMPT_INTELLIGENCE_ARCHITECTURE",
+    path: "architecture/features/AI_PROMPT_INTELLIGENCE_ARCHITECTURE.md",
     titleEn: "AI Prompt Intelligence Architecture",
     titleFa: "AI Prompt Intelligence Architecture",
     category: "architecture",
@@ -171,6 +192,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "AI_VISIBILITY_ENGINE_ARCHITECTURE",
+    path: "architecture/features/AI_VISIBILITY_ENGINE_ARCHITECTURE.md",
     titleEn: "AI Visibility Engine Architecture",
     titleFa: "AI Visibility Engine Architecture",
     category: "architecture",
@@ -179,6 +201,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "APPLICATION_LAYER",
+    path: "architecture/features/APPLICATION_LAYER.md",
     titleEn: "Application Layer Design Specification",
     titleFa: "Application Layer Design Specification",
     category: "architecture",
@@ -187,6 +210,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "ARCHITECTURE",
+    path: "architecture/features/ARCHITECTURE.md",
     titleEn: "Clean & Multi-Tenant Architecture Specification",
     titleFa: "Clean & Multi-Tenant Architecture Specification",
     category: "architecture",
@@ -195,6 +219,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "AUDIT_DESIGN",
+    path: "architecture/features/AUDIT_DESIGN.md",
     titleEn: "Immutable Administrative Audit Trail",
     titleFa: "Immutable Administrative Audit Trail",
     category: "architecture",
@@ -203,6 +228,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "CQRS_DESIGN",
+    path: "architecture/features/CQRS_DESIGN.md",
     titleEn: "Command Query Responsibility Segregation (CQRS) Design",
     titleFa: "Command Query Responsibility Segregation (CQRS) Design",
     category: "architecture",
@@ -211,6 +237,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "CRAWL_ACQUISITION",
+    path: "architecture/features/CRAWL_ACQUISITION.md",
     titleEn: "Crawl acquisition",
     titleFa: "Crawl acquisition",
     category: "architecture",
@@ -219,6 +246,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "DATA_FLOW",
+    path: "architecture/features/DATA_FLOW.md",
     titleEn: "Data Flow & Pipelines",
     titleFa: "Data Flow & Pipelines",
     category: "architecture",
@@ -227,6 +255,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "DEPENDENCY_INJECTION",
+    path: "architecture/features/DEPENDENCY_INJECTION.md",
     titleEn: "Dependency Injection and IoC Container",
     titleFa: "Dependency Injection and IoC Container",
     category: "architecture",
@@ -235,6 +264,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "DOMAIN_MODEL",
+    path: "architecture/features/DOMAIN_MODEL.md",
     titleEn: "Domain Model Design Specification",
     titleFa: "Domain Model Design Specification",
     category: "architecture",
@@ -243,6 +273,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "EVENT_ARCHITECTURE",
+    path: "architecture/features/EVENT_ARCHITECTURE.md",
     titleEn: "Event-Driven Architecture (EDA) Blueprint",
     titleFa: "Event-Driven Architecture (EDA) Blueprint",
     category: "architecture",
@@ -251,6 +282,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "EVENT_PIPELINE",
+    path: "architecture/features/EVENT_PIPELINE.md",
     titleEn: "Domain and Audit Event Pipelines",
     titleFa: "Domain and Audit Event Pipelines",
     category: "architecture",
@@ -259,6 +291,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "FUTURE_EVOLUTION",
+    path: "architecture/features/FUTURE_EVOLUTION.md",
     titleEn: "Future Platform Evolution Guidelines",
     titleFa: "Future Platform Evolution Guidelines",
     category: "architecture",
@@ -267,6 +300,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "INFRASTRUCTURE_ARCHITECTURE",
+    path: "architecture/features/INFRASTRUCTURE_ARCHITECTURE.md",
     titleEn: "Infrastructure and Services Architecture",
     titleFa: "Infrastructure and Services Architecture",
     category: "architecture",
@@ -275,6 +309,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "KNOWLEDGE_GRAPH_DESIGN",
+    path: "architecture/features/KNOWLEDGE_GRAPH_DESIGN.md",
     titleEn: "Semantic Knowledge Graph Architecture Design",
     titleFa: "Semantic Knowledge Graph Architecture Design",
     category: "architecture",
@@ -283,6 +318,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "OPERATION_SCOPE_MAPPING",
+    path: "architecture/features/OPERATION_SCOPE_MAPPING.md",
     titleEn: "Website Operation and Optimization Scope Mapping",
     titleFa: "Website Operation and Optimization Scope Mapping",
     category: "architecture",
@@ -291,6 +327,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "OPTIMIZATION_SCOPE_CONTRACT",
+    path: "architecture/features/OPTIMIZATION_SCOPE_CONTRACT.md",
     titleEn: "Optimization Scope and Operation Run Contract",
     titleFa: "Optimization Scope and Operation Run Contract",
     category: "architecture",
@@ -299,6 +336,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PERSISTENCE_MODEL",
+    path: "architecture/features/PERSISTENCE_MODEL.md",
     titleEn: "Relational Database Persistence Model",
     titleFa: "Relational Database Persistence Model",
     category: "architecture",
@@ -307,6 +345,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PLATFORM_MONITORING",
+    path: "architecture/features/PLATFORM_MONITORING.md",
     titleEn: "Platform Monitoring and Telemetry Design",
     titleFa: "Platform Monitoring and Telemetry Design",
     category: "architecture",
@@ -314,7 +353,8 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Platform Monitoring and Telemetry Design  This document describes how our system tracks operational health, background worker status, and external AI adapters.  ## Health Probes  The \`SystemOperationsConsole\` runs real-time diagnostic checks across four core infrastructural vectors:  1. **Transactional DB Latency**: Check connection pool response times. 2. **Redis Message Queue**: Evaluate backlog and processing queue sizes. 3. **ElasticSearch Indexes**: Check hybrid and full-text search avail`
   },
   {
-    slug: "architecture",
+    slug: "architecture-features",
+    path: "architecture/features/README.md",
     titleEn: "Feature Architectures",
     titleFa: "Feature Architectures",
     category: "architecture",
@@ -323,6 +363,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "SERVICE_BOUNDARIES",
+    path: "architecture/features/SERVICE_BOUNDARIES.md",
     titleEn: "Service Boundaries & Use Cases",
     titleFa: "Service Boundaries & Use Cases",
     category: "architecture",
@@ -331,6 +372,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "TENANT_OPERATIONS",
+    path: "architecture/features/TENANT_OPERATIONS.md",
     titleEn: "Tenant Operations Guide",
     titleFa: "Tenant Operations Guide",
     category: "architecture",
@@ -339,6 +381,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "WORKSPACE_WEBSITE_DOMAIN_CONTRACT",
+    path: "architecture/features/WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md",
     titleEn: "OXENN Workspace–Website Domain Contract",
     titleFa: "OXENN Workspace–Website Domain Contract",
     category: "architecture",
@@ -346,407 +389,8 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# OXENN Workspace–Website Domain Contract  **Status:** Owner-approved domain direction; documentation baseline updated 2026-12-05   **Repository baseline reviewed:** \`main@54cafdc7813b2581130764e9c739091e1cd1923e\`   **Related records:** Stele \`KNOW-139\`, \`DOC-99\`, \`TASK-106\`, \`DOC-140\`   **Implementation status:** Contract only. This document does not assert that every invariant is already enforced by the current schema or runtime.  ## 1. Canonical decision  OXENN has no Project domain entity. D`
   },
   {
-    slug: "business",
-    titleEn: "اسناد کسب‌وکار و جذب سرمایه OXENN",
-    titleFa: "اسناد کسب‌وکار و جذب سرمایه OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# اسناد کسب‌وکار و جذب سرمایه OXENN  **وضعیت:** اسناد راهبردی فاز صفر، بسته پایه سرمایه‌گذار و بسته تکمیلی آمادگی جذب سرمایه تهیه شده‌اند؛ هنوز برای ارسال بیرونی تأیید نشده‌اند.   **تاریخ بازبینی:** ۲۰۲۶-۱۲-۰۳   **زبان مرجع:** فارسی | **زبان ثانویه:** انگلیسی | **مرحله:** Pre-Seed  این بخش مرجع راهبرد کسب‌وکار، ورود به بازار، مدل درآمدی و جذب سرمایه OXENN است. مستندات کسب‌وکار از مشخصات محصول و شواهد فنی جدا نگه داشته می‌شوند، اما باید با آن‌ها سازگار باشند.  ## تصمیم‌های مبنا - بازار ورود اولیه`
-  },
-  {
-    slug: "01-business-model-and-pricing-hypotheses.fa",
-    titleEn: "مدل کسب‌وکار و فرضیه‌های قیمت‌گذاری OXENN",
-    titleFa: "مدل کسب‌وکار و فرضیه‌های قیمت‌گذاری OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# مدل کسب‌وکار و فرضیه‌های قیمت‌گذاری OXENN  **نسخه:** 1.0   **تاریخ:** ۳ دسامبر ۲۰۲۶   **وضعیت:** چارچوب تصمیم و فرضیه؛ قیمت و مدل درآمدی نهایی نشده است   **مرجع محصول:** OXENN MVP Product Specification  ## ۱. منطق خلق و دریافت ارزش  OXENN باید برای مشتری عدم‌قطعیت تصمیم درباره محصول/خدمت، حضور دیجیتال، مشتری، بازار و رقابت را کاهش دهد. ارزش قابل فروش زمانی ایجاد می‌شود که مشتری بتواند یک مسئله واقعی را به خروجی قابل استفاده و قابل پیگیری تبدیل کند؛ نه صرفاً دریافت یک امتیاز یا داشبورد.  واحد خ`
-  },
-  {
-    slug: "business",
-    titleEn: "مدل کسب‌وکار",
-    titleFa: "مدل کسب‌وکار",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# مدل کسب‌وکار  این پوشه برای طراحی و اعتبارسنجی مدل خلق، ارائه و کسب ارزش اوژن است.  ## سند آماده‌شده - [مدل کسب‌وکار و فرضیه‌های قیمت‌گذاری](./01-business-model-and-pricing-hypotheses.fa.md)  خروجی‌های آتی: - Business Model Canvas و فرضیات اصلی. - مدل درآمدی و معماری بسته‌ها. - قیمت‌گذاری و آزمون آمادگی پرداخت. - مدل خودخدمت در برابر خدمت همراه/تحلیل انسانی. - نقش مرحله دوم آژانس‌ها به‌عنوان مشتری چندمشتری یا شریک توزیع. - Unit Economics و هزینه واقعی ارائه هر سرویس.  هیچ روش قیمت‌گذاری یا درآ`
-  },
-  {
-    slug: "01-founder-information-requirements.fa",
-    titleEn: "فهرست اطلاعات موردنیاز از بنیان‌گذار برای تکمیل بسته OXENN",
-    titleFa: "فهرست اطلاعات موردنیاز از بنیان‌گذار برای تکمیل بسته OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# فهرست اطلاعات موردنیاز از بنیان‌گذار برای تکمیل بسته OXENN  **نسخه:** 1.0   **تاریخ:** ۳ دسامبر ۲۰۲۶   **هدف:** گردآوری حداقل اطلاعات واقعی لازم برای تکمیل مدل مالی، اسناد شرکت و Data Room   **وضعیت:** قالب درخواست اطلاعات؛ هیچ مقدار یا مدرکی در این سند فرض نشده است  ## ۱. اصول گردآوری  - فقط اطلاعاتی دریافت شود که برای تصمیم یا سند مشخص لازم است. - هر مقدار باید منبع، تاریخ، واحد و مالک تأیید داشته باشد. - اگر داده وجود ندارد، وضعیت آن UNKNOWN یا NOT PROVIDED بماند؛ صفر وارد نشود. - داده حساس`
-  },
-  {
-    slug: "business",
-    titleEn: "اتاق داده (Data Room)",
-    titleFa: "اتاق داده (Data Room)",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# اتاق داده (Data Room)  این پوشه برای بررسی موشکافانه سرمایه‌گذاران و شتاب‌دهنده‌هاست.  ## اسناد آماده‌شده - [فهرست اتاق داده فارسی](../investor/11-investor-data-room-index.fa.md) - [Investor Data Room Index — English](../investor/11-investor-data-room-index.en.md) - [فهرست بسته سرمایه‌گذاری](../investor/00-investor-package-index.fa.md)  ## چک‌لیست آماده‌شده - [فهرست اطلاعات موردنیاز از بنیان‌گذار](./01-founder-information-requirements.fa.md)  ## اسناد موردنیاز - اطلاعات شرکت، ساختار حقوقی و قر`
-  },
-  {
-    slug: "business",
-    titleEn: "برنامه مالی و تأمین سرمایه",
-    titleFa: "برنامه مالی و تأمین سرمایه",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# برنامه مالی و تأمین سرمایه  این پوشه مرجع چارچوب مالی Pre-Seed و مستندات مربوط به نیاز سرمایه است.  ## اسناد آماده‌شده - [مدل مالی و برنامه تأمین مالی فارسی](../investor/08-financial-model-and-funding-plan.fa.md) - [Financial Model & Funding Plan — English](../investor/08-financial-model-and-funding-plan.en.md) - [قالب خالی فرضیات مالی (CSV)](../investor/08-financial-model-input-template.csv)  ## خروجی‌های تکمیلی موردنیاز - مدل مالی سه‌ساله با فرمول‌ها و جریان نقدی ماهانه. - ساختار هزینه و هزی`
-  },
-  {
-    slug: "01-first-market-experiment-plan.fa",
-    titleEn: "برنامه آزمایش ورود اولیه به بازار OXENN",
-    titleFa: "برنامه آزمایش ورود اولیه به بازار OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# برنامه آزمایش ورود اولیه به بازار OXENN  **نسخه:** 1.0   **تاریخ:** ۳ دسامبر ۲۰۲۶   **وضعیت:** برنامه پیشنهادی اجرایی؛ هیچ مصاحبه، فروش یا پایلوتی با این سند انجام‌شده تلقی نمی‌شود  ## ۱. هدف  هدف مرحله اول، انتخاب یک زیر‌بخش مشخص از کسب‌وکارهای دیجیتال ایران و شناسایی یک مسئله فوری و قابل خرید است. هدف این مرحله «اثبات کل بازار» یا تولید آمار نماینده کل ایران نیست.  ## ۲. دامنه و محدودیت  - جغرافیا: ایران. - گروه اصلی: کسب‌وکارهای دیجیتال. - آژانس‌ها: خارج از موج اول. - خوشه‌های قابل مقایسه: `
-  },
-  {
-    slug: "02-customer-discovery-execution-kit.fa",
-    titleEn: "بسته اجرایی کشف مشتری OXENN — نسخه اول",
-    titleFa: "بسته اجرایی کشف مشتری OXENN — نسخه اول",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# بسته اجرایی کشف مشتری OXENN — نسخه اول  **تاریخ:** ۳ دسامبر ۲۰۲۶   **وضعیت:** آماده اجرا؛ هنوز هیچ دعوت، مصاحبه، تماس یا پایلوتی انجام نشده است   **دامنه:** کسب‌وکارهای دیجیتال ایران؛ آژانس‌ها خارج از موج اول  ## ۱. هدف دور اول  هدف این بسته، تبدیل برنامه تحقیق به عملیات قابل ثبت و قابل ممیزی است: - ساخت نمونه اولیه از کسب‌وکارهای عمومی و قابل بررسی؛ - دعوت از افراد دارای تجربه مستقیم در تصمیم محصول، رشد، تجارت الکترونیکی یا ارائه خدمت؛ - اجرای ۲۰ مصاحبه کیفی، با توزیع بازنگری‌شده ۷ SaaS/نرم‌افزار،`
-  },
-  {
-    slug: "03-priority-interview-shortlist.fa",
-    titleEn: "فهرست اولویت‌دار مصاحبه‌های کشف مشتری OXENN",
-    titleFa: "فهرست اولویت‌دار مصاحبه‌های کشف مشتری OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# فهرست اولویت‌دار مصاحبه‌های کشف مشتری OXENN  **تاریخ ارزیابی:** ۳ دسامبر ۲۰۲۶   **شاخه:** \`docs/business-preseed-phase-0\`   **وضعیت:** shortlist پژوهشی اولیه؛ هیچ دعوت یا تماسی ارسال نشده است.  ## هدف و روش  هدف انتخاب پنج نمونه برای دور نخست مصاحبه کیفی است؛ نه تخمین اندازه بازار و نه اعلام مشتری/ICP قطعی. انتخاب بر پایه اطلاعات عمومی موجود در ردیاب و ارزیابی تناسب با مسیرهای فعلی OXENN انجام شده است.  امتیاز ۱ تا ۵ یک امتیاز تصمیم‌یار کیفی است و نباید به‌عنوان داده آماری یا احتمال خرید تفسیر`
-  },
-  {
-    slug: "business",
-    titleEn: "ورود به بازار و رشد",
-    titleFa: "ورود به بازار و رشد",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# ورود به بازار و رشد  این پوشه مرجع برنامه اجرایی ورود به بازار و جذب مشتری OXENN است.  ## اسناد آماده‌شده - [برنامه اعتبارسنجی مشتری و Traction فارسی](../investor/10-customer-validation-and-traction-plan.fa.md) - [Customer Validation & Traction Plan — English](../investor/10-customer-validation-and-traction-plan.en.md) - [برنامه ارتباطات جذب سرمایه فارسی](../investor/12-fundraising-outreach-plan.fa.md) - [Fundraising Outreach Plan — English](../investor/12-fundraising-outreach-plan.en.md) - [ر`
-  },
-  {
-    slug: "00-investor-package-index.en",
-    titleEn: "OXENN — Investor Package Index (English)",
-    titleFa: "OXENN — Investor Package Index (English)",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Investor Package Index (English)  **Working branch:** docs/business-preseed-phase-0   **Last reviewed:** 2 December 2026   **Overall status:** Core and supplemental documents have been created; the package is not yet approved for external circulation.  ## Core documents - Executive Summary: 00-oxenn-executive-summary - Company Profile: 01-oxenn-company-profile - Product Overview: 02-oxenn-product-overview - Textual Pitch Deck content: 03-oxenn-investor-pitch-deck - Product Demo Script:`
-  },
-  {
-    slug: "00-investor-package-index.fa",
-    titleEn: "فهرست بسته سرمایه‌گذاری OXENN",
-    titleFa: "فهرست بسته سرمایه‌گذاری OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# فهرست بسته سرمایه‌گذاری OXENN  **شاخه کاری:** docs/business-preseed-phase-0   **آخرین بازبینی:** ۲ دسامبر ۲۰۲۶   **وضعیت کلی:** اسناد پایه و تکمیلی ایجاد شده‌اند؛ بسته هنوز برای ارسال بیرونی آماده نیست.  ## اسناد پایه - خلاصه اجرایی فارسی/انگلیسی: 00-oxenn-executive-summary - پروفایل شرکت فارسی/انگلیسی: 01-oxenn-company-profile - معرفی محصول فارسی/انگلیسی: 02-oxenn-product-overview - محتوای متنی Pitch Deck فارسی/انگلیسی: 03-oxenn-investor-pitch-deck - سناریوی دموی فارسی/انگلیسی: 04-oxenn-product-demo-script`
-  },
-  {
-    slug: "00-oxenn-executive-summary.en",
-    titleEn: "OXENN — Executive Summary",
-    titleFa: "OXENN — Executive Summary",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Executive Summary  **Version:** 1.0   **Status:** Pre-Seed strategic draft; internal working document pending verified company information   **Language:** English; secondary version aligned with the Persian master   **Date:** 2026-12-01  ## Overview  OXENN is a Product & Market Improvement Intelligence Platform. It is being designed to help businesses assess an existing product or service in its market and digital context, identify evidence-backed gaps and opportunities, and turn findi`
-  },
-  {
-    slug: "00-oxenn-executive-summary.fa",
-    titleEn: "خلاصه اجرایی OXENN (اوژن)",
-    titleFa: "خلاصه اجرایی OXENN (اوژن)",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# خلاصه اجرایی OXENN (اوژن)  **نسخه:** 1.0   **وضعیت:** پیش‌نویس راهبردی Pre-Seed؛ قابل استفاده داخلی و نیازمند تکمیل اطلاعات شرکتی   **زبان:** فارسی؛ نسخه مرجع   **تاریخ:** ۲۰۲۶-۱۲-۰۱  ## معرفی کوتاه  OXENN (اوژن) یک پلتفرم هوشمندی ارزیابی و بهبود محصول و بازار است. هدف آن کمک به کسب‌وکارها برای درک بهتر وضعیت محصول یا خدمت موجود، بررسی زمینه بازار و رقابت، شناسایی شکاف‌ها و فرصت‌های قابل پیگیری و تبدیل یافته‌ها به پیشنهادها و برنامه‌های بهبود قابل بازبینی است.  اوژن می‌خواهد فاصله میان «جمع‌آو`
-  },
-  {
-    slug: "01-oxenn-company-profile.en",
-    titleEn: "OXENN — Company Profile",
-    titleFa: "OXENN — Company Profile",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Company Profile  **Version:** 1.0   **Status:** Company profile framework; legal identity and team information pending   **Language:** English; secondary version aligned with the Persian master   **Date:** 2026-12-01  ## 1. Company at a glance  **Trading / project name:** OXENN   **Legal entity name:** To be completed and updated later.   **Registration status and jurisdiction:** To be completed and updated later.   **Official website and contact channels:** To be completed and updated`
-  },
-  {
-    slug: "01-oxenn-company-profile.fa",
-    titleEn: "پروفایل شرکت OXENN (اوژن)",
-    titleFa: "پروفایل شرکت OXENN (اوژن)",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# پروفایل شرکت OXENN (اوژن)  **نسخه:** 1.0   **وضعیت:** قالب شرکتی و معرفی راهبردی؛ اطلاعات هویتی و تیمی در انتظار تکمیل   **زبان:** فارسی؛ نسخه مرجع   **تاریخ:** ۲۰۲۶-۱۲-۰۱  ## ۱. معرفی شرکت  **نام تجاری:** OXENN (اوژن)   **نام حقوقی:** بعداً تکمیل و به‌روزرسانی خواهد شد.   **وضعیت ثبت و حوزه قضایی:** بعداً تکمیل و به‌روزرسانی خواهد شد.   **وب‌سایت و راه‌های ارتباطی رسمی:** بعداً تکمیل و به‌روزرسانی خواهد شد.   **سال آغاز فعالیت و محل فعالیت:** بعداً تکمیل و به‌روزرسانی خواهد شد.   **مرحله کسب‌`
-  },
-  {
-    slug: "02-oxenn-product-overview.en",
-    titleEn: "OXENN — Product Overview",
-    titleFa: "OXENN — Product Overview",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Product Overview  **Version:** 1.0   **Status:** Product overview based on approved scope; implementation claims remain subject to technical evidence   **Language:** English; secondary version aligned with the Persian master   **Date:** 2026-12-01  ## 1. Product definition  OXENN is a Product & Market Improvement Intelligence Platform. It is intended to help businesses assess an existing product or service, understand its market and competitive context, identify supportable gaps and op`
-  },
-  {
-    slug: "02-oxenn-product-overview.fa",
-    titleEn: "معرفی محصول OXENN (اوژن)",
-    titleFa: "معرفی محصول OXENN (اوژن)",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# معرفی محصول OXENN (اوژن)  **نسخه:** 1.0   **وضعیت:** معرفی محصول بر اساس دامنه مصوب؛ وضعیت اجرایی هر قابلیت تابع شواهد فنی است   **زبان:** فارسی؛ نسخه مرجع   **تاریخ:** ۲۰۲۶-۱۲-۰۱  ## ۱. تعریف محصول  OXENN پلتفرم هوشمندی ارزیابی و بهبود محصول و بازار است. این پلتفرم با هدف کمک به کسب‌وکارها برای ارزیابی محصول یا خدمت موجود، فهم زمینه بازار و رقابت، شناسایی شکاف‌ها و فرصت‌های قابل استناد و تدوین برنامه‌های بهبود قابل بازبینی طراحی شده است.  محصول باید به تصمیم‌گیرنده کمک کند میان این موارد تمای`
-  },
-  {
-    slug: "03-oxenn-investor-pitch-deck.en",
-    titleEn: "OXENN — Investor Pitch Deck",
-    titleFa: "OXENN — Investor Pitch Deck",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Investor Pitch Deck  **Version:** 1.0   **Stage:** Pre-Seed   **Status:** Slide-by-slide narrative ready for visual production; team and financial data intentionally left pending   **Language:** English; secondary version aligned with the Persian master   **Date:** 2026-12-01  > This file defines the complete slide sequence and content. A designed PowerPoint file has not yet been produced. No market-size, traction, revenue, or fundraising figures have been invented.  ## Slide 1 — OXENN`
-  },
-  {
-    slug: "03-oxenn-investor-pitch-deck.fa",
-    titleEn: "ارائه سرمایه‌گذاری OXENN — Pitch Deck",
-    titleFa: "ارائه سرمایه‌گذاری OXENN — Pitch Deck",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# ارائه سرمایه‌گذاری OXENN — Pitch Deck  **نسخه:** 1.0   **مرحله:** Pre-Seed   **وضعیت:** محتوای اسلایدی آماده انتقال به قالب ارائه؛ داده‌های تیمی و مالی عمداً خالی مانده‌اند   **زبان:** فارسی؛ نسخه مرجع   **تاریخ:** ۲۰۲۶-۱۲-۰۱  > این فایل محتوای کامل و ترتیب اسلایدها را تعریف می‌کند؛ فایل طراحی‌شده PowerPoint هنوز تولید نشده است. هیچ عدد بازار، traction، درآمد یا درخواست سرمایه بدون مدرک در اسلایدها ساخته نشده است.  ## اسلاید ۱ — OXENN **هوشمندی ارزیابی و بهبود محصول و بازار**  از شناخت وضعیت م`
-  },
-  {
-    slug: "04-oxenn-product-demo-script.en",
-    titleEn: "OXENN — Product Demo Script",
-    titleFa: "OXENN — Product Demo Script",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Product Demo Script  **Version:** 1.0   **Suggested duration:** 8–12 minutes   **Audience:** Investors, accelerators, or prospective customers   **Status:** Presentation script; actual routes and demo data must be verified before use   **Language:** English; secondary version aligned with the Persian master   **Date:** 2026-12-01  ## 1. Demo objective  The demo should communicate the intended OXENN experience: define a product or service, select an assessment type, inspect findings wit`
-  },
-  {
-    slug: "04-oxenn-product-demo-script.fa",
-    titleEn: "سناریوی دموی محصول OXENN (اوژن)",
-    titleFa: "سناریوی دموی محصول OXENN (اوژن)",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# سناریوی دموی محصول OXENN (اوژن)  **نسخه:** 1.0   **مدت پیشنهادی:** ۸ تا ۱۲ دقیقه   **مخاطب:** سرمایه‌گذار، شتاب‌دهنده یا مشتری بالقوه   **وضعیت:** سناریوی ارائه؛ مسیرهای واقعی و داده‌های دمو باید پیش از اجرا تأیید شوند   **زبان:** فارسی؛ نسخه مرجع   **تاریخ:** ۲۰۲۶-۱۲-۰۱  ## ۱. هدف دمو  هدف دمو نشان‌دادن منطق تجربه مورد نظر OXENN است: تعریف یک محصول یا خدمت، انتخاب نوع ارزیابی، مشاهده یافته‌ها با منشأ و محدودیت، و تبدیل آن‌ها به پیشنهادهای قابل بازبینی.  دمو نباید به‌تنهایی اثبات‌کننده دقت باز`
-  },
-  {
-    slug: "05-oxenn-vision-and-mission.en",
-    titleEn: "OXENN — Vision, Mission & Guiding Principles",
-    titleFa: "OXENN — Vision, Mission & Guiding Principles",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Vision, Mission & Guiding Principles  **Version:** 1.0   **Status:** Proposed strategic statement; subject to founder approval   **Language:** English; secondary version aligned with the Persian master   **Date:** 2026-12-01  ## 1. Vision  **A world where businesses can make better-informed decisions about the products and services they offer, and improve them deliberately and continuously.**  OXENN's vision is about improving the quality of product and market decisions—not simply incr`
-  },
-  {
-    slug: "05-oxenn-vision-and-mission.fa",
-    titleEn: "چشم‌انداز، مأموریت و اصول راهنمای OXENN",
-    titleFa: "چشم‌انداز، مأموریت و اصول راهنمای OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# چشم‌انداز، مأموریت و اصول راهنمای OXENN  **نسخه:** 1.0   **وضعیت:** بیانیه راهبردی پیشنهادی؛ قابل بازنگری با تصمیم مالک   **زبان:** فارسی؛ نسخه مرجع   **تاریخ:** ۲۰۲۶-۱۲-۰۱  ## ۱. چشم‌انداز (Vision)  **جهانی که در آن کسب‌وکارها بتوانند درباره محصول و خدمتی که عرضه می‌کنند، با شواهد روشن‌تر تصمیم بگیرند و بهبود آن را آگاهانه و پیوسته پیش ببرند.**  چشم‌انداز OXENN بر بهتر شدن کیفیت تصمیم‌های محصول و بازار متمرکز است؛ نه صرفاً افزایش تعداد ابزارها یا تولید گزارش‌های بیشتر.  ## ۲. مأموریت (Mission`
-  },
-  {
-    slug: "06-oxenn-pitch-deck-generation-prompt.fa",
-    titleEn: "پرامپت جامع تولید ارائه سرمایه‌گذاری OXENN (Investor Pitch Deck)",
-    titleFa: "پرامپت جامع تولید ارائه سرمایه‌گذاری OXENN (Investor Pitch Deck)",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# پرامپت جامع تولید ارائه سرمایه‌گذاری OXENN (Investor Pitch Deck)  **نسخه پرامپت:** 1.0   **زبان اصلی ارائه:** فارسی   **زبان ثانویه:** انگلیسی   **مرحله جذب سرمایه:** Pre-Seed   **مخزن مرجع:** \`DiabloNova/oxenn\`   **شاخه اسناد:** \`main\` (یا آخرین نسخه شاخه پیش‌فرض مخزن)  ---  ## ۱. نقش و مأموریت  تو یک تیم حرفه‌ای متشکل از متخصصان طراحی ارائه سرمایه‌گذاری، استراتژی محصول B2B، روایت‌پردازی تجاری، طراحی هویت بصری و ارائه‌های سطح مدیران هستی.  مأموریت تو طراحی یک Investor Pitch Deck حرفه‌ای، دقیق`
-  },
-  {
-    slug: "07-one-page-teaser.en",
-    titleEn: "OXENN — One-Page Teaser",
-    titleFa: "OXENN — One-Page Teaser",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — One-Page Teaser  **Version:** 1.0 | **Status:** Internal draft; company details and owner approval required before external circulation   **Stage:** Pre-Seed | **Initial market:** Iran | **First-wave customers:** Digital businesses  ## What is OXENN? OXENN is a Product & Market Improvement Intelligence Platform under development. It is intended to help businesses assess an existing product or service in its digital, value, market, and competitive context; identify evidence-backed gaps `
-  },
-  {
-    slug: "07-one-page-teaser.fa",
-    titleEn: "معرفی یک‌صفحه‌ای OXENN",
-    titleFa: "معرفی یک‌صفحه‌ای OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# معرفی یک‌صفحه‌ای OXENN  **نسخه:** 1.0 | **وضعیت:** پیش‌نویس داخلی؛ پیش از ارسال بیرونی نیازمند تکمیل اطلاعات شرکت و تأیید مالک   **مرحله:** Pre-Seed | **بازار ورود:** ایران | **مشتری موج اول:** کسب‌وکارهای دیجیتال  ## OXENN چیست؟ OXENN یک پلتفرم هوشمندی ارزیابی و بهبود محصول و بازار است که در حال توسعه است تا به کسب‌وکارها کمک کند محصول یا خدمت موجود خود را در زمینه حضور دیجیتال، ارزش پیشنهادی، بازار و رقابت ارزیابی کنند؛ شکاف‌ها و فرصت‌های متکی بر شواهد را بشناسند؛ و پیشنهادهای بهبود را به‌شک`
-  },
-  {
-    slug: "08-financial-model-and-funding-plan.en",
-    titleEn: "OXENN — Financial Model & Funding Plan",
-    titleFa: "OXENN — Financial Model & Funding Plan",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Financial Model & Funding Plan  **Version:** 1.0 | **Status:** Model framework; no numerical forecast may be published without verified inputs   **Horizon:** 36 monthly periods, with quarterly and annual summaries  ## 1. Governing rule Reliable inputs for pricing, conversion, payroll, CAC, revenue, raise size, or runway are not currently available. Numeric cells must remain blank until supplied and approved by the owner. Illustrative figures must never be represented as OXENN forecasts`
-  },
-  {
-    slug: "08-financial-model-and-funding-plan.fa",
-    titleEn: "مدل مالی و برنامه تأمین مالی OXENN",
-    titleFa: "مدل مالی و برنامه تأمین مالی OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# مدل مالی و برنامه تأمین مالی OXENN  **نسخه:** 1.0 | **وضعیت:** چارچوب مدل؛ پیش‌بینی عددی بدون ورودی تأییدشده منتشر نمی‌شود   **افق مدل:** ۳۶ ماه، ماهانه؛ جمع‌بندی فصلی و سالانه  ## ۱. اصل حاکم اطلاعات قابل اتکایی برای تعیین قیمت، نرخ تبدیل، هزینه نیروی انسانی، CAC، درآمد، مبلغ جذب یا runway در دسترس نیست. بنابراین خانه‌های عددی باید تا دریافت داده و تأیید مالک خالی بمانند. هیچ عدد نمونه‌ای نباید به‌عنوان پیش‌بینی OXENN تعبیر شود.  ## ۲. ساختار مدل مالی 1. Control & Assumptions: تاریخ مبنا، ارز`
-  },
-  {
-    slug: "09-iran-market-and-competitive-analysis.en",
-    titleEn: "OXENN — Iran Market Research & Competitive Analysis",
-    titleFa: "OXENN — Iran Market Research & Competitive Analysis",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Iran Market Research & Competitive Analysis  **Version:** 1.0 | **As of:** 2 December 2026   **Status:** Initial desk research; TAM/SAM/SOM and OXENN-specific demand are not yet calculated or proven.  ## 1. Research question Do digital businesses in Iran have an urgent, budgeted problem around assessing digital presence, value proposition, competitive position, and improvement priorities that OXENN can solve at acceptable quality and delivery cost? Macro internet and e-commerce statist`
-  },
-  {
-    slug: "09-iran-market-and-competitive-analysis.fa",
-    titleEn: "تحقیق بازار ایران و تحلیل رقابتی OXENN",
-    titleFa: "تحقیق بازار ایران و تحلیل رقابتی OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# تحقیق بازار ایران و تحلیل رقابتی OXENN  **نسخه:** 1.0 | **تاریخ مبنا:** ۲ دسامبر ۲۰۲۶   **وضعیت:** تحقیق میزکار اولیه؛ TAM/SAM/SOM و تقاضای مشخص برای OXENN هنوز محاسبه یا اثبات نشده‌اند.  ## ۱. پرسش تحقیق آیا در میان کسب‌وکارهای دیجیتال ایران مسئله‌ای فوری و دارای بودجه پیرامون ارزیابی حضور دیجیتال، ارزش پیشنهادی، موقعیت رقابتی و اولویت‌های بهبود وجود دارد که OXENN بتواند با کیفیت و هزینه قابل قبول حل کند؟ آمار کلان اینترنت یا تجارت الکترونیکی به‌تنهایی پاسخ این پرسش نیست.  ## ۲. شواهد کلان زم`
-  },
-  {
-    slug: "10-customer-validation-and-traction-plan.en",
-    titleEn: "OXENN — Customer Validation & Traction Plan",
-    titleFa: "OXENN — Customer Validation & Traction Plan",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Customer Validation & Traction Plan  **Version:** 1.0 | **Status:** Execution plan; no interviews, pilots, or traction are claimed.  ## 1. Objective Reduce four Pre-Seed uncertainties: whether a real and urgent problem exists; which digital-business segment experiences it most acutely; whether OXENN outputs are trusted and useful; and whether a buyer will make a real commitment or payment.  ## 2. Stages and evidence gates | Stage | Activity | Auditable output | Proposed exit gate | |--`
-  },
-  {
-    slug: "10-customer-validation-and-traction-plan.fa",
-    titleEn: "برنامه اعتبارسنجی مشتری و ایجاد شواهد Traction برای OXENN",
-    titleFa: "برنامه اعتبارسنجی مشتری و ایجاد شواهد Traction برای OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# برنامه اعتبارسنجی مشتری و ایجاد شواهد Traction برای OXENN  **نسخه:** 1.0 | **وضعیت:** برنامه اجرایی؛ هیچ مصاحبه، پایلوت یا traction در این سند ادعا نمی‌شود.  ## ۱. هدف کاهش چهار عدم‌قطعیت Pre-Seed: وجود مسئله واقعی و فوری؛ انتخاب زیر‌بخش مناسب؛ اعتمادپذیری و فایده خروجی؛ و تمایل به تعهد یا پرداخت واقعی.  ## ۲. مراحل و معیار عبور | مرحله | فعالیت | خروجی قابل ممیزی | معیار عبور پیشنهادی | |---|---|---|---| | آماده‌سازی | فرضیه، نمونه‌گیری، رضایت و فرم‌ها | research brief و فهرست نمونه | هر مصاح`
-  },
-  {
-    slug: "11-investor-data-room-index.en",
-    titleEn: "OXENN — Investor Data Room Index",
-    titleFa: "OXENN — Investor Data Room Index",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Investor Data Room Index  **Version:** 1.0 | **Status:** Proposed structure; not ready for external sharing.  ## 1. Folder structure | Folder | Contents | Current status | |---|---|---| | 00-Read-Me | Index, usage guide, snapshot date, authorized audience | This is the initial index | | 01-Company | Company profile, registration, ownership, licenses | Legal identity pending | | 02-Founders-Team | Verified bios, roles, time commitment | Awaiting owner information | | 03-Product | Produc`
-  },
-  {
-    slug: "11-investor-data-room-index.fa",
-    titleEn: "فهرست اتاق داده سرمایه‌گذاران OXENN",
-    titleFa: "فهرست اتاق داده سرمایه‌گذاران OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# فهرست اتاق داده سرمایه‌گذاران OXENN  **نسخه:** 1.0 | **وضعیت:** ساختار پیشنهادی؛ اتاق داده هنوز آماده اشتراک بیرونی نیست.  ## ۱. ساختار پوشه‌ها | پوشه | محتوا | وضعیت فعلی | |---|---|---| | 00-Read-Me | فهرست، راهنمای استفاده، تاریخ snapshot و مخاطب مجاز | این سند پایه اولیه است | | 01-Company | معرفی شرکت، ثبت، مالکیت و مجوزها | اطلاعات هویتی/حقوقی در انتظار تکمیل | | 02-Founders-Team | رزومه تأییدشده، نقش‌ها و تعهد زمانی | در انتظار اطلاعات مالک | | 03-Product | معرفی محصول، دامنه، roadmap، `
-  },
-  {
-    slug: "12-fundraising-outreach-plan.en",
-    titleEn: "OXENN — Fundraising Outreach Plan",
-    titleFa: "OXENN — Fundraising Outreach Plan",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Fundraising Outreach Plan  **Version:** 1.0 | **Status:** Preparation plan; target list and external outreach are not approved   **Stage:** Pre-Seed | **Operating market:** Iran  ## 1. Objective Identify investors/accelerators aligned with OXENN's stage, market, product model, and risks. The goal is qualified, traceable conversations—not mass emailing.  ## 2. Readiness gate Before formal outreach, confirm an approved teaser; actual product status and limitations tied to date/commit; cu`
-  },
-  {
-    slug: "12-fundraising-outreach-plan.fa",
-    titleEn: "برنامه شناسایی سرمایه‌گذار و ارتباطات جذب سرمایه OXENN",
-    titleFa: "برنامه شناسایی سرمایه‌گذار و ارتباطات جذب سرمایه OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# برنامه شناسایی سرمایه‌گذار و ارتباطات جذب سرمایه OXENN  **نسخه:** 1.0 | **وضعیت:** برنامه آماده‌سازی؛ فهرست هدف و تماس بیرونی هنوز تأیید نشده است   **مرحله:** Pre-Seed | **بازار عملیاتی:** ایران  ## ۱. هدف یافتن سرمایه‌گذار یا شتاب‌دهنده متناسب با مرحله، بازار، مدل محصول و ریسک‌های OXENN؛ ایجاد گفت‌وگوی واجد شرایط و قابل پیگیری، نه ارسال انبوه پیام.  ## ۲. دروازه آمادگی پیش از تماس پیش از outreach رسمی باید این موارد روشن باشند: Teaser تأییدشده؛ وضعیت واقعی محصول و محدودیت‌ها با تاریخ و commit`
-  },
-  {
-    slug: "13-investor-target-shortlist.en",
-    titleEn: "OXENN — Preliminary Investor & Accelerator Target List",
-    titleFa: "OXENN — Preliminary Investor & Accelerator Target List",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# OXENN — Preliminary Investor & Accelerator Target List  **Version:** 1.0 | **Source review date:** 2 December 2026   **Status:** Initial research shortlist; none is finally approved, contacted, or committed to invest.  ## 1. Selection criteria Pre-Seed fit; focus on software, digital businesses, MarTech, e-commerce, AI, or data; ability to operate/invest in Iran; a public application route; evidence of current activity; and legal/operational feasibility. Sector fit does not imply acceptance or`
-  },
-  {
-    slug: "13-investor-target-shortlist.fa",
-    titleEn: "فهرست اولیه سرمایه‌گذاران و شتاب‌دهنده‌های بالقوه OXENN",
-    titleFa: "فهرست اولیه سرمایه‌گذاران و شتاب‌دهنده‌های بالقوه OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# فهرست اولیه سرمایه‌گذاران و شتاب‌دهنده‌های بالقوه OXENN  **نسخه:** 1.0 | **تاریخ بررسی منابع:** ۲ دسامبر ۲۰۲۶   **وضعیت:** فهرست اولیه تحقیق؛ هیچ‌یک تأیید نهایی، تماس‌گرفته‌شده یا متعهد به سرمایه‌گذاری نیستند.  ## ۱. معیار انتخاب تناسب با Pre-Seed؛ تمرکز بر نرم‌افزار، کسب‌وکار دیجیتال، MarTech، تجارت الکترونیکی، AI و داده؛ امکان سرمایه‌گذاری/فعالیت در ایران؛ وجود مسیر رسمی ارسال درخواست؛ شواهد از فعالیت جاری؛ و امکان حقوقی و عملی سرمایه‌گذاری. تناسب صنعتی به‌تنهایی به معنی پذیرش یا سرمایه‌گذار`
-  },
-  {
-    slug: "business",
-    titleEn: "بسته معرفی سرمایه‌گذار OXENN",
-    titleFa: "بسته معرفی سرمایه‌گذار OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# بسته معرفی سرمایه‌گذار OXENN  **مرحله:** Pre-Seed   **وضعیت:** اسناد پایه فاز اول و اسناد تکمیلی آمادگی جذب سرمایه تهیه شده‌اند؛ بسته هنوز برای ارسال بیرونی آماده نیست.   **زبان مرجع:** فارسی؛ نسخه انگلیسی باید از نظر معنا و سطح قطعیت با آن هم‌تراز بماند.  ## فهرست تحویل فاز اول | خروجی | فارسی | English | |---|---|---| | خلاصه اجرایی | [Executive Summary — FA](./00-oxenn-executive-summary.fa.md) | [Executive Summary — EN](./00-oxenn-executive-summary.en.md) | | پروفایل شرکت | [Company Profile`
-  },
-  {
-    slug: "01-competitive-intelligence-matrix.fa",
-    titleEn: "ماتریس هوشمندی رقابتی OXENN — بازار ایران",
-    titleFa: "ماتریس هوشمندی رقابتی OXENN — بازار ایران",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# ماتریس هوشمندی رقابتی OXENN — بازار ایران  **نسخه:** 1.0   **تاریخ بررسی:** ۳ دسامبر ۲۰۲۶   **وضعیت:** تحقیق میزکار؛ ارزیابی محصولی اولیه، نه آزمون عملی همه رقبا   **دامنه:** ابزارهای SEO/visibility، تحلیل داده، خدمات مشاوره و جایگزین‌های دستی  ## ۱. هدف و مرز تحلیل  هدف، شناسایی جایگزین‌هایی است که مشتری بالقوه OXENN برای حل مسئله کشف‌پذیری دیجیتال، شناخت رقبا، ارزیابی ارزش محصول و اولویت‌بندی بهبود به کار می‌گیرد. «رقیب» فقط شرکت نرم‌افزاری مشابه نیست؛ ابزارهای تخصصی، مشاوران، آژانس‌ها، گزار`
-  },
-  {
-    slug: "business",
-    titleEn: "تحقیقات بازار",
-    titleFa: "تحقیقات بازار",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# تحقیقات بازار  این پوشه مرجع تحقیقات بازار ایران و در مراحل بعد، بازارهای بین‌المللی است.  ## اسناد آماده‌شده - [تحقیق بازار ایران و تحلیل رقابتی فارسی](../investor/09-iran-market-and-competitive-analysis.fa.md) - [Iran Market Research & Competitive Analysis — English](../investor/09-iran-market-and-competitive-analysis.en.md) - [برنامه ICP و کشف مشتری](../strategy/03-initial-icp-and-customer-discovery.fa.md) - [راهبرد ورود به بازار ایران](../strategy/04-iran-market-entry.fa.md)  ## اسناد تحقی`
-  },
-  {
-    slug: "00-decisions-and-assumptions.fa",
-    titleEn: "دفتر تصمیم‌ها، فرضیه‌ها و موارد باز راهبرد OXENN",
-    titleFa: "دفتر تصمیم‌ها، فرضیه‌ها و موارد باز راهبرد OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# دفتر تصمیم‌ها، فرضیه‌ها و موارد باز راهبرد OXENN  **نسخه:** 2.0   **تاریخ بازبینی:** ۲۰۲۶-۱۲-۰۱   **وضعیت:** مرجع راهبردی فاز صفر؛ تصمیم‌های مالک از فرضیه‌های نیازمند آزمون تفکیک شده‌اند   **زبان مرجع:** فارسی  ## ۱. هدف و نحوه استفاده  این سند نقطه شروع تصمیم‌گیری برای راهبرد تجاری OXENN است. هدف آن حفظ مرز روشن میان چهار نوع گزاره است:  1. **تصمیم مالک:** انتخابی که مالک پروژه صریحاً تعیین کرده و اسناد دیگر باید با آن سازگار باشند. 2. **تعریف مصوب محصول:** دامنه و قواعدی که در مشخصات رسمی مح`
-  },
-  {
-    slug: "01-positioning-and-narrative.fa",
-    titleEn: "جایگاه‌یابی، ارزش پیشنهادی و روایت تجاری OXENN",
-    titleFa: "جایگاه‌یابی، ارزش پیشنهادی و روایت تجاری OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# جایگاه‌یابی، ارزش پیشنهادی و روایت تجاری OXENN  **نسخه:** 2.0   **تاریخ بازبینی:** ۲۰۲۶-۱۲-۰۱   **وضعیت:** جایگاه‌یابی پیشنهادی؛ نیازمند آزمون مسئله، پیام و رفتار خرید   **زبان مرجع:** فارسی  ## ۱. هدف و مرز اعتبار  این سند چارچوب روایت تجاری OXENN را برای کشف مشتری، وب‌سایت، معرفی فروش و اسناد Pre-Seed تعیین می‌کند. جایگاه‌یابی در این مرحله یک پیشنهاد راهبردی است، نه مزیت رقابتی اثبات‌شده یا ادعای تقاضای قطعی.  مرجع تعریف محصول، [مشخصات رسمی MVP](../../product/OXENN_MVP_PRODUCT_SPECIFICATION.md)`
-  },
-  {
-    slug: "02-product-scope-and-readiness.fa",
-    titleEn: "دامنه محصول، مرز قابلیت‌ها و آمادگی عرضه OXENN",
-    titleFa: "دامنه محصول، مرز قابلیت‌ها و آمادگی عرضه OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# دامنه محصول، مرز قابلیت‌ها و آمادگی عرضه OXENN  **نسخه:** 2.0   **تاریخ بازبینی:** ۲۰۲۶-۱۲-۰۱   **وضعیت:** دامنه محصول مرجع است؛ آمادگی runtime و انتشار عمومی تأیید نشده   **مبنای فنی بازبینی‌شده:** main@58370ac8792a9b7e5d5ad2de9b3660c66334c757  ## ۱. هدف و سلسله‌مراتب مرجع  این سند دامنه محصول مصوب را از وضعیت پیاده‌سازی، وضعیت سرویس و آمادگی عرضه جدا می‌کند تا در تصمیم‌های تجاری و سرمایه‌گذاری از بزرگ‌نمایی قابلیت‌ها جلوگیری شود.  ترتیب مرجع: 1. [مشخصات رسمی MVP](../../product/OXENN_MVP_PRODUCT_SPECIFICATION.md):`
-  },
-  {
-    slug: "03-initial-icp-and-customer-discovery.fa",
-    titleEn: "مشتری هدف اولیه (ICP) و برنامه کشف مشتری OXENN",
-    titleFa: "مشتری هدف اولیه (ICP) و برنامه کشف مشتری OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# مشتری هدف اولیه (ICP) و برنامه کشف مشتری OXENN  **نسخه:** 2.0   **تاریخ بازبینی:** ۲۰۲۶-۱۲-۰۱   **وضعیت:** چارچوب کشف مشتری؛ ICP نهایی و تقاضای پرداخت هنوز اثبات نشده   **بازار:** ایران | **موج اول:** کسب‌وکارهای دیجیتال  ## ۱. هدف و قواعد تحقیق  هدف این سند انتخاب آگاهانه نخستین زیر‌بخش مشتری، مسئله ورودی و سناریوی پایلوت OXENN است. «کسب‌وکارهای دیجیتال» تصمیم قطعی مالک در سطح گروه اصلی است؛ اما شرکت SaaS، فروشگاه آنلاین یا ارائه‌دهنده خدمات دیجیتال هنوز به‌عنوان ICP برنده انتخاب نشده است.  ت`
-  },
-  {
-    slug: "04-iran-market-entry.fa",
-    titleEn: "راهبرد ورود اولیه OXENN به بازار ایران",
-    titleFa: "راهبرد ورود اولیه OXENN به بازار ایران",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# راهبرد ورود اولیه OXENN به بازار ایران  **نسخه:** 2.0   **تاریخ بازبینی:** ۲۰۲۶-۱۲-۰۱   **وضعیت:** راهبرد ورود پیشنهادی بر پایه تصمیم مالک و شواهد کلان در دسترس؛ نیازمند کشف مشتری و بررسی عملیاتی/حقوقی   **بازار نخست:** ایران | **مشتری موج اول:** کسب‌وکارهای دیجیتال  ## ۱. خلاصه راهبرد  ورود OXENN به بازار ایران باید با فروش و یادگیری مستقیم از کسب‌وکارهای دیجیتال آغاز شود. در فاز نخست هدف، «پوشش کل بازار» یا فروش مجموعه‌ای از همه قابلیت‌ها نیست؛ هدف انتخاب یک مسئله واقعی، یک خوشه مشتری قابل د`
-  },
-  {
-    slug: "05-claims-and-evidence-register.fa",
-    titleEn: "دفتر ثبت ادعا، شواهد و مجوز انتشار OXENN",
-    titleFa: "دفتر ثبت ادعا، شواهد و مجوز انتشار OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# دفتر ثبت ادعا، شواهد و مجوز انتشار OXENN  **نسخه:** 2.0   **تاریخ بازبینی:** ۲۰۲۶-۱۲-۰۱   **وضعیت:** مرجع کنترل ادعاهای محصول، فنی، بازار و سرمایه‌گذاری   **مخاطبان:** محصول، مهندسی، راهبرد، فروش، بازاریابی و تیم جذب سرمایه  ## ۱. هدف و دامنه  این دفتر مشخص می‌کند چه چیزی را می‌توان درباره OXENN گفت، در چه سطحی از قطعیت، با استناد به کدام مدرک، و تا چه زمانی. هدف آن جلوگیری از تبدیل این موارد به ادعای قطعی است: - دامنه‌ای که فقط در Product Specification تعریف شده است. - کد، صفحه یا endpoint که`
-  },
-  {
-    slug: "06-current-engineering-readiness-review.fa",
-    titleEn: "بازبینی آمادگی فنی و محصولی OXENN",
-    titleFa: "بازبینی آمادگی فنی و محصولی OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# بازبینی آمادگی فنی و محصولی OXENN  **نسخه:** 1.0   **تاریخ بازبینی:** ۲۰۲۶-۱۲-۰۱   **وضعیت:** بازبینی ایستای مخزن انجام شد؛ آمادگی runtime و انتشار تأیید نشده است   **مخزن:** DiabloNova/oxenn   **شاخه مرجع بررسی:** main   **Commit بررسی‌شده:** 58370ac8792a9b7e5d5ad2de9b3660c66334c757   **شاخه مستندات:** docs/business-preseed-phase-0  ## ۱. خلاصه مدیریتی  این بازبینی برای به‌روزرسانی شواهد Engineering Baseline و جلوگیری از ادعاهای نادرست در مستندات سرمایه‌گذاری انجام شد. بررسی مستقیم ساختار و ف`
-  },
-  {
-    slug: "business",
-    titleEn: "راهبرد کسب‌وکار OXENN",
-    titleFa: "راهبرد کسب‌وکار OXENN",
-    category: "business",
-    categoryFa: "business",
-    snippet: `# راهبرد کسب‌وکار OXENN  این پوشه مرجع شش سند اصلی راهبردی فاز صفر است. شش سند با ترتیب زیر، یک زنجیره تصمیم‌گیری واحد می‌سازند: از تصمیم‌های مالک و مرز فرضیه‌ها، تا جایگاه‌یابی، دامنه و آمادگی، کشف مشتری، ورود به بازار و کنترل ادعاها.  ## شش سند اصلی  1. [00 — تصمیم‌ها و فرضیه‌ها](./00-decisions-and-assumptions.fa.md)      مرجع تصمیم‌های قطعی مالک، تعریف مصوب محصول، فرضیه‌ها، فرض‌های عملیاتی و موضوعات باز.  2. [01 — جایگاه‌یابی و روایت](./01-positioning-and-narrative.fa.md)      تعریف جایگاه پی`
-  },
-  {
     slug: "canonical-data-contract",
+    path: "database/canonical-data-contract.md",
     titleEn: "Canonical Data Contract",
     titleFa: "Canonical Data Contract",
     category: "database",
@@ -755,6 +399,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "reference-matrix",
+    path: "database/reference-matrix.md",
     titleEn: "Database Reference Matrix",
     titleFa: "Database Reference Matrix",
     category: "database",
@@ -763,6 +408,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "table-ownership-registry",
+    path: "database/table-ownership-registry.md",
     titleEn: "Canonical Table Ownership Registry",
     titleFa: "Canonical Table Ownership Registry",
     category: "database",
@@ -771,6 +417,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "OXENN_MVP_PRODUCT_SPECIFICATION",
+    path: "product/OXENN_MVP_PRODUCT_SPECIFICATION.md",
     titleEn: "OXENN — MVP Product Specification",
     titleFa: "OXENN — MVP Product Specification",
     category: "product",
@@ -779,6 +426,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "product",
+    path: "product/README.md",
     titleEn: "OXENN Product Documentation",
     titleFa: "OXENN Product Documentation",
     category: "product",
@@ -787,6 +435,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PHASE-01-PRODUCT-DESIGN-AUDIT",
+    path: "redesign/PHASE-01-PRODUCT-DESIGN-AUDIT.md",
     titleEn: "Phase 01 — Product and Design Audit",
     titleFa: "Phase 01 — Product and Design Audit",
     category: "redesign",
@@ -795,6 +444,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PHASE-01-STYLEGUIDE-AND-CODEBASE-AUDIT",
+    path: "redesign/PHASE-01-STYLEGUIDE-AND-CODEBASE-AUDIT.md",
     titleEn: "Phase 01 — Existing Product & Design-System Audit",
     titleFa: "Phase 01 — Existing Product & Design-System Audit",
     category: "redesign",
@@ -803,6 +453,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PHASE-02-CREATIVE-DIRECTION",
+    path: "redesign/PHASE-02-CREATIVE-DIRECTION.md",
     titleEn: "Phase 02 — Creative Concept and Design Direction",
     titleFa: "Phase 02 — Creative Concept and Design Direction",
     category: "redesign",
@@ -811,6 +462,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "CSP_REPORTING",
+    path: "security/CSP_REPORTING.md",
     titleEn: "CSP Report-Only Discovery",
     titleFa: "CSP Report-Only Discovery",
     category: "security",
@@ -819,6 +471,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PLATFORM_ADMIN_AUTHENTICATION",
+    path: "security/PLATFORM_ADMIN_AUTHENTICATION.md",
     titleEn: "Platform Admin Authentication and Persistence Boundary",
     titleFa: "Platform Admin Authentication and Persistence Boundary",
     category: "security",
@@ -827,6 +480,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "RBAC_MODEL",
+    path: "security/RBAC_MODEL.md",
     titleEn: "Role-Based Access Control (RBAC) Model",
     titleFa: "Role-Based Access Control (RBAC) Model",
     category: "security",
@@ -835,6 +489,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "security",
+    path: "security/README.md",
     titleEn: "Security Documentation",
     titleFa: "Security Documentation",
     category: "security",
@@ -843,6 +498,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "SECURITY_MODEL",
+    path: "security/SECURITY_MODEL.md",
     titleEn: "Security Architecture Model",
     titleFa: "Security Architecture Model",
     category: "security",
@@ -851,6 +507,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "kg-migration-auditor-and-backfill",
+    path: "security/kg-migration-auditor-and-backfill.md",
     titleEn: "Workspace Knowledge Graph Migration Auditor and Backfill",
     titleFa: "Workspace Knowledge Graph Migration Auditor and Backfill",
     category: "security",
@@ -859,6 +516,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "privileged-paths",
+    path: "security/privileged-paths.md",
     titleEn: "Privileged Database Paths",
     titleFa: "Privileged Database Paths",
     category: "security",
@@ -867,6 +525,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "services",
+    path: "services/README.md",
     titleEn: "Service Documentation",
     titleFa: "Service Documentation",
     category: "services",
@@ -875,6 +534,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "PR-137-derived-chunk-overlap",
+    path: "tasks_reports/ai/PR-137-derived-chunk-overlap.md",
     titleEn: "PR #137 — Derived Chunk Overlap Remediation",
     titleFa: "PR #137 — Derived Chunk Overlap Remediation",
     category: "tasks_reports",
@@ -883,6 +543,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "api-keys-prefix-index-reconciliation",
+    path: "tasks_reports/database/api-keys-prefix-index-reconciliation.md",
     titleEn: "Remove Redundant API-Key Prefix Index",
     titleFa: "Remove Redundant API-Key Prefix Index",
     category: "tasks_reports",
@@ -891,6 +552,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "pr-146-graph-ingestion-remediation-2026-11-17",
+    path: "tasks_reports/database/pr-146-graph-ingestion-remediation-2026-11-17.md",
     titleEn: "PR #146 — Graph provenance and ingestion remediation",
     titleFa: "PR #146 — Graph provenance and ingestion remediation",
     category: "tasks_reports",
@@ -899,6 +561,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "pr-191-review-findings-remediation",
+    path: "tasks_reports/database/pr-191-review-findings-remediation.md",
     titleEn: "PR #191 review findings remediation",
     titleFa: "PR #191 review findings remediation",
     category: "tasks_reports",
@@ -907,6 +570,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "registration-migration-0016-snapshot-ownership-integrity",
+    path: "tasks_reports/database/registration-migration-0016-snapshot-ownership-integrity.md",
     titleEn: "Registration Migration 0016: Snapshot and Ownership Integrity",
     titleFa: "Registration Migration 0016: Snapshot and Ownership Integrity",
     category: "tasks_reports",
@@ -915,6 +579,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "task-106-isolation-safety-implementation",
+    path: "tasks_reports/database/task-106-isolation-safety-implementation.md",
     titleEn: "TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation",
     titleFa: "TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation",
     category: "tasks_reports",
@@ -923,6 +588,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "task-106-stage-3-closeout-plan",
+    path: "tasks_reports/database/task-106-stage-3-closeout-plan.md",
     titleEn: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
     titleFa: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
     category: "tasks_reports",
@@ -931,6 +597,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "task-106-stage-3-design-review",
+    path: "tasks_reports/database/task-106-stage-3-design-review.md",
     titleEn: "TASK-106 Stage 3 — Design-Only Review Addendum",
     titleFa: "TASK-106 Stage 3 — Design-Only Review Addendum",
     category: "tasks_reports",
@@ -939,6 +606,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "website-page-repository-alignment",
+    path: "tasks_reports/database/website-page-repository-alignment.md",
     titleEn: "Website and Page Repository Alignment — Stage 3",
     titleFa: "Website and Page Repository Alignment — Stage 3",
     category: "tasks_reports",
@@ -947,6 +615,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "phase-2-code-security",
+    path: "tasks_reports/front_end_reports/phase-2-code-security.md",
     titleEn: "Phase 2 — Code Security (H1, M8)",
     titleFa: "Phase 2 — Code Security (H1, M8)",
     category: "tasks_reports",
@@ -955,6 +624,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "pr-146-dashboard-audit-remediation-2026-11-17",
+    path: "tasks_reports/front_end_reports/pr-146-dashboard-audit-remediation-2026-11-17.md",
     titleEn: "PR #146 — Dashboard and UI remediation",
     titleFa: "PR #146 — Dashboard and UI remediation",
     category: "tasks_reports",
@@ -963,6 +633,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "pr-98-language-routing-navigation-flash",
+    path: "tasks_reports/front_end_reports/pr-98-language-routing-navigation-flash.md",
     titleEn: "PR #98 — Language routing and workspace navigation flash",
     titleFa: "PR #98 — Language routing and workspace navigation flash",
     category: "tasks_reports",
@@ -971,6 +642,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "site-map-information-architecture-audit",
+    path: "tasks_reports/front_end_reports/site-map-information-architecture-audit.md",
     titleEn: "Site Map and Product Information Architecture Audit — Oxenn / Seorchable",
     titleFa: "ممیزی معماری اطلاعات و نقشه سایت Oxenn / Seorchable",
     category: "tasks_reports",
@@ -979,6 +651,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "phase-3-repository-configuration-hygiene",
+    path: "tasks_reports/repository_hygiene/phase-3-repository-configuration-hygiene.md",
     titleEn: "Phase 3 — Repository and Configuration Hygiene",
     titleFa: "Phase 3 — Repository and Configuration Hygiene",
     category: "tasks_reports",
@@ -987,6 +660,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "pr-113-phase-0-baseline-verification",
+    path: "tasks_reports/repository_hygiene/pr-113-phase-0-baseline-verification.md",
     titleEn: "PR #113 — Phase 0 Baseline and Documentation Link Guards",
     titleFa: "PR #113 — Phase 0 Baseline and Documentation Link Guards",
     category: "tasks_reports",
@@ -995,6 +669,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "audit-gate-stage3-regression-tests",
+    path: "tasks_reports/security/audit-gate-stage3-regression-tests.md",
     titleEn: "Stage 3 — Audit Gate Regression Tests and Verification",
     titleFa: "Stage 3 — Audit Gate Regression Tests and Verification",
     category: "tasks_reports",
@@ -1003,6 +678,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "doc-008-platform-admin-boundary-stage-1",
+    path: "tasks_reports/security/doc-008-platform-admin-boundary-stage-1.md",
     titleEn: "DOC-008 — Platform Admin Boundary (Stage 1) Report",
     titleFa: "DOC-008 — Platform Admin Boundary (Stage 1) Report",
     category: "tasks_reports",
@@ -1011,6 +687,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "doc-008-platform-admin-boundary-stage-2",
+    path: "tasks_reports/security/doc-008-platform-admin-boundary-stage-2.md",
     titleEn: "DOC-008 — Platform Admin Boundary (Stage 2) Report",
     titleFa: "DOC-008 — Platform Admin Boundary (Stage 2) Report",
     category: "tasks_reports",
@@ -1019,6 +696,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "zod-firecrawl-remediation",
+    path: "tasks_reports/security/zod-firecrawl-remediation.md",
     titleEn: "Firecrawl and Zod dependency remediation",
     titleFa: "Firecrawl and Zod dependency remediation",
     category: "tasks_reports",
@@ -1027,6 +705,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "conductor-review-fixes",
+    path: "tasks_reports/skills/conductor-review-fixes.md",
     titleEn: "Conductor PR #57 review fixes",
     titleFa: "Conductor PR #57 review fixes",
     category: "tasks_reports",
@@ -1035,6 +714,7 @@ export const DOCS_INDEX: DocMeta[] = [
   },
   {
     slug: "user-guides",
+    path: "user-guides/README.md",
     titleEn: "User Guides",
     titleFa: "User Guides",
     category: "user-guides",

@@ -86,9 +86,12 @@ function getAllDocs(docsRoot: string, currentDirectory = docsRoot): DocMeta[] {
 
       let slug = entry.name.replace(/\.md$/, "");
 
-      // Handle README.md inside domain roots
+      // README routes must identify the complete directory, not only its top-level category.
+      // The docs root README receives a stable home slug separate from docs/product/README.md.
       if (slug === "README") {
-        slug = category;
+        slug = relativeDirectory
+          ? relativeDirectory.split(path.sep).join("-")
+          : "docs-home";
       }
 
       let title = slug.replace(/-/g, " ");
@@ -97,7 +100,8 @@ function getAllDocs(docsRoot: string, currentDirectory = docsRoot): DocMeta[] {
 
       try {
         const content = fs.readFileSync(res, "utf-8");
-        if (!isPublicDocumentation(content)) {
+        const docsRelativePath = path.relative(docsRoot, res).split(path.sep).join("/");
+        if (!isPublicDocumentation(content, docsRelativePath)) {
           continue;
         }
 
@@ -120,7 +124,7 @@ function getAllDocs(docsRoot: string, currentDirectory = docsRoot): DocMeta[] {
         slug,
         title,
         category,
-        path: path.relative(path.dirname(docsRoot), res),
+        path: path.relative(docsRoot, res).split(path.sep).join("/"),
         contentSnippet
       });
     }
@@ -133,10 +137,22 @@ export function generateDocsIndex(options: GenerateDocsIndexOptions = {}): void 
   const docsDirectory = options.docsDirectory ?? path.join(process.cwd(), "docs");
   const outputFile = options.outputFile ?? path.join(process.cwd(), "src/lib/docsIndex.ts");
   const docs = getAllDocs(docsDirectory);
+  const slugOwners = new Map<string, string>();
+
+  for (const doc of docs) {
+    const previousPath = slugOwners.get(doc.slug);
+    if (previousPath) {
+      throw new Error(
+        'Duplicate documentation slug "' + doc.slug + '" for "' + previousPath + '" and "' + doc.path + '".',
+      );
+    }
+    slugOwners.set(doc.slug, doc.path);
+  }
 
   let indexOutput = `// Auto-generated metadata index for navigation and search
 export interface DocMeta {
   slug: string;
+  path: string;
   titleEn: string;
   titleFa: string;
   category: string;
@@ -153,6 +169,7 @@ export const DOCS_INDEX: DocMeta[] = [\n`;
     const snippet = doc.contentSnippet.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
     indexOutput += `  {
     slug: "${doc.slug}",
+    path: ${JSON.stringify(doc.path)},
     titleEn: "${titleEn}",
     titleFa: "${titleFa}",
     category: "${doc.category}",
