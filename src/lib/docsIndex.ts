@@ -346,302 +346,6 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# OXENN Workspace–Website Domain Contract  **Status:** Owner-approved domain direction; documentation baseline updated 2026-12-05   **Repository baseline reviewed:** \`main@54cafdc7813b2581130764e9c739091e1cd1923e\`   **Related records:** Stele \`KNOW-139\`, \`DOC-99\`, \`TASK-106\`, \`DOC-140\`   **Implementation status:** Contract only. This document does not assert that every invariant is already enforced by the current schema or runtime.  ## 1. Canonical decision  OXENN has no Project domain entity. D`
   },
   {
-    slug: "canonical-data-contract",
-    titleEn: "Canonical Data Contract",
-    titleFa: "Canonical Data Contract",
-    category: "database",
-    categoryFa: "Database",
-    snippet: `# Canonical Data Contract  ## Architecture & Governance  The Oxenn database is defined strictly through **Drizzle ORM**. There is exactly one canonical representation of the application schema: the Drizzle declarations located in \`database/schema/index.ts\`. Physical database behavior is realized by the migration history, including SQL-only operations such as enabling and forcing row-level security (RLS). Schema changes should originate in the declarations; migration files remain the record of ho`
-  },
-  {
-    slug: "reference-matrix",
-    titleEn: "Database Reference Matrix",
-    titleFa: "Database Reference Matrix",
-    category: "database",
-    categoryFa: "Database",
-    snippet: `# Database Reference Matrix ## Table: \`admin_users\` - **Ownership Scope:** WORKSPACE_GLOBAL - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Migration Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Runtime Enforcement Verification:** Not applicable (WORKSPACE_GLOBAL) - **Status:** \`WIRED\` ## Table: \`aeo_analyses\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`ai_engines\` - **Ownership Scope:** GLOBAL_SHARED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (GLOBAL_SHARED) - **Migration Coverage:** Not applicable (GLOBAL_SHARED) - **Runtime Enforcement Verification:** Not applicable (GLOBAL_SHARED) - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`ai_observations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`ai_provider_configs\` - **Ownership Scope:** PLATFORM_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (PLATFORM_OWNED) - **Migration Coverage:** Not applicable (PLATFORM_OWNED) - **Runtime Enforcement Verification:** Not applicable (PLATFORM_OWNED) - **Status:** \`WIRED\` ## Table: \`ai_visibility_audits\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`api_keys\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`audit_prompts\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`audit_records\` - **Ownership Scope:** WORKSPACE_GLOBAL - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Migration Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Runtime Enforcement Verification:** Not applicable (WORKSPACE_GLOBAL) - **Status:** \`WIRED\` ## Table: \`auth_rate_limits\` - **Ownership Scope:** PLATFORM_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (PLATFORM_OWNED) - **Migration Coverage:** Not applicable (PLATFORM_OWNED) - **Runtime Enforcement Verification:** Not applicable (PLATFORM_OWNED) - **Status:** \`WIRED\` ## Table: \`brand_associations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`brand_entity_associations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`brand_mentions\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`brands\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`citation_occurrences\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`citation_sources\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`citations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`competitive_analyses\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`competitive_seo_findings\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`competitor_changes\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`competitors\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`crawl_cache\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`crawl_jobs\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`crawl_results\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`crawl_snapshots\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`credit_transactions\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`diagnostic_finding_relationships\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`diagnostic_findings\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`document_embeddings\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`email_verification_tokens\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`entities\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`entity_relationships\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`faq_opportunities\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`feature_flags\` - **Ownership Scope:** PLATFORM_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (PLATFORM_OWNED) - **Migration Coverage:** Not applicable (PLATFORM_OWNED) - **Runtime Enforcement Verification:** Not applicable (PLATFORM_OWNED) - **Status:** \`WIRED\` ## Table: \`historical_metrics\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`keywords\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`keywords_topics\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`kg_alignments\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`kg_entities\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`kg_relationships\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`monitoring_alerts\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`monitoring_configs\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`organization_invitations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`organization_members\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`organizations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`pages\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`pages_entities\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`pages_keywords\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`pages_topics\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`password_reset_tokens\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`permissions\` - **Ownership Scope:** WORKSPACE_GLOBAL - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Migration Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Runtime Enforcement Verification:** Not applicable (WORKSPACE_GLOBAL) - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`position_observations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`premium_audits\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`prompt_definitions\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`prompt_executions\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`prompt_schedules\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`prompts\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`recommendation_observations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`recommendations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`roles\` - **Ownership Scope:** WORKSPACE_GLOBAL - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Migration Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Runtime Enforcement Verification:** Not applicable (WORKSPACE_GLOBAL) - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`sessions\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`system_configurations\` - **Ownership Scope:** UNRESOLVED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not evaluated (ownership unresolved) - **Migration Coverage:** Not evaluated (ownership unresolved) - **Runtime Enforcement Verification:** Blocked: ownership unresolved; no Global/tenant inference - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`technical_audits\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`tenant_quotas\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`tenant_subscriptions\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`topics\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`topics_entities\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`user_credentials\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`user_profiles\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`users\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`visibility_scores\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`websites\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Summary - Total Tables: 72 - WIRED Tables: 61 - ORPHAN-TABLE (LEGACY-CANDIDATE) Tables: 11`
-  },
-  {
-    slug: "table-ownership-registry",
-    titleEn: "Canonical Table Ownership Registry",
-    titleFa: "Canonical Table Ownership Registry",
-    category: "database",
-    categoryFa: "Database",
-    snippet: `# Canonical Table Ownership Registry  **Status:** SCR-001 Stage 2   **Workspace source:** database/schema/index.ts and its canonical modular schema sources, including database/schema/users.ts, database/schema/organization-table.ts, database/schema/api-keys.ts, and database/schema/user-profile.ts. The canonical barrel re-exports every table; Drizzle configuration consumes the barrel only.   **Platform Admin source:** database/platform-admin/schema/index.ts  ## Purpose and authority  scripts/database/table-ownership-registry.ts`
-  },
-  {
-    slug: "OXENN_MVP_PRODUCT_SPECIFICATION",
-    titleEn: "OXENN — MVP Product Specification",
-    titleFa: "OXENN — MVP Product Specification",
-    category: "product",
-    categoryFa: "Product",
-    snippet: `# OXENN — MVP Product Specification  **Document status:** Owner-approved product scope   **Specification version:** 1.0   **Effective date:** 2026-11-12   **Product:** OXENN — Product & Market Improvement Intelligence Platform   **Repository:** \`DiabloNova/oxenn\`   **Authority:** Owner approval recorded in Stele \`KNOW-66\`, together with the independent-service decision \`KNOW-25\` (version 2), authenticated-access decision \`KNOW-64\`, and the product-to-engineering mapping in \`DOC-67\` (version 4). `
-  },
-  {
-    slug: "product",
-    titleEn: "OXENN Product Documentation",
-    titleFa: "OXENN Product Documentation",
-    category: "product",
-    categoryFa: "Product",
-    snippet: `# OXENN Product Documentation  This directory contains the canonical product-level requirements and product decision references.  ## Current product authority  - [OXENN MVP Product Specification](./OXENN_MVP_PRODUCT_SPECIFICATION.md) — owner-approved product definition, target customers, Offer model, independent services, user journey, evidence policy, MVP boundaries, and acceptance criteria FR-01–FR-11. - [OXENN Product Architecture](../architecture/OXENN_PRODUCT_ARCHITECTURE.md) — nine product`
-  },
-  {
-    slug: "PHASE-01-PRODUCT-DESIGN-AUDIT",
-    titleEn: "Phase 01 — Product and Design Audit",
-    titleFa: "Phase 01 — Product and Design Audit",
-    category: "redesign",
-    categoryFa: "redesign",
-    snippet: `# Phase 01 — Product and Design Audit  **Project:** Oxenn / اوژن   **Repository:** https://github.com/DiabloNova/oxenn   **Baseline branch:** \`main\`   **Execution branch:** \`redesign/oxenn-world-class-experience\`   **Audit date:** 2026-10-29   **Status:** Repository/source inspection completed for the first audit pass. Route-by-route reconciliation and executable baseline checks remain open.  ## 1. Scope and method  This audit checks the existing repository entry points, shared styles, locale/theme/navigation`
-  },
-  {
-    slug: "PHASE-01-STYLEGUIDE-AND-CODEBASE-AUDIT",
-    titleEn: "Phase 01 — Existing Product & Design-System Audit",
-    titleFa: "Phase 01 — Existing Product & Design-System Audit",
-    category: "redesign",
-    categoryFa: "redesign",
-    snippet: `# Phase 01 — Existing Product & Design-System Audit  **Product:** Oxenn / Seorchable   **Repository:** DiabloNova/oxenn   **Branch:** \`redesign/oxenn-world-class-experience\`   **Audit scope:** Existing homepage, shared navigation, theme/locale provider, typography configuration, tokens, marketing components, and the supplied Product UI Styleguide image.   **Status:** Source inspection completed for the files listed below. No production UI code was changed in this phase.  ## 1. Design brief groun`
-  },
-  {
-    slug: "PHASE-02-CREATIVE-DIRECTION",
-    titleEn: "Phase 02 — Creative Concept and Design Direction",
-    titleFa: "Phase 02 — Creative Concept and Design Direction",
-    category: "redesign",
-    categoryFa: "redesign",
-    snippet: `# Phase 02 — Creative Concept and Design Direction  **Concept name:** Signal Atlas — Oxenn's Living Digital Twin   **Design thesis:** Turn fragmented search and AI visibility signals into a clear model of where a brand stands, what is missing, and what to do next.   **Reference concept:** The generated Oxenn homepage image shared in the project conversation (1536 × 1024). It is an art-direction reference, not a production screenshot or proof of shipped functionality.  ## 1. Brand principles  1. `
-  },
-  {
-    slug: "CSP_REPORTING",
-    titleEn: "CSP Report-Only Discovery",
-    titleFa: "CSP Report-Only Discovery",
-    category: "security",
-    categoryFa: "Security",
-    snippet: `# CSP Report-Only Discovery  ## Scope  Content Security Policy reporting is enabled only for requests that execute in the Vercel \`preview\` environment. Production and local development receive no CSP reporting headers. No enforcing \`Content-Security-Policy\` header is introduced.  The Preview policy is a deliberately narrow discovery baseline. It permits same-origin resources, plus data/blob URLs for images, data URLs for fonts, and blob workers. It does not grant wildcard hosts or unsafe inline/eval`
-  },
-  {
-    slug: "PLATFORM_ADMIN_AUTHENTICATION",
-    titleEn: "Platform Admin Authentication and Persistence Boundary",
-    titleFa: "Platform Admin Authentication and Persistence Boundary",
-    category: "security",
-    categoryFa: "Security",
-    snippet: `# Platform Admin Authentication and Persistence Boundary  **Status:** Stage 2 implementation is present in the repository. Production authentication remains disabled until a dedicated database, OIDC provider registration, runtime secrets, and the first explicitly provisioned account are configured.  ## 1. Trust boundary  Platform Admin authentication is independent from Workspace authentication. It does not read \`oxenn_session\`, \`organization_members.role\`, Workspace session snapshots, \`admin_users\`,`
-  },
-  {
-    slug: "RBAC_MODEL",
-    titleEn: "Role-Based Access Control (RBAC) Model",
-    titleFa: "Role-Based Access Control (RBAC) Model",
-    category: "security",
-    categoryFa: "Security",
-    snippet: `# Role-Based Access Control (RBAC) Model  This document describes Workspace RBAC and the separately defined Platform Admin RBAC. They have different principals, role authorities, scopes, and enforcement status. There is no implicit mapping between them.  ## 1. Workspace RBAC  ### Roles  The Workspace role union in \`src/types/auth.ts\` defines:  | Role | Intended scope | Current authority | |---|---|---| | \`viewer\` | Read-oriented access in a workspace | \`organization_members.role\` | | \`workspace_admin\``
-  },
-  {
-    slug: "security",
-    titleEn: "Security Documentation",
-    titleFa: "Security Documentation",
-    category: "security",
-    categoryFa: "Security",
-    snippet: `# Security Documentation  This section documents Oxenn's security boundaries, authorization models, and implementation status. It distinguishes repository-level code from capabilities that are only defined or scaffolded. Static source declarations do not prove deployed runtime state.  ## Status dictionary  - **Implemented**: the repository contains an enforcement path for the described boundary. This does not, by itself, prove deployed configuration or database state. - **Defined-only**: types, `
-  },
-  {
-    slug: "SECURITY_MODEL",
-    titleEn: "Security Architecture Model",
-    titleFa: "Security Architecture Model",
-    category: "security",
-    categoryFa: "Security",
-    snippet: `# Security Architecture Model  This document distinguishes the two authorization contexts in Oxenn and describes what the repository currently implements. A role name in one context does not grant a role or permission in the other context.  ## 1. Authorization boundaries  Oxenn has two distinct authorization models:  1. **Workspace authorization** governs customer/user access within an organization workspace. Its current role authority is \`organization_members.role\`. 2. **Platform Admin authoriz`
-  },
-  {
-    slug: "kg-migration-auditor-and-backfill",
-    titleEn: "Workspace Knowledge Graph Migration Auditor and Backfill",
-    titleFa: "Workspace Knowledge Graph Migration Auditor and Backfill",
-    category: "security",
-    categoryFa: "Security",
-    snippet: `# Workspace Knowledge Graph Migration Auditor and Backfill  ## Purpose  Workspace Knowledge Graph migrations must not use an unscoped \`UPDATE\` under forced Row Level Security (RLS). The ordinary Workspace migrator remains subject to tenant RLS. A separate, read-only auditor checks global integrity, while the Backfill uses the ordinary migrator one tenant at a time.  The tool is \`pnpm db:kg-integrity\`:  - \`pnpm db:kg-integrity audit\` performs a read-only global audit. - \`pnpm db:kg-integrity back`
-  },
-  {
-    slug: "privileged-paths",
-    titleEn: "Privileged Database Paths",
-    titleFa: "Privileged Database Paths",
-    category: "security",
-    categoryFa: "Security",
-    snippet: `# Privileged Database Paths  This document inventories the registered \`runWithSystemContext\` purpose tags, their verified direct call sites, and the database tables observed in those call paths. It is a documentation and audit-metadata inventory; the \`allowedTables\` field in the registry is recorded in the privileged-access audit event and is **not** a SQL table allowlist or an enforcement boundary. Each outer system-context lease also writes an \`audit_records\` entry after its transaction outcom`
-  },
-  {
-    slug: "services",
-    titleEn: "Service Documentation",
-    titleFa: "Service Documentation",
-    category: "services",
-    categoryFa: "Services",
-    snippet: `# Service Documentation  This section describes the internal application services, their boundaries, and responsibilities.  ## Status Dictionary - **Implemented**: Verified existing service. - **Partial**: Service exists but is missing functionality. - **Planned**: Not currently implemented.  ## Core Services  ### Asynchronous Job Processing (\`src/services/jobs/\`) Defines a canonical, infrastructure-agnostic background processing boundary via \`IJobQueue\`, \`IJobExecutor\`, and \`IJobRepository\` int`
-  },
-  {
-    slug: "PR-137-derived-chunk-overlap",
-    titleEn: "PR #137 — Derived Chunk Overlap Remediation",
-    titleFa: "PR #137 — Derived Chunk Overlap Remediation",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# PR #137 — Derived Chunk Overlap Remediation  **Date:** 2026-11-13   **Repository:** \`DiabloNova/oxenn\`   **Branch:** \`review/058-src-012\`   **Pull request:** [#137](https://github.com/DiabloNova/oxenn/pull/137)   **Review finding:** [discussion_r4564611228](https://github.com/DiabloNova/oxenn/pull/137#discussion_r4564611228)  ## Objective and invariant  Ensure an omitted overlap for custom chunk sizes remains proportional to the chunk size, preserves room for new content and the joining separa`
-  },
-  {
-    slug: "api-keys-prefix-index-reconciliation",
-    titleEn: "Remove Redundant API-Key Prefix Index",
-    titleFa: "Remove Redundant API-Key Prefix Index",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# Remove Redundant API-Key Prefix Index  ## Finding  The api_keys prefix column already has a uniqueness constraint, which PostgreSQL backs with a unique index. A separate non-unique index on the same prefix column duplicates that index for the same leading-column lookup pattern. This change removes only the redundant non-unique index and preserves the uniqueness guarantee.  ## Implementation  - Removed the standalone prefix index declaration from the current Drizzle schema. - Added migration 0013`
-  },
-  {
-    slug: "pr-146-graph-ingestion-remediation-2026-11-17",
-    titleEn: "PR #146 — Graph provenance and ingestion remediation",
-    titleFa: "PR #146 — Graph provenance and ingestion remediation",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# PR #146 — Graph provenance and ingestion remediation  ## Scope  This report records the database/ingestion work performed after refreshing PR #146 from \`main\` at commit \`46d0e80d34fb432457e9d89781acd88d9ad96ac3\`.  ## Changes  - Relationship provenance is now represented as the server-managed JSONB array \`source_chunk_ids\`. New graph upserts append the current source atomically in PostgreSQL, and an edge-scoped transaction advisory lock serializes concurrent upserts. Extraction output cannot su`
-  },
-  {
-    slug: "pr-191-review-findings-remediation",
-    titleEn: "PR #191 review findings remediation",
-    titleFa: "PR #191 review findings remediation",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# PR #191 review findings remediation  Status: Stages 1–4 validation performed on PR head 58c782fdce5ad5b926754c4f765863fe1cf6338f. Stage 3's PostgreSQL integration suite passed in GitHub Actions; Stage 4's source, test, database and migration checks passed. The first final no-drift guard identified two generated documentation artifacts that had not yet been refreshed; their official generator outputs are included in the Stage 4 follow-up commit.  ## Findings and changes  | Finding | Result | | `
-  },
-  {
-    slug: "registration-migration-0016-snapshot-ownership-integrity",
-    titleEn: "Registration Migration 0016: Snapshot and Ownership Integrity",
-    titleFa: "Registration Migration 0016: Snapshot and Ownership Integrity",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# Registration Migration 0016: Snapshot and Ownership Integrity  ## Scope  Audited only the Workspace migration journal, Drizzle snapshot lineage, migration 0016, the user_profiles and users schema declarations, the canonical schema barrel, and the table-ownership registry on the registration-verification branch.  ## Findings  - The current database/drizzle/meta/_journal.json parses as valid JSON. Its 17 entries have sequential indexes 0 through 16, and every journal tag has a corresponding SQL `
-  },
-  {
-    slug: "task-106-isolation-safety-implementation",
-    titleEn: "TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation",
-    titleFa: "TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation  **Date:** 2026-11-29   **Branch:** \`feat/task-106-stage-3-closeout-2026-11-29\`   **Base:** \`main@d55cdf453d98f38aacf041fd1de72f6fe04ec3b1\`   **Status:** IMPLEMENTED — CI VERIFIED (2026-11-29)   **Scope:** The two mandatory test-safety prerequisites recorded in the Stage 3 design review. No schema, migration, production, or Neon database changes.  ## 1. Environment-independence assessment  ### Verified repository/CI facts  - \`.github/workflows/ci.yml\``
-  },
-  {
-    slug: "task-106-stage-3-closeout-plan",
-    titleEn: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
-    titleFa: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `> **Owner decision correction — 2026-12-05:** OXENN has no Project domain entity. The canonical ownership model is User membership → Workspace → zero or one Website → Pages (Pages belong to an existing Website). Workspace creation during signup is independent of later Website connection through **My Brand**. This correction supersedes earlier Website-as-Project, multiple-Websites-per-Workspace, and Website-first Workspace provisioning wording. Operation targets and Optimization Scope reference a`
-  },
-  {
-    slug: "task-106-stage-3-design-review",
-    titleEn: "TASK-106 Stage 3 — Design-Only Review Addendum",
-    titleFa: "TASK-106 Stage 3 — Design-Only Review Addendum",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `> **Owner decision correction — 2026-11-30:** OXENN has no Project domain entity. The current canonical model is User membership → Workspace → exactly one Website → Pages. All earlier uses of “Project-scoped” in this review are superseded by “Website-scoped”; “DB test project” refers only to the Vitest test project and is unrelated. The current main baseline is \`a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`. This addendum does not authorize a migration or operational database change.  # TASK-106 Sta`
-  },
-  {
-    slug: "website-page-repository-alignment",
-    titleEn: "Website and Page Repository Alignment — Stage 3",
-    titleFa: "Website and Page Repository Alignment — Stage 3",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# Website and Page Repository Alignment — Stage 3  Branch: feat/stage-3-domain-model-foundation-2026-11-23  ## Current canonical correction — 2026-12-05  This report contains historical implementation observations and an earlier owner-decision section. The following is the current authoritative contract and supersedes any conflicting statements below:  - OXENN has no Project domain entity. A Workspace may own **zero or one Website**. Signup creates the Workspace independently; the user connects `
-  },
-  {
-    slug: "phase-2-code-security",
-    titleEn: "Phase 2 — Code Security (H1, M8)",
-    titleFa: "Phase 2 — Code Security (H1, M8)",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# Phase 2 — Code Security (H1, M8)  **Status: INCOMPLETE — VERIFICATION PENDING**   **Date:** 2026-10-19   **Repository:** [DiabloNova/oxenn](https://github.com/DiabloNova/oxenn)   **Remediation source:** [Oxenn Audit Report and Remediation Plan](https://github.com/DiabloNova/oxenn-remediation-kit/blob/main/Audit.md), [PATCH-LlmAnalyticsPanel-XSS.md](https://github.com/DiabloNova/oxenn-remediation-kit/blob/main/PATCH-LlmAnalyticsPanel-XSS.md)   **Branch:** \`fix/audit-remediation-p2\`   **Pull req`
-  },
-  {
-    slug: "pr-146-dashboard-audit-remediation-2026-11-17",
-    titleEn: "PR #146 — Dashboard and UI remediation",
-    titleFa: "PR #146 — Dashboard and UI remediation",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# PR #146 — Dashboard and UI remediation  ## Scope  This report records the frontend and dashboard work performed after refreshing PR #146 from \`main\` at commit \`46d0e80d34fb432457e9d89781acd88d9ad96ac3\`.  ## Changes  - Removed optimistic global language state during route changes. The route locale remains authoritative until Next.js commits the destination; a cancelled navigation no longer leaves a stale language preference. - Kept document theme classes synchronized with the active theme throu`
-  },
-  {
-    slug: "pr-98-language-routing-navigation-flash",
-    titleEn: "PR #98 — Language routing and workspace navigation flash",
-    titleFa: "PR #98 — Language routing and workspace navigation flash",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# PR #98 — Language routing and workspace navigation flash  **Status:** IMPLEMENTED — automated checks passed on source commit \`ebe2e470a8a2f78c7e85df3da5216826799fd0db\`; manual visual verification of the protected Vercel preview remains unavailable.  **Scope:** \`fix/language-toggle-route-sync\` (PR #98). This task covers the floating-navigation flash during route transitions, all navigation initiators associated with that dock, and the contract for unprefixed application paths.  ## Invariant  A `
-  },
-  {
-    slug: "site-map-information-architecture-audit",
-    titleEn: "Site Map and Product Information Architecture Audit — Oxenn / Seorchable",
-    titleFa: "ممیزی معماری اطلاعات و نقشه سایت Oxenn / Seorchable",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# ممیزی معماری اطلاعات و نقشه سایت Oxenn / Seorchable  - تاریخ بررسی: ۲۰۲۶-۱۰-۲۹ - شاخه ممیزی: \`docs/site-map-and-product-information-architecture\` - شاخه مبنا: \`main\` - commit مبنا: \`0a85219c90ccba91d0f796dc6cdd344d84b6e003\` - نوع اقدام: بررسی و مستندسازی فقط؛ هیچ صفحه، مسیر برنامه یا رفتار اجرایی در این شاخه تغییر نکرده است.  ## 1. تصمیم‌های معماری که باید رعایت شوند  1. «راهکارها و خدمات» فقط سطح معرفی، توضیح ارزش، مخاطب هدف، موارد استفاده، وضعیت عرضه و CTA است. کار واقعی با ابزارها در داشبور`
-  },
-  {
-    slug: "phase-3-repository-configuration-hygiene",
-    titleEn: "Phase 3 — Repository and Configuration Hygiene",
-    titleFa: "Phase 3 — Repository and Configuration Hygiene",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# Phase 3 — Repository and Configuration Hygiene  **Status:** INCOMPLETE — VERIFICATION PENDING   **Date:** 2026-10-21   **Repository:** [DiabloNova/oxenn](https://github.com/DiabloNova/oxenn)   **Remediation source:** [Audit.md](https://github.com/DiabloNova/oxenn-remediation-kit/blob/main/Audit.md), [README-FIXES.md](https://github.com/DiabloNova/oxenn-remediation-kit/blob/main/README-FIXES.md)   **Branch:** \`fix/audit-remediation-p3\`   **Base commit:** \`641b1fcb18a62e520a463b546240239b952836c2\``
-  },
-  {
-    slug: "pr-113-phase-0-baseline-verification",
-    titleEn: "PR #113 — Phase 0 Baseline and Documentation Link Guards",
-    titleFa: "PR #113 — Phase 0 Baseline and Documentation Link Guards",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# PR #113 — Phase 0 Baseline and Documentation Link Guards  **Status:** SUCCESS — verification passed in CI run [#607](https://github.com/DiabloNova/oxenn/actions/runs/42088444363).   **Date:** 2026-11-05   **Branch:** \`mvp/phase-0-scope-baseline\`   **PR:** [#113](https://github.com/DiabloNova/oxenn/pull/113)   **Verified implementation commit:** \`97ba159c2f73536b42e3aad2d7f31c440254a586\`  ## Scope  Implement only the two documentation-quality suggestions raised during PR review:  1. Keep the Ph`
-  },
-  {
-    slug: "audit-gate-stage3-regression-tests",
-    titleEn: "Stage 3 — Audit Gate Regression Tests and Verification",
-    titleFa: "Stage 3 — Audit Gate Regression Tests and Verification",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# Stage 3 — Audit Gate Regression Tests and Verification  **Status:** SUCCESS (Stage 3 verification passed)   **Date:** 2026-10-19   **PR:** [#86](https://github.com/DiabloNova/oxenn/pull/86)   **Branch:** \`fix/audit-remediation-p1-v1.1\`   **Verified implementation commit:** \`0e439e087922245f29476acc946374c6fe6aef0a\`  ## Invariant  The dependency audit gate must never interpret missing, empty, malformed, or ambiguous severity/patch metadata as safe evidence. Critical/high findings may be risk-ac`
-  },
-  {
-    slug: "doc-008-platform-admin-boundary-stage-1",
-    titleEn: "DOC-008 — Platform Admin Boundary (Stage 1) Report",
-    titleFa: "DOC-008 — Platform Admin Boundary (Stage 1) Report",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# DOC-008 — Platform Admin Boundary (Stage 1) Report  **Status:** COMPLETE — Stage 1 implementation only. The later identity-provider and persistence integration stage has not started and requires separate user approval.  ## Objective and invariant  Establish a server-only Platform Admin authorization boundary that denies by default and cannot derive Platform Admin authority from Workspace sessions, Workspace roles, or caller-supplied actor fields.  ## Implementation  Created src/features/admin/security/platform-admin.server.ts.`
-  },
-  {
-    slug: "doc-008-platform-admin-boundary-stage-2",
-    titleEn: "DOC-008 — Platform Admin Boundary (Stage 2) Report",
-    titleFa: "DOC-008 — Platform Admin Boundary (Stage 2) Report",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# DOC-008 — Platform Admin Boundary (Stage 2) Report  **Status:** Implementation committed to the existing Stage 2 branch; runtime activation and PR approval remain pending.  ## Scope and sequencing  Stage 1 was merged through PR #127. The existing \`feat/022-doc-008-platform-admin-identity\` branch was updated from \`main\` before Stage 2 work resumed. No additional branch or pull request was created. All Stage 2 changes are intended for the existing PR #128.  ## Implemented  - Added a provider-agn`
-  },
-  {
-    slug: "zod-firecrawl-remediation",
-    titleEn: "Firecrawl and Zod dependency remediation",
-    titleFa: "Firecrawl and Zod dependency remediation",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# Firecrawl and Zod dependency remediation  **Status:** Dependency remediation and Cubic follow-up fixes passed CI on code head \`ae0eaacd3fde95eb6750cd15da91706792fb06af\`; PR #99 remains unmerged pending review. **Date:** 2026-10-25 **Branch:** fix/firecrawl-zod-remediation  ## Invariant  Every installed Zod runtime version in the resolved dependency graph must be outside the affected range of GHSA-mrhx-c7xc-m3w5, and Firecrawl crawl behavior must remain compatible. The dependency audit gate mus`
-  },
-  {
-    slug: "conductor-review-fixes",
-    titleEn: "Conductor PR #57 review fixes",
-    titleFa: "Conductor PR #57 review fixes",
-    category: "tasks_reports",
-    categoryFa: "tasks_reports",
-    snippet: `# Conductor PR #57 review fixes  - **Status:** SUCCESS (documentation correction; controller review and writeback pending). - **Invariant:** retries require reconciliation; authority and confidentiality stay explicit;   evidence fits the medium; physical safety is context-specific; dependency arithmetic includes   relationship and lag; whole-project startup and applicable commercial gates remain intact. - **Implementation:** issues 1–20 applied separately, in order, to the eight guidance files u`
-  },
-  {
-    slug: "user-guides",
-    titleEn: "User Guides",
-    titleFa: "User Guides",
-    category: "user-guides",
-    categoryFa: "User Guides",
-    snippet: `# User Guides  This section provides user-facing documentation for navigating and operating Seorchable.  ## Status Dictionary - **Implemented**: Verified user workflows supported by the UI/backend. - **Partial**: Workflow is accessible but missing edge cases or polished UI. - **Planned**: Not currently implemented.  ## Core Concepts & Workflows  ### Dashboard Navigation The platform offers an authenticated unified Dashboard Shell with collapsible responsive sidebars, directional support (RTL/LTR),`
-  },
-  {
     slug: "business",
     titleEn: "اسناد کسب‌وکار و جذب سرمایه OXENN",
     titleFa: "اسناد کسب‌وکار و جذب سرمایه OXENN",
@@ -1040,5 +744,301 @@ export const DOCS_INDEX: DocMeta[] = [
     category: "business",
     categoryFa: "business",
     snippet: `# راهبرد کسب‌وکار OXENN  این پوشه مرجع شش سند اصلی راهبردی فاز صفر است. شش سند با ترتیب زیر، یک زنجیره تصمیم‌گیری واحد می‌سازند: از تصمیم‌های مالک و مرز فرضیه‌ها، تا جایگاه‌یابی، دامنه و آمادگی، کشف مشتری، ورود به بازار و کنترل ادعاها.  ## شش سند اصلی  1. [00 — تصمیم‌ها و فرضیه‌ها](./00-decisions-and-assumptions.fa.md)      مرجع تصمیم‌های قطعی مالک، تعریف مصوب محصول، فرضیه‌ها، فرض‌های عملیاتی و موضوعات باز.  2. [01 — جایگاه‌یابی و روایت](./01-positioning-and-narrative.fa.md)      تعریف جایگاه پی`
+  },
+  {
+    slug: "canonical-data-contract",
+    titleEn: "Canonical Data Contract",
+    titleFa: "Canonical Data Contract",
+    category: "database",
+    categoryFa: "Database",
+    snippet: `# Canonical Data Contract  ## Architecture & Governance  The Oxenn database is defined strictly through **Drizzle ORM**. There is exactly one canonical representation of the application schema: the Drizzle declarations located in \`database/schema/index.ts\`. Physical database behavior is realized by the migration history, including SQL-only operations such as enabling and forcing row-level security (RLS). Schema changes should originate in the declarations; migration files remain the record of ho`
+  },
+  {
+    slug: "reference-matrix",
+    titleEn: "Database Reference Matrix",
+    titleFa: "Database Reference Matrix",
+    category: "database",
+    categoryFa: "Database",
+    snippet: `# Database Reference Matrix ## Table: \`admin_users\` - **Ownership Scope:** WORKSPACE_GLOBAL - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Migration Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Runtime Enforcement Verification:** Not applicable (WORKSPACE_GLOBAL) - **Status:** \`WIRED\` ## Table: \`aeo_analyses\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`ai_engines\` - **Ownership Scope:** GLOBAL_SHARED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (GLOBAL_SHARED) - **Migration Coverage:** Not applicable (GLOBAL_SHARED) - **Runtime Enforcement Verification:** Not applicable (GLOBAL_SHARED) - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`ai_observations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`ai_provider_configs\` - **Ownership Scope:** PLATFORM_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (PLATFORM_OWNED) - **Migration Coverage:** Not applicable (PLATFORM_OWNED) - **Runtime Enforcement Verification:** Not applicable (PLATFORM_OWNED) - **Status:** \`WIRED\` ## Table: \`ai_visibility_audits\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`api_keys\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`audit_prompts\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`audit_records\` - **Ownership Scope:** WORKSPACE_GLOBAL - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Migration Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Runtime Enforcement Verification:** Not applicable (WORKSPACE_GLOBAL) - **Status:** \`WIRED\` ## Table: \`auth_rate_limits\` - **Ownership Scope:** PLATFORM_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (PLATFORM_OWNED) - **Migration Coverage:** Not applicable (PLATFORM_OWNED) - **Runtime Enforcement Verification:** Not applicable (PLATFORM_OWNED) - **Status:** \`WIRED\` ## Table: \`brand_associations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`brand_entity_associations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`brand_mentions\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`brands\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`citation_occurrences\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`citation_sources\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`citations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`competitive_analyses\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`competitive_seo_findings\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`competitor_changes\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`competitors\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`crawl_cache\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`crawl_jobs\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`crawl_results\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`crawl_snapshots\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`credit_transactions\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`diagnostic_finding_relationships\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`diagnostic_findings\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`document_embeddings\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`email_verification_tokens\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`entities\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`entity_relationships\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`faq_opportunities\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`feature_flags\` - **Ownership Scope:** PLATFORM_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (PLATFORM_OWNED) - **Migration Coverage:** Not applicable (PLATFORM_OWNED) - **Runtime Enforcement Verification:** Not applicable (PLATFORM_OWNED) - **Status:** \`WIRED\` ## Table: \`historical_metrics\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`keywords\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`keywords_topics\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`kg_alignments\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`kg_entities\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`kg_relationships\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`monitoring_alerts\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`monitoring_configs\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`organization_invitations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`organization_members\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`organizations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`pages\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`pages_entities\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`pages_keywords\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`pages_topics\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`password_reset_tokens\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`permissions\` - **Ownership Scope:** WORKSPACE_GLOBAL - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Migration Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Runtime Enforcement Verification:** Not applicable (WORKSPACE_GLOBAL) - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`position_observations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`premium_audits\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`prompt_definitions\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`prompt_executions\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`prompt_schedules\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`prompts\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`recommendation_observations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`recommendations\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`roles\` - **Ownership Scope:** WORKSPACE_GLOBAL - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Migration Coverage:** Not applicable (WORKSPACE_GLOBAL) - **Runtime Enforcement Verification:** Not applicable (WORKSPACE_GLOBAL) - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`sessions\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`system_configurations\` - **Ownership Scope:** UNRESOLVED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not evaluated (ownership unresolved) - **Migration Coverage:** Not evaluated (ownership unresolved) - **Runtime Enforcement Verification:** Blocked: ownership unresolved; no Global/tenant inference - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`technical_audits\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`tenant_quotas\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`tenant_subscriptions\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`topics\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`topics_entities\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Table: \`user_credentials\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`user_profiles\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`users\` - **Ownership Scope:** USER_OWNED - **RLS Policies Declared:** None - **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED) - **Migration Coverage:** Not applicable (USER_OWNED) - **Runtime Enforcement Verification:** Not applicable (USER_OWNED) - **Status:** \`WIRED\` ## Table: \`visibility_scores\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`ORPHAN-TABLE\` (LEGACY-CANDIDATE) ## Table: \`websites\` - **Ownership Scope:** ORGANIZATION_SCOPED - **RLS Policies Declared:** 4 policy objects - **Tenant RLS Policy Coverage:** Complete (SELECT, INSERT, UPDATE, DELETE) - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal) - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite - **Status:** \`WIRED\` ## Summary - Total Tables: 72 - WIRED Tables: 61 - ORPHAN-TABLE (LEGACY-CANDIDATE) Tables: 11`
+  },
+  {
+    slug: "table-ownership-registry",
+    titleEn: "Canonical Table Ownership Registry",
+    titleFa: "Canonical Table Ownership Registry",
+    category: "database",
+    categoryFa: "Database",
+    snippet: `# Canonical Table Ownership Registry  **Status:** SCR-001 Stage 2   **Workspace source:** database/schema/index.ts and its canonical modular schema sources, including database/schema/users.ts, database/schema/organization-table.ts, database/schema/api-keys.ts, and database/schema/user-profile.ts. The canonical barrel re-exports every table; Drizzle configuration consumes the barrel only.   **Platform Admin source:** database/platform-admin/schema/index.ts  ## Purpose and authority  scripts/database/table-ownership-registry.ts`
+  },
+  {
+    slug: "OXENN_MVP_PRODUCT_SPECIFICATION",
+    titleEn: "OXENN — MVP Product Specification",
+    titleFa: "OXENN — MVP Product Specification",
+    category: "product",
+    categoryFa: "Product",
+    snippet: `# OXENN — MVP Product Specification  **Document status:** Owner-approved product scope   **Specification version:** 1.0   **Effective date:** 2026-11-12   **Product:** OXENN — Product & Market Improvement Intelligence Platform   **Repository:** \`DiabloNova/oxenn\`   **Authority:** Owner approval recorded in Stele \`KNOW-66\`, together with the independent-service decision \`KNOW-25\` (version 2), authenticated-access decision \`KNOW-64\`, and the product-to-engineering mapping in \`DOC-67\` (version 4). `
+  },
+  {
+    slug: "product",
+    titleEn: "OXENN Product Documentation",
+    titleFa: "OXENN Product Documentation",
+    category: "product",
+    categoryFa: "Product",
+    snippet: `# OXENN Product Documentation  This directory contains the canonical product-level requirements and product decision references.  ## Current product authority  - [OXENN MVP Product Specification](./OXENN_MVP_PRODUCT_SPECIFICATION.md) — owner-approved product definition, target customers, Offer model, independent services, user journey, evidence policy, MVP boundaries, and acceptance criteria FR-01–FR-11. - [OXENN Product Architecture](../architecture/OXENN_PRODUCT_ARCHITECTURE.md) — nine product`
+  },
+  {
+    slug: "PHASE-01-PRODUCT-DESIGN-AUDIT",
+    titleEn: "Phase 01 — Product and Design Audit",
+    titleFa: "Phase 01 — Product and Design Audit",
+    category: "redesign",
+    categoryFa: "redesign",
+    snippet: `# Phase 01 — Product and Design Audit  **Project:** Oxenn / اوژن   **Repository:** https://github.com/DiabloNova/oxenn   **Baseline branch:** \`main\`   **Execution branch:** \`redesign/oxenn-world-class-experience\`   **Audit date:** 2026-10-29   **Status:** Repository/source inspection completed for the first audit pass. Route-by-route reconciliation and executable baseline checks remain open.  ## 1. Scope and method  This audit checks the existing repository entry points, shared styles, locale/theme/navigation`
+  },
+  {
+    slug: "PHASE-01-STYLEGUIDE-AND-CODEBASE-AUDIT",
+    titleEn: "Phase 01 — Existing Product & Design-System Audit",
+    titleFa: "Phase 01 — Existing Product & Design-System Audit",
+    category: "redesign",
+    categoryFa: "redesign",
+    snippet: `# Phase 01 — Existing Product & Design-System Audit  **Product:** Oxenn / Seorchable   **Repository:** DiabloNova/oxenn   **Branch:** \`redesign/oxenn-world-class-experience\`   **Audit scope:** Existing homepage, shared navigation, theme/locale provider, typography configuration, tokens, marketing components, and the supplied Product UI Styleguide image.   **Status:** Source inspection completed for the files listed below. No production UI code was changed in this phase.  ## 1. Design brief groun`
+  },
+  {
+    slug: "PHASE-02-CREATIVE-DIRECTION",
+    titleEn: "Phase 02 — Creative Concept and Design Direction",
+    titleFa: "Phase 02 — Creative Concept and Design Direction",
+    category: "redesign",
+    categoryFa: "redesign",
+    snippet: `# Phase 02 — Creative Concept and Design Direction  **Concept name:** Signal Atlas — Oxenn's Living Digital Twin   **Design thesis:** Turn fragmented search and AI visibility signals into a clear model of where a brand stands, what is missing, and what to do next.   **Reference concept:** The generated Oxenn homepage image shared in the project conversation (1536 × 1024). It is an art-direction reference, not a production screenshot or proof of shipped functionality.  ## 1. Brand principles  1. `
+  },
+  {
+    slug: "CSP_REPORTING",
+    titleEn: "CSP Report-Only Discovery",
+    titleFa: "CSP Report-Only Discovery",
+    category: "security",
+    categoryFa: "Security",
+    snippet: `# CSP Report-Only Discovery  ## Scope  Content Security Policy reporting is enabled only for requests that execute in the Vercel \`preview\` environment. Production and local development receive no CSP reporting headers. No enforcing \`Content-Security-Policy\` header is introduced.  The Preview policy is a deliberately narrow discovery baseline. It permits same-origin resources, plus data/blob URLs for images, data URLs for fonts, and blob workers. It does not grant wildcard hosts or unsafe inline/eval`
+  },
+  {
+    slug: "PLATFORM_ADMIN_AUTHENTICATION",
+    titleEn: "Platform Admin Authentication and Persistence Boundary",
+    titleFa: "Platform Admin Authentication and Persistence Boundary",
+    category: "security",
+    categoryFa: "Security",
+    snippet: `# Platform Admin Authentication and Persistence Boundary  **Status:** Stage 2 implementation is present in the repository. Production authentication remains disabled until a dedicated database, OIDC provider registration, runtime secrets, and the first explicitly provisioned account are configured.  ## 1. Trust boundary  Platform Admin authentication is independent from Workspace authentication. It does not read \`oxenn_session\`, \`organization_members.role\`, Workspace session snapshots, \`admin_users\`,`
+  },
+  {
+    slug: "RBAC_MODEL",
+    titleEn: "Role-Based Access Control (RBAC) Model",
+    titleFa: "Role-Based Access Control (RBAC) Model",
+    category: "security",
+    categoryFa: "Security",
+    snippet: `# Role-Based Access Control (RBAC) Model  This document describes Workspace RBAC and the separately defined Platform Admin RBAC. They have different principals, role authorities, scopes, and enforcement status. There is no implicit mapping between them.  ## 1. Workspace RBAC  ### Roles  The Workspace role union in \`src/types/auth.ts\` defines:  | Role | Intended scope | Current authority | |---|---|---| | \`viewer\` | Read-oriented access in a workspace | \`organization_members.role\` | | \`workspace_admin\``
+  },
+  {
+    slug: "security",
+    titleEn: "Security Documentation",
+    titleFa: "Security Documentation",
+    category: "security",
+    categoryFa: "Security",
+    snippet: `# Security Documentation  This section documents Oxenn's security boundaries, authorization models, and implementation status. It distinguishes repository-level code from capabilities that are only defined or scaffolded. Static source declarations do not prove deployed runtime state.  ## Status dictionary  - **Implemented**: the repository contains an enforcement path for the described boundary. This does not, by itself, prove deployed configuration or database state. - **Defined-only**: types, `
+  },
+  {
+    slug: "SECURITY_MODEL",
+    titleEn: "Security Architecture Model",
+    titleFa: "Security Architecture Model",
+    category: "security",
+    categoryFa: "Security",
+    snippet: `# Security Architecture Model  This document distinguishes the two authorization contexts in Oxenn and describes what the repository currently implements. A role name in one context does not grant a role or permission in the other context.  ## 1. Authorization boundaries  Oxenn has two distinct authorization models:  1. **Workspace authorization** governs customer/user access within an organization workspace. Its current role authority is \`organization_members.role\`. 2. **Platform Admin authoriz`
+  },
+  {
+    slug: "kg-migration-auditor-and-backfill",
+    titleEn: "Workspace Knowledge Graph Migration Auditor and Backfill",
+    titleFa: "Workspace Knowledge Graph Migration Auditor and Backfill",
+    category: "security",
+    categoryFa: "Security",
+    snippet: `# Workspace Knowledge Graph Migration Auditor and Backfill  ## Purpose  Workspace Knowledge Graph migrations must not use an unscoped \`UPDATE\` under forced Row Level Security (RLS). The ordinary Workspace migrator remains subject to tenant RLS. A separate, read-only auditor checks global integrity, while the Backfill uses the ordinary migrator one tenant at a time.  The tool is \`pnpm db:kg-integrity\`:  - \`pnpm db:kg-integrity audit\` performs a read-only global audit. - \`pnpm db:kg-integrity back`
+  },
+  {
+    slug: "privileged-paths",
+    titleEn: "Privileged Database Paths",
+    titleFa: "Privileged Database Paths",
+    category: "security",
+    categoryFa: "Security",
+    snippet: `# Privileged Database Paths  This document inventories the registered \`runWithSystemContext\` purpose tags, their verified direct call sites, and the database tables observed in those call paths. It is a documentation and audit-metadata inventory; the \`allowedTables\` field in the registry is recorded in the privileged-access audit event and is **not** a SQL table allowlist or an enforcement boundary. Each outer system-context lease also writes an \`audit_records\` entry after its transaction outcom`
+  },
+  {
+    slug: "services",
+    titleEn: "Service Documentation",
+    titleFa: "Service Documentation",
+    category: "services",
+    categoryFa: "Services",
+    snippet: `# Service Documentation  This section describes the internal application services, their boundaries, and responsibilities.  ## Status Dictionary - **Implemented**: Verified existing service. - **Partial**: Service exists but is missing functionality. - **Planned**: Not currently implemented.  ## Core Services  ### Asynchronous Job Processing (\`src/services/jobs/\`) Defines a canonical, infrastructure-agnostic background processing boundary via \`IJobQueue\`, \`IJobExecutor\`, and \`IJobRepository\` int`
+  },
+  {
+    slug: "PR-137-derived-chunk-overlap",
+    titleEn: "PR #137 — Derived Chunk Overlap Remediation",
+    titleFa: "PR #137 — Derived Chunk Overlap Remediation",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# PR #137 — Derived Chunk Overlap Remediation  **Date:** 2026-11-13   **Repository:** \`DiabloNova/oxenn\`   **Branch:** \`review/058-src-012\`   **Pull request:** [#137](https://github.com/DiabloNova/oxenn/pull/137)   **Review finding:** [discussion_r4564611228](https://github.com/DiabloNova/oxenn/pull/137#discussion_r4564611228)  ## Objective and invariant  Ensure an omitted overlap for custom chunk sizes remains proportional to the chunk size, preserves room for new content and the joining separa`
+  },
+  {
+    slug: "api-keys-prefix-index-reconciliation",
+    titleEn: "Remove Redundant API-Key Prefix Index",
+    titleFa: "Remove Redundant API-Key Prefix Index",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# Remove Redundant API-Key Prefix Index  ## Finding  The api_keys prefix column already has a uniqueness constraint, which PostgreSQL backs with a unique index. A separate non-unique index on the same prefix column duplicates that index for the same leading-column lookup pattern. This change removes only the redundant non-unique index and preserves the uniqueness guarantee.  ## Implementation  - Removed the standalone prefix index declaration from the current Drizzle schema. - Added migration 0013`
+  },
+  {
+    slug: "pr-146-graph-ingestion-remediation-2026-11-17",
+    titleEn: "PR #146 — Graph provenance and ingestion remediation",
+    titleFa: "PR #146 — Graph provenance and ingestion remediation",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# PR #146 — Graph provenance and ingestion remediation  ## Scope  This report records the database/ingestion work performed after refreshing PR #146 from \`main\` at commit \`46d0e80d34fb432457e9d89781acd88d9ad96ac3\`.  ## Changes  - Relationship provenance is now represented as the server-managed JSONB array \`source_chunk_ids\`. New graph upserts append the current source atomically in PostgreSQL, and an edge-scoped transaction advisory lock serializes concurrent upserts. Extraction output cannot su`
+  },
+  {
+    slug: "pr-191-review-findings-remediation",
+    titleEn: "PR #191 review findings remediation",
+    titleFa: "PR #191 review findings remediation",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# PR #191 review findings remediation  Status: Stages 1–4 validation performed on PR head 58c782fdce5ad5b926754c4f765863fe1cf6338f. Stage 3's PostgreSQL integration suite passed in GitHub Actions; Stage 4's source, test, database and migration checks passed. The first final no-drift guard identified two generated documentation artifacts that had not yet been refreshed; their official generator outputs are included in the Stage 4 follow-up commit.  ## Findings and changes  | Finding | Result | | `
+  },
+  {
+    slug: "registration-migration-0016-snapshot-ownership-integrity",
+    titleEn: "Registration Migration 0016: Snapshot and Ownership Integrity",
+    titleFa: "Registration Migration 0016: Snapshot and Ownership Integrity",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# Registration Migration 0016: Snapshot and Ownership Integrity  ## Scope  Audited only the Workspace migration journal, Drizzle snapshot lineage, migration 0016, the user_profiles and users schema declarations, the canonical schema barrel, and the table-ownership registry on the registration-verification branch.  ## Findings  - The current database/drizzle/meta/_journal.json parses as valid JSON. Its 17 entries have sequential indexes 0 through 16, and every journal tag has a corresponding SQL `
+  },
+  {
+    slug: "task-106-isolation-safety-implementation",
+    titleEn: "TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation",
+    titleFa: "TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# TASK-106 — Disposable PostgreSQL Test Harness Safety Remediation  **Date:** 2026-11-29   **Branch:** \`feat/task-106-stage-3-closeout-2026-11-29\`   **Base:** \`main@d55cdf453d98f38aacf041fd1de72f6fe04ec3b1\`   **Status:** IMPLEMENTED — CI VERIFIED (2026-11-29)   **Scope:** The two mandatory test-safety prerequisites recorded in the Stage 3 design review. No schema, migration, production, or Neon database changes.  ## 1. Environment-independence assessment  ### Verified repository/CI facts  - \`.github/workflows/ci.yml\``
+  },
+  {
+    slug: "task-106-stage-3-closeout-plan",
+    titleEn: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
+    titleFa: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `> **Owner decision correction — 2026-12-05:** OXENN has no Project domain entity. The canonical ownership model is User membership → Workspace → zero or one Website → Pages (Pages belong to an existing Website). Workspace creation during signup is independent of later Website connection through **My Brand**. This correction supersedes earlier Website-as-Project, multiple-Websites-per-Workspace, and Website-first Workspace provisioning wording. Operation targets and Optimization Scope reference a`
+  },
+  {
+    slug: "task-106-stage-3-design-review",
+    titleEn: "TASK-106 Stage 3 — Design-Only Review Addendum",
+    titleFa: "TASK-106 Stage 3 — Design-Only Review Addendum",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `> **Owner decision correction — 2026-11-30:** OXENN has no Project domain entity. The current canonical model is User membership → Workspace → exactly one Website → Pages. All earlier uses of “Project-scoped” in this review are superseded by “Website-scoped”; “DB test project” refers only to the Vitest test project and is unrelated. The current main baseline is \`a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee\`. This addendum does not authorize a migration or operational database change.  # TASK-106 Sta`
+  },
+  {
+    slug: "website-page-repository-alignment",
+    titleEn: "Website and Page Repository Alignment — Stage 3",
+    titleFa: "Website and Page Repository Alignment — Stage 3",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# Website and Page Repository Alignment — Stage 3  Branch: feat/stage-3-domain-model-foundation-2026-11-23  ## Current canonical correction — 2026-12-05  This report contains historical implementation observations and an earlier owner-decision section. The following is the current authoritative contract and supersedes any conflicting statements below:  - OXENN has no Project domain entity. A Workspace may own **zero or one Website**. Signup creates the Workspace independently; the user connects `
+  },
+  {
+    slug: "phase-2-code-security",
+    titleEn: "Phase 2 — Code Security (H1, M8)",
+    titleFa: "Phase 2 — Code Security (H1, M8)",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# Phase 2 — Code Security (H1, M8)  **Status: INCOMPLETE — VERIFICATION PENDING**   **Date:** 2026-10-19   **Repository:** [DiabloNova/oxenn](https://github.com/DiabloNova/oxenn)   **Remediation source:** [Oxenn Audit Report and Remediation Plan](https://github.com/DiabloNova/oxenn-remediation-kit/blob/main/Audit.md), [PATCH-LlmAnalyticsPanel-XSS.md](https://github.com/DiabloNova/oxenn-remediation-kit/blob/main/PATCH-LlmAnalyticsPanel-XSS.md)   **Branch:** \`fix/audit-remediation-p2\`   **Pull req`
+  },
+  {
+    slug: "pr-146-dashboard-audit-remediation-2026-11-17",
+    titleEn: "PR #146 — Dashboard and UI remediation",
+    titleFa: "PR #146 — Dashboard and UI remediation",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# PR #146 — Dashboard and UI remediation  ## Scope  This report records the frontend and dashboard work performed after refreshing PR #146 from \`main\` at commit \`46d0e80d34fb432457e9d89781acd88d9ad96ac3\`.  ## Changes  - Removed optimistic global language state during route changes. The route locale remains authoritative until Next.js commits the destination; a cancelled navigation no longer leaves a stale language preference. - Kept document theme classes synchronized with the active theme throu`
+  },
+  {
+    slug: "pr-98-language-routing-navigation-flash",
+    titleEn: "PR #98 — Language routing and workspace navigation flash",
+    titleFa: "PR #98 — Language routing and workspace navigation flash",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# PR #98 — Language routing and workspace navigation flash  **Status:** IMPLEMENTED — automated checks passed on source commit \`ebe2e470a8a2f78c7e85df3da5216826799fd0db\`; manual visual verification of the protected Vercel preview remains unavailable.  **Scope:** \`fix/language-toggle-route-sync\` (PR #98). This task covers the floating-navigation flash during route transitions, all navigation initiators associated with that dock, and the contract for unprefixed application paths.  ## Invariant  A `
+  },
+  {
+    slug: "site-map-information-architecture-audit",
+    titleEn: "Site Map and Product Information Architecture Audit — Oxenn / Seorchable",
+    titleFa: "ممیزی معماری اطلاعات و نقشه سایت Oxenn / Seorchable",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# ممیزی معماری اطلاعات و نقشه سایت Oxenn / Seorchable  - تاریخ بررسی: ۲۰۲۶-۱۰-۲۹ - شاخه ممیزی: \`docs/site-map-and-product-information-architecture\` - شاخه مبنا: \`main\` - commit مبنا: \`0a85219c90ccba91d0f796dc6cdd344d84b6e003\` - نوع اقدام: بررسی و مستندسازی فقط؛ هیچ صفحه، مسیر برنامه یا رفتار اجرایی در این شاخه تغییر نکرده است.  ## 1. تصمیم‌های معماری که باید رعایت شوند  1. «راهکارها و خدمات» فقط سطح معرفی، توضیح ارزش، مخاطب هدف، موارد استفاده، وضعیت عرضه و CTA است. کار واقعی با ابزارها در داشبور`
+  },
+  {
+    slug: "phase-3-repository-configuration-hygiene",
+    titleEn: "Phase 3 — Repository and Configuration Hygiene",
+    titleFa: "Phase 3 — Repository and Configuration Hygiene",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# Phase 3 — Repository and Configuration Hygiene  **Status:** INCOMPLETE — VERIFICATION PENDING   **Date:** 2026-10-21   **Repository:** [DiabloNova/oxenn](https://github.com/DiabloNova/oxenn)   **Remediation source:** [Audit.md](https://github.com/DiabloNova/oxenn-remediation-kit/blob/main/Audit.md), [README-FIXES.md](https://github.com/DiabloNova/oxenn-remediation-kit/blob/main/README-FIXES.md)   **Branch:** \`fix/audit-remediation-p3\`   **Base commit:** \`641b1fcb18a62e520a463b546240239b952836c2\``
+  },
+  {
+    slug: "pr-113-phase-0-baseline-verification",
+    titleEn: "PR #113 — Phase 0 Baseline and Documentation Link Guards",
+    titleFa: "PR #113 — Phase 0 Baseline and Documentation Link Guards",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# PR #113 — Phase 0 Baseline and Documentation Link Guards  **Status:** SUCCESS — verification passed in CI run [#607](https://github.com/DiabloNova/oxenn/actions/runs/42088444363).   **Date:** 2026-11-05   **Branch:** \`mvp/phase-0-scope-baseline\`   **PR:** [#113](https://github.com/DiabloNova/oxenn/pull/113)   **Verified implementation commit:** \`97ba159c2f73536b42e3aad2d7f31c440254a586\`  ## Scope  Implement only the two documentation-quality suggestions raised during PR review:  1. Keep the Ph`
+  },
+  {
+    slug: "audit-gate-stage3-regression-tests",
+    titleEn: "Stage 3 — Audit Gate Regression Tests and Verification",
+    titleFa: "Stage 3 — Audit Gate Regression Tests and Verification",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# Stage 3 — Audit Gate Regression Tests and Verification  **Status:** SUCCESS (Stage 3 verification passed)   **Date:** 2026-10-19   **PR:** [#86](https://github.com/DiabloNova/oxenn/pull/86)   **Branch:** \`fix/audit-remediation-p1-v1.1\`   **Verified implementation commit:** \`0e439e087922245f29476acc946374c6fe6aef0a\`  ## Invariant  The dependency audit gate must never interpret missing, empty, malformed, or ambiguous severity/patch metadata as safe evidence. Critical/high findings may be risk-ac`
+  },
+  {
+    slug: "doc-008-platform-admin-boundary-stage-1",
+    titleEn: "DOC-008 — Platform Admin Boundary (Stage 1) Report",
+    titleFa: "DOC-008 — Platform Admin Boundary (Stage 1) Report",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# DOC-008 — Platform Admin Boundary (Stage 1) Report  **Status:** COMPLETE — Stage 1 implementation only. The later identity-provider and persistence integration stage has not started and requires separate user approval.  ## Objective and invariant  Establish a server-only Platform Admin authorization boundary that denies by default and cannot derive Platform Admin authority from Workspace sessions, Workspace roles, or caller-supplied actor fields.  ## Implementation  Created src/features/admin/security/platform-admin.server.ts.`
+  },
+  {
+    slug: "doc-008-platform-admin-boundary-stage-2",
+    titleEn: "DOC-008 — Platform Admin Boundary (Stage 2) Report",
+    titleFa: "DOC-008 — Platform Admin Boundary (Stage 2) Report",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# DOC-008 — Platform Admin Boundary (Stage 2) Report  **Status:** Implementation committed to the existing Stage 2 branch; runtime activation and PR approval remain pending.  ## Scope and sequencing  Stage 1 was merged through PR #127. The existing \`feat/022-doc-008-platform-admin-identity\` branch was updated from \`main\` before Stage 2 work resumed. No additional branch or pull request was created. All Stage 2 changes are intended for the existing PR #128.  ## Implemented  - Added a provider-agn`
+  },
+  {
+    slug: "zod-firecrawl-remediation",
+    titleEn: "Firecrawl and Zod dependency remediation",
+    titleFa: "Firecrawl and Zod dependency remediation",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# Firecrawl and Zod dependency remediation  **Status:** Dependency remediation and Cubic follow-up fixes passed CI on code head \`ae0eaacd3fde95eb6750cd15da91706792fb06af\`; PR #99 remains unmerged pending review. **Date:** 2026-10-25 **Branch:** fix/firecrawl-zod-remediation  ## Invariant  Every installed Zod runtime version in the resolved dependency graph must be outside the affected range of GHSA-mrhx-c7xc-m3w5, and Firecrawl crawl behavior must remain compatible. The dependency audit gate mus`
+  },
+  {
+    slug: "conductor-review-fixes",
+    titleEn: "Conductor PR #57 review fixes",
+    titleFa: "Conductor PR #57 review fixes",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# Conductor PR #57 review fixes  - **Status:** SUCCESS (documentation correction; controller review and writeback pending). - **Invariant:** retries require reconciliation; authority and confidentiality stay explicit;   evidence fits the medium; physical safety is context-specific; dependency arithmetic includes   relationship and lag; whole-project startup and applicable commercial gates remain intact. - **Implementation:** issues 1–20 applied separately, in order, to the eight guidance files u`
+  },
+  {
+    slug: "user-guides",
+    titleEn: "User Guides",
+    titleFa: "User Guides",
+    category: "user-guides",
+    categoryFa: "User Guides",
+    snippet: `# User Guides  This section provides user-facing documentation for navigating and operating Seorchable.  ## Status Dictionary - **Implemented**: Verified user workflows supported by the UI/backend. - **Partial**: Workflow is accessible but missing edge cases or polished UI. - **Planned**: Not currently implemented.  ## Core Concepts & Workflows  ### Dashboard Navigation The platform offers an authenticated unified Dashboard Shell with collapsible responsive sidebars, directional support (RTL/LTR),`
   },
 ];
