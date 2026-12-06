@@ -225,4 +225,79 @@ authorizeApiRequest در src/services/auth/authorization.ts هویت را از g
 - deploy یا عملیات production: انجام نشد.
 - تست/build محلی: اجرا نشد؛ محیط اجرا در این بازبینی در دسترس نبود.
 - نتیجه: بازبینی ایستای repository تکمیل شد؛ Release Readiness هنوز تأیید نشده است.
-- گزارش تحویل کار: [docs/tasks_reports/business/pr-187-business-preseed-phase-0.md](../../tasks_reports/business/pr-187-business-preseed-phase-0.md)
+
+
+---
+
+## ۱۱. بازبینی تکمیلی روی main جاری — ۳ دسامبر ۲۰۲۶
+
+این الحاقیه، گزارش snapshot قبلی را به‌صورت محدود با main جاری تطبیق می‌دهد. مبنای بازبینی:
+- main در زمان مقایسه: 15c1b74e662e074e5dbd8d9f744e1c3f81b6426e
+- مقایسه از commit مبنای گزارش قبلی 58370ac8792a9b7e5d5ad2de9b3660c66334c757 تا main: ۱۳۶ commit جلوتر و ۸۴ فایل تغییرکرده.
+- این بازبینی یک ممیزی کامل تمام ۸۴ فایل یا اجرای runtime نیست؛ فقط مسیرهای کلیدی مرتبط با آمادگی محصول و ادعاهای قبلی دوباره بررسی شدند.
+
+### ۱۱.۱ اصلاح یافته Competitive Analysis
+
+یافته بخش ۴.۳ این گزارش درباره fallback شبیه‌سازی‌شده و ذخیره‌سازی best-effort، با main جاری منطبق نیست و باید تاریخی تلقی شود.
+
+در main جاری، فایل src/app/api/v1/analysis/competitive/route.ts:
+- درخواست را با authorizeApiRequest احراز هویت می‌کند.
+- برای نبود داده خزش/شواهد متصل، پاسخ unavailable با HTTP 503 می‌دهد.
+- در این مسیر فعلی، گزارش مصنوعی جایگزین شواهد نشده و پیش از اتصال شواهد، گزارش persist نمی‌شود.
+- تست tests/unit/api/v1/analysis/competitive.test.ts صراحتاً بررسی می‌کند که پیش از اتصال crawl evidence، گزارش جعل یا ذخیره نشود و خطاهای authorization حفظ شوند.
+
+**نتیجه به‌روز:** این مسیر نسبت به رفتار fallback قبلی محافظه‌کارانه‌تر و fail-closed شده است؛ اما تا زمانی که pipeline شواهد خزش، اتصال به Brand/Project/Website، تولید یافته و persistence کامل و در محیط کنترل‌شده آزموده نشود، Competitive Analysis یک قابلیت آماده عرضه end-to-end محسوب نمی‌شود.
+
+### ۱۱.۲ یافته‌های همچنان معتبر یا تأییدشده
+
+- Free Audit: route جاری authorizeApiRequest را پیش از quota/crawl اجرا می‌کند. تست فعلی، رد anonymous و user-only session، idempotency، quota، محدودیت ورودی و خطاهای crawl را پوشش می‌دهد. این شواهد repository-level هستند، نه اثبات production.
+- Technical SEO: route جاری احراز هویت دارد؛ اما در نبود کلید معتبر Firecrawl یا شکست scrape، مسیر mock/simulation فعال می‌شود. بنابراین خروجی همچنان ممکن است MOCK/HYBRID باشد و نباید بدون برچسب وضعیت به‌عنوان تحلیل زنده فروخته شود.
+- AI Visibility: registry جاری در صورت انتخاب‌نشدن provider واقعی یا نبود پیکربندی لازم، MockAIVisibilityProvider را برمی‌گرداند. وجود کلاس Gemini در مخزن به‌تنهایی اتصال عملیاتی را اثبات نمی‌کند.
+- Service Marketplace: در src/services/dashboard-services/index.ts، planهای workspace در Map درون‌حافظه‌ای نگهداری و چند شناسه workspace به‌صورت ثابت seed می‌شوند؛ usage نیز با اعداد ثابت تولید می‌شود. این نمایش، ledger مصرف واقعی یا entitlement authoritative نیست.
+- Billing persistence: subscription-service به tenantSubscriptions و tenantQuotas متصل است؛ این زیرساخت به‌تنهایی یکپارچگی کامل Service SKU، entitlement، quota و marketplace را ثابت نمی‌کند.
+- Product Review و Planning: صفحات جاری همچنان OwnerDefinedPage/placeholder هستند؛ چرخه کامل Offer → Assessment → Recommendation → Approved Plan → Task → Outcome از این صفحات قابل اثبات نیست.
+
+### ۱۱.۳ وضعیت مدل دامنه در schema جاری
+
+در database/schema/index.ts در main جاری، ۶۸ declaration از نوع pgTable مشاهده شد؛ از جمله brands، websites، competitors، recommendations، citations، citationSources، citationOccurrences، technicalAudits، competitiveAnalyses و crawlResults. فایل‌های schema ماژولار جداگانه نیز در پوشه schema وجود دارند.
+
+در فایل‌ها و declarationهای بررسی‌شده، جدول canonical برای Offer، نسخه‌های PIP، Growth Plan، Task یا Outcome پیدا نشد. Brand Profile ساختاریافته و versioned در لایه feature و Server Actionهای مربوطه اضافه شده و شامل فیلدهای Offer، مخاطب، رقبا و evidence است؛ اما Brand Profile به‌تنهایی جایگزین موجودیت مستقل Offer و جریان versioned PIP مصوب محصول نیست.
+
+این نتیجه صرفاً درباره schema و مسیرهای بررسی‌شده در main جاری است؛ پیش از طراحی مدل داده جدید باید کل مصرف‌کنندگان، schemaهای ماژولار و migrations دوباره جست‌وجو شوند.
+
+### ۱۱.۴ ابزارهای قابل اجرای repository
+
+package.json در main جاری موارد زیر را اعلام می‌کند:
+- Node.js: نسخه ۲۲ یا بالاتر.
+- pnpm: نسخه 10.30.3.
+- test: Vitest.
+- test:unit و test:db: پروژه‌های جداگانه Vitest.
+- test:isolation: اجرای suite ایزولیشن.
+- typecheck، lint و build.
+- db:generate و db:migrate مبتنی بر Drizzle.
+
+در این بازبینی فقط scriptها و sourceها خوانده شدند. هیچ dependency نصب نشد و هیچ test، typecheck، lint، build، migration یا اتصال دیتابیس اجرا نشد. بنابراین نتیجه pass/fail جدید وجود ندارد.
+
+### ۱۱.۵ اولویت اصلاح‌شده برای آمادگی محصول
+
+1. **P0 — صحت خروجی:** وضعیت LIVE/MOCK/HYBRID/PARTIAL/FAILED/UNKNOWN باید در response، ذخیره‌سازی و UI سازگار و قابل مشاهده باشد؛ fallback شبیه‌سازی نباید موفقیت واقعی جا زده شود.
+2. **P0 — Competitive evidence pipeline:** اتصال crawl evidence به Brand/Project/Website و ذخیره‌سازی transactional/قابل ردیابی؛ تا آن زمان پاسخ 503 صحیح‌تر از گزارش ساختگی است.
+3. **P0 — Technical SEO:** جداسازی مسیر mock از مسیر production، حذف امتیاز ثابت از خروجی زنده و اتصال هر finding به اندازه‌گیری قابل ردیابی.
+4. **P1 — AI Visibility:** provider انتخاب‌شده، مدل/نسخه، prompt، locale، timestamp و پاسخ خام/شواهد در هر observation ثبت شوند؛ default mock فقط در تست/محیط توسعه فعال باشد یا برچسب صریح داشته باشد.
+5. **P1 — Service Catalog و entitlement:** منبع حقیقت persistent برای SKU، entitlement، quota و usage تعریف شود؛ داده seed/Map فقط fixture تست بماند.
+6. **P1 — هسته دامنه:** مدل Offer و PIP versioned و ارتباط آن با evidence/assessment تعریف شود؛ Brand Profile موجود به‌عنوان منبع/ورودی بررسی شود، نه اینکه بدون تحلیل به Offer تغییرنام یابد.
+7. **P2 — برنامه بهبود:** Growth Plan، approval version، Task و Outcome با تاریخچه تغییر و مالکیت تعریف شوند.
+8. **P2 — release verification:** اجرای test/unit، test/db، isolation، typecheck، lint و build روی محیط کنترل‌شده با Node/pnpm ثبت‌شده و سپس آزمون provider/runtime با credential مجاز.
+
+### ۱۱.۶ نتیجه قابل استفاده در اسناد سرمایه‌گذار
+
+بیان مجاز به‌روز:
+- مخزن شامل زیرساخت و قابلیت‌های قابل مشاهده در حوزه Workspace/Auth، Brand Profile، خزش، SEO/AI visibility، citation/competitor intelligence و billing است.
+- مسیر Competitive Analysis اکنون در نبود شواهد متصل، به‌جای تولید گزارش ساختگی fail-closed می‌کند.
+- برخی مسیرهای SEO و AI Visibility هنوز fallback/mock دارند.
+- مدل canonical Offer/PIP و چرخه کامل برنامه/وظیفه/نتیجه در schema بررسی‌شده اثبات نشده است.
+- تست و build در این بازبینی اجرا نشده و Release Readiness runtime/production تأیید نشده است.
+
+بیان «MVP کامل»، «همه تحلیل‌ها live»، «Competitive Analysis آماده عرضه»، «همه entitlementها authoritative» یا «آمادگی انتشار عمومی» همچنان مجاز نیست.
+
+**وضعیت این الحاقیه:** بازبینی ایستای محدود روی main جاری؛ بدون تغییر کد، schema، migration، dependency، deploy یا اجرای تست.

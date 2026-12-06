@@ -1,3 +1,5 @@
+> **Owner decision correction — 2026-11-30:** OXENN has no Project domain entity. The current canonical model is User membership → Workspace → exactly one Website → Pages. All earlier uses of “Project-scoped” in this review are superseded by “Website-scoped”; “DB test project” refers only to the Vitest test project and is unrelated. The current main baseline is `a6b2a5f7fb23a03e66bfb894d956b9650b9f7bee`. This addendum does not authorize a migration or operational database change.
+
 # TASK-106 Stage 3 — Design-Only Review Addendum
 
 **Date:** 2026-11-29  
@@ -143,7 +145,7 @@ For P2/P3, assert the actual PostgreSQL SQLSTATE and constraint name, not merely
 
 The current contract is directionally sound but not yet a persistence-ready schema. The following questions must be resolved before Gate E:
 
-1. **Operation registry ownership:** enumerate only operations with verified execution paths. Brand-only prompt/visibility/Entity operations stay out of the Project-scoped registry.
+1. **Operation registry ownership:** enumerate only operations with verified execution paths. Brand-only prompt/visibility/Entity operations stay out of the Website-scoped registry.
 2. **Monitoring semantics:** determine whether `monitoring_configs.targetUrl` identifies the managed Website, an external competitor target, or both. A recurring config is not itself a run; each actual check needs a unique invocation identity.
 3. **Scope immutability:** define exactly when a run becomes accepted/immutable (transaction commit, queue publish, or a persisted accepted state). Queue failure and outbox/retry behavior must not create ambiguous acceptance.
 4. **Whole-website manifest:** specify when the Page inventory is resolved, how newly discovered Pages are represented, and how the actual processed target set is reproducible.
@@ -175,7 +177,7 @@ Before adding OperationRun FKs to existing result tables, each family needs a ca
 | Diagnostic Findings | Align canonical `diagnostic_findings` columns with the fields written/read by site-architecture services |
 | AI Visibility Audit and Audit Prompt | Align Brand ownership, audit identity, prompt child lifecycle, result columns and fallback-to-memory behavior |
 | Premium Audit | Align canonical report payload/lifecycle fields with route and repository writes |
-| Crawl Job | Confirm canonical tenant column and the stable parent/child relationship before attaching the first Project run |
+| Crawl Job | Confirm canonical tenant column and the stable parent/child relationship before attaching the first Website-scoped OperationRun |
 | Monitoring | Resolve target and recurring schedule/check identity before any run FK |
 
 For each family, acceptance requires:
@@ -192,7 +194,7 @@ Do not force all these reconciliations into one large migration.
 
 | Gate | Must be true before proceeding | Measurable acceptance |
 |---|---|---|
-| A — Contract freeze | Current Project/Brand/Scope boundaries reviewed | 100% of operation candidates classified; every Project-scoped candidate has allowed scope and readiness status |
+| A — Contract freeze | Current Workspace/Website/Brand/Scope boundaries reviewed | 100% of operation candidates classified; every Website-scoped candidate has allowed scope and readiness status |
 | B — Website/Page integrity design | Current schema, snapshot, journal, migration chain and lifecycle reviewed | Written constraint map; all P1–P10 tests specified; preflight is read-only and fail-closed; no unresolved cascade decision |
 | C — Persistence drift inventory | AEO, findings, visibility, premium, crawl and monitoring paths traced | Each family has exact schema/repository/route/test file list and a canonical contract decision or explicit follow-up |
 | D — Scope domain design | Operation registry and Scope semantics agreed | Every supported operation has an allowed-scope set; all validator test cases above are specified; fingerprint inputs fixed |
@@ -213,3 +215,8 @@ A gate is not complete because a document exists. Each gate must have the listed
 - The only intended repository change from this review is this design addendum on the existing working branch.
 
 **Conclusion:** TASK-106 remains open. The next safe work product is a reviewed, source-backed implementation specification for Gate B and the Gate C/D file-level reconciliation—not a migration. After those designs are reviewed, implementation can be separately authorized and rehearsed in a disposable PostgreSQL environment.
+
+
+## Owner decision correction — verified repository gaps (2026-11-30)
+
+The current main baseline confirms three independent Stage 3 blockers: (1) the partial unique index on websites(organization_id, domain) for active rows does not enforce one Website per Workspace; (2) createWorkspaceAction(name) creates an Organization and membership without a Website; and (3) pages.website_id references websites.id without a composite foreign key proving organization_id equality. The current schema also stores Brand and Website under organization_id without a direct Brand→Website foreign key. These are repository/schema facts, not claims about the live database. Stage 3 remains unaccepted until the contracts and disposable-PostgreSQL evidence close these gaps. No live database change is authorized.

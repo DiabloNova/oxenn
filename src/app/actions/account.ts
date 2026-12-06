@@ -16,7 +16,8 @@ export async function deactivateAccountAction(password: string): Promise<{ succe
     throw new Error("Unauthorized");
   }
 
-  const userId = session.user.id;
+  const sessionUser = session.user;
+  const userId = sessionUser.id;
 
   // 1. Password Verification using sys-login (which allows reading user_credentials)
   const passwordError = await TenantContextManager.runWithSystemContext(userId, "sys-login", async () => {
@@ -186,8 +187,8 @@ export async function deactivateAccountAction(password: string): Promise<{ succe
           )`,
         [
           userId,
-          session.user!.email,
-          session.user!.role,
+          sessionUser.email,
+          sessionUser.role ?? "account_owner",
           "account-deactivation",
           "user_account",
           userId,

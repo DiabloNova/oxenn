@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useTransition } from "react";
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { useTheme } from "@/components/ThemeProvider";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/Card";
 import {
@@ -13,38 +14,108 @@ import {
   ArrowUpRight
 } from "lucide-react";
 import { getBrandIntelligenceOverviewAction } from "@/app/actions/brand-intelligence";
-import { BrandAssociation } from "@/features/ai-intelligence/domain/types";
+import type { BrandAssociation } from "@/features/ai-intelligence/domain/types";
+import type { AIBrandAuthorityMetrics } from "@/features/ai-intelligence/services/brand-intelligence-service";
+import type { BrandProfileOption } from "@/features/brand-profile/contracts";
 
 export default function BrandMonitoringPage() {
   const { language } = useTheme();
   const isRtl = language === "fa";
 
-  const [metrics, setMetrics] = useState<Record<string, number> | null>(null);
+  const [metrics, setMetrics] = useState<AIBrandAuthorityMetrics | null>(null);
   const [associations, setAssociations] = useState<BrandAssociation[]>([]);
   const [alerts, setAlerts] = useState<Array<{ code: string; message: string }>>([]);
+  const [brandOptions, setBrandOptions] = useState<BrandProfileOption[]>([]);
+  const [selectedBrandId, setSelectedBrandId] = useState("");
+  const [overviewStatus, setOverviewStatus] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState("");
 
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Load brand intelligence data
+  // Load only the explicitly selected, identity-reviewed Brand profile.
   useEffect(() => {
+    let isCurrent = true;
+
     async function loadData() {
       setIsLoading(true);
       setErrorMsg(null);
+      setMetrics(null);
+      setAssociations([]);
+      setAlerts([]);
 
-      const res = await getBrandIntelligenceOverviewAction();
-      if (res.success && (res as unknown as { result?: { authorityMetrics: Record<string, number>; associations: BrandAssociation[]; alerts: Array<{ code: string; message: string }> } }).result) {
-        const data = (res as unknown as { result: { authorityMetrics: Record<string, number>; associations: BrandAssociation[]; alerts: Array<{ code: string; message: string }> } }).result;
-        setMetrics(data.authorityMetrics);
-        setAssociations(data.associations);
-        setAlerts(data.alerts);
-      } else {
-        setErrorMsg(isRtl ? "خطا در بارگذاری دیتابیس پایش برند." : "Failed to load brand monitoring intelligence.");
+      try {
+        const res = await getBrandIntelligenceOverviewAction(selectedBrandId || undefined);
+        if (!isCurrent) return;
+
+        const response = res as unknown as {
+          success: boolean;
+          error?: string;
+          details?: {
+            code?: string;
+            message?: string;
+            brands?: BrandProfileOption[];
+          };
+          result?: {
+            status: string;
+            message?: string;
+            brands?: BrandProfileOption[];
+            authorityMetrics?: AIBrandAuthorityMetrics;
+            associations?: BrandAssociation[];
+            alerts?: Array<{ code: string; message: string }>;
+          };
+        };
+
+        if (response.success && response.result?.status === "ready" && response.result.authorityMetrics) {
+          setOverviewStatus("ready");
+          setStatusMessage("");
+          setBrandOptions(response.result.brands || []);
+          setMetrics(response.result.authorityMetrics);
+          setAssociations(response.result.associations || []);
+          setAlerts(response.result.alerts || []);
+        } else if (response.success && response.result) {
+          setOverviewStatus(response.result.status);
+          setStatusMessage(response.result.message || (isRtl
+            ? "برای شروع تحلیل، ابتدا پروفایل برند را تکمیل و تأیید کنید."
+            : "Complete and review the Brand profile before starting analysis."));
+          setBrandOptions(response.result.brands || []);
+          setMetrics(null);
+          setAssociations([]);
+          setAlerts(response.result.alerts ?? []);
+        } else if (response.details?.code === "BRAND_SELECTION_REQUIRED") {
+          // Support the no-fallback response contract from the dedicated
+          // Brand Intelligence action as well as the profile-resolver contract.
+          setOverviewStatus("brand-selection-required");
+          setStatusMessage(response.details.message || (isRtl
+            ? "این فضای کاری چند برند دارد؛ برای جلوگیری از ترکیب شواهد، یک برند را انتخاب کنید."
+            : "This Workspace has multiple Brands. Select one to keep its evidence isolated."));
+          setBrandOptions(response.details.brands || []);
+          setMetrics(null);
+          setAssociations([]);
+          setAlerts([]);
+          setErrorMsg(null);
+        } else {
+          setOverviewStatus(null);
+          setErrorMsg(response.error || (isRtl
+            ? "خطا در بارگذاری داده‌های هوشمندی برند."
+            : "Failed to load Brand Intelligence data."));
+        }
+      } catch {
+        if (!isCurrent) return;
+        setOverviewStatus(null);
+        setErrorMsg(isRtl
+          ? "خطا در بارگذاری داده‌های هوشمندی برند."
+          : "Failed to load Brand Intelligence data.");
+      } finally {
+        if (isCurrent) setIsLoading(false);
       }
-      setIsLoading(false);
     }
-    loadData();
-  }, [isRtl]);
+
+    void loadData();
+    return () => {
+      isCurrent = false;
+    };
+  }, [isRtl, selectedBrandId]);
 
   const getAssociationBadgeColor = (type: string): string => {
     switch (type) {
@@ -95,6 +166,40 @@ export default function BrandMonitoringPage() {
         </div>
       )}
 
+      {!isLoading && brandOptions.length > 1 && (
+        <label className="block max-w-lg space-y-2">
+          <span className="block text-xs font-bold text-[var(--text-primary)]">
+            {isRtl ? "انتخاب برند" : "Select a Brand"}
+          </span>
+          <select
+            aria-label={isRtl ? "انتخاب برند" : "Select a Brand"}
+            value={selectedBrandId}
+            onChange={(event) => setSelectedBrandId(event.target.value)}
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-sm text-[var(--text-primary)]"
+          >
+            <option value="">{isRtl ? "یک برند را انتخاب کنید" : "Choose a Brand"}</option>
+            {brandOptions.map((brand) => (
+              <option key={brand.id} value={brand.id}>{brand.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {!isLoading && overviewStatus && overviewStatus !== "ready" && (
+        <section className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-5 space-y-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-500" />
+            <p className="text-sm text-[var(--text-secondary)] leading-6">{statusMessage}</p>
+          </div>
+          <Link
+            href={`/${language}/dashboard/brand`}
+            className="inline-flex items-center rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--muted-surface)]"
+          >
+            {isRtl ? "تکمیل و تأیید پروفایل برند" : "Complete and review Brand profile"}
+          </Link>
+        </section>
+      )}
+
       {isLoading ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-pulse">
           <div className="h-60 bg-[var(--border)]/30 rounded-xl"></div>
@@ -124,7 +229,7 @@ export default function BrandMonitoringPage() {
                     <div className="relative w-28 h-28 flex items-center justify-center rounded-full border-4 border-[var(--border)] mx-auto">
                       <div className="text-center">
                         <span className="text-3xl font-black text-[var(--text-primary)]">
-                          {metrics.overallAuthorityScore}%
+                          {metrics.overallAuthorityScore === null ? "—" : `${metrics.overallAuthorityScore}%`}
                         </span>
                         <div className="text-[8px] uppercase font-bold tracking-wider text-[var(--text-muted)] mt-0.5">
                           {isRtl ? "شاخص اعتبار" : "Rep Score"}
@@ -141,10 +246,10 @@ export default function BrandMonitoringPage() {
                         <div key={sIdx} className="space-y-1">
                           <div className="flex justify-between text-[10px] font-semibold text-[var(--text-secondary)]">
                             <span>{sub.label}</span>
-                            <span className="font-bold">{sub.val}%</span>
+                            <span className="font-bold">{sub.val === null ? "—" : `${sub.val}%`}</span>
                           </div>
                           <div className="w-full bg-[var(--border)]/50 rounded-full h-1 overflow-hidden">
-                            <div className="bg-[var(--sky-blue-500)] h-1 rounded-full" style={{ width: `${sub.val}%` }}></div>
+                            <div className="bg-[var(--sky-blue-500)] h-1 rounded-full" style={{ width: `${sub.val ?? 0}%` }}></div>
                           </div>
                         </div>
                       ))}
@@ -167,9 +272,11 @@ export default function BrandMonitoringPage() {
               </CardHeader>
               <CardContent className="py-4 flex-grow text-xs space-y-3 overflow-y-auto max-h-60 text-start">
                 {alerts.length === 0 ? (
-                  <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 rounded-lg font-semibold">
+                  <div className="flex items-center gap-2 p-3 rounded-lg font-semibold text-[var(--text-secondary)] bg-[var(--muted-surface)]">
                     <CheckCircle size={16} />
-                    <span>{isRtl ? "عالی! وضعیت پایداری و شهرت برند در بالاترین سطح بهینگی قرار دارد." : "Great! All brand authority indicators are stable."}</span>
+                    <span>{metrics?.overallAuthorityScore === null
+                      ? (isRtl ? "هنوز شواهد کافی برای ارزیابی وضعیت برند وجود ندارد." : "There is not enough evidence to assess Brand status yet.")
+                      : (isRtl ? "در شواهد ثبت‌شده، هشدار فعالی شناسایی نشد." : "No active alerts were found in the recorded evidence.")}</span>
                   </div>
                 ) : (
                   alerts.map((alert, aIdx) => (
@@ -206,7 +313,11 @@ export default function BrandMonitoringPage() {
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {associations.map((assoc) => (
+              {associations.length === 0 ? (
+                <p className="md:col-span-3 rounded-lg border border-dashed border-[var(--border)] p-5 text-xs text-[var(--text-muted)]">
+                  {isRtl ? "هنوز ارتباط معنایی مستند و قابل نمایش برای این برند ثبت نشده است." : "No evidence-backed semantic associations have been recorded for this Brand yet."}
+                </p>
+              ) : associations.map((assoc) => (
                 <Card key={assoc.id} className="border border-[var(--border)] bg-[var(--card)] rounded-xl overflow-hidden hover:border-[var(--sky-blue-500)]/40 transition-all duration-300">
                   <div className="p-4 border-b border-[var(--border)]/50 bg-[var(--border)]/10 flex justify-between items-center text-xs font-black">
                     <span className="text-[var(--text-primary)] line-clamp-1">{assoc.entityName}</span>
