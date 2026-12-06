@@ -2300,11 +2300,12 @@ export class WebsiteRepository implements IWebsiteRepository {
       "last_crawled_at, last_analyzed_at, created_at, updated_at, created_by, updated_by, version" +
       ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) " +
       "ON CONFLICT (organization_id) " +
-      "DO UPDATE SET normalized_url = EXCLUDED.normalized_url, status = EXCLUDED.status, " +
+      "DO UPDATE SET status = EXCLUDED.status, " +
       "cms_type = EXCLUDED.cms_type, last_crawled_at = EXCLUDED.last_crawled_at, " +
       "last_analyzed_at = EXCLUDED.last_analyzed_at, updated_at = EXCLUDED.updated_at, " +
       "updated_by = EXCLUDED.updated_by, version = websites.version + 1 " +
-      "WHERE websites.deleted_at IS NULL AND websites.domain = EXCLUDED.domain RETURNING *;",
+      "WHERE websites.deleted_at IS NULL AND websites.domain = EXCLUDED.domain " +
+      "AND websites.normalized_url = EXCLUDED.normalized_url RETURNING *;",
       [
         website.id, website.organizationId, website.domain, website.normalizedUrl,
         website.status, website.cmsType ?? null, website.lastCrawledAt ?? null,
@@ -2324,6 +2325,19 @@ export class WebsiteRepository implements IWebsiteRepository {
       [deletedBy, id, organizationId]
     );
     return result.rows.length > 0;
+  }
+
+  /** Restores the same Website identity; Pages are deliberately not restored. */
+  public async restore(organizationId: string, id: string, restoredBy: string): Promise<Website | null> {
+    enforceTenantContext(organizationId);
+    const result = await this.pg.query(
+      "UPDATE websites SET deleted_at = NULL, updated_at = NOW(), updated_by = $1, " +
+      "version = version + 1 WHERE id = $2 AND organization_id = $3 " +
+      "AND deleted_at IS NOT NULL RETURNING *;",
+      [restoredBy, id, organizationId]
+    );
+    if (result.rows[0]) return mapWebsiteRow(result.rows[0]);
+    return this.findById(organizationId, id);
   }
 }
 

@@ -299,8 +299,10 @@ describe("WebsiteRepository canonical PostgreSQL contract", () => {
     expect(website.id).toBe("55555555-5555-4555-8555-555555555555");
     const [sql] = query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain("ON CONFLICT (organization_id)");
-    expect(sql).toContain("WHERE websites.deleted_at IS NULL AND websites.domain = EXCLUDED.domain");
+    expect(sql).toContain("websites.deleted_at IS NULL AND websites.domain = EXCLUDED.domain");
+    expect(sql).toContain("websites.normalized_url = EXCLUDED.normalized_url");
     expect(sql).not.toContain("domain = EXCLUDED.domain,");
+    expect(sql).not.toContain("normalized_url = EXCLUDED.normalized_url,");
     expect(sql).toContain("RETURNING *");
   });
 
@@ -324,6 +326,48 @@ describe("WebsiteRepository canonical PostgreSQL contract", () => {
     expect(sql).toContain("ON CONFLICT (organization_id)");
     expect(sql).toContain("websites.deleted_at IS NULL");
     expect(sql).toContain("websites.domain = EXCLUDED.domain");
+  });
+  it("rejects normalized URL changes for an existing Website", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    await expect(inWorkspace(() => new WebsiteRepository(client).save({
+      id: "66666666-6666-4666-8666-666666666666",
+      organizationId: WORKSPACE_ID, domain: "example.com",
+      normalizedUrl: "https://example.com/changed-path", status: "active",
+      cmsType: "wordpress", audit
+    }))).rejects.toThrow("Website save did not return the persisted Workspace-owned Website.");
+    expect(query.mock.calls[0]?.[0]).toContain("websites.normalized_url = EXCLUDED.normalized_url");
+  });
+
+  it("restores the same soft-deleted Website row for its Workspace", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [websiteRow({ deleted_at: null, version: 3 })], rowCount: 1 });
+    const website = await inWorkspace(() => new WebsiteRepository(client).restore(
+      WORKSPACE_ID, "33333333-3333-4333-8333-333333333333", USER_ID
+    ));
+    expect(website).toMatchObject({ organizationId: WORKSPACE_ID, domain: "example.com", normalizedUrl: "https://example.com/" });
+    const [sql, values] = query.mock.calls[0] as [string, unknown[]];
+    expect(sql).toContain("SET deleted_at = NULL");
+    expect(sql).toContain("organization_id = $3");
+    expect(sql).toContain("deleted_at IS NOT NULL");
+    expect(sql).not.toMatch(/SET[^;]*(?:domain|normalized_url)/i);
+    expect(values).toEqual([USER_ID, "33333333-3333-4333-8333-333333333333", WORKSPACE_ID]);
+  });
+
+  it("is idempotent on an active Website and returns null for a missing ID", async () => {
+    const { client, query } = createPostgresMock();
+    query.mockResolvedValueOnce({ rows: [], rowCount: 0 }).mockResolvedValueOnce({ rows: [websiteRow()], rowCount: 1 });
+    const restored = await inWorkspace(() => new WebsiteRepository(client).restore(
+      WORKSPACE_ID, "33333333-3333-4333-8333-333333333333", USER_ID
+    ));
+    expect(restored?.id).toBe("33333333-3333-4333-8333-333333333333");
+    query.mockReset().mockResolvedValueOnce({ rows: [], rowCount: 0 }).mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    const missing = await inWorkspace(() => new WebsiteRepository(client).restore(
+      WORKSPACE_ID, "99999999-9999-4999-8999-999999999999", USER_ID
+    ));
+    expect(missing).toBeNull();
+    expect(query.mock.calls[0]?.[0]).toContain("organization_id = $3");
+    expect(query.mock.calls[1]?.[0]).toContain("organization_id = $2");
   });
 });
 

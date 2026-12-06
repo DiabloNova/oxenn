@@ -142,6 +142,7 @@ export interface IWebsiteRepository {
   findByOrganizationId(organizationId: string, includeDeleted?: boolean): Promise<Website | null>;
   save(website: Website): Promise<Website>;
   deleteSoft(organizationId: string, id: string, deletedBy: string): Promise<boolean>;
+  restore(organizationId: string, id: string, restoredBy: string): Promise<Website | null>;
 }
 
 export interface IPageRepository {
