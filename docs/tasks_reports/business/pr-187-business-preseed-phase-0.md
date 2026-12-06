@@ -1,3 +1,7 @@
+---
+visibility: internal
+---
+
 # PR #187 — Business Pre-Seed Phase 0 Documentation
 
 **Status:** INCOMPLETE — the documentation was delivered, but runtime and release readiness are not verified (see Known limitations).  
