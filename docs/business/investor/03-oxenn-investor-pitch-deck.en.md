@@ -104,7 +104,7 @@ Models under consideration:
 
 Pricing, packaging, delivery cost, contribution margin, conversion, and unit economics are not finalized.
 
-**Note:** Add the selected model only after pilots and real offer/price tests.
+**Note:** Add the selected model only after pilots and real offer/price tests, together with the documented payment evidence supporting the decision.
 
 ## Slide 9 — Product status and current evidence
 **Product scope is defined; complete launch readiness is not yet verified.**

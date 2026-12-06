@@ -18,7 +18,7 @@ Reduce four Pre-Seed uncertainties: whether a real and urgent problem exists; wh
 The 20 interviews and 3–5 pilots are planning targets, not achieved metrics. Do not start a pilot before technical and legal readiness gates.
 
 ## 3. Sampling
-SaaS/software and digital products: target 8 interviews; e-commerce: 6; digital services: 6. Agencies are excluded from the first-wave core sample. Where possible, at least one quarter of participants should come from outside the founder's close network.
+SaaS/software and digital products: target 7 interviews; e-commerce: 6; digital services: 7. Agencies are excluded from the first-wave core sample. Where possible, at least one quarter of participants should come from outside the founder's close network.
 
 ## 4. Interview protocol
 30–45 minutes; discuss past problems/events before introducing OXENN. Ask about the latest real decision, tools/specialists used, time/cost, consequences of delay, decision-maker, and budget. Ask about current alternatives. Show one narrow concept at the end. Verbal enthusiasm is not willingness to pay. Record only with explicit consent and minimize sensitive data.
