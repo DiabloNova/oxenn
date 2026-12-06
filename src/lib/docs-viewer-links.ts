@@ -29,8 +29,8 @@ export function resolveDocsViewerHref(href: string, locale: string, sourcePath: 
   const fileName = segments.pop();
   if (!fileName || !fileName.toLowerCase().endsWith(".md")) return href;
 
-  const parentDirectory = segments.length > 0 ? segments[segments.length - 1] : "root";
-  const slug = fileName.toLowerCase() === "readme.md" ? (parentDirectory === "root" ? "README" : parentDirectory) : fileName.slice(0, -3);
+  const readmeDirectorySlug = segments.length > 0 ? segments.join("-") : "docs-home";
+  const slug = fileName.toLowerCase() === "readme.md" ? readmeDirectorySlug : fileName.slice(0, -3);
   return `/${locale}/docs/${encodeURIComponent(slug)}${fragment}`;
 }
 
