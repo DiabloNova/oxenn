@@ -60,20 +60,29 @@ describe("createContentSnippet", () => {
 
 describe("documentation visibility", () => {
   it("keeps documents public when no visibility front matter is present", () => {
-    expect(isPublicDocumentation("# Public documentation\n\nContent")).toBe(true);
+    expect(isPublicDocumentation("# Public documentation\n\nContent", "public-guide.md")).toBe(true);
   });
 
   it("excludes documents explicitly marked internal", () => {
-    expect(isPublicDocumentation("---\nvisibility: internal\n---\n# Internal documentation")).toBe(false);
+    expect(isPublicDocumentation("---\nvisibility: internal\n---\n# Internal documentation", "internal-guide.md")).toBe(false);
   });
 
   it("does not treat body text as visibility front matter", () => {
-    expect(isPublicDocumentation("# Public documentation\n\nvisibility: internal")).toBe(true);
+    expect(isPublicDocumentation("# Public documentation\n\nvisibility: internal", "public-guide.md")).toBe(true);
   });
 
   it("supports CRLF front matter", () => {
-    expect(isPublicDocumentation("---\r\nvisibility: internal\r\n---\r\n# Internal documentation")).toBe(false);
+    expect(isPublicDocumentation("---\r\nvisibility: internal\r\n---\r\n# Internal documentation", "internal-guide.md")).toBe(false);
   });
+
+  it("denies business documentation without explicit public approval", () => {
+    expect(isPublicDocumentation("# Business draft", "business/investor/draft.md")).toBe(false);
+  });
+
+  it("allows business documentation only with a closed public visibility declaration", () => {
+    expect(isPublicDocumentation("---\nvisibility: public\n---\n# Approved brief", "business/investor/approved.md")).toBe(true);
+  });
+
 });
 
 
@@ -84,7 +93,7 @@ describe("documentation visibility front matter", () => {
     ["a UTF-8 BOM and whitespace after the opening delimiter", '\uFEFF--- \r\nvisibility: internal\r\n--- \r\n# Private'],
     ["an unclosed front matter block", '--- \nvisibility: internal\n# Private'],
   ])("marks internal documents private when front matter contains %s", (_label, content) => {
-    expect(isPublicDocumentation(content)).toBe(false);
+    expect(isPublicDocumentation(content, "internal-guide.md")).toBe(false);
   });
 });
 
