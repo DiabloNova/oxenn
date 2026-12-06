@@ -4,6 +4,7 @@ vi.mock("@/features/admin/infrastructure/persistence/postgres", () => ({ Postgre
 import { TenantContextManager } from "@/core/database/tenant-context";
 import type { Page, Website } from "@/features/ai-intelligence/domain/types";
 import { OperationScopeValidator } from "@/features/operations/application/operation-scope-validator";
+import type { WebsiteOperationContract } from "@/features/operations/domain/operation-registry";
 const ORG = "11111111-1111-4111-8111-111111111111", OTHER = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const USER = "99999999-9999-4999-8999-999999999999";
 const W = "22222222-2222-4222-8222-222222222222", W2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -18,7 +19,19 @@ describe("OperationScopeValidator", () => {
     vi.clearAllMocks();
     db.connectClient.mockResolvedValue({ query: vi.fn().mockResolvedValue({ rows: [], rowCount: 0 }), release: vi.fn() });
     websites.findByOrganizationId.mockResolvedValue(website); pages.findById.mockResolvedValue(page());
-    validator = new OperationScopeValidator(websites, pages);
+    const testRegistry: Readonly<Record<string, WebsiteOperationContract>> = Object.freeze({
+      website_discovery: {
+        readiness: "active",
+        allowedScopeKinds: ["whole_website"],
+        allowSinglePageNormalization: false
+      },
+      aeo_page_analysis: {
+        readiness: "active",
+        allowedScopeKinds: ["single_page"],
+        allowSinglePageNormalization: true
+      }
+    });
+    validator = new OperationScopeValidator(websites, pages, testRegistry);
   });
   it("resolves whole Website from trusted tenant context", async () => {
     const result = await tenant(() => validator.validate("website_discovery", { kind: "whole_website", websiteId: W, version: 1 }));
@@ -32,6 +45,13 @@ describe("OperationScopeValidator", () => {
   it("normalizes a permitted single-Page selection", async () => {
     const result = await tenant(() => validator.validate("aeo_page_analysis", { kind: "selected_pages", websiteId: W, pageIds: [P], version: 1 }));
     expect(result.scope).toMatchObject({ kind: "single_page", pageId: P });
+  });
+  it("blocks mapped operations until their readiness gates are active", async () => {
+    const defaultValidator = new OperationScopeValidator(websites, pages);
+    await expect(tenant(() => defaultValidator.validate("website_discovery", {
+      kind: "whole_website", websiteId: W, version: 1
+    }))).rejects.toMatchObject({ code: "OPERATION_NOT_READY" });
+    expect(websites.findByOrganizationId).not.toHaveBeenCalled();
   });
   it.each(["unknown", "toString", "constructor", "__proto__"])(
     "rejects unregistered operation key %s before repository access",

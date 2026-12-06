@@ -20,6 +20,12 @@ export class OperationScopeValidator {
       throw new OperationScopeResolutionError("UNKNOWN_OPERATION_TYPE", "Operation type is not registered.");
     }
     const contract = WEBSITE_OPERATION_REGISTRY[operationType];
+    if (contract.readiness !== "active") {
+      throw new OperationScopeResolutionError(
+        "OPERATION_NOT_READY",
+        "This operation is mapped but remains blocked until its own Stage 3 readiness gates are proven."
+      );
+    }
     const organizationId = TenantContextManager.getRequiredTenantId();
     const scope = normalizeOptimizationScope(scopeInput, { allowSinglePageNormalization: contract.allowSinglePageNormalization });
     if (!contract.allowedScopeKinds.includes(scope.kind)) throw new OperationScopeResolutionError("INCOMPATIBLE_SCOPE", "Operation does not allow this scope kind.");
