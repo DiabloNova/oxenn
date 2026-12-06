@@ -29,6 +29,11 @@ describe("OperationScopeValidator", () => {
         readiness: "active",
         allowedScopeKinds: ["single_page"],
         allowSinglePageNormalization: true
+      },
+      site_architecture_analysis: {
+        readiness: "active",
+        allowedScopeKinds: ["whole_website"],
+        allowSinglePageNormalization: false
       }
     });
     validator = new OperationScopeValidator(websites, pages, testRegistry);
