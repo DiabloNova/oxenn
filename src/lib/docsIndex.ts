@@ -11,7 +11,7 @@ export interface DocMeta {
 
 export const DOCS_INDEX: DocMeta[] = [
   {
-    slug: "README.m",
+    slug: "docs-home",
     path: "README.md",
     titleEn: "OXENN Documentation",
     titleFa: "OXENN Documentation",
