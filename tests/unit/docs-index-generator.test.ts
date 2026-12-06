@@ -62,6 +62,21 @@ describe("generateDocsIndex", () => {
     expect(slugs).not.toContain("draft");
   });
 
+  it("excludes internal task reports outside business docs from the public index", () => {
+    const reportDirectory = path.join(docsDirectory, "tasks_reports", "business");
+    mkdirSync(reportDirectory, { recursive: true });
+    writeFileSync(
+      path.join(reportDirectory, "pr-187-business-preseed-phase-0.md"),
+      "---\nvisibility: internal\n---\n# Internal task report",
+    );
+
+    generateDocsIndex({ docsDirectory, outputFile });
+
+    const generated = readFileSync(outputFile, "utf-8");
+    expect(generated).not.toContain('slug: "pr-187-business-preseed-phase-0"');
+    expect(generated).not.toContain("Internal task report");
+  });
+
   it("fails generation rather than emitting ambiguous duplicate slugs", () => {
     mkdirSync(path.join(docsDirectory, "guide"), { recursive: true });
     writeFileSync(path.join(docsDirectory, "guide.md"), "# Guide file");
