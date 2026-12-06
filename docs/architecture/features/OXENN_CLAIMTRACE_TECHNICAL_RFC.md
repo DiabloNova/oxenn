@@ -3,8 +3,8 @@
 **RFC ID:** OX-CT-001  
 **Version:** 0.1.0  
 **Prepared:** 2026-12-06  
-**Repository baseline:** \`DiabloNova/oxenn\`, \`main\` at \`fceb1273926d34c7db1c93ea0480b1de664f09f9\`  
-**Proposed branch:** \`feat/claimtrace-technical-rfc\`  
+**Repository baseline:** `DiabloNova/oxenn`, `main` at `fceb1273926d34c7db1c93ea0480b1de664f09f9`  
+**Proposed branch:** `feat/claimtrace-technical-rfc`  
 **Status:** PROPOSED — NOT IMPLEMENTED — NOT YET PRODUCT-APPROVED  
 **Document class:** Architecture and research specification  
 **Implementation scope of this RFC task:** Documentation only. No runtime, schema, migration, API, UI, provider, or deployment behavior is changed.
@@ -87,10 +87,10 @@ Relevant implementation and architecture references:
 
 ### 2.3 Repository facts and limitations that affect the design
 
-1. The canonical application schema is Drizzle in \`database/schema/index.ts\`. Other modular files and legacy-shaped definitions must not be assumed to be the canonical schema without checking their exports and usage.
+1. The canonical application schema is Drizzle in `database/schema/index.ts`. Other modular files and legacy-shaped definitions must not be assumed to be the canonical schema without checking their exports and usage.
 2. The current schema already stores prompt execution provenance, explicit citation occurrences, page content hashes, and extracted knowledge-graph observations. It does **not** establish a complete ClaimTrace model for immutable source versions, atomic claim identities, claim-version history, source-dependency alternatives, or claim propagation events.
 3. A page content hash is useful for detecting a changed representation, but a hash alone is not an immutable, retrievable historical snapshot. A future implementation needs a rights-aware snapshot or locator strategy.
-4. The current prompt-execution model distinguishes \`live\`, \`simulated\`, and \`unknown\` response origins. ClaimTrace must reject simulated and unknown-origin responses as evidence of what an external AI engine actually said.
+4. The current prompt-execution model distinguishes `live`, `simulated`, and `unknown` response origins. ClaimTrace must reject simulated and unknown-origin responses as evidence of what an external AI engine actually said.
 5. Current provider catalog entries and adapters do not establish that all major commercial AI products are connected, available, or comparable. In particular, a model appearing in a catalogue is not proof of an active live integration.
 6. Some current AI-intelligence paths still contain mock or synthetic behavior. The AEO content analysis service includes synthesized sample text, and the mock visibility provider emits canned sample-brand responses. These outputs are useful only in controlled tests and must never be promoted into production evidence.
 7. The current citation-intelligence path already requires a successful live prompt execution before it creates citation evidence. ClaimTrace should preserve and strengthen that live-origin boundary.
