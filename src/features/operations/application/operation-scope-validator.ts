@@ -1,9 +1,9 @@
 import { TenantContextManager } from "@/core/database/tenant-context";
 import type { IPageRepository, IWebsiteRepository } from "@/features/ai-intelligence/repositories/interfaces";
 import { createOptimizationScopeFingerprint, normalizeOptimizationScope, type OptimizationScope } from "../domain/optimization-scope";
-import { WEBSITE_OPERATION_REGISTRY } from "../domain/operation-registry";
+import { WEBSITE_OPERATION_REGISTRY, type WebsiteOperationContract } from "../domain/operation-registry";
 export class OperationScopeResolutionError extends Error {
-  constructor(public readonly code: "UNKNOWN_OPERATION_TYPE" | "INCOMPATIBLE_SCOPE" | "WEBSITE_NOT_AVAILABLE" | "PAGE_NOT_AVAILABLE" | "PAGE_OWNERSHIP_MISMATCH", message: string) { super(message); this.name = "OperationScopeResolutionError"; }
+  constructor(public readonly code: "UNKNOWN_OPERATION_TYPE" | "OPERATION_NOT_READY" | "INCOMPATIBLE_SCOPE" | "WEBSITE_NOT_AVAILABLE" | "PAGE_NOT_AVAILABLE" | "PAGE_OWNERSHIP_MISMATCH", message: string) { super(message); this.name = "OperationScopeResolutionError"; }
 }
 export interface ValidatedOperationScope {
   readonly operationType: string; readonly organizationId: string; readonly websiteId: string;
@@ -13,13 +13,14 @@ export interface ValidatedOperationScope {
 export class OperationScopeValidator {
   constructor(
     private readonly websites: Pick<IWebsiteRepository, "findByOrganizationId">,
-    private readonly pages: Pick<IPageRepository, "findById">
+    private readonly pages: Pick<IPageRepository, "findById">,
+    private readonly registry: Readonly<Record<string, WebsiteOperationContract>> = WEBSITE_OPERATION_REGISTRY
   ) {}
   public async validate(operationType: string, scopeInput: unknown): Promise<ValidatedOperationScope> {
-    if (!Object.prototype.hasOwnProperty.call(WEBSITE_OPERATION_REGISTRY, operationType)) {
+    if (!Object.prototype.hasOwnProperty.call(this.registry, operationType)) {
       throw new OperationScopeResolutionError("UNKNOWN_OPERATION_TYPE", "Operation type is not registered.");
     }
-    const contract = WEBSITE_OPERATION_REGISTRY[operationType];
+    const contract = this.registry[operationType];
     if (contract.readiness !== "active") {
       throw new OperationScopeResolutionError(
         "OPERATION_NOT_READY",
