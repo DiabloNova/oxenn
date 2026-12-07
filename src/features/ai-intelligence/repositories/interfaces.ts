@@ -292,6 +292,11 @@ export interface IAeoContentIntelligenceRepository {
   findAnalysisByPageId(organizationId: string, pageId: string): Promise<AeoAnalysisWithPage | null>;
   findAnalysesByPageId(organizationId: string, pageId: string, params?: QueryParams): Promise<PaginatedResult<AeoAnalysisWithPage>>;
   saveAnalysis(analysis: AeoAnalysisWithPage): Promise<AeoAnalysisWithPage>;
+  /**
+   * Atomically replaces the complete derived FAQ and KG child sets for an analysis.
+   * Matching natural keys are updated in place; stale children are removed while
+   * user-maintained FAQ state and external KG evidence are preserved.
+   */
   saveAnalysisWithChildren(
     analysis: AeoAnalysisWithPage,
     faqOpportunities: FaqOpportunity[],

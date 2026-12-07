@@ -415,7 +415,9 @@ export async function verifyAeoPersistenceIntegrity(
 
     await fixtureClient.query(
       `UPDATE faq_opportunities
-       SET user_intent = 'Comparative', suggested_answer = 'Preserve this curated answer'
+       SET user_intent = 'Comparative',
+           suggested_answer = 'Preserve this curated answer',
+           status = 'implemented'
        WHERE id = $1 AND tenant_id = $2`,
       [faqA.id, organizationAId],
     );
@@ -443,7 +445,8 @@ export async function verifyAeoPersistenceIntegrity(
       if (
         savedFaq.id !== faqA.id ||
         savedFaq.userIntent !== "Comparative" ||
-        savedFaq.suggestedAnswer !== "Preserve this curated answer"
+        savedFaq.suggestedAnswer !== "Preserve this curated answer" ||
+        savedFaq.status !== "implemented"
       ) {
         throw new Error("FAQ upsert did not return the canonical persisted row after preserving curated fields.");
       }
@@ -472,7 +475,8 @@ export async function verifyAeoPersistenceIntegrity(
         persistedFaqsA.length !== 1 ||
         persistedFaqsA[0]?.analysisId !== analysisAId ||
         persistedFaqsA[0]?.userIntent !== "Comparative" ||
-        persistedFaqsA[0]?.suggestedAnswer !== "Preserve this curated answer"
+        persistedFaqsA[0]?.suggestedAnswer !== "Preserve this curated answer" ||
+        persistedFaqsA[0]?.status !== "implemented"
       ) {
         throw new Error("AEO FAQ child did not preserve its canonical tenant, parent and curated fields.");
       }
@@ -618,6 +622,101 @@ export async function verifyAeoPersistenceIntegrity(
        ) VALUES ($1, $2, $3, $4, 'Brand', 'kg_to_content', 'name')`,
       [randomUUID(), organizationAId, analysisAId, kgA.entityName],
     );
+    assertions++;
+
+    // A rerun reuses the same page/analyzer/scoring parent but sends a fresh
+    // generated ID and a complete new child snapshot. Existing parent/child IDs
+    // must remain canonical for matching natural keys, while stale children vanish.
+    const rerunTimestamp = new Date(Date.parse(timestamp) + 1_000).toISOString();
+    const rerunAnalysisId = randomUUID();
+    const rerunQuestion = "What changed in the latest analysis run?";
+    const rerunEntityName = "Current AEO Entity";
+    const rerunAnalysis: AeoAnalysisWithPage = {
+      ...analysisA,
+      id: rerunAnalysisId,
+      questionCoverage: {
+        ...analysisA.questionCoverage,
+        totalQuestions: 1,
+        answeredCount: 0,
+        unansweredCount: 1,
+        items: [{
+          question: rerunQuestion,
+          status: "unanswered",
+          evidence: "This question is present only in the latest analysis snapshot."
+        }]
+      },
+      kgAlignment: {
+        ...analysisA.kgAlignment,
+        items: [{
+          ...analysisA.kgAlignment.items[0]!,
+          entityName: rerunEntityName,
+          expectedValue: rerunEntityName
+        }]
+      },
+      createdAt: rerunTimestamp,
+      updatedAt: rerunTimestamp
+    };
+    const rerunFaq = createFaq(
+      organizationAId,
+      rerunAnalysisId,
+      pageAId,
+      randomUUID(),
+      rerunQuestion,
+      rerunTimestamp
+    );
+    const rerunKg = createKgAlignment(
+      organizationAId,
+      rerunAnalysisId,
+      pageAId,
+      randomUUID(),
+      rerunTimestamp
+    );
+    rerunKg.entityName = rerunEntityName;
+    rerunKg.expectedValue = rerunEntityName;
+
+    const canonicalRerun = await withTenantContext(
+      organizationAId,
+      `aeo-rerun-${suffix}`,
+      async () => repository.saveAnalysisWithChildren(rerunAnalysis, [rerunFaq], [rerunKg])
+    );
+    if (canonicalRerun.id !== analysisAId || canonicalRerun.questionCoverage.items[0]?.question !== rerunQuestion) {
+      throw new Error("AEO rerun did not retain the canonical parent ID while updating the latest analysis details.");
+    }
+    assertions++;
+
+    const latestChildren = await withTenantContext(
+      organizationAId,
+      `aeo-rerun-readback-${suffix}`,
+      async () => ({
+        faqs: await repository.findFaqOpportunitiesByPageId(organizationAId, pageAId),
+        kgs: await repository.findKgAlignmentsByPageId(organizationAId, pageAId),
+        staleFaq: await repository.findFaqOpportunityById(organizationAId, faqA.id),
+        staleKg: await repository.findKgAlignmentById(organizationAId, kgA.id)
+      })
+    );
+    if (
+      latestChildren.faqs.length !== 1 ||
+      latestChildren.faqs[0]?.question !== rerunQuestion ||
+      latestChildren.faqs[0]?.analysisId !== analysisAId
+    ) {
+      throw new Error("AEO rerun retained a stale FAQ or attached the replacement to a non-canonical parent.");
+    }
+    assertions++;
+    if (latestChildren.staleFaq !== null) {
+      throw new Error("AEO rerun did not remove the FAQ that disappeared from the latest analysis snapshot.");
+    }
+    assertions++;
+    if (
+      latestChildren.kgs.length !== 1 ||
+      latestChildren.kgs[0]?.entityName !== rerunEntityName ||
+      latestChildren.kgs[0]?.analysisId !== analysisAId
+    ) {
+      throw new Error("AEO rerun retained a stale KG alignment or attached the replacement to a non-canonical parent.");
+    }
+    assertions++;
+    if (latestChildren.staleKg !== null) {
+      throw new Error("AEO rerun did not remove the KG alignment that disappeared from the latest analysis snapshot.");
+    }
     assertions++;
 
     // Fail after the parent and FAQ have been inserted: the invalid KG enum-like

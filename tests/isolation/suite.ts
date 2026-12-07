@@ -1,4 +1,5 @@
 import { Pool, PoolClient } from "pg";
+import { PostgresClient } from "../../src/features/admin/infrastructure/persistence/postgres";
 import { runMigrations } from "../../src/core/database/migrator";
 import { TENANT_SCOPED_TABLES } from "../../src/core/database/tenant-tables.generated";
 import { canChangeWorkspaceMember } from "../../src/services/auth/workspace-admin-invariant";
@@ -1053,7 +1054,13 @@ async function runTest() {
 
   } finally {
     client.release();
-    await pool.end();
+    try {
+      await pool.end();
+    } finally {
+      // The application singleton pool is shared by all repository-level suites;
+      // close it only after every integration scenario has finished.
+      await PostgresClient.getInstance().closePools();
+    }
   }
 }
 

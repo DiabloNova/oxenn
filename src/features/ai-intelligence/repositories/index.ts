@@ -1013,8 +1013,7 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
         suggested_answer = COALESCE(EXCLUDED.suggested_answer, faq_opportunities.suggested_answer),
         source_type = EXCLUDED.source_type,
         evidence_source_id = EXCLUDED.evidence_source_id,
-        priority = EXCLUDED.priority,
-        status = EXCLUDED.status
+        priority = EXCLUDED.priority
       RETURNING *;`,
       [
         opportunity.id,
@@ -1188,13 +1187,57 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
           if (
             alignment.organizationId !== analysis.organizationId ||
             alignment.analysisId !== analysis.id ||
-            alignment.pageId !== analysis.pageId
+            alignment.pageId !== analysis.pageId ||
+            alignment.alignmentType === null
           ) {
-            throw new Error(`KG alignment ${alignment.id} does not belong to the requested AEO analysis.`);
+            throw new Error(`KG alignment ${alignment.id} does not belong to the requested AEO analysis or has no stable alignment type.`);
           }
         }
 
         const persistedAnalysis = await this.persistAnalysis(analysis);
+
+        // These arrays are complete snapshots of the current derived child sets.
+        // Remove stale rows first, within the same savepoint, while keeping matching
+        // natural-key rows so user-maintained fields and external evidence survive.
+        await this.pg.query(
+          `DELETE FROM faq_opportunities
+           WHERE tenant_id = $1
+             AND aeo_analysis_id = $2
+             AND NOT (question_text = ANY($3::text[]));`,
+          [
+            analysis.organizationId,
+            persistedAnalysis.id,
+            faqOpportunities.map((opportunity) => opportunity.question)
+          ]
+        );
+
+        await this.pg.query(
+          `DELETE FROM kg_alignments AS existing
+           WHERE existing.tenant_id = $1
+             AND existing.aeo_analysis_id = $2
+             AND NOT EXISTS (
+               SELECT 1
+               FROM jsonb_to_recordset($3::jsonb) AS incoming(
+                 alignment_type text,
+                 entity_name text,
+                 property_name text
+               )
+               WHERE existing.alignment_type = incoming.alignment_type
+                 AND existing.entity_name = incoming.entity_name
+                 AND COALESCE(existing.property_name, '') = COALESCE(incoming.property_name, '')
+             );`,
+          [
+            analysis.organizationId,
+            persistedAnalysis.id,
+            JSON.stringify(
+              kgAlignments.map(({ alignmentType, entityName, propertyName }) => ({
+                alignment_type: alignmentType,
+                entity_name: entityName,
+                property_name: propertyName ?? null
+              }))
+            )
+          ]
+        );
         for (const opportunity of faqOpportunities) {
           await this.persistFaqOpportunity({ ...opportunity, analysisId: persistedAnalysis.id });
         }
