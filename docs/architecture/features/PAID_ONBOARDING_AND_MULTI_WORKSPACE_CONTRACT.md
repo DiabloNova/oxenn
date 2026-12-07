@@ -91,7 +91,7 @@ Enter the normal dashboard
 - Payment events and fulfillment must be idempotent. Repeated callbacks for one payment must not create duplicate Workspaces, Websites, Brands, subscriptions, or membership rows.
 - A paid order whose provisioning temporarily fails must remain recoverable (for example, paid/fulfillment-pending) and be retried safely. Do not mark the user as fully provisioned until all required resources are committed.
 - A failed or declined payment attempt is terminal only for that attempt; it does not automatically make an otherwise valid order terminal or release its domain reservation. A retry within the order validity window creates a new payment-attempt record with a new provider reference/idempotency key while reusing the same immutable order, quote, and reservation.
-- An order may be cancelled or expired, and its reservation released, only after no payment attempt can still settle and the provider has authoritatively confirmed the attempts as non-settled. A later verified settlement after release must enter the paid-but-unfulfillable reconciliation path; it must never cause a conflicting domain claim or a second provisioning attempt.
+- An order may be cancelled or expired, and its reservation released, only after no payment attempt can still settle and the provider has authoritatively confirmed the attempts as non-settled. If a later server-verified settlement is nevertheless reported after release, move the order to `reconciliation_required`: atomically attempt to reclaim the canonical domain and continue idempotent fulfillment only if it remains unclaimed; if another Workspace has already committed the domain claim, mark the order `paid_unfulfillable` and use the approved financial reconciliation path. Never create a conflicting domain claim or duplicate provisioning.
 - Refund, chargeback, and cancellation behavior must be specified before production payment integration; this document does not silently choose whether those events delete, suspend, or preserve a Workspace.
 - The successful payment verification for an agency order must establish that the creator paid the Workspace setup charge and the full invited-seat charge. No payment collection flow is initiated for invited guests.
 
@@ -119,6 +119,10 @@ created -> awaiting_provider_result -> succeeded
                          +-> failed / cancelled (terminal for this attempt only)
                          +-> outcome_unknown -> reconciliation_required
 
+A server-verified late success reported for an attempt previously treated as
+non-settled is a compensating event: route the same order to
+`reconciliation_required`; do not silently create a replacement order or attempt.
+
 Order and fulfillment lifecycle:
 
 draft -> awaiting_payment -> paid -> fulfillment_pending -> provisioned
@@ -133,18 +137,23 @@ draft -> awaiting_payment -> paid -> fulfillment_pending -> provisioned
               +-> expired / cancelled (only after every attempt is authoritatively
                   non-settled and no attempt can still settle)
 
+expired / cancelled -- late server-verified settlement --> reconciliation_required
+
 reconciliation_required:
-  |-- provider confirms settled and domain can be claimed atomically --> paid
-  |-- provider confirms not settled and order remains valid ----------> awaiting_payment
-  |-- settled but another Workspace owns the domain ------------------> paid_unfulfillable
-  +-- no attempt can settle and order is closed ----------------------> expired / cancelled
+  |-- provider confirms settled; domain is unclaimed; atomic claim succeeds --> paid
+  |-- provider confirms settled; another Workspace owns the domain ----------> paid_unfulfillable
+  |-- provider confirms not settled and order remains valid -----------------> awaiting_payment
+  +-- provider confirms not settled and order is closed ---------------------> expired / cancelled
 
 An order may reach expired or cancelled only when no payment attempt can still settle.
 A failed/cancelled attempt is recorded on that attempt; retrying creates a new attempt
 under the same still-valid order. An unknown outcome blocks reservation release until
-provider reconciliation. No failure, cancellation, or reconciliation path may transition
-directly to provisioned. `paid_unfulfillable` never provisions or reclaims a domain; it
-remains subject to the approved financial reconciliation path.
+provider reconciliation. A late verified settlement re-enters reconciliation even after
+an attempt or order was previously treated as non-settled; only an atomic successful
+claim of an otherwise-unclaimed domain permits fulfillment. No failure, cancellation,
+or reconciliation path may transition directly to provisioned. `paid_unfulfillable`
+never provisions or reclaims a domain; it remains subject to the approved financial
+reconciliation path.
 ```
 
 Exact state names may be refined during implementation, but order, payment-attempt, domain-reservation, and fulfillment transitions must be explicit, auditable, idempotent, and guarded against replay or out-of-order provider events. The state machine must not infer payment failure from a browser timeout or reservation TTL.
@@ -335,6 +344,6 @@ This new contract is the proposed lifecycle correction. The older document shoul
 - The document was clarified to require invitation-time role selection; guest dashboard entry without forced personal-brand onboarding; display of the agency Brand under sidebar "My Brand" > "View Brand Information" in read-only mode; the shared "Create New Brand" submenu that starts a fresh onboarding flow; independent Workspace creation by invited users; platform-wide Website-domain uniqueness; and exact Iranian bank-gateway amount/payment verification.
 - The agency contract was further clarified: one Workspace entity type; exactly one creator/manager per agency; guest permissions configured individually by the manager through a per-invitee permission table, including dashboard-section access; guests cannot invite other guests; the manager defines the complete paid guest list before checkout; no guest may be added and no seat count may be increased after payment; Workspace removal is a manager-only protected operation and no Project entity or permission is introduced; permission administration remains manager-only; and the "My Brand" sidebar groups contexts by persisted per-Workspace business context while displaying the user's Manager/Guest role separately.
 - The onboarding contract now explicitly states that individual-brand and agency contexts do not create separate technical Workspace types; sidebar grouping uses persisted per-Workspace business context, with membership role displayed separately.
-- Review remediation (2026-12-07): removed unsupported Project-domain permissions and charge terminology in favor of canonical Workspace and existing resource terminology; made Workspace removal manager-only and non-delegable; defined username resolution to an existing verified account and immutable email binding; made sidebar grouping depend on persisted per-Workspace business context; completed payment-attempt/order/fulfillment recovery transitions; and defined paid-but-unfulfillable reconciliation when a delayed settlement arrives after domain reassignment.
+- Review remediation (2026-12-07): removed unsupported Project-domain permissions and charge terminology in favor of canonical Workspace and existing resource terminology; made Workspace removal manager-only and non-delegable; defined username resolution to an existing verified account and immutable email binding; made sidebar grouping depend on persisted per-Workspace business context; completed payment-attempt/order/fulfillment recovery transitions; and defined the late-settlement rule consistently: attempt an atomic claim only while the domain remains unclaimed, otherwise use the paid-but-unfulfillable financial reconciliation path.
 - No application source code, schema, migration, tests, payment provider, invitation path, database, Neon branch, or production configuration was changed. The generated documentation index is updated alongside this document.
 - This pull request changes architecture documentation and its generated search/navigation index only; application tests validate the unchanged codebase but do not establish that the described future payment or agency workflows are implemented.
