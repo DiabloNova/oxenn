@@ -335,6 +335,15 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Optimization Scope and Operation Run Contract  **Status:** Stage 3 domain contract — owner-aligned revision, 2026-12-05   **Canonical domain:** [Workspace–Website Domain Contract](./WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md)   **Applies to:** Website-scoped operations in the Workspace database   **Tenant root:** \`organizations\` (Workspace)   **Implementation note:** This is a contract, not evidence that OperationRun persistence or every database invariant is already implemented.  **Workspace–Websit`
   },
   {
+    slug: "PAID_ONBOARDING_AND_MULTI_WORKSPACE_CONTRACT",
+    path: "architecture/features/PAID_ONBOARDING_AND_MULTI_WORKSPACE_CONTRACT.md",
+    titleEn: "OXENN Paid Onboarding, Workspace Provisioning & Multi-Workspace Contract",
+    titleFa: "OXENN Paid Onboarding, Workspace Provisioning & Multi-Workspace Contract",
+    category: "architecture",
+    categoryFa: "Architecture",
+    snippet: `# OXENN Paid Onboarding, Workspace Provisioning & Multi-Workspace Contract  **Status:** Architecture decision draft based on product-owner clarification on 2026-12-06   **Scope:** Individual-user release; agency flow is specified as a future contract only   **Implementation status:** Documentation and repository audit only. No application code, database schema, migration, payment provider, invitation flow, or production resource was changed.   **Base:** \`main@c294863761fd5d1c49e3783728f88df2a9a24f3b\``
+  },
+  {
     slug: "PERSISTENCE_MODEL",
     path: "architecture/features/PERSISTENCE_MODEL.md",
     titleEn: "Relational Database Persistence Model",
