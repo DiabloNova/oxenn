@@ -1,7 +1,7 @@
 import type { IEntityRepository, IBrandRepository } from "../repositories/interfaces";
 import { getCanonicalHostname } from "../domain/hostname";
 import {
-  AeoAnalysis,
+  AeoAnalysisWithPage,
   FaqOpportunity,
   KgAlignment,
   Page,
@@ -11,7 +11,6 @@ import {
   EntityCoverageStatus,
   QuestionCoverageStatus,
   CitationReadinessLevel,
-  KgAlignmentStatus,
   AnswerabilityAnalysis,
   EntityCoverageItem,
   SemanticCoverageAnalysis,
@@ -19,7 +18,6 @@ import {
   CitationReadinessAnalysis,
   StructuredAnswerQualityAnalysis,
   KgAlignmentAnalysis,
-  PriorityLevel,
   KgAlignmentItem
 } from "../domain/types";
 import {
@@ -68,7 +66,7 @@ export class AeoContentIntelligenceService {
       questionUniverseType?: string;
       overridePageContent?: string; // used for testing specific text scenarios
     }
-  ): Promise<AeoAnalysis> {
+  ): Promise<AeoAnalysisWithPage> {
     const page = await this.pageRepo.findById(organizationId, pageId);
     if (!page) {
       throw new Error(`Page not found: ${pageId}`);
@@ -107,27 +105,43 @@ export class AeoContentIntelligenceService {
     // 9. Scoring and normalisation
     const scoringVersion = "1.0.0";
     const analyzerVersion = "1.0.0";
-    const overallScore = this.calculateOverallScore({
+    const componentScores = this.calculateComponentScores({
+      answerability,
+      entityCoverage,
+      semanticCoverage,
+      questionCoverage,
+      citationReadiness,
+      structuredAnswerQuality
+    });
+    const overallScore = this.calculateOverallScore(componentScores, kgAlignment.score);
+    const analysisId = crypto.randomUUID();
+    const timestamp = new Date().toISOString();
+    const provenance = {
+      provider: options?.provider || "Google Gemini via Mock",
+      model: options?.model || "gemini-1.5-pro",
+      modelVersion: "1.5-pro-002",
+      timestamp,
+      latencyMs: 125
+    };
+
+    const analysisDetails = {
       answerability,
       entityCoverage,
       semanticCoverage,
       questionCoverage,
       citationReadiness,
       structuredAnswerQuality,
-      kgAlignment
-    });
+      kgAlignment,
+      componentScores,
+      provenance
+    };
 
-    // 10. Persist FAQ Opportunities based on Gaps
-    await this.generateFaqOpportunities(organizationId, pageId, questionCoverage, answerability);
-
-    // 11. Persist KG Alignment Mismatches
-    await this.generateKgAlignments(organizationId, pageId, kgAlignment);
-
-    // 12. Create & save AEO Content Analysis record
-    const analysis: AeoAnalysis = {
-      id: crypto.randomUUID(),
+    const analysis: AeoAnalysisWithPage = {
+      id: analysisId,
       organizationId,
-      pageId,
+      pageId: page.id,
+      url: page.url,
+      targetKeyword: null,
       overallScore,
       answerability,
       entityCoverage,
@@ -136,20 +150,20 @@ export class AeoContentIntelligenceService {
       citationReadiness,
       structuredAnswerQuality,
       kgAlignment,
+      componentScores,
+      analysisDetails,
       scoringVersion,
       analyzerVersion,
-      provenance: {
-        provider: options?.provider || "Google Gemini via Mock",
-        model: options?.model || "gemini-1.5-pro",
-        modelVersion: "1.5-pro-002",
-        timestamp: new Date().toISOString(),
-        latencyMs: 125
-      },
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      provenance,
+      createdAt: timestamp,
+      updatedAt: timestamp
     };
 
-    return await this.repo.saveAnalysis(analysis);
+    // The repository persists the parent first, then both child collections in one savepoint/transaction.
+    const faqOpportunities = this.generateFaqOpportunities(organizationId, page.id, analysis.id, questionCoverage);
+    const kgAlignments = this.generateKgAlignments(organizationId, page.id, analysis.id, kgAlignment);
+
+    return this.repo.saveAnalysisWithChildren(analysis, faqOpportunities, kgAlignments);
   }
 
   /**
@@ -510,6 +524,7 @@ export class AeoContentIntelligenceService {
       {
         alignmentType: "kg_to_content",
         entityName: brandName,
+        entityType: "Brand",
         propertyName: "name",
         expectedValue: brandName,
         actualValue: lowerText.includes(brandName.toLowerCase()) ? brandName : undefined,
@@ -521,6 +536,7 @@ export class AeoContentIntelligenceService {
       {
         alignmentType: "content_to_kg",
         entityName: competitorName,
+        entityType: "Competitor",
         status: relationAlignmentOk ? "aligned" : "missing_relationship",
         evidence: relationAlignmentOk
           ? `رابطه رقابتی با '${competitorName}' در متن تایید شد.`
@@ -540,95 +556,108 @@ export class AeoContentIntelligenceService {
   }
 
   /**
-   * Calculate Overall Score
+   * Calculate the component scores used by both the aggregate score and persistence columns.
    */
-  private calculateOverallScore(components: {
+  private calculateComponentScores(components: {
     answerability: AnswerabilityAnalysis;
     entityCoverage: EntityCoverageItem[];
     semanticCoverage: SemanticCoverageAnalysis;
     questionCoverage: QuestionCoverageAnalysis;
     citationReadiness: CitationReadinessAnalysis;
     structuredAnswerQuality: StructuredAnswerQualityAnalysis;
-    kgAlignment: KgAlignmentAnalysis;
-  }): number {
-    // 20% Answerability, 15% Entity Coverage, 15% Semantic Coverage, 15% Question Coverage, 15% Citation Readiness, 10% Structured Answer Quality, 10% KG Alignment.
-    let answerabilityVal = 0;
-    if (components.answerability.level === "directly_answerable") answerabilityVal = 100;
-    else if (components.answerability.level === "partially_answerable") answerabilityVal = 65;
-    else if (components.answerability.level === "indirectly_answerable") answerabilityVal = 40;
+  }): AeoAnalysisWithPage["componentScores"] {
+    let answerability = 0;
+    if (components.answerability.level === "directly_answerable") answerability = 100;
+    else if (components.answerability.level === "partially_answerable") answerability = 65;
+    else if (components.answerability.level === "indirectly_answerable") answerability = 40;
 
-    let entityVal = 0;
+    let entityCoverage = 0;
     if (components.entityCoverage.length > 0) {
-      const covered = components.entityCoverage.filter(e => e.status === "covered").length;
-      const partial = components.entityCoverage.filter(e => e.status === "partially_covered").length;
-      const mentions = components.entityCoverage.filter(e => e.status === "mentioned_only").length;
-      entityVal = Math.round(((covered * 1.0 + partial * 0.6 + mentions * 0.3) / components.entityCoverage.length) * 100);
+      const covered = components.entityCoverage.filter((item) => item.status === "covered").length;
+      const partial = components.entityCoverage.filter((item) => item.status === "partially_covered").length;
+      const mentions = components.entityCoverage.filter((item) => item.status === "mentioned_only").length;
+      entityCoverage = Math.round(((covered + partial * 0.6 + mentions * 0.3) / components.entityCoverage.length) * 100);
     }
 
+    return {
+      answerability,
+      entityCoverage,
+      semanticCoverage: components.semanticCoverage.score,
+      questionCoverage: components.questionCoverage.score,
+      citationReadiness: components.citationReadiness.score,
+      structuredAnswerQuality: components.structuredAnswerQuality.score
+    };
+  }
+
+  /**
+   * Preserve the existing weighted scoring algorithm without recomputing component scores.
+   */
+  private calculateOverallScore(
+    componentScores: AeoAnalysisWithPage["componentScores"],
+    kgAlignmentScore: number
+  ): number {
     const overall = Math.round(
-      answerabilityVal * 0.20 +
-      entityVal * 0.15 +
-      components.semanticCoverage.score * 0.15 +
-      components.questionCoverage.score * 0.15 +
-      components.citationReadiness.score * 0.15 +
-      components.structuredAnswerQuality.score * 0.10 +
-      components.kgAlignment.score * 0.10
+      componentScores.answerability * 0.20 +
+      componentScores.entityCoverage * 0.15 +
+      componentScores.semanticCoverage * 0.15 +
+      componentScores.questionCoverage * 0.15 +
+      componentScores.citationReadiness * 0.15 +
+      componentScores.structuredAnswerQuality * 0.10 +
+      kgAlignmentScore * 0.10
     );
 
     return Math.min(100, Math.max(0, overall));
   }
 
-  /**
-   * Generate evidence-backed FAQ Opportunities
-   */
-  private async generateFaqOpportunities(
+  /** Build evidence-backed FAQ children without writing before the parent exists. */
+  private generateFaqOpportunities(
     organizationId: string,
     pageId: string,
-    questionCoverage: QuestionCoverageAnalysis,
-    answerability: AnswerabilityAnalysis
-  ): Promise<void> {
-    // Filter unanswered questions to create FAQ opportunities
-    const unanswered = questionCoverage.items.filter(q => q.status === "unanswered");
-
-    for (const item of unanswered) {
-      const opportunity: FaqOpportunity = {
+    analysisId: string,
+    questionCoverage: QuestionCoverageAnalysis
+  ): FaqOpportunity[] {
+    return questionCoverage.items
+      .filter((item) => item.status === "unanswered")
+      .map((item) => ({
         id: crypto.randomUUID(),
         organizationId,
+        analysisId,
         pageId,
         question: item.question,
         sourceType: "observed_unanswered_question",
+        evidenceSourceId: null,
         priority: "high",
         impactScore: 85,
         status: "active",
+        userIntent: "Informational",
+        suggestedAnswer: null,
         createdAt: new Date().toISOString()
-      };
-      await this.repo.saveFaqOpportunity(opportunity);
-    }
+      }));
   }
 
-  /**
-   * Generate KG Alignment records
-   */
-  private async generateKgAlignments(
+  /** Build KG alignment children; the repository persists them after their parent. */
+  private generateKgAlignments(
     organizationId: string,
     pageId: string,
+    analysisId: string,
     alignmentAnalysis: KgAlignmentAnalysis
-  ): Promise<void> {
-    for (const item of alignmentAnalysis.items) {
-      const alignment: KgAlignment = {
-        id: crypto.randomUUID(),
-        organizationId,
-        pageId,
-        alignmentType: item.alignmentType,
-        entityName: item.entityName,
-        propertyName: item.propertyName,
-        expectedValue: item.expectedValue,
-        actualValue: item.actualValue,
-        status: item.status,
-        createdAt: new Date().toISOString()
-      };
-      await this.repo.saveKgAlignment(alignment);
-    }
+  ): KgAlignment[] {
+    return alignmentAnalysis.items.map((item) => ({
+      id: crypto.randomUUID(),
+      organizationId,
+      analysisId,
+      pageId,
+      alignmentType: item.alignmentType,
+      entityName: item.entityName,
+      entityType: item.entityType,
+      wikidataId: null,
+      confidence: null,
+      propertyName: item.propertyName ?? null,
+      expectedValue: item.expectedValue ?? null,
+      actualValue: item.actualValue ?? null,
+      status: item.status,
+      createdAt: new Date().toISOString()
+    }));
   }
 
   /**
