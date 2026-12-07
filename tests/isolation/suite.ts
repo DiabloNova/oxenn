@@ -647,3 +647,417 @@ async function runTest() {
 
       await client.query("BEGIN");
       await client.query("SAVEPOINT unset_insert");
+      let unsetInsertAllowed = false;
+      let unsetErrCode = null;
+      try {
+        const columns = tablesMetadata[tableName];
+        const requiredCols = columns.filter(c => c.is_nullable === 'NO' && c.column_default === null && c.column_name !== 'id');
+        const colNames = ['id', ...requiredCols.map(c => c.column_name)];
+        const placeholders = colNames.map((colName, i) => {
+          if (tableName === 'document_embeddings' && colName === 'embedding') return `$${i + 1}::vector(768)`;
+          if (colName === 'policy' || colName === 'result' || colName === 'normalized_result' || colName === 'crawl_policy' || colName === 'snapshot_metadata' || colName === 'event_metadata' || colName === 'properties' || colName === 'capabilities' || colName === 'metadata') return `$${i + 1}::jsonb`;
+          return `$${i + 1}`;
+        }).join(', ');
+        const idANew = randomUUID();
+        const valA = [idANew, ...requiredCols.map(c => getDefaultValue(c, true, tableName))];
+
+        if (tableName !== 'organization_members' && tableName !== 'organizations') {
+          await client.query(`INSERT INTO ${tableName} (${colNames.join(', ')}) VALUES (${placeholders})`, valA);
+          unsetInsertAllowed = true;
+        }
+      } catch (error: unknown) {
+        const err = error as Error & { code?: string }; unsetErrCode = err.code; }
+      finally { await client.query("ROLLBACK TO SAVEPOINT unset_insert"); await client.query("COMMIT"); }
+
+      if (unsetInsertAllowed) {
+        console.error(`❌ Table ${tableName}: Allowed INSERT with NO tenant context!`);
+        success = false;
+      } else if (unsetErrCode !== '42501' && tableName !== 'organization_members' && tableName !== 'organizations') {
+        console.error(`❌ Table ${tableName}: Expected RLS policy violation (42501) but got ${unsetErrCode}`);
+        success = false;
+      } else if (unsetErrCode === '42501') {
+        console.log(`✅ Table ${tableName}: Caught expected RLS violation 42501 for unset insert.`);
+      }
+      assertionsCount++;
+
+      await client.query(`SET app.current_tenant_id = '${orgAId}'`);
+
+      try {
+        const resTenantA = await client.query(`SELECT count(*) FROM ${tableName} WHERE id = '${idA}'`);
+        assertionsCount++;
+        if (parseInt(resTenantA.rows[0].count, 10) === 0) {
+          console.error(`❌ Table ${tableName}: returned 0 rows for Tenant A (expected 1)`);
+          success = false;
+        }
+      } catch (error: unknown) {
+        const err = error as Error & { code?: string };
+         console.error(`❌ Table ${tableName}: App_runtime cannot select A: ${err.message}`);
+         success = false;
+      }
+
+      const resTenantB = await client.query(`SELECT count(*) FROM ${tableName} WHERE id = '${idB}'`);
+      assertionsCount++;
+      if (parseInt(resTenantB.rows[0].count, 10) !== 0) {
+        console.error(`❌ Table ${tableName}: Tenant A context saw Tenant B rows!`);
+        success = false;
+      }
+
+      const mutableColumn = ["updated_at", "created_at", "captured_at"].find(column =>
+        tablesMetadata[tableName].some(c => c.column_name === column),
+      );
+      if (!mutableColumn) {
+        console.error("❌ Table " + tableName + ": no supported mutable timestamp column for cross-tenant UPDATE test.");
+        success = false;
+      } else {
+        const crossTenantUpdate = await runCrossTenantUpdateProbe(
+          client,
+          tableName,
+          "id = $1",
+          [idB],
+          mutableColumn,
+        );
+        assertionsCount += 3;
+        if (!crossTenantUpdate.denied) {
+          console.error("❌ Table " + tableName + ": cross-tenant UPDATE was not denied (rowCount=" +
+            crossTenantUpdate.rowCount + ", error=" + crossTenantUpdate.errorCode + ").");
+          success = false;
+        }
+        if (!crossTenantUpdate.unchanged) {
+          console.error("❌ Table " + tableName + ": Tenant B row changed after Tenant A's UPDATE attempt.");
+          success = false;
+        }
+      }
+
+      const delB = await client.query(`DELETE FROM ${tableName} WHERE ${tenantCol} = '${orgBId}'`);
+      assertionsCount++;
+      if (delB.rowCount !== 0) {
+        console.error(`❌ Table ${tableName}: Tenant A context deleted Tenant B rows!`);
+        success = false;
+      }
+
+      await client.query("BEGIN");
+      await client.query("SAVEPOINT neg_insert");
+      let negInsertAllowed = false;
+      let negErrCode = null;
+      try {
+        const columns = tablesMetadata[tableName];
+        const requiredCols = columns.filter(c => c.is_nullable === 'NO' && c.column_default === null && c.column_name !== 'id');
+        const colNames = ['id', ...requiredCols.map(c => c.column_name)];
+        const placeholders = colNames.map((colName, i) => {
+          if (tableName === 'document_embeddings' && colName === 'embedding') return `$${i + 1}::vector(768)`;
+          if (colName === 'policy' || colName === 'result' || colName === 'normalized_result' || colName === 'crawl_policy' || colName === 'snapshot_metadata' || colName === 'event_metadata' || colName === 'properties' || colName === 'capabilities' || colName === 'metadata') return `$${i + 1}::jsonb`;
+          return `$${i + 1}`;
+        }).join(', ');
+        const idBNew = randomUUID();
+        const valB = [idBNew, ...requiredCols.map(c => getDefaultValue(c, false, tableName))];
+
+        if (tableName !== 'organization_members' && tableName !== 'organizations') {
+          await client.query(`INSERT INTO ${tableName} (${colNames.join(', ')}) VALUES (${placeholders})`, valB);
+          negInsertAllowed = true;
+        }
+      } catch (error: unknown) {
+        const err = error as Error & { code?: string }; negErrCode = err.code; }
+      finally { await client.query("ROLLBACK TO SAVEPOINT neg_insert"); await client.query("COMMIT"); }
+
+      if (negInsertAllowed) {
+        console.error(`❌ Table ${tableName}: Tenant A context inserted Tenant B row!`);
+        success = false;
+      } else if (negErrCode !== '42501' && tableName !== 'organization_members' && tableName !== 'organizations') {
+        console.error(`❌ Table ${tableName}: Expected RLS policy violation (42501) but got ${negErrCode}`);
+        success = false;
+      } else if (negErrCode === '42501') {
+        console.log(`✅ Table ${tableName}: Caught expected RLS violation 42501 for cross-tenant insert.`);
+      }
+      assertionsCount++;
+
+      if (tablesMetadata[tableName].some(c => c.column_name === 'updated_at')) {
+        const updateA = await client.query(`UPDATE ${tableName} SET updated_at = NOW() WHERE id = '${idA}'`);
+        assertionsCount++;
+        if (updateA.rowCount === 0) {
+          console.error(`❌ Table ${tableName}: Tenant A context failed to update Tenant A row!`);
+          success = false;
+        }
+      }
+
+      if (tableName !== 'organizations' && tableName !== 'organization_members') {
+        const delA = await client.query(`DELETE FROM ${tableName} WHERE id = '${idA}'`);
+        assertionsCount++;
+        if (delA.rowCount === 0) {
+          console.error(`❌ Table ${tableName}: Tenant A context failed to delete Tenant A row!`);
+          success = false;
+        }
+      }
+
+      await client.query("BEGIN");
+      await client.query("SAVEPOINT pos_insert");
+      let posInsertAllowed = true;
+      try {
+        const columns = tablesMetadata[tableName];
+        const requiredCols = columns.filter(c => c.is_nullable === 'NO' && c.column_default === null && c.column_name !== 'id');
+        const colNames = ['id', ...requiredCols.map(c => c.column_name)];
+        const placeholders = colNames.map((colName, i) => {
+          if (tableName === 'document_embeddings' && colName === 'embedding') return `$${i + 1}::vector(768)`;
+          if (colName === 'policy' || colName === 'result' || colName === 'normalized_result' || colName === 'crawl_policy' || colName === 'snapshot_metadata' || colName === 'event_metadata' || colName === 'properties' || colName === 'capabilities' || colName === 'metadata') return `$${i + 1}::jsonb`;
+          return `$${i + 1}`;
+        }).join(', ');
+        const idANew = randomUUID();
+        const valA = [idANew, ...requiredCols.map(c => getDefaultValue(c, true, tableName))];
+
+        if (tableName !== 'organization_members' && tableName !== 'organizations') {
+          await client.query(`INSERT INTO ${tableName} (${colNames.join(', ')}) VALUES (${placeholders})`, valA);
+        }
+      } catch (error: unknown) {
+        const err = error as Error & { code?: string };
+        if (err.code !== '23503' && err.code !== '23514' && err.code !== '23505') {
+          console.error(`❌ Table ${tableName} positive insert failed: ${err.message} (Code: ${err.code})`);
+          posInsertAllowed = false;
+        }
+      } finally {
+        await client.query("ROLLBACK TO SAVEPOINT pos_insert");
+        await client.query("COMMIT");
+      }
+
+      if (!posInsertAllowed) {
+        console.error(`❌ Table ${tableName}: Tenant A context failed to insert Tenant A row!`);
+        success = false;
+      }
+      assertionsCount++;
+
+      await client.query("RESET ROLE");
+    }
+
+    // The regular-table checks above delete Tenant A's fixture parents.
+    // Tenant B's parent rows remain: the preceding tenant-A DELETE assertions
+    // verify they are not removable. Restore only A so cross-tenant references
+    // can target existing B parent records without duplicating their IDs.
+    await client.query("SET session_replication_role = 'replica'");
+    const junctionParentTables = new Set(
+      TENANT_JUNCTION_TABLES.flatMap(({ leftTable, rightTable }) => [leftTable, rightTable]),
+    );
+    for (const tableName of junctionParentTables) {
+      const columns = tablesMetadata[tableName];
+      const requiredCols = columns.filter(
+        (column) => column.is_nullable === "NO" && column.column_default === null && column.column_name !== "id",
+      );
+      const colNames = ["id", ...requiredCols.map((column) => column.column_name)];
+      const placeholders = colNames.map((colName, index) => {
+        if (
+          colName === "policy" || colName === "result" || colName === "normalized_result" ||
+          colName === "crawl_policy" || colName === "snapshot_metadata" || colName === "event_metadata" ||
+          colName === "properties" || colName === "capabilities" || colName === "metadata"
+        ) return "$" + (index + 1) + "::jsonb";
+        return "$" + (index + 1);
+      }).join(", ");
+      const valuesA = [rowsMapA[tableName], ...requiredCols.map((column) => getDefaultValue(column, true, tableName))];
+      await client.query(
+        "INSERT INTO " + tableName + " (" + colNames.join(", ") + ") VALUES (" + placeholders + ")",
+        valuesA,
+      );
+    }
+    // Deleting each parent fixture cascades to its junction rows. Recreate
+    // tenant A's links after restoring the parent IDs for the focused checks.
+    for (const junction of TENANT_JUNCTION_TABLES) {
+      await client.query(
+        "INSERT INTO " + junction.table + " (" + junction.leftColumn + ", " + junction.rightColumn + ", organization_id) VALUES ($1, $2, $3)",
+        [rowsMapA[junction.leftTable], rowsMapA[junction.rightTable], orgAId],
+      );
+    }
+    await client.query("SET session_replication_role = 'origin'");
+
+    for (const junction of TENANT_JUNCTION_TABLES) {
+      const tableName = junction.table;
+      const insertSql = `INSERT INTO ${tableName} (${junction.leftColumn}, ${junction.rightColumn}, organization_id) VALUES ($1, $2, $3)`;
+      const valuesA = [rowsMapA[junction.leftTable], rowsMapA[junction.rightTable], orgAId];
+      const valuesB = [rowsMapB[junction.leftTable], rowsMapB[junction.rightTable], orgBId];
+      const keyPredicate = `${junction.leftColumn} = $1 AND ${junction.rightColumn} = $2 AND organization_id = $3`;
+
+      await client.query("SET ROLE app_runtime");
+      await client.query("RESET app.current_tenant_id");
+
+      const noTenantRead = await client.query(`SELECT count(*) FROM ${tableName}`);
+      assertionsCount++;
+      if (Number(noTenantRead.rows[0].count) !== 0) {
+        console.error(`❌ ${tableName}: rows were visible without tenant context.`);
+        success = false;
+      }
+
+      await client.query("BEGIN");
+      await client.query("SAVEPOINT junction_unset_insert");
+      let unsetInsertError: string | null = null;
+      try {
+        await client.query(insertSql, valuesB);
+      } catch (error: unknown) {
+        unsetInsertError = (error as { code?: string }).code ?? null;
+      }
+      await client.query("ROLLBACK TO SAVEPOINT junction_unset_insert");
+      await client.query("COMMIT");
+      assertionsCount++;
+      if (unsetInsertError !== "42501") {
+        console.error(`❌ ${tableName}: expected RLS denial for INSERT without tenant context, got ${unsetInsertError ?? "success"}.`);
+        success = false;
+      }
+
+      await client.query("SELECT set_config('app.current_tenant_id', $1, false)", [orgAId]);
+      const readA = await client.query(`SELECT count(*) FROM ${tableName} WHERE organization_id = $1`, [orgAId]);
+      const readB = await client.query(`SELECT count(*) FROM ${tableName} WHERE organization_id = $1`, [orgBId]);
+      assertionsCount += 2;
+      if (Number(readA.rows[0].count) !== 1 || Number(readB.rows[0].count) !== 0) {
+        console.error(`❌ ${tableName}: tenant A did not see exactly its own relationship row.`);
+        success = false;
+      }
+
+      await client.query("BEGIN");
+      await client.query("SAVEPOINT junction_cross_insert");
+      let crossInsertError: string | null = null;
+      try {
+        await client.query(insertSql, valuesB);
+      } catch (error: unknown) {
+        crossInsertError = (error as { code?: string }).code ?? null;
+      }
+      await client.query("ROLLBACK TO SAVEPOINT junction_cross_insert");
+      await client.query("COMMIT");
+      assertionsCount++;
+      if (crossInsertError !== "42501") {
+        console.error(`❌ ${tableName}: tenant A was not blocked from inserting tenant B's relationship.`);
+        success = false;
+      }
+
+      // A matching organization_id alone must not permit references to either
+      // side of a relationship owned by another tenant. Composite foreign keys
+      // enforce this independently of RLS visibility.
+      const mismatchedParentReferences = [
+        {
+          label: "left parent",
+          values: [rowsMapB[junction.leftTable], rowsMapA[junction.rightTable], orgAId],
+        },
+        {
+          label: "right parent",
+          values: [rowsMapA[junction.leftTable], rowsMapB[junction.rightTable], orgAId],
+        },
+      ];
+      for (const mismatch of mismatchedParentReferences) {
+        await client.query("BEGIN");
+        await client.query("SAVEPOINT junction_cross_tenant_reference");
+        let referenceError: string | null = null;
+        try {
+          await client.query(insertSql, mismatch.values);
+        } catch (error: unknown) {
+          referenceError = (error as { code?: string }).code ?? null;
+        }
+        await client.query("ROLLBACK TO SAVEPOINT junction_cross_tenant_reference");
+        await client.query("COMMIT");
+        assertionsCount++;
+        if (referenceError !== "23503") {
+          console.error(`❌ ${tableName}: ${mismatch.label} from another tenant was not rejected by the composite foreign key (got ${referenceError ?? "success"}).`);
+          success = false;
+        }
+      }
+
+      const updateA = await client.query(
+        `UPDATE ${tableName} SET created_at = NOW() WHERE ${keyPredicate}`,
+        [valuesA[0], valuesA[1], orgAId],
+      );
+      assertionsCount++;
+      if (updateA.rowCount !== 1) {
+        console.error(`❌ ${tableName}: tenant A could not update its own relationship.`);
+        success = false;
+      }
+
+      const junctionCrossTenantUpdate = await runCrossTenantUpdateProbe(
+        client,
+        tableName,
+        keyPredicate,
+        valuesB,
+        "created_at",
+      );
+      assertionsCount += 3;
+      if (!junctionCrossTenantUpdate.denied) {
+        console.error("❌ " + tableName + ": cross-tenant relationship UPDATE was not denied (rowCount=" +
+          junctionCrossTenantUpdate.rowCount + ", error=" + junctionCrossTenantUpdate.errorCode + ").");
+        success = false;
+      }
+      if (!junctionCrossTenantUpdate.unchanged) {
+        console.error("❌ " + tableName + ": Tenant B relationship changed after Tenant A's UPDATE attempt.");
+        success = false;
+      }
+
+      await client.query("BEGIN");
+      await client.query("SAVEPOINT junction_transfer_ownership");
+      let transferError: string | null = null;
+      try {
+        await client.query(
+          `UPDATE ${tableName} SET organization_id = $1 WHERE ${junction.leftColumn} = $2 AND ${junction.rightColumn} = $3 AND organization_id = $4`,
+          [orgBId, valuesA[0], valuesA[1], orgAId],
+        );
+      } catch (error: unknown) {
+        transferError = (error as { code?: string }).code ?? null;
+      }
+      await client.query("ROLLBACK TO SAVEPOINT junction_transfer_ownership");
+      await client.query("COMMIT");
+      assertionsCount++;
+      if (transferError !== "42501") {
+        console.error(`❌ ${tableName}: UPDATE was allowed to transfer a row to another organization.`);
+        success = false;
+      }
+
+      const deleteB = await client.query(`DELETE FROM ${tableName} WHERE organization_id = $1`, [orgBId]);
+      assertionsCount++;
+      if (deleteB.rowCount !== 0) {
+        console.error(`❌ ${tableName}: tenant A deleted a tenant B relationship.`);
+        success = false;
+      }
+
+      const deleteA = await client.query(`DELETE FROM ${tableName} WHERE ${keyPredicate}`, [valuesA[0], valuesA[1], orgAId]);
+      assertionsCount++;
+      if (deleteA.rowCount !== 1) {
+        console.error(`❌ ${tableName}: tenant A could not delete its own relationship.`);
+        success = false;
+      }
+
+      const insertA = await client.query(insertSql, valuesA);
+      assertionsCount++;
+      if (insertA.rowCount !== 1) {
+        console.error(`❌ ${tableName}: tenant A could not insert its own relationship.`);
+        success = false;
+      }
+      await client.query(`DELETE FROM ${tableName} WHERE ${keyPredicate}`, [valuesA[0], valuesA[1], orgAId]);
+
+      await client.query("RESET app.current_tenant_id");
+      await client.query("RESET ROLE");
+    }
+
+    await verifyConcurrentWorkspaceAdminSerialization(pool);
+
+    console.log(`\nVerifying ${GLOBAL_TABLES.length} global tables (intentionally excluded from isolation)...`);
+    for (const tableName of GLOBAL_TABLES) {
+      await client.query("SET ROLE app_runtime");
+      await client.query("RESET app.current_tenant_id");
+
+      try {
+        await client.query(`SELECT count(*) FROM ${tableName}`);
+        assertionsCount++;
+      } catch(error: unknown) {
+        const err = error as Error & { code?: string };
+        console.error(`❌ Global table ${tableName} is NOT readable by app_runtime: ${err.message}`);
+        success = false;
+      }
+      await client.query("RESET ROLE");
+    }
+
+    if (success) {
+      console.log(`✅ All isolation suites passed! Covered ${TENANT_SCOPED_TABLES.length} tenant tables with ${assertionsCount} assertions.`);
+    } else {
+      console.error(`❌ Isolation suite failed.`);
+      process.exit(1);
+    }
+
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
+runTest().catch(err => {
+  console.error(err);
+  process.exit(1);
+});
