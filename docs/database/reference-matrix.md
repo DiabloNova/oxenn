@@ -57,23 +57,26 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/aeo-persistence-integrity.ts`
 
 ### Columns
 
 | Name | Type | Not Null | Primary Key | Default |
 |---|---|---|---|---|
 | `analysis_details` | `jsonb` | ✅ | ❌ | `'{}'::jsonb` |
+| `analyzer_version` | `text` | ❌ | ❌ | NULL |
 | `answerability_score` | `integer` | ✅ | ❌ | NULL |
 | `citation_readiness_score` | `integer` | ✅ | ❌ | NULL |
 | `created_at` | `timestamp with time zone` | ✅ | ❌ | `NOW()` |
 | `entity_coverage_score` | `integer` | ✅ | ❌ | NULL |
 | `id` | `uuid` | ✅ | ✅ | `gen_random_uuid()` |
 | `overall_aeo_score` | `integer` | ✅ | ❌ | NULL |
+| `page_id` | `uuid` | ❌ | ❌ | NULL |
 | `question_coverage_score` | `integer` | ✅ | ❌ | NULL |
+| `scoring_version` | `text` | ❌ | ❌ | NULL |
 | `semantic_coverage_score` | `integer` | ✅ | ❌ | NULL |
 | `structured_answer_quality_score` | `integer` | ✅ | ❌ | NULL |
-| `target_keyword` | `text` | ✅ | ❌ | NULL |
+| `target_keyword` | `text` | ❌ | ❌ | NULL |
 | `tenant_id` | `uuid` | ✅ | ❌ | NULL |
 | `updated_at` | `timestamp with time zone` | ✅ | ❌ | `NOW()` |
 | `url` | `text` | ✅ | ❌ | NULL |
@@ -82,13 +85,16 @@
 
 | Name | Columns | Method | Unique | Predicate |
 |---|---|---|---|---|
+| `idx_aeo_analyses_id_tenant_id_fk` | `id, tenant_id` | `btree` | ✅ | — |
 | `idx_aeo_analyses_tenant` | `tenant_id` | `btree` | ❌ | — |
+| `idx_aeo_analyses_tenant_page_versions` | `tenant_id, page_id, analyzer_version, scoring_version` | `btree` | ✅ | `page_id IS NOT NULL AND analyzer_version IS NOT NULL AND scoring_version IS NOT NULL` |
 | `idx_aeo_analyses_url` | `url` | `btree` | ❌ | — |
 
 ### Foreign Keys
 
 | Name | Columns | Foreign Table | Foreign Columns | On Delete |
 |---|---|---|---|---|
+| `aeo_analyses_page_id_tenant_id_fkey` | `page_id, tenant_id` | `pages` | `id, organization_id` | cascade |
 | `aeo_analyses_tenant_id_organizations_id_fk` | `tenant_id` | `organizations` | `id` | cascade |
 
 ---
@@ -1371,7 +1377,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/aeo-persistence-integrity.ts`
 
 ### Columns
 
@@ -1379,9 +1385,13 @@
 |---|---|---|---|---|
 | `aeo_analysis_id` | `uuid` | ✅ | ❌ | NULL |
 | `created_at` | `timestamp with time zone` | ✅ | ❌ | `NOW()` |
+| `evidence_source_id` | `uuid` | ❌ | ❌ | NULL |
 | `id` | `uuid` | ✅ | ✅ | `gen_random_uuid()` |
 | `opportunity_score` | `integer` | ✅ | ❌ | `50` |
+| `priority` | `text` | ❌ | ❌ | NULL |
 | `question_text` | `text` | ✅ | ❌ | NULL |
+| `source_type` | `text` | ❌ | ❌ | NULL |
+| `status` | `text` | ❌ | ❌ | NULL |
 | `suggested_answer` | `text` | ❌ | ❌ | NULL |
 | `tenant_id` | `uuid` | ✅ | ❌ | NULL |
 | `user_intent` | `text` | ✅ | ❌ | `'Informational'` |
@@ -1390,14 +1400,22 @@
 
 | Name | Columns | Method | Unique | Predicate |
 |---|---|---|---|---|
-| `idx_faq_opps_analysis` | `aeo_analysis_id` | `btree` | ❌ | — |
+| `idx_faq_opps_analysis` | `aeo_analysis_id, tenant_id` | `btree` | ❌ | — |
+| `idx_faq_opps_analysis_question` | `tenant_id, aeo_analysis_id, question_text` | `btree` | ✅ | — |
 | `idx_faq_opps_tenant` | `tenant_id` | `btree` | ❌ | — |
+
+### Check Constraints
+
+| Name | Expression |
+|---|---|
+| `faq_opportunities_priority_check` | `priority IS NULL OR priority IN ('low', 'medium', 'high')` |
+| `faq_opportunities_status_check` | `status IS NULL OR status IN ('active', 'implemented', 'ignored')` |
 
 ### Foreign Keys
 
 | Name | Columns | Foreign Table | Foreign Columns | On Delete |
 |---|---|---|---|---|
-| `faq_opportunities_aeo_analysis_id_aeo_analyses_id_fk` | `aeo_analysis_id` | `aeo_analyses` | `id` | cascade |
+| `faq_opportunities_aeo_analysis_id_tenant_id_fkey` | `aeo_analysis_id, tenant_id` | `aeo_analyses` | `id, tenant_id` | cascade |
 | `faq_opportunities_tenant_id_organizations_id_fk` | `tenant_id` | `organizations` | `id` | cascade |
 
 ---
@@ -1574,19 +1592,23 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`
+- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/aeo-persistence-integrity.ts`
 
 ### Columns
 
 | Name | Type | Not Null | Primary Key | Default |
 |---|---|---|---|---|
+| `actual_value` | `text` | ❌ | ❌ | NULL |
 | `aeo_analysis_id` | `uuid` | ✅ | ❌ | NULL |
 | `alignment_status` | `text` | ✅ | ❌ | `'unmapped'` |
-| `confidence` | `double precision` | ✅ | ❌ | `0` |
+| `alignment_type` | `text` | ❌ | ❌ | NULL |
+| `confidence` | `double precision` | ❌ | ❌ | NULL |
 | `created_at` | `timestamp with time zone` | ✅ | ❌ | `NOW()` |
 | `entity_name` | `text` | ✅ | ❌ | NULL |
 | `entity_type` | `text` | ✅ | ❌ | NULL |
+| `expected_value` | `text` | ❌ | ❌ | NULL |
 | `id` | `uuid` | ✅ | ✅ | `gen_random_uuid()` |
+| `property_name` | `text` | ❌ | ❌ | NULL |
 | `tenant_id` | `uuid` | ✅ | ❌ | NULL |
 | `wikidata_id` | `text` | ❌ | ❌ | NULL |
 
@@ -1594,14 +1616,21 @@
 
 | Name | Columns | Method | Unique | Predicate |
 |---|---|---|---|---|
-| `idx_kg_alignments_analysis` | `aeo_analysis_id` | `btree` | ❌ | — |
+| `idx_kg_alignments_analysis` | `aeo_analysis_id, tenant_id` | `btree` | ❌ | — |
+| `idx_kg_alignments_analysis_entity_property` | `tenant_id, aeo_analysis_id, alignment_type, entity_name, COALESCE("property_name", '')` | `btree` | ✅ | `alignment_type IS NOT NULL` |
 | `idx_kg_alignments_tenant` | `tenant_id` | `btree` | ❌ | — |
+
+### Check Constraints
+
+| Name | Expression |
+|---|---|
+| `kg_alignments_alignment_type_check` | `alignment_type IS NULL OR alignment_type IN ('kg_to_content', 'content_to_kg')` |
 
 ### Foreign Keys
 
 | Name | Columns | Foreign Table | Foreign Columns | On Delete |
 |---|---|---|---|---|
-| `kg_alignments_aeo_analysis_id_aeo_analyses_id_fk` | `aeo_analysis_id` | `aeo_analyses` | `id` | cascade |
+| `kg_alignments_aeo_analysis_id_tenant_id_fkey` | `aeo_analysis_id, tenant_id` | `aeo_analyses` | `id, tenant_id` | cascade |
 | `kg_alignments_tenant_id_organizations_id_fk` | `tenant_id` | `organizations` | `id` | cascade |
 
 ---
@@ -1869,7 +1898,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `scripts/auth/grant-super-admin.ts`, `src/app/actions/account.ts`, `src/app/actions/auth.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/workspace.ts`, `src/features/admin/infrastructure/persistence/postgres/index.ts`, `src/features/ai-intelligence/repositories/index.ts`, `src/services/auth/authorization.ts`, `src/services/auth/session.ts`, `src/services/auth/workspace-locks.ts`, `tests/features/acquisition/integration/run-all.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/features/public-api/public-api.test.ts`, `tests/isolation/citation-occurrence-integrity.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`, `tests/isolation/suite.ts`, `tests/isolation/workspace-website-integrity.ts`
+- **Consumers:** `scripts/auth/grant-super-admin.ts`, `src/app/actions/account.ts`, `src/app/actions/auth.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/workspace.ts`, `src/features/admin/infrastructure/persistence/postgres/index.ts`, `src/features/ai-intelligence/repositories/index.ts`, `src/services/auth/authorization.ts`, `src/services/auth/session.ts`, `src/services/auth/workspace-locks.ts`, `tests/features/acquisition/integration/run-all.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/features/public-api/public-api.test.ts`, `tests/isolation/aeo-persistence-integrity.ts`, `tests/isolation/citation-occurrence-integrity.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`, `tests/isolation/suite.ts`, `tests/isolation/workspace-website-integrity.ts`
 
 ### Columns
 
@@ -1908,7 +1937,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/workspace-website-integrity.ts`
+- **Consumers:** `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/aeo-persistence-integrity.ts`, `tests/isolation/workspace-website-integrity.ts`
 
 ### Columns
 
@@ -2999,7 +3028,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/brand-profile.ts`, `src/app/actions/workspace.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/isolation/workspace-website-integrity.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
+- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/brand-profile.ts`, `src/app/actions/workspace.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/isolation/aeo-persistence-integrity.ts`, `tests/isolation/workspace-website-integrity.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
 
 ### Columns
 
