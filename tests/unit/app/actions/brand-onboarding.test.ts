@@ -284,26 +284,12 @@ describe("completeBrandOnboardingAction", () => {
     expect(state.client.query).not.toHaveBeenCalled();
   });
 
-  it("returns a non-disclosing conflict when the canonical Website domain is already claimed", async () => {
-    state.client.query.mockImplementation(async (sql: string) => {
-      if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
-      if (sql.includes("FROM websites w")) return { rows: [] };
-      if (sql.includes("SELECT om.organization_id")) return { rows: [] };
-      if (sql.includes("INSERT INTO websites")) {
-        throw Object.assign(new Error("duplicate key value violates unique constraint"), {
-          code: "23505",
-          constraint: "idx_websites_domain",
-        });
-      }
-      return { rows: [] };
-    });
-
+  it("does not attempt a permanent domain claim before paid checkout exists", async () => {
     const result = await completeWithDomainProof(validInput);
 
     expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE" });
     expect(state.cookieStore.set).not.toHaveBeenCalled();
-    expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO websites"))).toBe(false);
-    expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO brands"))).toBe(false);
+    expect(state.client.query.mock.calls.some(([sql]) => /INSERT INTO (organizations|websites|brands|organization_members)/.test(String(sql)))).toBe(false);
   });
 
   it("rejects invalid Website URLs before entering privileged database context", async () => {

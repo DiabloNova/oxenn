@@ -27,7 +27,11 @@ function createTransactionalClient() {
     query: vi.fn(async (sql: string) => {
       const statement = sql.replace(/\s+/g, " ").trim();
       transaction.statements.push(statement);
-      if (statement === "BEGIN") return { rows: [], rowCount: 0 };
+      if (statement === "BEGIN") {
+        transaction.rolledBack = false;
+        transaction.committed = false;
+        return { rows: [], rowCount: 0 };
+      }
       if (statement === "COMMIT") { transaction.committed = true; return { rows: [], rowCount: 0 }; }
       if (statement === "ROLLBACK") { transaction.rolledBack = true; return { rows: [], rowCount: 0 }; }
       if (statement.includes("FROM users") && statement.includes("FOR UPDATE")) return { rows: [{ id: "phase5-user" }], rowCount: 1 };
