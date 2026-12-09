@@ -40,6 +40,7 @@ type StoredDraftEnvelope = {
   version: 2;
   expiresAt: number;
   data: unknown;
+  domainVerification?: unknown;
 };
 
 type DomainVerificationState = {
@@ -53,6 +54,39 @@ type DomainVerificationState = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function restoreDomainVerificationState(
+  value: unknown,
+  websiteUrl: string,
+  now = Date.now(),
+): DomainVerificationState | null {
+  if (!isRecord(value)) return null;
+  const normalized = normalizeWebsiteUrl(websiteUrl);
+  const expiresAt = typeof value.expiresAt === "string" ? Date.parse(value.expiresAt) : Number.NaN;
+  if (
+    !normalized ||
+    value.domain !== normalized.domain ||
+    typeof value.token !== "string" ||
+    value.token.length === 0 ||
+    value.token.length > 2048 ||
+    value.recordName !== `_oxenn-verification.${normalized.domain}` ||
+    value.recordType !== "TXT" ||
+    typeof value.recordValue !== "string" ||
+    value.recordValue.length === 0 ||
+    new TextEncoder().encode(value.recordValue).length > 255 ||
+    !Number.isFinite(expiresAt) ||
+    expiresAt <= now
+  ) return null;
+
+  return {
+    domain: value.domain,
+    token: value.token,
+    recordName: value.recordName,
+    recordType: "TXT",
+    recordValue: value.recordValue,
+    expiresAt: value.expiresAt,
+  };
 }
 
 function createDefaultDraft(language: string): Draft {
@@ -210,14 +244,19 @@ export function GuidedBrandOnboarding() {
     if (!userId || !draftStorageKey) return;
 
     let restoredDraft = createDefaultDraft(language);
+    let restoredVerification: DomainVerificationState | null = null;
     try {
       // Never migrate/read the shared v1 key: its owner cannot be established safely.
       window.localStorage.removeItem(LEGACY_STORAGE_KEY);
       const raw = window.localStorage.getItem(draftStorageKey);
       if (raw) {
+        const stored: unknown = JSON.parse(raw);
         const savedDraft = restoreOnboardingDraft(raw, restoredDraft);
         if (savedDraft) {
           restoredDraft = savedDraft;
+          if (isRecord(stored)) {
+            restoredVerification = restoreDomainVerificationState(stored.domainVerification, savedDraft.websiteUrl);
+          }
         } else {
           window.localStorage.removeItem(draftStorageKey);
         }
@@ -234,6 +273,8 @@ export function GuidedBrandOnboarding() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDraft(restoredDraft);
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDomainVerification(restoredVerification);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setRestoredForUser(userId);
   }, [userId, draftStorageKey, language]);
 
@@ -244,12 +285,13 @@ export function GuidedBrandOnboarding() {
         version: 2,
         expiresAt: Date.now() + DRAFT_TTL_MS,
         data: draft,
+        domainVerification,
       };
       window.localStorage.setItem(draftStorageKey, JSON.stringify(envelope));
     } catch {
       // Browser storage is best-effort; server validation remains authoritative.
     }
-  }, [draft, draftStorageKey, restoredForUser, userId]);
+  }, [draft, domainVerification, draftStorageKey, restoredForUser, userId]);
 
   const suggestedName = useMemo(() => suggestedNameFromUrl(draft.websiteUrl), [draft.websiteUrl]);
   const title = isFa ? "راه‌اندازی برند شما" : "Set up your brand";
@@ -344,6 +386,12 @@ export function GuidedBrandOnboarding() {
             : result.errorCode === "DOMAIN_VERIFICATION_PENDING"
               ? "The verification record is not visible in DNS yet. After publishing it, wait a few minutes and try again."
               : "To prevent someone else’s domain from being claimed, verify domain control using the TXT record below.");
+          return;
+        }
+        if (result.errorCode === "CHECKOUT_UNAVAILABLE") {
+          setError(isFa
+            ? "مالکیت دامنه تأیید شد، اما فرایند سفارش و پرداخت هنوز فعال نشده است. پیش‌نویس شما حفظ شده و هیچ فضای کاری ایجاد نشده است."
+            : "Domain ownership is verified, but checkout is not available yet. Your draft is preserved and no Workspace has been created.");
           return;
         }
         if (result.errorCode === "DOMAIN_ALREADY_CLAIMED") {
@@ -475,7 +523,7 @@ export function GuidedBrandOnboarding() {
           <div className="space-y-5">
             <div className="space-y-1">
               <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "آدرس وب‌سایت شما چیست؟" : "What is your Website URL?"}</h2>
-              <p className="text-sm text-[var(--text-muted)]">{isFa ? "وب‌سایت اصلی را وارد کنید؛ ایجاد فضای کاری تا ثبت همین وب‌سایت انجام نمی‌شود." : "Enter your primary Website. Your Workspace will not be created until this Website can be registered with it."}</p>
+              <p className="text-sm text-[var(--text-muted)]">{isFa ? "وب‌سایت اصلی را وارد کنید. ایجاد فضای کاری تنها پس از تکمیل سفارش و تأیید پرداخت از سمت سرور مجاز خواهد بود." : "Enter your primary Website. A Workspace can be created only after an order is completed and payment is confirmed by the server."}</p>
             </div>
             <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-2">
               <Globe2 className="ms-2 shrink-0 text-[var(--text-muted)]" size={20} />
@@ -585,7 +633,7 @@ export function GuidedBrandOnboarding() {
         </div>
       </form>
       )}
-      <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "اطلاعات فرم تا زمان تکمیل، فقط در همین مرورگر به‌صورت پیش‌نویس نگهداری می‌شود. فضای کاری تنها همراه با وب‌سایت و برند اولیه ساخته خواهد شد." : "Until completion, this draft is kept in this browser only. The Workspace is created together with its Website and initial Brand."}</p>
+      <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "پیش‌نویس فرم و درخواست تأیید دامنه تا زمان انقضا در همین مرورگر نگهداری می‌شوند. ایجاد فضای کاری منوط به سفارش و تأیید پرداخت از سمت سرور است." : "The form draft and domain-verification challenge are retained in this browser until expiry. Workspace creation requires a server-confirmed paid order."}</p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { resolveTxt } from "node:dns/promises";
 import { AuthorizationError } from "@/services/auth/authorization";
 import { requireSession, getCookieStore, setTenantCookie } from "@/services/auth/session";
@@ -40,6 +40,9 @@ function isWebsiteDomainConflict(error: unknown): boolean {
 }
 
 const DOMAIN_VERIFICATION_TTL_MS = 60 * 60 * 1000;
+
+class DomainVerificationRequiredError extends Error {}
+class CheckoutUnavailableError extends Error {}
 
 type DomainVerificationPayload = {
   version: 1;
@@ -83,7 +86,9 @@ function createDomainVerificationChallenge(
     token,
     recordName,
     recordType: "TXT",
-    recordValue: "oxenn-domain-verification=" + token,
+    // Keep the TXT character-string within the DNS 255-octet limit.
+    // The signed token retains the nonce; the public TXT value contains only it.
+    recordValue: "oxenn-domain-verification=" + payload.nonce,
     expiresAt: new Date(expiresAt).toISOString(),
   };
 }
@@ -154,7 +159,7 @@ export async function completeBrandOnboardingAction(input: unknown) {
   if (!normalizedWebsite) {
     throw new AuthorizationError(400, "Enter a public HTTP(S) Website domain.");
   }
-  const { domain, normalizedUrl } = normalizedWebsite;
+  const { domain } = normalizedWebsite;
 
   const aliases = [...new Map(validInput.aliases
     .map((value) => value.trim())
@@ -168,6 +173,7 @@ export async function completeBrandOnboardingAction(input: unknown) {
   // Do not require a fresh domain proof when this session already belongs to a
   // Workspace or the user already has a membership to recover. The final
   // provisioning transaction repeats these checks under its own locks.
+  let domainProofVerified = false;
   let requiresDomainVerification = !user.workspaceId;
   if (requiresDomainVerification) {
     requiresDomainVerification = await TenantContextManager.runWithSystemContext(
@@ -229,37 +235,16 @@ export async function completeBrandOnboardingAction(input: unknown) {
       token: validInput.domainVerificationToken,
       recordName: "_oxenn-verification." + domain,
       recordType: "TXT",
-      recordValue: "oxenn-domain-verification=" + validInput.domainVerificationToken,
+      recordValue: "oxenn-domain-verification=" + verifiedPayload.nonce,
       expiresAt: new Date(verifiedPayload.expiresAt).toISOString(),
     };
     if (!(await hasDomainVerificationRecord(suppliedChallenge))) {
       return { success: false as const, errorCode: "DOMAIN_VERIFICATION_PENDING" as const, verification: suppliedChallenge };
     }
+    domainProofVerified = true;
   }
 
-  const workspaceId = randomUUID();
-  const websiteId = randomUUID();
-  const brandId = randomUUID();
-  const workspaceSlug = `ws-${workspaceId.slice(0, 8)}`;
-  const properties = {
-    organizationType: "brand",
-    website: normalizedUrl,
-    websiteId,
-    marketScope: validInput.marketScope,
-    country,
-    primaryLanguage,
-    provenance: {
-      organizationType: "user_confirmed",
-      website: "dns_txt_verified",
-      brandName: "user_confirmed",
-      aliases: "user_confirmed",
-      marketScope: "user_confirmed",
-      country: "user_confirmed",
-      primaryLanguage: "user_confirmed",
-    },
-  };
-
-  let provisioning: { workspaceId: string; alreadyCompleted: boolean; outcome: "already_provisioned" | "existing_workspace" | "created" };
+  let provisioning: { workspaceId: string; alreadyCompleted: boolean; outcome: "already_provisioned" | "existing_workspace" };
   try {
     provisioning = await TenantContextManager.runWithSystemContext(user.id, "sys-create-workspace", async () => {
       const client = TenantContextManager.getDbClient();
@@ -352,47 +337,22 @@ export async function completeBrandOnboardingAction(input: unknown) {
         return { workspaceId: existingWorkspaceId, alreadyCompleted: true, outcome: "existing_workspace" };
       }
 
-      await client.query(
-        "INSERT INTO organizations (id, name, slug) VALUES ($1, $2, $3)",
-        [workspaceId, brandName, workspaceSlug],
-      );
+      // Re-check membership state while holding the account lock. If a membership
+      // disappeared after the earlier DNS decision, require proof rather than bypassing it.
+      if (!domainProofVerified) throw new DomainVerificationRequiredError();
 
-      await client.query(
-        `INSERT INTO websites (
-          id, organization_id, domain, normalized_url, status, created_by, updated_by
-        ) VALUES ($1, $2, $3, $4, 'active', $5, $5)`,
-        [websiteId, workspaceId, domain, normalizedUrl, user.id],
-      );
-
-      await client.query(
-        `INSERT INTO brands (
-          id, organization_id, name, canonical_domain, aliases, target_markets, properties, created_by, updated_by
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $8)`,
-        [brandId, workspaceId, brandName, domain, aliases, [], JSON.stringify(properties), user.id],
-      );
-
-      await client.query(
-        "INSERT INTO organization_members (organization_id, user_id, role) VALUES ($1, $2, 'workspace_admin')",
-        [workspaceId, user.id],
-      );
-
-      const { rows: attachedSessions } = await client.query(
-        `UPDATE sessions
-         SET workspace_id = $1, role_snapshot = 'workspace_admin'
-         WHERE token_hash = $2
-           AND user_id = $3
-           AND workspace_id IS NULL
-           AND revoked_at IS NULL
-           AND expires_at > NOW()
-         RETURNING id`,
-        [workspaceId, sessionTokenHash, user.id],
-      );
-      if (attachedSessions.length !== 1) {
-        throw new AuthorizationError(409, "The onboarding session changed. Refresh the page and try again.");
-      }
-      return { workspaceId, alreadyCompleted: false, outcome: "created" };
+      // Durable orders and payment confirmation are not implemented yet.
+      // Never provision tenant resources until a server-verified paid order authorizes fulfillment.
+      throw new CheckoutUnavailableError();
     });
   } catch (error) {
+    if (error instanceof DomainVerificationRequiredError) {
+      const challenge = createDomainVerificationChallenge(rawSessionToken, user.id, domain);
+      return { success: false as const, errorCode: "DOMAIN_VERIFICATION_REQUIRED" as const, verification: challenge };
+    }
+    if (error instanceof CheckoutUnavailableError) {
+      return { success: false as const, errorCode: "CHECKOUT_UNAVAILABLE" as const };
+    }
     if (isWebsiteDomainConflict(error)) {
       return { success: false as const, errorCode: "DOMAIN_ALREADY_CLAIMED" as const };
     }
@@ -404,5 +364,5 @@ export async function completeBrandOnboardingAction(input: unknown) {
   const expiresAt = session.expiresAt ? new Date(session.expiresAt) : new Date(Date.now() + 24 * 60 * 60 * 1000);
   await setTenantCookie(provisioning.workspaceId, expiresAt);
 
-  return { success: true as const, workspaceId: provisioning.workspaceId, websiteId: provisioning.alreadyCompleted ? null : websiteId, brandId: provisioning.alreadyCompleted ? null : brandId, alreadyCompleted: provisioning.alreadyCompleted, outcome: provisioning.outcome };
+  return { success: true as const, workspaceId: provisioning.workspaceId, websiteId: null, brandId: null, alreadyCompleted: true, outcome: provisioning.outcome };
 }
