@@ -89,7 +89,7 @@ describe("completeBrandOnboardingAction", () => {
     });
   });
 
-  it("requires a session-bound DNS TXT proof before creating an exclusive Website claim", async () => {
+  it("requires a session-bound DNS TXT proof before a permanent domain claim can be attempted", async () => {
     const result = await completeBrandOnboardingAction(validInput);
 
     expect(result).toMatchObject({
@@ -141,6 +141,30 @@ describe("completeBrandOnboardingAction", () => {
     expect(result).toMatchObject({ success: false, errorCode: "DOMAIN_VERIFICATION_REQUIRED" });
     expect(dnsState.resolveTxt).not.toHaveBeenCalled();
     expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO websites"))).toBe(false);
+  });
+
+  it("rechecks membership inside the locked transaction so a removed membership cannot bypass DNS proof", async () => {
+    let membershipReads = 0;
+    state.client.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
+      if (sql.includes("SELECT om.organization_id")) {
+        membershipReads += 1;
+        return membershipReads === 1
+          ? { rows: [{ organization_id: "membership-removed-during-onboarding", role: "workspace_admin" }] }
+          : { rows: [] };
+      }
+      return { rows: [] };
+    });
+
+    const result = await completeBrandOnboardingAction(validInput);
+
+    expect(result).toMatchObject({
+      success: false,
+      errorCode: "DOMAIN_VERIFICATION_REQUIRED",
+      verification: { recordType: "TXT" },
+    });
+    expect(membershipReads).toBe(2);
+    expect(state.client.query.mock.calls.some(([sql]) => /INSERT INTO (organizations|websites|brands|organization_members)/.test(String(sql)))).toBe(false);
   });
 
   it("fails closed after DNS proof while paid checkout is not implemented", async () => {
