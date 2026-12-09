@@ -505,7 +505,7 @@ export function GuidedBrandOnboarding() {
                 <p className="text-xs text-[var(--text-muted)]">{isFa ? "اعتبار کد تا " : "Challenge expires at "}{new Date(domainVerification.expiresAt).toLocaleString(isFa ? "fa-IR" : "en-US")}</p>
               </div>
             )}
-            <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "در مرحله بعد نام برند را تأیید می‌کنید. هیچ خزش یا ارسال داده به سرویس بیرونی در این مرحله انجام نمی‌شود." : "You will confirm the Brand name next. No crawl or external data transfer happens at this step."}</p>
+            <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "در مرحله بعد نام برند را تأیید می‌کنید. محتوای وب‌سایت خزش یا جمع‌آوری نمی‌شود؛ فقط رکورد متنی دامنه برای احراز مالکیت بررسی خواهد شد." : "You will confirm the Brand name next. Website content is not crawled or collected; only the domain TXT record is checked to verify control."}</p>
           </div>
         )}
 
