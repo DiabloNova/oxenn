@@ -107,7 +107,7 @@
 
 - **رنگ پایه:** سرمه‌ای بسیار تیره یا ذغالی متمایل به آبی برای ثبات، تمرکز و اعتبار.
 - **رنگ تعاملی اصلی:** فیروزه‌ای یا سبزآبی روشن برای هوشمندی، وضوح و پیشرفت.
-- **رنگ مکمل محدود:** کهربایی یا طلایی ملایم برای برجسته‌سازی بینش‌ها و نکات مهم.
+- **رنگ مکمل محدود:** در اولویت نخست از خانواده آبی‌ـ‌سبز و خاکستری‌های سردِ سازگار با لوگو استفاده شود. رنگی مانند کهربایی فقط در صورت نیاز کاربردی، پس از آزمون کنتراست و بدون رقابت با امضای فلزی لوگو قابل بررسی است.
 - **سطوح خنثی:** سفیدهای گرم و خاکستری‌های متعادل برای خوانایی و کاهش خستگی.
 - **رنگ وضعیت‌ها:** سبز، زرد، قرمز و خاکستری باید معنای عملیاتی ثابت و قابل‌دسترسی داشته باشند و صرفاً تزئینی نباشند.
 
@@ -148,6 +148,26 @@
 ### لوگو و نماد
 
 **لوگوی موجود اوژن مرجع اصلی طراحی است و نباید در این مرحله با یک نماد فرضی یا پیشنهاد تازه جایگزین شود.** نمونه رسمی ارائه‌شده در [صفحه Metallic Paint اوژن](https://oxenn-components.vercel.app/components/metallic-paint) نشان می‌دهد که نشان تصویری OXENN با پرداخت فلزی مایع و بازتاب‌های کرومی نمایش داده شده و نوشتار OXENN نیز به‌صورت تایپوگرافی کرومی ارائه می‌شود.
+
+### تحلیل تصویر لوگوی ارسالی
+
+تصویر مستقیمی که مالک برند در این گفت‌وگو ارائه کرده، مرجع دقیق‌تری برای شکل نشان است. ویژگی‌های قابل مشاهده آن عبارت‌اند از:
+
+- **ساختار بیرونی:** یک حلقه تقریباً کامل و ضخیم که فضای خالی مرکزی را در بر می‌گیرد؛ حلقه در بخش بالایی روشن‌تر و نقره‌ای‌ـ‌آبی است و به سمت پایین به آبی‌ـ‌سبز بسیار تیره می‌رسد.
+- **نماد مرکزی:** دو نوار مورب و زاویه‌دار که به‌صورت متقاطع روی هم قرار گرفته‌اند. این فرم باید به‌عنوان یک شکل هندسی مستقل حفظ شود؛ نباید بدون تأیید مالک برای آن معنای قطعی یا روایت نمادین ساخته شود.
+- **پرداخت سطح:** جلوه فلزی صیقلی با تغییر تدریجی روشنایی و بازتاب سرد؛ نه رنگ تخت و نه طلاییِ گرم.
+- **فضای منفی:** فضای خالی میان حلقه و نماد مرکزی بخش مهمی از خوانایی و تشخیص نشان است و نباید با تزئینات یا خطوط اضافی پر شود.
+- **علامت ثبت:** نشانه ثبت‌شده در کنار نشان در فایل ارسالی دیده می‌شود؛ در کاربردهایی که نسخه رسمی لوگو استفاده می‌شود، حذف یا جابه‌جایی آن نباید خودسرانه انجام شود.
+
+### پیامدهای طراحی
+
+1. نسبت حلقه به نماد مرکزی، ضخامت خطوط، زاویه نوارها و فضای منفی باید در تمام نسخه‌ها ثابت بماند.
+2. طیف پایه هویت بصری باید از آبی‌ـ‌سبز عمیق، آبی تیره و نقره‌ای سرد آغاز شود. رنگ‌های رابط کاربری باید با این خانواده هماهنگ باشند، نه اینکه الزاماً گرادیان فلزی لوگو را در تمام اجزای محصول تکرار کنند.
+3. نسخه‌های تک‌رنگ، روشن، تیره و اندازه کوچک باید از روی فایل اصلی و با حفظ سیلوئت ساخته و جداگانه ارزیابی شوند؛ این نسخه‌ها نباید با بازطراحی یا ساده‌سازی خودسرانه نماد اشتباه گرفته شوند.
+4. در اندازه کوچک، اولویت با تشخیص حلقه و فرم متقاطع است؛ جزئیات بازتاب و حرکت نور می‌توانند کاهش یابند، مشروط بر اینکه شکل اصلی تغییر نکند.
+5. تا زمانی که فایل برداری یا راهنمای رسمی لوگو در مخزن ثبت نشده، از این تصویر نباید ابعاد، کد رنگ دقیق یا نسبت‌های هندسی قطعی استنتاج کرد.
+
+تصویر ارسالی در حال حاضر مرجع تأییدشده در همین گفت‌وگو است؛ خود فایل تصویری هنوز به‌عنوان دارایی (asset) به مخزن اضافه نشده است.
 
 بنابراین پیشنهادهای این سند درباره رنگ، شکل و عناصر گرافیکی باید در خدمت لوگوی موجود باشند، نه رقیب آن. پرداخت فلزی و بازتابی می‌تواند به‌عنوان امضای بصری شاخص برند حفظ شود؛ بااین‌حال، نباید تنها حالت مجاز نمایش لوگو تلقی شود. برای کاربردهای روزمره محصول، نسخه‌های ثابت و ساده‌تر، تک‌رنگ، روشن و تیره نیز باید با حفظ دقیق فرم و تناسبات نشان آماده و بررسی شوند. هرگونه تغییر در خود فرم لوگو، نسبت‌ها یا ساختار نوشتار نیازمند تصمیم و تأیید جداگانه مالک برند است.
 
@@ -277,7 +297,7 @@ A strategic palette direction to explore and validate:
 
 - **Primary foundation:** deep navy or blue-leaning charcoal for stability, focus, and credibility.
 - **Primary interaction accent:** clear teal or turquoise for intelligence, clarity, and progress.
-- **Limited secondary accent:** restrained amber or soft gold for selected insights and important highlights.
+- **Limited secondary accent:** prioritize compatible blue-green tones and cool grays. An accent such as amber should be considered only when functionally necessary, after contrast testing, and without competing with the logo's metallic signature.
 - **Neutral surfaces:** warm whites and balanced grays for readability and reduced fatigue.
 - **Status colors:** green, amber, red, and gray should have consistent, accessible operational meanings rather than decorative use.
 
@@ -318,6 +338,26 @@ These are proposed directions, not claims about an already-approved repository c
 ### Logo and symbol
 
 **Oxenn's existing logo is the primary design reference and must not be replaced by a speculative new mark at this stage.** The official example at the [Oxenn Metallic Paint page](https://oxenn-components.vercel.app/components/metallic-paint) presents the OXENN brand mark with a liquid-metal, reflective chrome finish, alongside a chrome typographic rendering of the OXENN wordmark.
+
+### Review of the supplied logo image
+
+The image supplied directly by the brand owner in this conversation is the more specific reference for the symbol's visible form. Its observable characteristics are:
+
+- **Outer structure:** A thick, nearly complete circular ring enclosing a central negative space. The upper portion is lighter, with a silver-blue appearance, transitioning toward very dark blue-green at the bottom.
+- **Central symbol:** Two angular diagonal bars crossing one another. Preserve this as a geometric form; do not assign it a definitive symbolic meaning or narrative without the brand owner's confirmation.
+- **Surface treatment:** A polished metallic finish with cool reflections and gradual changes in brightness—not a flat fill and not a warm gold treatment.
+- **Negative space:** The open area between the ring and central symbol is essential to recognition and must not be crowded with extra lines or decoration.
+- **Registration mark:** A registration symbol is visible beside the mark in the supplied image. Do not remove or reposition it arbitrarily in official-logo applications.
+
+### Design implications
+
+1. Preserve the ring-to-symbol relationship, stroke weight, bar angles, and negative space across all variants.
+2. Build the core visual palette from deep blue-green, dark blue, and cool silver. Interface colors should harmonize with this family; the metallic gradient does not need to be repeated across every product component.
+3. Derive monochrome, light, dark, and small-size variants from the original artwork and evaluate them separately. Do not confuse these controlled variants with unauthorized redesign or simplification of the symbol.
+4. At small sizes, prioritize recognition of the ring and crossed form. Reflection detail and light movement may be reduced only if the underlying silhouette remains unchanged.
+5. Until an official vector file or logo guide is available in the repository, do not infer definitive dimensions, exact color values, or geometric ratios from this raster image.
+
+The supplied image is currently an owner-provided reference in this conversation; the image file itself has not yet been added to the repository as a versioned brand asset.
 
 Accordingly, the color, shape, and graphic recommendations in this document must support the existing logo rather than compete with it. The metallic reflective treatment can remain a distinctive brand signature, but it should not be treated as the only permitted logo application. Practical product use should also be evaluated with static, simplified, monochrome, light, and dark variants that preserve the mark's exact silhouette and proportions. Any change to the logo artwork, proportions, or wordmark structure requires a separate decision and approval from the brand owner.
 
