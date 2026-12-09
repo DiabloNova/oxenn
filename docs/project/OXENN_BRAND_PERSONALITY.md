@@ -147,7 +147,11 @@
 
 ### لوگو و نماد
 
-نماد برند می‌تواند از مفاهیمی مانند پیوند، کشف الگو، وضوح، شبکه و تبدیل داده به بینش الهام بگیرد. نماد نباید به شکل مستقیم به ربات، مغز یا جرقه جادویی هوش مصنوعی وابسته شود. خوانایی در اندازه کوچک، عملکرد تک‌رنگ و کاربرد در پس‌زمینه روشن و تیره باید از معیارهای اصلی ارزیابی باشد.
+**لوگوی موجود اوژن مرجع اصلی طراحی است و نباید در این مرحله با یک نماد فرضی یا پیشنهاد تازه جایگزین شود.** نمونه رسمی ارائه‌شده در [صفحه Metallic Paint اوژن](https://oxenn-components.vercel.app/components/metallic-paint) نشان می‌دهد که نشان تصویری OXENN با پرداخت فلزی مایع و بازتاب‌های کرومی نمایش داده شده و نوشتار OXENN نیز به‌صورت تایپوگرافی کرومی ارائه می‌شود.
+
+بنابراین پیشنهادهای این سند درباره رنگ، شکل و عناصر گرافیکی باید در خدمت لوگوی موجود باشند، نه رقیب آن. پرداخت فلزی و بازتابی می‌تواند به‌عنوان امضای بصری شاخص برند حفظ شود؛ بااین‌حال، نباید تنها حالت مجاز نمایش لوگو تلقی شود. برای کاربردهای روزمره محصول، نسخه‌های ثابت و ساده‌تر، تک‌رنگ، روشن و تیره نیز باید با حفظ دقیق فرم و تناسبات نشان آماده و بررسی شوند. هرگونه تغییر در خود فرم لوگو، نسبت‌ها یا ساختار نوشتار نیازمند تصمیم و تأیید جداگانه مالک برند است.
+
+در استفاده از جلوه فلزی، حرکت نور و واکنش‌پذیری باید ظریف و کنترل‌شده باشد تا خوانایی و تشخیص‌پذیری نشان در اندازه‌های مختلف حفظ شود. لوگو نباید به شکل مستقیم با نمادهای کلیشه‌ای ربات، مغز یا جرقه جادویی هوش مصنوعی ترکیب شود.
 
 ## ۶. لحن کلامی و رفتار نوشتاری
 
@@ -313,7 +317,11 @@ These are proposed directions, not claims about an already-approved repository c
 
 ### Logo and symbol
 
-The brand mark may draw from connection, pattern discovery, clarity, networks, and the transformation of data into insight. It should not depend on literal robot, brain, or magical AI imagery. Legibility at small sizes, monochrome performance, and use on both light and dark backgrounds should be primary evaluation criteria.
+**Oxenn's existing logo is the primary design reference and must not be replaced by a speculative new mark at this stage.** The official example at the [Oxenn Metallic Paint page](https://oxenn-components.vercel.app/components/metallic-paint) presents the OXENN brand mark with a liquid-metal, reflective chrome finish, alongside a chrome typographic rendering of the OXENN wordmark.
+
+Accordingly, the color, shape, and graphic recommendations in this document must support the existing logo rather than compete with it. The metallic reflective treatment can remain a distinctive brand signature, but it should not be treated as the only permitted logo application. Practical product use should also be evaluated with static, simplified, monochrome, light, and dark variants that preserve the mark's exact silhouette and proportions. Any change to the logo artwork, proportions, or wordmark structure requires a separate decision and approval from the brand owner.
+
+When the metallic treatment is used, light movement and pointer responsiveness should remain restrained so that recognition and legibility survive at different sizes. The logo should not be combined with clichéd robot, brain, or magical-AI symbols.
 
 ## 6. Verbal identity and writing behavior
 
