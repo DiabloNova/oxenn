@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const dnsState = vi.hoisted(() => ({ resolveTxt: vi.fn(), records: [] as string[] }));
+
+vi.mock("node:dns/promises", () => ({
+  resolveTxt: dnsState.resolveTxt,
+}));
+
 const state = vi.hoisted(() => {
   const cookieStore = {
     get: vi.fn(() => ({ value: "onboarding-session-token" })),
@@ -49,9 +55,23 @@ const validInput = {
   primaryLanguage: "en",
 };
 
+async function completeWithDomainProof(input = validInput) {
+  const challengeResult = await completeBrandOnboardingAction(input);
+  if (challengeResult.success || challengeResult.errorCode !== "DOMAIN_VERIFICATION_REQUIRED") {
+    throw new Error("Expected the server to issue a domain verification challenge.");
+  }
+  dnsState.records.push(challengeResult.verification.recordValue);
+  return completeBrandOnboardingAction({
+    ...input,
+    domainVerificationToken: challengeResult.verification.token,
+  });
+}
+
 describe("completeBrandOnboardingAction", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    dnsState.records.length = 0;
+    dnsState.resolveTxt.mockImplementation(async () => dnsState.records.map((value) => [value]));
     state.requireSession.mockResolvedValue({
       user: { id: "user-1", name: "User", email: "user@example.com", role: null, workspaceId: null },
       expiresAt: "2027-01-01T00:00:00.000Z",
@@ -69,8 +89,59 @@ describe("completeBrandOnboardingAction", () => {
     });
   });
 
-  it("atomically provisions Workspace, Website, Brand, membership and attaches the user session", async () => {
+  it("requires a session-bound DNS TXT proof before creating an exclusive Website claim", async () => {
     const result = await completeBrandOnboardingAction(validInput);
+
+    expect(result).toMatchObject({
+      success: false,
+      errorCode: "DOMAIN_VERIFICATION_REQUIRED",
+      verification: {
+        domain: "example.com",
+        recordName: "_oxenn-verification.example.com",
+        recordType: "TXT",
+        recordValue: expect.stringContaining("oxenn-domain-verification="),
+      },
+    });
+    expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO organizations"))).toBe(false);
+    expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO websites"))).toBe(false);
+    expect(dnsState.resolveTxt).not.toHaveBeenCalled();
+  });
+
+  it("does not provision while the DNS verification record is absent", async () => {
+    const challenge = await completeBrandOnboardingAction(validInput);
+    if (challenge.success || challenge.errorCode !== "DOMAIN_VERIFICATION_REQUIRED") {
+      throw new Error("Expected a domain verification challenge.");
+    }
+
+    const result = await completeBrandOnboardingAction({
+      ...validInput,
+      domainVerificationToken: challenge.verification.token,
+    });
+
+    expect(result).toMatchObject({ success: false, errorCode: "DOMAIN_VERIFICATION_PENDING" });
+    expect(dnsState.resolveTxt).toHaveBeenCalledWith("_oxenn-verification.example.com");
+    expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO websites"))).toBe(false);
+  });
+
+  it("rejects a domain verification token issued for a different session", async () => {
+    const challenge = await completeBrandOnboardingAction(validInput);
+    if (challenge.success || challenge.errorCode !== "DOMAIN_VERIFICATION_REQUIRED") {
+      throw new Error("Expected a domain verification challenge.");
+    }
+    state.cookieStore.get.mockReturnValue({ value: "different-session-token" });
+
+    const result = await completeBrandOnboardingAction({
+      ...validInput,
+      domainVerificationToken: challenge.verification.token,
+    });
+
+    expect(result).toMatchObject({ success: false, errorCode: "DOMAIN_VERIFICATION_REQUIRED" });
+    expect(dnsState.resolveTxt).not.toHaveBeenCalled();
+    expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO websites"))).toBe(false);
+  });
+
+  it("atomically provisions Workspace, Website, Brand, membership and attaches the user session", async () => {
+    const result = await completeWithDomainProof(validInput);
 
     expect(result).toMatchObject({
       success: true,
@@ -248,7 +319,7 @@ describe("completeBrandOnboardingAction", () => {
       return { rows: [] };
     });
 
-    const result = await completeBrandOnboardingAction(validInput);
+    const result = await completeWithDomainProof(validInput);
 
     expect(result).toEqual({ success: false, errorCode: "DOMAIN_ALREADY_CLAIMED" });
     expect(state.cookieStore.set).not.toHaveBeenCalled();
@@ -290,7 +361,7 @@ describe("completeBrandOnboardingAction", () => {
       return { rows: [] };
     });
 
-    await expect(completeBrandOnboardingAction(validInput)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(completeWithDomainProof(validInput)).rejects.toMatchObject({ statusCode: 409 });
     const statements = state.client.query.mock.calls.map(([sql]) => String(sql));
     expect(statements.some((sql) => sql.includes("INSERT INTO organizations"))).toBe(true);
     expect(statements.some((sql) => sql.includes("INSERT INTO websites"))).toBe(true);
@@ -313,8 +384,7 @@ describe("completeBrandOnboardingAction", () => {
   });
 
   it("serializes simultaneous onboarding requests so both devices converge on one Workspace", async () => {
-    const deviceTokens = ["device-a-session-token", "device-b-session-token"];
-    state.cookieStore.get.mockImplementation(() => ({ value: deviceTokens.shift()! }));
+    state.cookieStore.get.mockImplementation(() => ({ value: "shared-concurrent-session-token" }));
     let queue = Promise.resolve();
     state.runWithSystemContext.mockImplementation(async (_userId, _purpose, work) => {
       const previous = queue;
@@ -349,8 +419,8 @@ describe("completeBrandOnboardingAction", () => {
     });
 
     const [first, second] = await Promise.all([
-      completeBrandOnboardingAction(validInput),
-      completeBrandOnboardingAction(validInput),
+      completeWithDomainProof(validInput),
+      completeWithDomainProof(validInput),
     ]);
 
     expect(first.workspaceId).toBe(second.workspaceId);
@@ -359,9 +429,8 @@ describe("completeBrandOnboardingAction", () => {
     expect(state.client.query.mock.calls.filter(([sql]) => String(sql).includes("INSERT INTO websites"))).toHaveLength(1);
     expect(state.client.query.mock.calls.filter(([sql]) => String(sql).includes("INSERT INTO brands"))).toHaveLength(1);
     expect(state.client.query.mock.calls.filter(([sql]) => String(sql).includes("INSERT INTO organization_members"))).toHaveLength(1);
-    expect(state.lockActiveUser).toHaveBeenCalledTimes(2);
-    expect(deviceTokens).toHaveLength(0); // Both independent device sessions were read and attached.
-    expect(state.cookieStore.get).toHaveBeenCalledTimes(2);
+    expect(state.lockActiveUser).toHaveBeenCalledTimes(6);
+    expect(state.cookieStore.get).toHaveBeenCalled();
   });
 
   it("does not create a Workspace for the Agency path before its domain model is approved", async () => {

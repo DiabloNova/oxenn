@@ -42,6 +42,15 @@ type StoredDraftEnvelope = {
   data: unknown;
 };
 
+type DomainVerificationState = {
+  domain: string;
+  token: string;
+  recordName: string;
+  recordType: "TXT";
+  recordValue: string;
+  expiresAt: string;
+};
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -193,6 +202,7 @@ export function GuidedBrandOnboarding() {
   const [restoredForUser, setRestoredForUser] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [domainVerification, setDomainVerification] = useState<DomainVerificationState | null>(null);
   const [existingWorkspaceDetected, setExistingWorkspaceDetected] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => createDefaultDraft(language));
 
@@ -249,6 +259,7 @@ export function GuidedBrandOnboarding() {
 
   const update = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
+    if (key === "websiteUrl") setDomainVerification(null);
   };
 
   const addAlias = () => {
@@ -314,6 +325,7 @@ export function GuidedBrandOnboarding() {
       const input: BrandOnboardingInput = {
         organizationType: "brand",
         websiteUrl: draft.websiteUrl.trim(),
+        ...(domainVerification ? { domainVerificationToken: domainVerification.token } : {}),
         brandName: draft.brandName.trim(),
         aliases: draft.aliases,
         marketScope: draft.marketScope,
@@ -322,6 +334,18 @@ export function GuidedBrandOnboarding() {
       };
       const result = await completeBrandOnboardingAction(input);
       if (!result.success) {
+        if (result.errorCode === "DOMAIN_VERIFICATION_REQUIRED" || result.errorCode === "DOMAIN_VERIFICATION_PENDING") {
+          setDomainVerification(result.verification);
+          setStep(1);
+          setError(isFa
+            ? result.errorCode === "DOMAIN_VERIFICATION_PENDING"
+              ? "رکورد تأیید هنوز در سامانه نام دامنه قابل مشاهده نیست. پس از ثبت رکورد، چند دقیقه صبر کنید و دوباره تلاش کنید."
+              : "برای جلوگیری از ثبت دامنه دیگران، ابتدا مالکیت دامنه را با رکورد زیر تأیید کنید."
+            : result.errorCode === "DOMAIN_VERIFICATION_PENDING"
+              ? "The verification record is not visible in DNS yet. After publishing it, wait a few minutes and try again."
+              : "To prevent someone else’s domain from being claimed, verify domain control using the TXT record below.");
+          return;
+        }
         if (result.errorCode === "DOMAIN_ALREADY_CLAIMED") {
           setError(isFa
             ? "این دامنه قبلاً در اوژن ثبت شده است. دامنه دیگری وارد کنید؛ اگر مالک این دامنه هستید، برای بررسی موضوع با پشتیبانی تماس بگیرید."
@@ -458,6 +482,29 @@ export function GuidedBrandOnboarding() {
               <input className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none" type="text" inputMode="url" autoComplete="url" placeholder="https://example.com" value={draft.websiteUrl} onChange={(event) => update("websiteUrl", event.target.value)} />
               {validWebsiteUrl(draft.websiteUrl) && <CheckCircle2 className="me-2 shrink-0 text-emerald-500" size={19} />}
             </div>
+            {domainVerification && normalizeWebsiteUrl(draft.websiteUrl)?.domain === domainVerification.domain && (
+              <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4" role="group" aria-label={isFa ? "تأیید مالکیت دامنه" : "Domain ownership verification"}>
+                <p className="text-sm font-bold text-[var(--text-primary)]">{isFa ? "تأیید مالکیت دامنه" : "Verify domain ownership"}</p>
+                <p className="text-xs leading-6 text-[var(--text-muted)]">
+                  {isFa
+                    ? "یک رکورد متنی با مشخصات زیر در تنظیمات DNS دامنه اضافه کنید. پس از انتشار رکورد، فرایند ثبت را دوباره ارسال کنید. این کد فقط برای همین حساب و دامنه معتبر است."
+                    : "Add the following TXT record in your domain’s DNS settings. After it propagates, submit the onboarding form again. This proof is bound to this account and domain."}
+                </p>
+                <div className="space-y-1 text-xs">
+                  <span className="font-bold text-[var(--text-secondary)]">{isFa ? "نام رکورد" : "Record name"}</span>
+                  <code dir="ltr" className="block break-all rounded-lg border border-[var(--border)] p-2 text-[var(--text-primary)]">{domainVerification.recordName}</code>
+                </div>
+                <div className="space-y-1 text-xs">
+                  <span className="font-bold text-[var(--text-secondary)]">{isFa ? "نوع" : "Type"}</span>
+                  <code dir="ltr" className="block rounded-lg border border-[var(--border)] p-2 text-[var(--text-primary)]">{domainVerification.recordType}</code>
+                </div>
+                <div className="space-y-1 text-xs">
+                  <span className="font-bold text-[var(--text-secondary)]">{isFa ? "مقدار رکورد" : "Record value"}</span>
+                  <code dir="ltr" className="block break-all rounded-lg border border-[var(--border)] p-2 text-[var(--text-primary)]">{domainVerification.recordValue}</code>
+                </div>
+                <p className="text-xs text-[var(--text-muted)]">{isFa ? "اعتبار کد تا " : "Challenge expires at "}{new Date(domainVerification.expiresAt).toLocaleString(isFa ? "fa-IR" : "en-US")}</p>
+              </div>
+            )}
             <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "در مرحله بعد نام برند را تأیید می‌کنید. هیچ خزش یا ارسال داده به سرویس بیرونی در این مرحله انجام نمی‌شود." : "You will confirm the Brand name next. No crawl or external data transfer happens at this step."}</p>
           </div>
         )}
