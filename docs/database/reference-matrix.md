@@ -3024,6 +3024,7 @@
 
 | Name | Columns | Method | Unique | Predicate |
 |---|---|---|---|---|
+| `idx_websites_domain` | `domain` | `btree` | ✅ | — |
 | `idx_websites_id_organization_id_fk` | `id, organization_id` | `btree` | ✅ | — |
 | `idx_websites_organization` | `organization_id` | `btree` | ✅ | — |
 
