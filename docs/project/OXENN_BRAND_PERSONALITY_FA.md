@@ -1,14 +1,12 @@
 # شخصیت برند اوژن
 
-**Document type:** Brand strategy / visual identity foundation  
-**Status:** Proposed strategic direction — derived from current repository product authorities; requires owner approval before being treated as a final brand standard.  
-**Repository:** `DiabloNova/oxenn`  
-**Scope:** Brand personality, positioning behavior, and visual-design implications  
+**نوع سند:** مبانی راهبرد برند و هویت بصری  
+**وضعیت:** جهت‌گیری راهبردی پیشنهادی؛ برگرفته از اسناد مرجع محصول در مخزن و نیازمند تأیید مالک پیش از تبدیل‌شدن به استاندارد نهایی برند.  
+**مخزن:** `DiabloNova/oxenn`  
+**دامنه:** شخصیت برند، رفتار جایگاه‌یابی و پیامدهای آن برای طراحی بصری  
 **زبان:** فارسی
 
 ---
-
-# بخش فارسی
 
 ## ۱. مبنای تعریف شخصیت برند
 
