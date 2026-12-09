@@ -66,13 +66,16 @@ function restoreDomainVerificationState(
   const expiresAt = typeof value.expiresAt === "string" ? Date.parse(value.expiresAt) : Number.NaN;
   if (
     !normalized ||
+    typeof value.domain !== "string" ||
     value.domain !== normalized.domain ||
     typeof value.token !== "string" ||
     value.token.length === 0 ||
     value.token.length > 2048 ||
+    typeof value.recordName !== "string" ||
     value.recordName !== `_oxenn-verification.${normalized.domain}` ||
     value.recordType !== "TXT" ||
     typeof value.recordValue !== "string" ||
+    typeof value.expiresAt !== "string" ||
     value.recordValue.length === 0 ||
     new TextEncoder().encode(value.recordValue).length > 255 ||
     !Number.isFinite(expiresAt) ||
@@ -627,7 +630,7 @@ export function GuidedBrandOnboarding() {
           ) : (
             <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-60">
               {busy ? <LoaderCircle size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-              {busy ? (isFa ? "در حال ثبت..." : "Saving...") : (isFa ? "ثبت برند و ایجاد فضای کاری" : "Save Brand and create Workspace")}
+              {busy ? (isFa ? "در حال بررسی..." : "Checking...") : (isFa ? "بررسی و ادامه" : "Review and continue")}
             </button>
           )}
         </div>

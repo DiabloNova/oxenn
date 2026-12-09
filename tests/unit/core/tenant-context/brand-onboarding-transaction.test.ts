@@ -25,7 +25,7 @@ function createTransactionalClient() {
   const transaction = { statements: [] as string[], rolledBack: false, committed: false };
   const client = {
     query: vi.fn(async (sql: string) => {
-      const statement = sql.replace(/\\s+/g, " ").trim();
+      const statement = sql.replace(/\s+/g, " ").trim();
       transaction.statements.push(statement);
       if (statement === "BEGIN") return { rows: [], rowCount: 0 };
       if (statement === "COMMIT") { transaction.committed = true; return { rows: [], rowCount: 0 }; }

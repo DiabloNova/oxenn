@@ -27,11 +27,9 @@ export type BrandOnboardingInput = z.infer<typeof brandOnboardingSchema>;
 
 
 /**
- * Completes the first-run Brand onboarding in one transaction.
- * A Workspace is never committed without its one initial Website, Brand,
- * and owner membership. First-time Website claims require a session-bound
- * DNS TXT proof of authority before the provisioning transaction begins.
- * The current user-only session is attached before the transaction commits.
+ * Validates first-run Brand onboarding and recovers existing memberships.
+ * New tenant resources remain blocked until a server-verified paid order
+ * authorizes fulfillment. First-time Website claims require session-bound DNS proof.
  */
 function isWebsiteDomainConflict(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;

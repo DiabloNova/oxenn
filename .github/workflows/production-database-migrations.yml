@@ -453,7 +453,7 @@ jobs:
                 " AND (has_table_privilege(current_user, c.oid, 'SELECT') OR has_any_column_privilege(current_user, c.oid, 'SELECT'))) AS unrelated_read_grants,",
                 "(SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace",
                 " WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'",
-                " AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND (
+                " AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND (",
                 " has_table_privilege(current_user, c.oid, 'INSERT') OR has_table_privilege(current_user, c.oid, 'UPDATE') OR",
                 " has_table_privilege(current_user, c.oid, 'DELETE') OR has_table_privilege(current_user, c.oid, 'TRUNCATE') OR",
                 " has_table_privilege(current_user, c.oid, 'REFERENCES') OR has_table_privilege(current_user, c.oid, 'TRIGGER') OR",
