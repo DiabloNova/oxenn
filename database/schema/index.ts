@@ -432,6 +432,7 @@ export const websites = pgTable("websites", {
   version: integer("version").notNull().default(1),
 }, (table) => [
   uniqueIndex("idx_websites_organization").on(table.organizationId),
+  uniqueIndex("idx_websites_domain").on(table.domain),
   uniqueIndex("idx_websites_id_organization_id_fk").on(table.id, table.organizationId),
   ...tenantPolicy("organization_id")
 ]);
