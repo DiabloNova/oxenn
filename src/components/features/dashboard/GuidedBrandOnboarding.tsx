@@ -321,7 +321,15 @@ export function GuidedBrandOnboarding() {
         primaryLanguage: draft.primaryLanguage,
       };
       const result = await completeBrandOnboardingAction(input);
-      if (!result.success) throw new Error("ONBOARDING_FAILED");
+      if (!result.success) {
+        if (result.errorCode === "DOMAIN_ALREADY_CLAIMED") {
+          setError(isFa
+            ? "این دامنه قبلاً در اوژن ثبت شده است. دامنه دیگری وارد کنید؛ اگر مالک این دامنه هستید، برای بررسی موضوع با پشتیبانی تماس بگیرید."
+            : "This domain is already claimed. Try another domain, or contact support if you believe you own it.");
+          return;
+        }
+        throw new Error("ONBOARDING_FAILED");
+      }
       if (result.outcome === "existing_workspace") {
         // An existing membership won the race; the submitted details were not provisioned.
         // Keep the draft available here and offer an explicit export before it is discarded.

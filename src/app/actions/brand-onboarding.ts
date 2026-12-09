@@ -30,6 +30,12 @@ export type BrandOnboardingInput = z.infer<typeof brandOnboardingSchema>;
  * and owner membership. The current user-only session is attached to that
  * Workspace before the transaction commits.
  */
+function isWebsiteDomainConflict(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const databaseError = error as { code?: unknown; constraint?: unknown };
+  return databaseError.code === "23505" && databaseError.constraint === "idx_websites_domain";
+}
+
 export async function completeBrandOnboardingAction(input: unknown) {
   const parsedInput = brandOnboardingSchema.safeParse(input);
   if (!parsedInput.success) {
@@ -213,6 +219,9 @@ export async function completeBrandOnboardingAction(input: unknown) {
       return { workspaceId, alreadyCompleted: false, outcome: "created" };
     });
   } catch (error) {
+    if (isWebsiteDomainConflict(error)) {
+      return { success: false as const, errorCode: "DOMAIN_ALREADY_CLAIMED" as const };
+    }
     if (error instanceof AuthorizationError) throw error;
     console.error("Brand onboarding transaction failed.", error instanceof Error ? error.message : "Unknown database error");
     throw new AuthorizationError(500, "Brand onboarding could not be completed. Please try again.");
