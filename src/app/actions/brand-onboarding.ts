@@ -1,12 +1,12 @@
 "use server";
 
+import { resolveTxt } from "node:dns/promises";
 import {
   createDomainVerificationChallenge,
   hashDomainVerificationSessionToken,
   verifyDomainVerificationToken,
   type DomainVerificationChallengeResponse,
 } from "@/services/auth/domain-verification-challenge";
-import { resolveTxt } from "node:dns/promises";
 import { AuthorizationError } from "@/services/auth/authorization";
 import { requireSession, getCookieStore, setTenantCookie } from "@/services/auth/session";
 import { TenantContextManager } from "@/core/database/tenant-context";
