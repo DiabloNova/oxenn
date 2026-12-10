@@ -14,7 +14,72 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  generate-drizzle-migration:
+    name: Generate Drizzle migration and reference matrix
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/architecture/paid-onboarding-workspace-lifecycle-2026-12-06'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install pnpm
+        run: corepack enable pnpm
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Drizzle migration
+        run: pnpm exec drizzle-kit generate --config=drizzle.config.ts --name=domain_verification_challenges
+
+      - name: Generate database reference matrix
+        run: pnpm run docs:matrix
+
+      - name: Verify generated migration and database documentation
+        run: |
+          pnpm exec drizzle-kit check --config=drizzle.config.ts
+          pnpm tsx scripts/database/verify-tenant-tables.ts
+          pnpm db:verify-rls-migrations
+          pnpm exec tsx scripts/docs/verify-rls-docs.ts
+
+      - name: Validate generated artifact scope
+        run: |
+          changed_files="$(git status --porcelain | sed 's/^...//')"
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            case "$path" in
+              database/drizzle/*|docs/database/reference-matrix.md|src/core/database/tenant-tables.generated.ts|src/lib/docsIndex.ts)
+                ;;
+              *)
+                echo "Unexpected generated path: $path"
+                exit 1
+                ;;
+            esac
+          done <<EOF
+          $changed_files
+          EOF
+
+      - name: Commit generated migration artifacts
+        run: |
+          git add database/drizzle docs/database/reference-matrix.md src/core/database/tenant-tables.generated.ts src/lib/docsIndex.ts
+          if git diff --cached --quiet; then
+            echo "No generated migration artifacts changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(db): generate domain verification challenge migration"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
   build-and-test:
+    if: github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/architecture/paid-onboarding-workspace-lifecycle-2026-12-06'
     name: Build and Test
     runs-on: ubuntu-latest
     steps:
@@ -60,7 +125,7 @@ jobs:
       - name: Verify Drizzle migration chain
         run: pnpm exec drizzle-kit check --config=drizzle.config.ts
 
-      - name: Build (Vercel Preview environment; database and session secret intentionally absent)
+      - name: Build (Vercel Preview environment; database, session, and domain verification secrets intentionally absent)
         run: pnpm build
         env:
           VERCEL_ENV: preview
@@ -72,6 +137,7 @@ jobs:
         run: git diff --exit-code src/lib/docsIndex.ts src/core/database/tenant-tables.generated.ts docs/database/reference-matrix.md
 
   unit-tests:
+    if: github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/architecture/paid-onboarding-workspace-lifecycle-2026-12-06'
     name: Unit Tests
     runs-on: ubuntu-latest
     outputs:
@@ -156,6 +222,7 @@ jobs:
           skip-errors: true
 
   isolation-suite:
+    if: github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/architecture/paid-onboarding-workspace-lifecycle-2026-12-06'
     name: Isolation Suite
     runs-on: ubuntu-latest
     env:
