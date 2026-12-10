@@ -17,9 +17,6 @@ permissions:
   contents: write
   pull-requests: write
 
-concurrency:
-  group: remediation-event-recorder-${{ github.repository }}
-  cancel-in-progress: false
 
 jobs:
   record-remediation-event:

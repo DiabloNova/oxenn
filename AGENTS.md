@@ -414,7 +414,7 @@ Automations that persist repository lifecycle events, audit evidence, or generat
 The automation MUST:
 - execute trusted code from the default branch and MUST NOT check out or execute untrusted pull-request code in a privileged event workflow;
 - use the minimum required token permissions, including pull-request write access only when creating or updating the publication pull request;
-- serialize writes to its automation branch;
+- use deterministic event-batch branch names and bounded optimistic retries for reference races; do not use a global concurrency group that can cancel pending event runs;
 - validate the generated commit's exact parent, tree, and changed-file set before publishing the branch;
 - update only its dedicated automation branch with non-force fast-forward operations;
 - fail closed on missing commit metadata, unexpected changed paths, ambiguous open pull requests, or branch divergence;

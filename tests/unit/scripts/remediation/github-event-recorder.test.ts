@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
@@ -313,13 +314,14 @@ describe("GitHub remediation event recorder", () => {
     openPullRequests?: Array<Record<string, any>>;
     historicalPullRequests?: Array<Record<string, any>>;
     extraCommitFiles?: Array<{ filename: string; status: string }>;
+    createRefRace?: boolean;
   } = {}) {
     const progress = options.progress ?? "| [DOC-001](./findings/015-DOC-001.md) | Wave 1 | **Integrated — verification pending** | — | [Prior](https://example.test/prior) |\n";
     const finding = options.finding ?? "# DOC-001\n\n## Source\n- Finding ID: DOC-001\n- Status: **Integrated — verification pending**.\n- Verification approval: **Approved**\n\n## Verification criteria\n- [x] The remediation-specific acceptance test passes.\n";
     const event = options.event;
     const mainSha = "base-main-sha";
     let branchSha: string | null = options.branchExists ? (options.branchSha ?? "branch-base-sha") : null;
-    const branchName = "automation/remediation-events-" + mainSha.slice(0, 12);
+    const branchName = "automation/remediation-events-" + createHash("sha256").update(mergedRecord.event_id).digest("hex").slice(0, 16);
     const activeBranchName = options.openPullRequests?.[0]?.head?.ref ?? branchName;
     const blobs: string[] = [];
     const forceFlags: boolean[] = [];
@@ -327,6 +329,7 @@ describe("GitHub remediation event recorder", () => {
     const createdBranches: string[] = [];
     const createdPullRequests: Array<Record<string, any>> = [];
     let updateCalls = 0;
+    let createRefCalls = 0;
     let refCalls = 0;
     let lastParentSha = "";
     let lastTreeSha = "";
@@ -347,6 +350,8 @@ describe("GitHub remediation event recorder", () => {
         createTree: async ({ tree }: { tree: Array<{ path: string }> }) => { lastTreePaths = tree.map((entry) => entry.path); lastTreeSha = "tree-new"; return { data: { sha: lastTreeSha } }; },
         createCommit: async ({ parents, tree }: { parents: string[]; tree: string }) => { lastParentSha = parents[0]; lastTreeSha = tree; return { data: { sha: "commit-new" } }; },
         createRef: async ({ ref, sha }: { ref: string; sha: string }) => {
+          createRefCalls += 1;
+          if (options.createRefRace && createRefCalls === 1) { branchSha = "raced-branch-sha"; throw Object.assign(new Error("Reference already exists"), { status: 422 }); }
           if (ref === "refs/heads/main") throw new Error("main ref creation is prohibited");
           createdBranches.push(ref);
           branchSha = sha;
@@ -395,6 +400,7 @@ describe("GitHub remediation event recorder", () => {
       get updateCalls() { return updateCalls; },
       get refCalls() { return refCalls; },
       get branchSha() { return branchSha; },
+      get createRefCalls() { return createRefCalls; },
     };
   }
 
@@ -722,11 +728,21 @@ describe("GitHub remediation event recorder", () => {
     expect(fake.blobs.some((blob) => blob.includes(mergedRecord.event_id))).toBe(true);
   });
 
+  it("retries a deterministic branch-creation race and recovers the existing event branch", async () => {
+    const event = JSON.stringify({ event_id: mergedRecord.event_id }) + "\n";
+    const fake = makeFakeGitHub({ createRefRace: true, event });
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    expect(fake.createRefCalls).toBe(1);
+    expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(1);
+  });
+
   it("updates the existing recorder PR branch instead of creating a second pull request", async () => {
-    const openPR = { number: 77, head: { ref: "automation/remediation-events-existing", repo: { full_name: "DiabloNova/oxenn" } } };
+    const eventBranch = "automation/remediation-events-" + createHash("sha256").update(mergedRecord.event_id).digest("hex").slice(0, 16);
+    const openPR = { number: 77, head: { ref: eventBranch, repo: { full_name: "DiabloNova/oxenn" } } };
     const fake = makeFakeGitHub({ branchExists: true, branchSha: "branch-base-sha", openPullRequests: [openPR] });
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
-    expect(fake.updatedRefs).toEqual(["heads/automation/remediation-events-existing"]);
+    expect(fake.updatedRefs).toEqual(["heads/" + eventBranch]);
     expect(fake.forceFlags).toEqual([false]);
     expect(fake.createdBranches).toHaveLength(0);
     expect(fake.createdPullRequests).toHaveLength(0);
