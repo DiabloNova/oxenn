@@ -70,6 +70,7 @@ Enter the normal dashboard
 - Email verification activates the account identity; it does not create or activate a Workspace.
 - Onboarding data is a draft until checkout is completed. It must not be treated as an active tenant or as proof of payment.
 - The server must validate and normalize the Website and Brand data before creating a payable order.
+- Before an order can become payable, the server must complete a fresh DNS TXT ownership challenge for the exact canonical Website domain. The durable order must retain an immutable reference to the verified challenge plus the user ID, canonical domain, verification timestamp, and challenge expiry/consumption metadata. It must never store the raw challenge token or nonce. The order-creation transaction must verify that this evidence belongs to the same user and exact canonical domain; a browser assertion or client-held token alone is not order evidence. If the evidence is no longer valid at order creation, issue a new challenge and do not create a payable order.
 - Website availability must be checked globally before checkout. The UI check is advisory only; the server must repeat the check when creating/reserving the order and the database must enforce a race-safe global unique constraint on the canonical domain.
 - Canonical Website identity must use the existing server-side `normalizeWebsiteUrl` / `normalizeWebsiteDomain` semantics, not a second ad-hoc parser. A bare hostname is treated as HTTPS; explicit schemes must be HTTP(S); WHATWG URL parsing supplies IDNA ASCII conversion; the hostname is lowercased and a trailing DNS root dot is removed. The `domain` uniqueness key ignores scheme, port, path, query, and fragment. The helper removes a leading `www.` from that key whenever the remainder has a registrable domain according to `tldts`; it retains the prefix only when the remainder has no registrable domain (for example, a bare public suffix such as `com` or `co.uk`). Other subdomains remain distinct. `normalized_url` separately preserves the normalized scheme, actual hostname, and parsed port. All onboarding, checkout reservations, Workspace creation, and the database uniqueness key must use the same returned `domain` value. Invalid, credential-bearing, IP, and reserved/local hostnames are rejected by the existing helper. Any future change to these rules is a domain-identity migration, not an isolated UI change.
 - Permanent Website claims and temporary reservations must share one database-level arbitration boundary keyed by the canonical `domain`. The implementation must enforce at most one active/quarantined reservation and serialize reservation creation, release, and conversion into a permanent claim (for example, through a lockable domain-identity record or an equivalent PostgreSQL locking strategy). Checking the Website and reservation tables separately without a shared lock is insufficient; the global unique Website constraint remains the final protection against duplicate permanent claims.
@@ -91,7 +92,7 @@ Enter the normal dashboard
 - The order stores an immutable price/entitlement snapshot. Later catalog changes must not rewrite an already-created order.
 - A browser redirect or client-side "success" state is not proof of payment.
 - Payment success must be confirmed by a server-to-server verification call to the Iranian bank/payment gateway using the provider's documented verification API and the stored order/authority reference. A browser callback, query parameter, screenshot, client state, or redirect to a success page is never sufficient.
-- Verification must check the gateway's authoritative success result, merchant/terminal identity, order/authority reference, exact amount, currency/unit, and transaction uniqueness against the immutable order snapshot. The verified bank transaction reference must be stored with a unique constraint to prevent replay or double fulfillment.
+- Verification must check the gateway's authoritative success result, merchant/terminal identity, order/authority reference, exact amount, currency/unit, and transaction uniqueness against the immutable order snapshot. The verified bank transaction reference must be stored with a unique constraint to prevent replay or double fulfillment. Exactly one verified settlement may be selected atomically as the order's fulfillment settlement. If another distinct payment attempt for the same order later verifies successfully, record it as `surplus_payment_reconciliation`; do not re-enter fulfillment, create another Workspace, change the domain reservation, or grant another entitlement. Route the excess charge through the approved financial reconciliation/refund process.
 - The callback handler must tolerate duplicate, delayed, forged, and out-of-order callbacks. A callback that does not verify or whose amount differs from the accepted quote must not provision a Workspace; it must enter a controlled exception/reconciliation path.
 - Payment events and fulfillment must be idempotent. Repeated callbacks for one payment must not create duplicate Workspaces, Websites, Brands, subscriptions, or membership rows.
 - A paid order whose provisioning temporarily fails must remain recoverable (for example, paid/fulfillment-pending) and be retried safely. Do not mark the user as fully provisioned until all required resources are committed.
@@ -146,6 +147,7 @@ draft -> awaiting_payment -> paid -> fulfillment_pending -> provisioned
 expired / cancelled -- late server-verified settlement --> reconciliation_required
 
 reconciliation_required:
+  |-- settled; this same order still owns its valid reservation; atomically convert it to the permanent claim --> paid
   |-- settled; domain has no claim or reservation; atomic claim succeeds --> paid
   |-- settled; another Workspace owns the permanent domain claim ----------> paid_unfulfillable
   |-- settled; another order has an active/quarantined reservation --------> paid_reservation_conflict
@@ -172,6 +174,8 @@ conflict path may transition directly to `provisioned`. `paid_unfulfillable` nev
 reclaims a domain and remains subject to the approved financial reconciliation path.
 ```
 
+After one attempt has been selected as the order's settlement, a later successful settlement from a different attempt must be recorded as `surplus_payment_reconciliation` against the already-settled order. It must not move a `provisioned` order back into fulfillment or alter its permanent domain claim. The first selected settlement remains the only fulfillment authority; the additional charge is a separate financial exception.
+
 Exact state names may be refined during implementation, but order, payment-attempt, domain-reservation, and fulfillment transitions must be explicit, auditable, idempotent, and guarded against replay or out-of-order provider events. The state machine must not infer payment failure from a browser timeout or reservation TTL.
 
 ## 3. Multi-Workspace account contract
@@ -184,7 +188,8 @@ Exact state names may be refined during implementation, but order, payment-attem
 - A user being a member of Workspace A must not prevent them from creating Workspace B after completing a new onboarding/checkout for B.
 - A user's role and permissions are evaluated against the selected Workspace membership; a role in one Workspace must not confer rights in another.
 - A Workspace is created by a successful paid provisioning operation, not by the user's registration record.
-- Oxenn has one Workspace type; do not introduce separate technical Workspace types for personal brands and agencies. The distinction shown in the product is derived from the user's relationship to a Workspace (for example, a Workspace they created for their brand versus an agency Workspace where they are a member), not from separate Workspace entity types. User category and per-Workspace membership role/permissions must remain separate concepts.
+- The Workspace's persisted business context (`individual_brand` or `agency`) is copied from the immutable paid order snapshot during atomic fulfillment and is not inferred later from the creator's membership role.
+- Oxenn has one technical Workspace type; do not introduce separate technical Workspace types for personal brands and agencies. Each Workspace must persist an immutable business context (`individual_brand` or `agency`) from the accepted onboarding/order snapshot. Product grouping is determined only by that per-Workspace context; creator status and membership role are independent attributes and must not determine the group. The user's membership role and permissions remain scoped to that Workspace and are evaluated separately.
 
 ### 3.2 Active Workspace and sessions
 
