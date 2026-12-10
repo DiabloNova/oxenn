@@ -17,7 +17,6 @@ permissions:
   contents: write
   pull-requests: write
 
-
 jobs:
   record-remediation-event:
     if: github.event_name == 'pull_request_target' || github.event.workflow_run.name == 'CI'

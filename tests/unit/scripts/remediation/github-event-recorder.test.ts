@@ -6,23 +6,23 @@ const require = createRequire(import.meta.url);
 type GitHubStub = {
   rest: {
     git: {
-      getRef: (args: Record<string, any>) => Promise<{ data: { object: { sha: string } } }>;
-      getCommit: (args: Record<string, any>) => Promise<{ data: { tree: { sha: string } } }>;
-      getBlob: (args: Record<string, any>) => Promise<{ data: { sha: string; size: number; encoding: string; content: string } }>;
-      createBlob: (args: Record<string, any>) => Promise<{ data: { sha: string } }>;
-      createTree: (args: Record<string, any>) => Promise<{ data: { sha: string } }>;
-      createCommit: (args: Record<string, any>) => Promise<{ data: { sha: string } }>;
-      createRef: (args: Record<string, any>) => Promise<unknown>;
-      updateRef: (args: Record<string, any>) => Promise<unknown>;
+      getRef: (args: { owner: string; repo: string; ref: string }) => Promise<{ data: { object: { sha: string } } }>;
+      getCommit: (args: { owner: string; repo: string; commit_sha: string }) => Promise<{ data: { tree: { sha: string } } }>;
+      getBlob: (args: { owner: string; repo: string; file_sha: string }) => Promise<{ data: { sha: string; size: number; encoding: string; content: string } }>;
+      createBlob: (args: { owner: string; repo: string; content: string; encoding: string }) => Promise<{ data: { sha: string } }>;
+      createTree: (args: { owner: string; repo: string; base_tree: string; tree: Array<{ path: string; mode: string; type: string; sha: string }> }) => Promise<{ data: { sha: string } }>;
+      createCommit: (args: { owner: string; repo: string; message: string; tree: string; parents: string[] }) => Promise<{ data: { sha: string } }>;
+      createRef: (args: { owner: string; repo: string; ref: string; sha: string }) => Promise<unknown>;
+      updateRef: (args: { owner: string; repo: string; ref: string; sha: string; force: boolean }) => Promise<unknown>;
     };
     repos: {
-      getContent: (args: Record<string, any>) => Promise<{ data: unknown }>;
-      compareCommits: (args: Record<string, any>) => Promise<{ data: { status: string } }>;
-      getCommit: (args: Record<string, any>) => Promise<{ data: Record<string, any> }>;
+      getContent: (args: { owner: string; repo: string; path: string; ref?: string }) => Promise<{ data: unknown }>;
+      compareCommits: (args: { owner: string; repo: string; base: string; head: string }) => Promise<{ data: { status: string } }>;
+      getCommit: (args: { owner: string; repo: string; ref: string }) => Promise<{ data: Record<string, any> }>;
     };
     pulls: {
-      list: (args: Record<string, any>) => Promise<{ data: Array<Record<string, any>> }>;
-      create: (args: Record<string, any>) => Promise<{ data: Record<string, any> }>;
+      list: (args: { owner: string; repo: string; state: string; base: string; head?: string; per_page?: number }) => Promise<{ data: Array<Record<string, any>> }>;
+      create: (args: { owner: string; repo: string; title: string; head: string; base: string; body: string }) => Promise<{ data: Record<string, any> }>;
     };
   };
 };
