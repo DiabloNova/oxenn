@@ -22,6 +22,7 @@ type GitHubStub = {
     };
     repos: {
       getContent: (args: { path: string }) => Promise<{ data: unknown }>;
+      compareCommits: (args: { base: string; head: string }) => Promise<{ data: { status: string; merge_base_commit: { sha: string } } }>;
     };
   };
 };
@@ -32,6 +33,7 @@ const recorder = require("../../../../scripts/remediation/github-event-recorder.
   extractFindingIds: (pullRequest: Record<string, unknown>, files: Array<{ filename: string }>) => string[];
   extractExplicitFindingIds: (body: string) => string[];
   hasFindingVerificationApproval: (content: string) => boolean;
+  isRecorderOwnedPullRequest: (pullRequest: Record<string, unknown>, owner: string, repo: string) => boolean;
   hasCompleteAcceptanceCriteria: (content: string) => boolean;
   applyEventCorrections: (records: Array<Record<string, unknown>>) => Array<Record<string, unknown>>;
   readFile: (github: GitHubStub, owner: string, repo: string, path: string, ref: string) => Promise<{ sha: string; content: string } | null>;
@@ -313,13 +315,15 @@ describe("GitHub remediation event recorder", () => {
     const trees = new Map<string, Array<{ path: string; mode: string; type: string; sha: string }>>([["tree-base", []]]);
     const commits = new Map<string, { sha: string; tree: { sha: string }; parents: Array<{ sha: string }> }>([["base-1", { sha: "base-1", tree: { sha: "tree-base" }, parents: [] }]]);
     const branchRefs = new Map<string, string>();
+    let mainSha = "base-1";
+    let mainAncestryValid = true;
     let updateCalls = 0;
     const missing = (status = 404) => Object.assign(new Error("not found"), { status });
     const encode = (content: string) => ({ data: { type: "file", encoding: "base64", content: Buffer.from(content).toString("base64"), sha: "blob-sha" } });
     const github = { rest: {
       git: {
         getRef: async ({ ref }: { ref: string }) => {
-          if (ref === "heads/main") return { data: { object: { sha: "base-1" } } };
+          if (ref === "heads/main") return { data: { object: { sha: mainSha } } };
           const sha = branchRefs.get(ref);
           if (!sha) throw missing();
           return { data: { object: { sha } } };
@@ -374,6 +378,10 @@ describe("GitHub remediation event recorder", () => {
         },
       },
       repos: {
+        compareCommits: async ({ base, head }: { base: string; head: string }) => ({ data: {
+          status: base === head ? "identical" : (mainAncestryValid && base === "base-1" && head === "base-2" ? "ahead" : "behind"),
+          merge_base_commit: { sha: mainAncestryValid ? base : "unrelated-base" },
+        } }),
         getContent: async ({ path }: { path: string }) => {
           if (options.getContentFailure && path.endsWith("REMEDIATION_PROGRESS.md")) throw missing(options.getContentFailure);
           if (path === "ai_tasks/problem-register/REMEDIATION_PROGRESS.md") return encode(progress);
@@ -385,7 +393,12 @@ describe("GitHub remediation event recorder", () => {
         },
       },
     } };
-    return { github, blobs, forceFlags, createdRefs, updatedRefs, pullRequests, branchRefs, get updateCalls() { return updateCalls; } };
+    return {
+      github, blobs, forceFlags, createdRefs, updatedRefs, pullRequests, branchRefs,
+      advanceMain() { commits.set("base-2", { sha: "base-2", tree: { sha: "tree-base" }, parents: [{ sha: "base-1" }] }); mainSha = "base-2"; },
+      rewriteMainHistory() { mainAncestryValid = false; mainSha = "base-2"; },
+      get updateCalls() { return updateCalls; },
+    };
   }
 
   const mergedRecord = {
@@ -767,26 +780,96 @@ describe("GitHub remediation event recorder", () => {
     expect(fake.updateCalls).toBe(0);
   });
 
+  it("recognizes recorder ownership only for the workflow bot's branch in this repository", () => {
+    const base = { head: { ref: "automation/remediation-events-0123456789abcdef", repo: { full_name: "DiabloNova/oxenn" } }, user: { login: "github-actions[bot]" } };
+    expect(recorder.isRecorderOwnedPullRequest(base, "DiabloNova", "oxenn")).toBe(true);
+    expect(recorder.isRecorderOwnedPullRequest({ ...base, user: { login: "contributor" } }, "DiabloNova", "oxenn")).toBe(false);
+    expect(recorder.isRecorderOwnedPullRequest({ ...base, head: { ...base.head, repo: { full_name: "contributor/oxenn" } } }, "DiabloNova", "oxenn")).toBe(false);
+    expect(recorder.isRecorderOwnedPullRequest({ ...base, head: { ...base.head, ref: "feature/normal" } }, "DiabloNova", "oxenn")).toBe(false);
+  });
+
+  it("reuses an integrity-verified event commit when main advances after the original commit", async () => {
+    const fake = makeFakeGitHub();
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    expect(fake.pullRequests).toHaveLength(1); expect(fake.updateCalls).toBe(1);
+    fake.advanceMain();
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    expect(fake.pullRequests).toHaveLength(1); expect(fake.updateCalls).toBe(1); expect(fake.pullRequests[0].head.sha).toBe("commit-new");
+  });
+
+  it("fails closed when the original event base is no longer in main history", async () => {
+    const fake = makeFakeGitHub();
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    fake.rewriteMainHistory();
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("original base is not an ancestor of main");
+    expect(fake.pullRequests).toHaveLength(1); expect(fake.updateCalls).toBe(1);
+  });
+
+  it("does not ignore a contributor's same-prefix pull request", async () => {
+    let pullLookupCalls = 0;
+    const github = { rest: { pulls: { get: async () => { pullLookupCalls += 1; throw new Error("contributor PR must be inspected"); } } } } as unknown as GitHubStub;
+    await expect(recorder.recordGitHubEvent({
+      github,
+      context: { eventName: "pull_request_target", repo: { owner: "DiabloNova", repo: "oxenn" }, payload: { pull_request: {
+        number: 10, user: { login: "contributor" }, head: { ref: "automation/remediation-events-0123456789abcdef", repo: { full_name: "contributor/oxenn" } },
+      } } },
+      core: { info: () => {}, warning: () => {} },
+    })).rejects.toThrow("contributor PR must be inspected");
+    expect(pullLookupCalls).toBe(1);
+  });
+
   it("ignores closure events for its own automation pull requests", async () => {
     let pullLookupCalls = 0;
     const github = { rest: { pulls: { get: async () => { pullLookupCalls += 1; throw new Error("must not fetch recorder PR"); } } } } as unknown as GitHubStub;
     await recorder.recordGitHubEvent({
       github,
-      context: { eventName: "pull_request_target", repo: { owner: "DiabloNova", repo: "oxenn" }, payload: { pull_request: { number: 10, head: { ref: "automation/remediation-events-0123456789abcdef" } } } },
+      context: { eventName: "pull_request_target", repo: { owner: "DiabloNova", repo: "oxenn" }, payload: { pull_request: { number: 10, user: { login: "github-actions[bot]" }, head: { ref: "automation/remediation-events-0123456789abcdef", repo: { full_name: "DiabloNova/oxenn" } } } } },
       core: { info: () => {}, warning: () => {} },
     });
     expect(pullLookupCalls).toBe(0);
   });
 
-  it("ignores CI runs on its own automation branches", async () => {
-    let pullLookupCalls = 0;
-    const github = { rest: { pulls: { get: async () => { pullLookupCalls += 1; throw new Error("must not fetch recorder PR"); } } } } as unknown as GitHubStub;
+  it("does not create a fallback record for a verified recorder-owned merged PR CI run", async () => {
+    let fallbackCommitLookups = 0;
+    const pullRequest = {
+      number: 10, html_url: "https://github.com/DiabloNova/oxenn/pull/10", state: "closed", merged: true,
+      merged_at: "2026-12-10T00:00:00Z", merge_commit_sha: "merge-10", changed_files: 0,
+      base: { ref: "main", sha: "base-1" },
+      head: { ref: "automation/remediation-events-0123456789abcdef", sha: "head-10", repo: { full_name: "DiabloNova/oxenn" } },
+      user: { login: "github-actions[bot]" },
+    };
+    const github = { rest: {
+      pulls: {
+        get: async () => ({ data: pullRequest }),
+        listFiles: async () => ({ data: [] }),
+        listCommits: async () => ({ data: [] }),
+      },
+      repos: { getCommit: async () => { fallbackCommitLookups += 1; throw new Error("recorder-owned PR must not use fallback"); } },
+    } } as unknown as GitHubStub;
     await recorder.recordGitHubEvent({
       github,
-      context: { eventName: "workflow_run", repo: { owner: "DiabloNova", repo: "oxenn" }, payload: { workflow_run: { id: 1, name: "CI", status: "completed", head_branch: "automation/remediation-events-0123456789abcdef" } } },
+      context: { eventName: "workflow_run", repo: { owner: "DiabloNova", repo: "oxenn" }, payload: { workflow_run: {
+        id: 10, name: "CI", status: "completed", event: "push", head_sha: "merge-10", head_branch: "main", pull_requests: [{ number: 10 }],
+      } } },
       core: { info: () => {}, warning: () => {} },
     });
-    expect(pullLookupCalls).toBe(0);
+    expect(fallbackCommitLookups).toBe(0);
+  });
+
+  it("does not discard a same-prefix CI run before resolving its pull request ownership", async () => {
+    let pullListCalls = 0;
+    const github = { rest: {
+      pulls: { list: async () => { pullListCalls += 1; return { data: [] }; } },
+      repos: { getCommit: async () => ({ data: { files: [] } }) },
+      git: { getRef: async () => { throw new Error("ownership resolution completed"); } },
+    } } as unknown as GitHubStub;
+    await expect(recorder.recordGitHubEvent({
+      github,
+      context: { eventName: "workflow_run", repo: { owner: "DiabloNova", repo: "oxenn" }, payload: { workflow_run: { id: 1, name: "CI", status: "completed", event: "pull_request", head_sha: "head-1", head_branch: "automation/remediation-events-0123456789abcdef" } } },
+      core: { info: () => {}, warning: () => {} },
+    })).rejects.toThrow("ownership resolution completed");
+    expect(pullListCalls).toBe(1);
   });
 
 });

@@ -7,6 +7,20 @@ const MAX_GIT_BLOB_BYTES = 100 * 1000 * 1000;
 const crypto = require("node:crypto");
 const { verifyCommitIntegrity } = require("../git/github-commit-integrity.cjs");
 const RECORDER_BRANCH_PREFIX = "automation/remediation-events-";
+const RECORDER_BOT_LOGIN = "github-actions[bot]";
+
+function isRecorderOwnedPullRequest(pullRequest, owner, repo) {
+  return Boolean(pullRequest && pullRequest.user && pullRequest.user.login === RECORDER_BOT_LOGIN &&
+    pullRequest.head && typeof pullRequest.head.ref === "string" && pullRequest.head.ref.startsWith(RECORDER_BRANCH_PREFIX) &&
+    pullRequest.head.repo && pullRequest.head.repo.full_name === owner + "/" + repo);
+}
+
+async function isCommitAncestor(github, owner, repo, ancestorSha, descendantSha) {
+  if (ancestorSha === descendantSha) return true;
+  if (!github.rest.repos.compareCommits) throw new Error("Cannot safely reuse a remediation branch without GitHub commit ancestry verification.");
+  const response = await github.rest.repos.compareCommits({ owner, repo, base: ancestorSha, head: descendantSha });
+  return Boolean(response.data && response.data.status === "ahead" && response.data.merge_base_commit && response.data.merge_base_commit.sha === ancestorSha);
+}
 
 function extractIdTokens(value) {
   const ids = [];
@@ -413,6 +427,7 @@ async function fetchPullRequestRecord(github, owner, repo, number, run) {
       base_sha: baseSha,
       head_branch: pr.head.ref,
       head_sha: pr.head.sha,
+      recorder_owned: isRecorderOwnedPullRequest(pr, owner, repo),
       merge_commit_sha: pr.merge_commit_sha || null,
     },
     workflow_run: run ? {
@@ -599,9 +614,13 @@ function selectMonthlyEventShard(month, state, eventContents, record) {
   return path;
 }
 
-async function persistRecords(github, owner, repo, records, core) {
+async function persistRecords(github, owner, repo, records, core, recordedBaseSha = null) {
   const refResponse = await github.rest.git.getRef({ owner, repo, ref: "heads/main" });
-  const baseSha = refResponse.data.object.sha;
+  const currentMainSha = refResponse.data.object.sha;
+  const baseSha = recordedBaseSha || currentMainSha;
+  if (recordedBaseSha && !(await isCommitAncestor(github, owner, repo, recordedBaseSha, currentMainSha))) {
+    throw new Error("The remediation commit's original base is no longer an ancestor of main; refusing automatic reuse.");
+  }
   const baseCommit = await github.rest.git.getCommit({ owner, repo, commit_sha: baseSha });
   const progressFile = await readFile(github, owner, repo, PROGRESS_PATH, baseSha);
   if (!progressFile) throw new Error("The remediation progress ledger is missing from main.");
@@ -794,14 +813,20 @@ async function persistRecords(github, owner, repo, records, core) {
   let commitSha = branchSha;
   const expectedFiles = Object.fromEntries(changed.entries());
   if (branchSha !== baseSha) {
-    await verifyCommitIntegrity({
-      github,
-      owner,
-      repo,
-      commitSha: branchSha,
-      expectedParentSha: baseSha,
-      expectedFiles,
-    });
+    const existingCommitResponse = await github.rest.git.getCommit({ owner, repo, commit_sha: branchSha });
+    const existingParents = existingCommitResponse.data && Array.isArray(existingCommitResponse.data.parents)
+      ? existingCommitResponse.data.parents.map((parent) => parent.sha) : [];
+    if (existingParents.length !== 1 || !existingParents[0]) throw new Error("An existing remediation branch does not contain exactly one verifiable original base parent.");
+    const originalBaseSha = existingParents[0];
+    if (originalBaseSha !== baseSha) {
+      if (recordedBaseSha) throw new Error("The existing remediation commit does not match its recorded original base.");
+      if (!(await isCommitAncestor(github, owner, repo, originalBaseSha, currentMainSha))) {
+        throw new Error("The existing remediation commit's original base is not an ancestor of main; refusing automatic reuse.");
+      }
+      core.info("Retrying remediation persistence against the original verified base " + originalBaseSha + " rather than the advanced main head.");
+      return persistRecords(github, owner, repo, records, core, originalBaseSha);
+    }
+    await verifyCommitIntegrity({ github, owner, repo, commitSha: branchSha, expectedParentSha: originalBaseSha, expectedFiles });
     core.info("Reusing an already-created, integrity-verified remediation commit on " + branch + ".");
   }
   if (existingPullRequest) {
@@ -888,7 +913,7 @@ async function recordGitHubEvent({ github, context, core }) {
   if (context.eventName === "pull_request_target") {
     const pr = context.payload.pull_request;
     if (!pr || !pr.number) return;
-    if (pr.head && typeof pr.head.ref === "string" && pr.head.ref.startsWith(RECORDER_BRANCH_PREFIX)) {
+    if (isRecorderOwnedPullRequest(pr, owner, repo)) {
       core.info("Ignoring the recorder's own pull request lifecycle event to prevent recursive event pull requests.");
       return;
     }
@@ -905,18 +930,16 @@ async function recordGitHubEvent({ github, context, core }) {
   } else if (context.eventName === "workflow_run") {
     const run = context.payload.workflow_run;
     if (!run || run.name !== "CI" || run.status !== "completed") return;
-    if (typeof run.head_branch === "string" && run.head_branch.startsWith(RECORDER_BRANCH_PREFIX)) {
-      core.info("Ignoring CI for the recorder's own branch to prevent recursive event pull requests.");
-      return;
-    }
     const numbers = await resolvePullRequestsForRun(github, owner, repo, run);
+    let hasRecorderOwnedAssociation = false;
     for (const number of numbers) {
       const record = await fetchPullRequestRecord(github, owner, repo, number, run);
-      if (!record || (record.pull_request && typeof record.pull_request.head_branch === "string" && record.pull_request.head_branch.startsWith(RECORDER_BRANCH_PREFIX))) continue;
+      if (record && record.pull_request && record.pull_request.recorder_owned === true) { hasRecorderOwnedAssociation = true; continue; }
+      if (!record) continue;
       record.event_id = eventIdFor(record.event_type, record.pull_request, run);
       records.push(record);
     }
-    if (records.length === 0) {
+    if (records.length === 0 && !hasRecorderOwnedAssociation) {
       const record = await buildUnassociatedRunRecord(github, owner, repo, run);
       record.event_id = eventIdFor(record.event_type, null, run);
       records.push(record);
@@ -938,6 +961,7 @@ module.exports = {
   applyEventCorrections,
   buildFindingAssociation,
   hasFindingVerificationApproval,
+  isRecorderOwnedPullRequest,
   hasCompleteAcceptanceCriteria,
   isCanonicalStatusLine,
   directFindingId,
