@@ -396,7 +396,11 @@ describe("GitHub remediation event recorder", () => {
     return {
       github, blobs, forceFlags, createdRefs, updatedRefs, pullRequests, branchRefs,
       advanceMain() { commits.set("base-2", { sha: "base-2", tree: { sha: "tree-base" }, parents: [{ sha: "base-1" }] }); mainSha = "base-2"; },
-      rewriteMainHistory() { mainAncestryValid = false; mainSha = "base-2"; },
+      rewriteMainHistory() {
+        commits.set("base-2", { sha: "base-2", tree: { sha: "tree-base" }, parents: [{ sha: "unrelated-base" }] });
+        mainAncestryValid = false;
+        mainSha = "base-2";
+      },
       get updateCalls() { return updateCalls; },
     };
   }
