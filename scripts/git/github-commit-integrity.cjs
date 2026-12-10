@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- This file is intentionally CommonJS and must load Node built-ins with require(). */
 const crypto = require("node:crypto");
 
 function gitBlobSha(value) {

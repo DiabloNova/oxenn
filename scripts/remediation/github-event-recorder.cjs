@@ -3,6 +3,7 @@ const FINDINGS_DIR = "ai_tasks/problem-register/findings";
 const EVENTS_DIR = "ai_tasks/problem-register/events";
 const MAX_EVENT_SHARD_BYTES = 900 * 1024;
 const MAX_GIT_BLOB_BYTES = 100 * 1000 * 1000;
+/* eslint-disable @typescript-eslint/no-require-imports -- This file is intentionally CommonJS and must load its Node and local modules with require(). */
 const crypto = require("node:crypto");
 const { verifyCommitIntegrity } = require("../git/github-commit-integrity.cjs");
 const RECORDER_BRANCH_PREFIX = "automation/remediation-events-";
