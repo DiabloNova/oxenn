@@ -5,16 +5,23 @@ const require = createRequire(import.meta.url);
 type GitHubStub = {
   rest: {
     git: {
-      getRef: () => Promise<{ data: { object: { sha: string } } }>;
-      getCommit: () => Promise<{ data: { tree: { sha: string } } }>;
+      getRef: (args: { ref: string }) => Promise<{ data: { object: { sha: string } } }>;
+      getCommit: (args: { commit_sha: string }) => Promise<{ data: { tree: { sha: string } } }>;
       getBlob: (args: { file_sha: string }) => Promise<{ data: { sha: string; size: number; encoding: string; content: string } }>;
       createBlob: (args: { content: string }) => Promise<{ data: { sha: string } }>;
-      createTree: () => Promise<{ data: { sha: string } }>;
-      createCommit: () => Promise<{ data: { sha: string } }>;
-      updateRef: (args: { force: boolean }) => Promise<unknown>;
+      createTree: (args: { tree: Array<{ path: string }> }) => Promise<{ data: { sha: string } }>;
+      createCommit: (args: { parents: string[]; tree: string }) => Promise<{ data: { sha: string } }>;
+      createRef: (args: { ref: string; sha: string }) => Promise<unknown>;
+      updateRef: (args: { ref: string; sha: string; force: boolean }) => Promise<unknown>;
     };
     repos: {
       getContent: (args: { path: string }) => Promise<{ data: unknown }>;
+      compareCommits: (args: Record<string, unknown>) => Promise<{ data: { status: string } }>;
+      getCommit: (args: { ref: string }) => Promise<{ data: Record<string, any> }>;
+    };
+    pulls: {
+      list: (args: Record<string, unknown>) => Promise<{ data: Array<Record<string, any>> }>;
+      create: (args: Record<string, unknown>) => Promise<{ data: Record<string, any> }>;
     };
   };
 };
@@ -35,6 +42,7 @@ const recorder = require("../../../../scripts/remediation/github-event-recorder.
   hasCanonicalFindingMapping: (record: Record<string, unknown>) => boolean;
   findFindingPaths: (github: GitHubStub, owner: string, repo: string, ref: string, ids: string[]) => Promise<Record<string, string>>;
   persistRecords: (github: GitHubStub, owner: string, repo: string, records: Array<Record<string, unknown>>, core: { info: () => void; warning: (message: string) => void }) => Promise<void>;
+  isAutomationEventRecorderBranch: (ref: string) => boolean;
 };
 
 const canonicalMapping = {
@@ -292,32 +300,65 @@ describe("GitHub remediation event recorder", () => {
     expect(second.content).toBe(first.content);
   });
 
-  function makeFakeGitHub(options: { progress?: string; finding?: string; findingAfterFirstConflict?: string; findingDirectory?: Array<{ type: string; name: string; path: string }>; event?: string; updateRef?: (call: number) => Promise<void>; getContentFailure?: number } = {}) {
-    const progress = options.progress ?? "| [DOC-001](./findings/015-DOC-001.md) | Wave 1 | **Integrated — verification pending** | — | [Prior](https://example.test/prior) |\n";
-    let finding = options.finding ?? "# DOC-001\n\n## Source\n- Finding ID: DOC-001\n- Status: **Integrated — verification pending**.\n- Verification approval: **Approved**\n\n## Verification criteria\n- [x] The remediation-specific acceptance test passes.\n";
+  function makeFakeGitHub(options: {
+    progress?: string;
+    finding?: string;
+    findingDirectory?: Array<{ type: string; name: string; path: string }>;
+    event?: string;
+    updateRef?: (call: number) => Promise<void>;
+    getContentFailure?: number;
+    branchExists?: boolean;
+    branchSha?: string;
+    compareStatus?: "ahead" | "behind" | "identical" | "diverged";
+    openPullRequests?: Array<Record<string, any>>;
+    historicalPullRequests?: Array<Record<string, any>>;
+    extraCommitFiles?: Array<{ filename: string; status: string }>;
+  } = {}) {
+    const progress = options.progress ?? "| [DOC-001](./findings/015-DOC-001.md) | Wave 1 | **Integrated — verification pending** | — | [Prior](https://example.test/prior) |\\n";
+    const finding = options.finding ?? "# DOC-001\\n\\n## Source\\n- Finding ID: DOC-001\\n- Status: **Integrated — verification pending**.\\n- Verification approval: **Approved**\\n\\n## Verification criteria\\n- [x] The remediation-specific acceptance test passes.\\n";
     const event = options.event;
+    const mainSha = "base-main-sha";
+    let branchSha: string | null = options.branchExists ? (options.branchSha ?? "branch-base-sha") : null;
+    const branchName = "automation/remediation-events-" + mainSha.slice(0, 12);
+    const activeBranchName = options.openPullRequests?.[0]?.head?.ref ?? branchName;
     const blobs: string[] = [];
     const forceFlags: boolean[] = [];
+    const updatedRefs: string[] = [];
+    const createdBranches: string[] = [];
+    const createdPullRequests: Array<Record<string, any>> = [];
     let updateCalls = 0;
     let refCalls = 0;
+    let lastParentSha = "";
+    let lastTreeSha = "";
+    let lastTreePaths: string[] = [];
     const missing = (status = 404) => Object.assign(new Error("not found"), { status });
     const encode = (content: string) => ({ data: { type: "file", encoding: "base64", content: Buffer.from(content).toString("base64"), sha: "blob-sha" } });
     const github = { rest: {
       git: {
-        getRef: async () => ({ data: { object: { sha: "base-" + (++refCalls) } } }),
-        getCommit: async () => ({ data: { tree: { sha: "tree-base" } } }),
+        getRef: async ({ ref }: { ref: string }) => {
+          refCalls += 1;
+          if (ref === "heads/main") return { data: { object: { sha: mainSha } } };
+          if (ref === "heads/" + activeBranchName && branchSha) return { data: { object: { sha: branchSha } } };
+          throw missing();
+        },
+        getCommit: async ({ commit_sha }: { commit_sha: string }) => ({ data: { sha: commit_sha, tree: { sha: "tree-base" } } }),
         getBlob: async ({ file_sha }: { file_sha: string }) => ({ data: { sha: file_sha, size: 0, encoding: "base64", content: "" } }),
         createBlob: async ({ content }: { content: string }) => { blobs.push(content); return { data: { sha: "blob-" + blobs.length } }; },
-        createTree: async () => ({ data: { sha: "tree-new" } }),
-        createCommit: async () => ({ data: { sha: "commit-new" } }),
-        updateRef: async ({ force }: { force: boolean }) => {
+        createTree: async ({ tree }: { tree: Array<{ path: string }> }) => { lastTreePaths = tree.map((entry) => entry.path); lastTreeSha = "tree-new"; return { data: { sha: lastTreeSha } }; },
+        createCommit: async ({ parents, tree }: { parents: string[]; tree: string }) => { lastParentSha = parents[0]; lastTreeSha = tree; return { data: { sha: "commit-new" } }; },
+        createRef: async ({ ref, sha }: { ref: string; sha: string }) => {
+          if (ref === "refs/heads/main") throw new Error("main ref creation is prohibited");
+          createdBranches.push(ref);
+          branchSha = sha;
+          return { data: { ref, object: { sha } } };
+        },
+        updateRef: async ({ ref, sha, force }: { ref: string; sha: string; force: boolean }) => {
+          if (ref === "heads/main") throw new Error("direct main ref updates are prohibited");
           updateCalls += 1;
+          updatedRefs.push(ref);
           forceFlags.push(force);
-          if (updateCalls === 1 && options.findingAfterFirstConflict) {
-            finding = options.findingAfterFirstConflict;
-            throw Object.assign(new Error("non-fast-forward"), { status: 422 });
-          }
           if (options.updateRef) await options.updateRef(updateCalls);
+          branchSha = sha;
         },
       },
       repos: {
@@ -330,9 +371,31 @@ describe("GitHub remediation event recorder", () => {
           if (path === "ai_tasks/problem-register/findings/015-DOC-001.md") return encode(finding);
           throw missing();
         },
+        compareCommits: async () => ({ data: { status: options.compareStatus ?? "behind" } }),
+        getCommit: async ({ ref }: { ref: string }) => ({
+          data: {
+            sha: ref,
+            commit: { tree: { sha: lastTreeSha } },
+            parents: [{ sha: lastParentSha }],
+            files: [...lastTreePaths.map((filename) => ({ filename, status: "modified" })), ...(options.extraCommitFiles ?? [])],
+          },
+        }),
+      },
+      pulls: {
+        list: async ({ state }: { state: string }) => ({ data: state === "open" ? (options.openPullRequests ?? []) : (options.historicalPullRequests ?? []) }),
+        create: async (args: Record<string, any>) => {
+          const pr = { number: 501, html_url: "https://github.com/DiabloNova/oxenn/pull/501", ...args };
+          createdPullRequests.push(pr);
+          return { data: pr };
+        },
       },
     } };
-    return { github, blobs, forceFlags, get updateCalls() { return updateCalls; }, get refCalls() { return refCalls; } };
+    return {
+      github, blobs, forceFlags, updatedRefs, createdBranches, createdPullRequests, branchName,
+      get updateCalls() { return updateCalls; },
+      get refCalls() { return refCalls; },
+      get branchSha() { return branchSha; },
+    };
   }
 
   const mergedRecord = {
@@ -427,7 +490,8 @@ describe("GitHub remediation event recorder", () => {
   it("does not persist pre-merge CI runs to main", async () => {
     const fake = makeFakeGitHub();
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord, is_post_merge_main_ci: false }], { info: () => {}, warning: () => {} });
-    expect(fake.updateCalls).toBe(0);
+    expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
     expect(fake.blobs).toHaveLength(0);
   });
 
@@ -437,7 +501,8 @@ describe("GitHub remediation event recorder", () => {
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
     expect(record.resulting_statuses).toEqual({});
     expect(fake.blobs.some((blob) => blob.includes("Integrated — verification pending"))).toBe(false);
-    expect(fake.updateCalls).toBe(1);
+    expect(fake.createdBranches).toHaveLength(1);
+    expect(fake.createdPullRequests).toHaveLength(1);
   });
 
   it("keeps a same-PR delayed merge-close event from downgrading failed post-merge CI", async () => {
@@ -473,7 +538,8 @@ describe("GitHub remediation event recorder", () => {
     };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
     expect(fake.blobs).toHaveLength(0);
-    expect(fake.updateCalls).toBe(0);
+    expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
   });
 
   it("retains an unmerged PR as evidence only when its candidate resolves to a real finding file", async () => {
@@ -493,7 +559,8 @@ describe("GitHub remediation event recorder", () => {
     expect(record.recognized_candidate_finding_ids).toEqual(["DOC-001"]);
     expect(record.resulting_statuses).toEqual({});
     expect(fake.blobs).toHaveLength(1);
-    expect(fake.updateCalls).toBe(1);
+    expect(fake.createdBranches).toHaveLength(1);
+    expect(fake.createdPullRequests).toHaveLength(1);
   });
 
   it("does not mirror merged PR or post-merge CI events with no finding-ID reference", async () => {
@@ -514,7 +581,8 @@ describe("GitHub remediation event recorder", () => {
       };
       await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
       expect(fake.blobs).toHaveLength(0);
-      expect(fake.updateCalls).toBe(0);
+      expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
     }
   });
 
@@ -533,7 +601,8 @@ describe("GitHub remediation event recorder", () => {
     };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
     expect(fake.blobs).toHaveLength(0);
-    expect(fake.updateCalls).toBe(0);
+    expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
   });
 
   it("does not retain exact post-merge candidate-only CI without a canonical finding match", async () => {
@@ -553,7 +622,8 @@ describe("GitHub remediation event recorder", () => {
     };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
     expect(fake.blobs).toHaveLength(0);
-    expect(fake.updateCalls).toBe(0);
+    expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
   });
 
   it("retains merged PR event evidence when authoritative finding paths are ambiguous", async () => {
@@ -573,7 +643,8 @@ describe("GitHub remediation event recorder", () => {
     expect(record.resulting_statuses).toEqual({});
     expect(fake.blobs).toHaveLength(1);
     expect(fake.blobs[0]).toContain(record.event_id);
-    expect(fake.updateCalls).toBe(1);
+    expect(fake.createdBranches).toHaveLength(1);
+    expect(fake.createdPullRequests).toHaveLength(1);
   });
 
   it("retains exact post-merge CI evidence when authoritative finding paths are ambiguous", async () => {
@@ -588,7 +659,8 @@ describe("GitHub remediation event recorder", () => {
     expect(record.resulting_statuses).toEqual({});
     expect(fake.blobs).toHaveLength(1);
     expect(fake.blobs[0]).toContain(record.event_id);
-    expect(fake.updateCalls).toBe(1);
+    expect(fake.createdBranches).toHaveLength(1);
+    expect(fake.createdPullRequests).toHaveLength(1);
   });
 
   it("does not retain an unmerged candidate-only event when its canonical path is ambiguous", async () => {
@@ -610,23 +682,8 @@ describe("GitHub remediation event recorder", () => {
     };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
     expect(fake.blobs).toHaveLength(0);
-    expect(fake.updateCalls).toBe(0);
-  });
-
-  it("clears rejection state when a non-force retry reprocesses an event successfully", async () => {
-    const invalidFinding = "# DOC-001\n\n## Source\n- Finding ID: DOC-001\n- Evidence only; no status line yet.\n";
-    const validFinding = "# DOC-001\n\n## Source\n- Finding ID: DOC-001\n- Status: **Integrated — verification pending**.\n- Verification approval: **Approved**\n\n## Verification criteria\n- [x] The remediation-specific acceptance test passes.\n";
-    const staleProgress = "| [DOC-001](./findings/015-DOC-001.md) | Wave 1 | **Integrated — verification pending** | [oldsha1](https://example.test/commit/oldsha1) | [Prior](https://example.test/prior) |\n";
-    const fake = makeFakeGitHub({ progress: staleProgress, finding: invalidFinding, findingAfterFirstConflict: validFinding });
-    const record: Record<string, unknown> = { ...mergedRecord };
-    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
-    expect(record.transition_rejected).toBeUndefined();
-    expect(record.resulting_statuses).toEqual({ "DOC-001": "Verified complete" });
-    expect(fake.blobs.some((blob) => blob.includes("| [abcdef12](https://github.com/DiabloNova/oxenn/commit/abcdef1234567890) |"))).toBe(true);
-    expect(fake.blobs.some((blob) => blob.includes("https://example.test/commit/oldsha1"))).toBe(false);
-    expect(fake.blobs.some((blob) => blob.includes("- Status: **Verified complete**"))).toBe(true);
-    expect(fake.updateCalls).toBe(2);
-    expect(fake.forceFlags).toEqual([false, false]);
+    expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
   });
 
   it("retains an unmerged PR closure as event evidence without changing finding dispositions", async () => {
@@ -642,56 +699,107 @@ describe("GitHub remediation event recorder", () => {
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
     expect(fake.blobs.some((blob) => blob.includes(record.event_id))).toBe(true);
     expect(fake.blobs.some((blob) => blob.includes("Integrated — verification pending"))).toBe(false);
-    expect(fake.updateCalls).toBe(1);
+    expect(fake.createdBranches).toHaveLength(1);
+    expect(fake.createdPullRequests).toHaveLength(1);
   });
 
   it("does not commit a duplicate event already present in the JSONL log", async () => {
     const record = { ...mergedRecord };
     const fake = makeFakeGitHub({ event: JSON.stringify({ event_id: record.event_id }) + "\n" });
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
-    expect(fake.updateCalls).toBe(0);
+    expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
     expect(fake.blobs).toHaveLength(0);
   });
 
-  it("retries concurrent main updates with a bounded non-force retry policy", async () => {
-    const fake = makeFakeGitHub({ updateRef: async (call) => { if (call <= 2) throw Object.assign(new Error("non-fast-forward"), { status: 422 }); } });
+  it("publishes verified remediation changes on an automation branch and opens a pull request", async () => {
+    const fake = makeFakeGitHub();
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
-    expect(fake.updateCalls).toBe(3);
-    expect(fake.refCalls).toBe(3);
-    expect(fake.forceFlags).toEqual([false, false, false]);
+    expect(fake.createdBranches).toEqual(["refs/heads/" + fake.branchName]);
+    expect(fake.createdPullRequests).toHaveLength(1);
+    expect(fake.createdPullRequests[0].base).toBe("main");
+    expect(fake.updatedRefs).toHaveLength(0);
+    expect(fake.blobs.some((blob) => blob.includes(mergedRecord.event_id))).toBe(true);
   });
 
-  it("stops after five concurrent-update conflicts and never force-updates main", async () => {
-    const fake = makeFakeGitHub({ updateRef: async () => { throw Object.assign(new Error("non-fast-forward"), { status: 422 }); } });
-    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
-      .rejects.toThrow("five non-fast-forward retries");
-    expect(fake.updateCalls).toBe(5);
-    expect(fake.refCalls).toBe(5);
-    expect(fake.forceFlags).toEqual([false, false, false, false, false]);
-  });
-
-  it("propagates protected-branch failures without retrying or bypassing protection", async () => {
-    const fake = makeFakeGitHub({ updateRef: async () => { throw Object.assign(new Error("protected branch"), { status: 403 }); } });
-    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
-      .rejects.toThrow("protected branch");
-    expect(fake.updateCalls).toBe(1);
-    expect(fake.refCalls).toBe(1);
+  it("updates the existing recorder PR branch instead of creating a second pull request", async () => {
+    const openPR = { number: 77, head: { ref: "automation/remediation-events-existing", repo: { full_name: "DiabloNova/oxenn" } } };
+    const fake = makeFakeGitHub({ branchExists: true, branchSha: "branch-base-sha", openPullRequests: [openPR] });
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    expect(fake.updatedRefs).toEqual(["heads/automation/remediation-events-existing"]);
     expect(fake.forceFlags).toEqual([false]);
+    expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
   });
 
-  it("does not retry a protected-branch 422 response", async () => {
-    const fake = makeFakeGitHub({ updateRef: async () => { throw Object.assign(new Error("protected branch rule violation"), { status: 422 }); } });
+  it("does not create a branch or pull request for an event already recorded on the selected base", async () => {
+    const record = { ...mergedRecord };
+    const fake = makeFakeGitHub({ event: JSON.stringify({ event_id: record.event_id }) + "\\n" });
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
+    expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
+    expect(fake.blobs).toHaveLength(0);
+  });
+
+  it("fast-forwards a stale automation branch only when main is its descendant", async () => {
+    const fake = makeFakeGitHub({ branchExists: true, branchSha: "old-branch-sha", compareStatus: "ahead" });
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    expect(fake.updatedRefs[0]).toBe("heads/" + fake.branchName);
+    expect(fake.updatedRefs).toHaveLength(2);
+    expect(fake.forceFlags).toEqual([false, false]);
+  });
+
+  it("fails closed when the automation branch and main have diverged", async () => {
+    const fake = makeFakeGitHub({ branchExists: true, branchSha: "diverged-branch-sha", compareStatus: "diverged" });
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("diverged from main");
+    expect(fake.updatedRefs).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
+    expect(fake.blobs).toHaveLength(0);
+  });
+
+  it("fails closed when commit integrity detects an unexpected changed file", async () => {
+    const fake = makeFakeGitHub({ extraCommitFiles: [{ filename: "README.md", status: "modified" }] });
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("changed-file set");
+    expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
+  });
+
+  it("does not retry or bypass a rejected automation-branch update", async () => {
+    const fake = makeFakeGitHub({
+      branchExists: true,
+      updateRef: async () => { throw Object.assign(new Error("protected branch rule violation"), { status: 422 }); },
+    });
     await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
       .rejects.toThrow("protected branch rule violation");
     expect(fake.updateCalls).toBe(1);
-    expect(fake.refCalls).toBe(1);
+    expect(fake.forceFlags).toEqual([false]);
+    expect(fake.createdPullRequests).toHaveLength(0);
+  });
+
+  it("does not reopen an automation PR that was previously closed without merge", async () => {
+    const fake = makeFakeGitHub({
+      branchExists: true,
+      historicalPullRequests: [{ state: "closed", merged: false, merged_at: null }],
+    });
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("closed without merge");
+    expect(fake.createdPullRequests).toHaveLength(0);
   });
 
   it("fails safely when the authoritative ledger cannot be read", async () => {
     const fake = makeFakeGitHub({ getContentFailure: 403 });
     await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
       .rejects.toThrow("not found");
-    expect(fake.updateCalls).toBe(0);
+    expect(fake.createdBranches).toHaveLength(0);
+    expect(fake.createdPullRequests).toHaveLength(0);
+  });
+
+  it("recognizes only the dedicated recorder branch prefix for recursion protection", () => {
+    expect(recorder.isAutomationEventRecorderBranch("automation/remediation-events-abc123")).toBe(true);
+    expect(recorder.isAutomationEventRecorderBranch("fix/remediation-events-abc123")).toBe(false);
+    expect(recorder.isAutomationEventRecorderBranch("main")).toBe(false);
   });
 
 });

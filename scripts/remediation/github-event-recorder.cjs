@@ -3,6 +3,12 @@ const FINDINGS_DIR = "ai_tasks/problem-register/findings";
 const EVENTS_DIR = "ai_tasks/problem-register/events";
 const MAX_EVENT_SHARD_BYTES = 900 * 1024;
 const MAX_GIT_BLOB_BYTES = 100 * 1000 * 1000;
+const AUTOMATION_BRANCH_PREFIX = "automation/remediation-events-";
+const { assertCommitIntegrity } = require("../git/github-commit-integrity.cjs");
+
+function isAutomationEventRecorderBranch(ref) {
+  return typeof ref === "string" && ref.startsWith(AUTOMATION_BRANCH_PREFIX);
+}
 
 function extractIdTokens(value) {
   const ids = [];
@@ -426,7 +432,7 @@ async function fetchPullRequestRecord(github, owner, repo, number, run) {
 }
 
 async function resolvePullRequestsForRun(github, owner, repo, run) {
-  const numbers = new Set((run.pull_requests || []).map((pr) => pr.number).filter(Boolean));
+  const numbers = new Set((run.pull_requests || []).filter((pr) => !isAutomationEventRecorderBranch(pr && pr.head && pr.head.ref)).map((pr) => pr.number).filter(Boolean));
   if (numbers.size === 0 && github.rest.repos.listPullRequestsAssociatedWithCommit) {
     try {
       const response = await github.rest.repos.listPullRequestsAssociatedWithCommit({
@@ -435,7 +441,7 @@ async function resolvePullRequestsForRun(github, owner, repo, run) {
         commit_sha: run.head_sha,
       });
       for (const pr of response.data || []) {
-        if (pr.number && pr.base && pr.base.ref === "main") numbers.add(pr.number);
+        if (pr.number && pr.base && pr.base.ref === "main" && !isAutomationEventRecorderBranch(pr.head && pr.head.ref)) numbers.add(pr.number);
       }
     } catch (error) {
       if (error.status !== 404) throw error;
@@ -456,7 +462,7 @@ async function resolvePullRequestsForRun(github, owner, repo, run) {
       for (const pr of response.data || []) {
         const matchesHead = pr.head && pr.head.sha === run.head_sha;
         const matchesMerge = pr.merge_commit_sha && pr.merge_commit_sha === run.head_sha;
-        if (pr.number && (matchesHead || matchesMerge)) numbers.add(pr.number);
+        if (pr.number && !isAutomationEventRecorderBranch(pr.head && pr.head.ref) && (matchesHead || matchesMerge)) numbers.add(pr.number);
       }
       if (numbers.size > 0 || response.data.length < 100) break;
     }
@@ -596,12 +602,50 @@ function selectMonthlyEventShard(month, state, eventContents, record) {
 }
 
 async function persistRecords(github, owner, repo, records, core) {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const refResponse = await github.rest.git.getRef({ owner, repo, ref: "heads/main" });
-    const baseSha = refResponse.data.object.sha;
-    const baseCommit = await github.rest.git.getCommit({ owner, repo, commit_sha: baseSha });
-    const progressFile = await readFile(github, owner, repo, PROGRESS_PATH, baseSha);
-    if (!progressFile) throw new Error("The remediation progress ledger is missing from main.");
+  const mainRefResponse = await github.rest.git.getRef({ owner, repo, ref: "heads/main" });
+  const mainSha = mainRefResponse.data.object.sha;
+  const openPullRequests = await github.rest.pulls.list({ owner, repo, state: "open", base: "main", per_page: 100 });
+  const automationPullRequests = (openPullRequests.data || []).filter((pr) =>
+    isAutomationEventRecorderBranch(pr.head && pr.head.ref) && pr.head.repo && pr.head.repo.full_name === owner + "/" + repo
+  );
+  if (automationPullRequests.length > 1) throw new Error("Multiple open remediation event recorder PRs exist; refusing to publish to an ambiguous branch.");
+
+  const existingPullRequest = automationPullRequests[0] || null;
+  const branchName = existingPullRequest ? existingPullRequest.head.ref : AUTOMATION_BRANCH_PREFIX + mainSha.slice(0, 12);
+  let branchSha = mainSha;
+  let branchExists = false;
+  try {
+    const branchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branchName });
+    branchSha = branchRef.data.object.sha;
+    branchExists = true;
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    if (existingPullRequest) throw new Error("The open remediation event recorder PR branch is missing; refusing to recreate or overwrite it.");
+  }
+
+  if (!existingPullRequest && branchExists) {
+    const historicalPullRequests = await github.rest.pulls.list({ owner, repo, state: "all", base: "main", head: owner + ":" + branchName, per_page: 100 });
+    const closedWithoutMerge = (historicalPullRequests.data || []).find((pr) => pr.state === "closed" && !pr.merged_at && !pr.merged);
+    if (closedWithoutMerge) throw new Error("The remediation event recorder PR for this main checkpoint was closed without merge; manual review is required before retrying.");
+  }
+
+  if (branchExists) {
+    const comparison = await github.rest.repos.compareCommits({ owner, repo, base: branchSha, head: mainSha });
+    const comparisonStatus = comparison.data && comparison.data.status;
+    if (comparisonStatus === "ahead") {
+      await github.rest.git.updateRef({ owner, repo, ref: "heads/" + branchName, sha: mainSha, force: false });
+      branchSha = mainSha;
+    } else if (comparisonStatus === "diverged") {
+      throw new Error("The remediation event recorder branch diverged from main; refusing an automatic merge or force update.");
+    } else if (comparisonStatus !== "identical" && comparisonStatus !== "behind") {
+      throw new Error("Could not establish a safe ancestry relationship between the recorder branch and main.");
+    }
+  }
+
+  const baseSha = branchSha;
+  const baseCommit = await github.rest.git.getCommit({ owner, repo, commit_sha: baseSha });
+  const progressFile = await readFile(github, owner, repo, PROGRESS_PATH, baseSha);
+  if (!progressFile) throw new Error("The remediation progress ledger is missing from the selected publication base.");
 
     let progress = progressFile.content;
     const eventContents = new Map();
@@ -610,7 +654,7 @@ async function persistRecords(github, owner, repo, records, core) {
     const pendingRecords = [];
 
     for (const record of records) {
-      // Pre-merge CI is intentionally not persisted to main: it is not a remediation disposition.
+      // Pre-merge CI is intentionally not persisted as a remediation disposition: it is not a remediation disposition.
       if (record.event_type === "workflow_run.completed" && !record.is_post_merge_main_ci) continue;
       if (record.event_type === "workflow_run.completed" &&
           (!record.finding_ids || record.finding_ids.length === 0) &&
@@ -747,9 +791,26 @@ async function persistRecords(github, owner, repo, records, core) {
         pendingRecords.push(record);
       }
     }
-
-    if (pendingRecords.length === 0) {
-      core.info("No relevant remediation event requires persistence; no commit required.");
+    if (pendingRecords.length === 0 && changed.size === 0) {
+      if (branchExists && !existingPullRequest && branchSha !== mainSha) {
+        const created = await github.rest.pulls.create({
+          owner,
+          repo,
+          title: "chore(remediation): record GitHub lifecycle evidence",
+          head: branchName,
+          base: "main",
+          body: [
+            "This pull request contains remediation lifecycle evidence generated by the trusted GitHub event recorder.",
+            "",
+            "- The workflow does not write directly to main.",
+            "- The generated commit is checked against its exact parent, tree, and changed-file set before publication.",
+            "- Review the evidence and required checks before merging.",
+          ].join("\n"),
+        });
+        core.info("Opened remediation event PR #" + created.data.number + " from the existing verified automation branch.");
+      } else {
+        core.info("No new remediation event requires publication; no branch or pull request was created.");
+      }
       return;
     }
 
@@ -758,20 +819,10 @@ async function persistRecords(github, owner, repo, records, core) {
 
     const treeEntries = [];
     for (const [path, content] of changed.entries()) {
-      const blob = await github.rest.git.createBlob({
-        owner,
-        repo,
-        content,
-        encoding: "utf-8",
-      });
+      const blob = await github.rest.git.createBlob({ owner, repo, content, encoding: "utf-8" });
       treeEntries.push({ path, mode: "100644", type: "blob", sha: blob.data.sha });
     }
-    const tree = await github.rest.git.createTree({
-      owner,
-      repo,
-      base_tree: baseCommit.data.tree.sha,
-      tree: treeEntries,
-    });
+    const tree = await github.rest.git.createTree({ owner, repo, base_tree: baseCommit.data.tree.sha, tree: treeEntries });
     const ids = Array.from(new Set(pendingRecords.flatMap((record) => record.finding_ids || [])));
     const commit = await github.rest.git.createCommit({
       owner,
@@ -780,33 +831,51 @@ async function persistRecords(github, owner, repo, records, core) {
       tree: tree.data.sha,
       parents: [baseSha],
     });
-    try {
-      await github.rest.git.updateRef({
+    const verifiedCommit = await github.rest.repos.getCommit({ owner, repo, ref: commit.data.sha });
+    assertCommitIntegrity(verifiedCommit.data, {
+      expectedSha: commit.data.sha,
+      expectedParentSha: baseSha,
+      expectedTreeSha: tree.data.sha,
+      expectedPaths: Array.from(changed.keys()),
+    });
+
+    if (branchExists) {
+      await github.rest.git.updateRef({ owner, repo, ref: "heads/" + branchName, sha: commit.data.sha, force: false });
+    } else {
+      await github.rest.git.createRef({ owner, repo, ref: "refs/heads/" + branchName, sha: commit.data.sha });
+    }
+
+    if (!existingPullRequest) {
+      const created = await github.rest.pulls.create({
         owner,
         repo,
-        ref: "heads/main",
-        sha: commit.data.sha,
-        force: false,
+        title: "chore(remediation): record GitHub lifecycle evidence",
+        head: branchName,
+        base: "main",
+        body: [
+          "This pull request contains remediation lifecycle evidence generated by the trusted GitHub event recorder.",
+          "",
+          "- The workflow does not write directly to main.",
+          "- The generated commit is checked against its exact parent, tree, and changed-file set before publication.",
+          "- Review the evidence and required checks before merging.",
+        ].join("\n"),
       });
-      core.info("Recorded " + pendingRecords.length + " GitHub event(s) in " + commit.data.sha + ".");
-      return;
-    } catch (error) {
-      const retryableConflict = error.status === 409 || (error.status === 422 && /fast.?forward/i.test(String(error.message || "")));
-      if (!retryableConflict) throw error;
-      core.warning("main advanced during event recording; retrying against the new tip (attempt " + (attempt + 1) + ").");
+      core.info("Opened remediation event PR #" + created.data.number + " at " + commit.data.sha + ".");
+    } else {
+      core.info("Updated remediation event PR #" + existingPullRequest.number + " with verified commit " + commit.data.sha + ".");
     }
-  }
-  throw new Error("Could not safely update main after five non-fast-forward retries; no force update was attempted.");
 }
 
 async function recordGitHubEvent({ github, context, core }) {
   const owner = context.repo.owner;
   const repo = context.repo.repo;
   const records = [];
+  let skippedRecorderPullRequest = false;
 
   if (context.eventName === "pull_request_target") {
     const pr = context.payload.pull_request;
     if (!pr || !pr.number) return;
+    if (isAutomationEventRecorderBranch(pr.head && pr.head.ref)) { core.info("Ignoring the recorder own pull-request lifecycle event."); return; }
     const record = await fetchPullRequestRecord(github, owner, repo, pr.number, null);
     if (record) {
       record.event_id = eventIdFor(record.event_type, {
@@ -820,14 +889,17 @@ async function recordGitHubEvent({ github, context, core }) {
   } else if (context.eventName === "workflow_run") {
     const run = context.payload.workflow_run;
     if (!run || run.name !== "CI" || run.status !== "completed") return;
+    if (isAutomationEventRecorderBranch(run.head_branch)) { core.info("Ignoring CI for the recorder own automation branch."); return; }
     const numbers = await resolvePullRequestsForRun(github, owner, repo, run);
     for (const number of numbers) {
       const record = await fetchPullRequestRecord(github, owner, repo, number, run);
       if (!record) continue;
+      if (isAutomationEventRecorderBranch(record.pull_request && record.pull_request.head_branch)) { skippedRecorderPullRequest = true; continue; }
       record.event_id = eventIdFor(record.event_type, record.pull_request, run);
       records.push(record);
     }
     if (records.length === 0) {
+      if (skippedRecorderPullRequest) { core.info("Ignoring a workflow run associated only with the recorder pull request."); return; }
       const record = await buildUnassociatedRunRecord(github, owner, repo, run);
       record.event_id = eventIdFor(record.event_type, null, run);
       records.push(record);
@@ -866,4 +938,5 @@ module.exports = {
   updateLedgerRow,
   recordGitHubEvent,
   readFile,
+  isAutomationEventRecorderBranch,
 };

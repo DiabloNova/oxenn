@@ -291,6 +291,10 @@ If ownership of a modification cannot be established safely, treat it as protect
 
 If the baseline cannot be established, stop.
 
+### GitHub event publication
+
+When the authorized task concerns automated repository event or remediation evidence, publish generated changes through a dedicated automation branch and pull request. Never update the default branch directly. Run only trusted default-branch code in privileged workflows, serialize branch publication, validate the commit parent/tree/changed-file set, use non-force fast-forward branch updates, and fail closed on divergence or ambiguous PR state. Exclude the automation's own branch and PR events to prevent recursive recording. Do not auto-merge or bypass normal review and checks.
+
 ---
 
 ## 8. Protected Repository and Git State

@@ -354,6 +354,10 @@ After modification:
 - run required verification;
 - record evidence.
 
+### GitHub event automation publication gate
+
+Any workflow that writes generated lifecycle or remediation evidence to the repository MUST publish the changes on a dedicated automation branch through a pull request. Direct commits or reference updates to the default branch are prohibited. The workflow must run trusted default-branch code, use least-privilege token permissions, serialize publication, and validate the generated commit's exact parent, tree, and changed-file set before updating the automation branch. It must fail closed on unexpected paths, missing metadata, ambiguous publication PRs, or branch divergence. Its own branch and PR events must be excluded from event correlation to prevent recursion. The publication PR must not be auto-merged or exempted from normal checks.
+
 ## Phase 7 — Verification
 
 Verify the actual acceptance criteria.

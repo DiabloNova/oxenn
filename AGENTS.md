@@ -407,6 +407,21 @@ A dirty working tree is not permission to clean it.
 
 Unexpected existing changes MUST be preserved.
 
+### GitHub event automation publication boundary
+
+Automations that persist repository lifecycle events, audit evidence, or generated remediation records MUST publish through a dedicated non-default branch and a pull request. They MUST NOT create commits on, or update, the default branch directly.
+
+The automation MUST:
+- execute trusted code from the default branch and MUST NOT check out or execute untrusted pull-request code in a privileged event workflow;
+- use the minimum required token permissions, including pull-request write access only when creating or updating the publication pull request;
+- serialize writes to its automation branch;
+- validate the generated commit's exact parent, tree, and changed-file set before publishing the branch;
+- update only its dedicated automation branch with non-force fast-forward operations;
+- fail closed on missing commit metadata, unexpected changed paths, ambiguous open pull requests, or branch divergence;
+- ignore its own automation branch and pull requests when correlating lifecycle events, preventing recursive self-recording.
+
+The pull request MUST remain subject to normal repository review and branch protection. Automation MUST NOT auto-merge it or bypass required checks.
+
 ---
 
 ## 12. Destructive Operations Require Explicit Authorization
