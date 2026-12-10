@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { isValidSessionSecret, normalizeRuntimeEnvValue } from "../src/services/auth/session-secret";
+import { isValidDomainVerificationSecret } from "../src/services/auth/domain-verification-secret";
 
 type Mode = "dev" | "build" | "migrate" | "test";
 
@@ -39,6 +40,14 @@ const RULES: VarRule[] = [
     required: true,
     optionalOnDatabaseFreePreview: true,
     validate: isValidSessionSecret,
+    formatDescription: "must be a unique non-placeholder secret of at least 32 characters",
+  },
+  {
+    name: "DOMAIN_VERIFICATION_SECRET",
+    modes: ["dev", "build"],
+    required: true,
+    optionalOnDatabaseFreePreview: true,
+    validate: isValidDomainVerificationSecret,
     formatDescription: "must be a unique non-placeholder secret of at least 32 characters",
   },
   {
@@ -152,10 +161,10 @@ export function validateEnv(modeArg?: string) {
 
   for (const rule of activeRules) {
     const rawValue = process.env[rule.name] ?? "";
-    // SESSION_SECRET uses the same normalization as authentication. db:push
-    // target inputs are trimmed by the runtime guard; all other settings retain
+    // Authentication and domain-verification secrets use the same runtime normalization.
+    // db:push target inputs are trimmed by the runtime guard; all other settings retain
     // their actual runtime representation so quotes cannot hide bad values.
-    const val = rule.name === "SESSION_SECRET"
+    const val = rule.name === "SESSION_SECRET" || rule.name === "DOMAIN_VERIFICATION_SECRET"
       ? normalizeRuntimeEnvValue(rawValue)
       : rule.name === "DB_PUSH_TARGET_ID" || rule.name === "DB_PUSH_DATABASE_URL"
         ? rawValue.trim()
