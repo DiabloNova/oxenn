@@ -429,7 +429,7 @@ jobs:
                 "(SELECT count(*)::int FROM pg_database WHERE datname = current_database() AND datdba = role.oid) AS owns_database,",
                 "(SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace",
                 " WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'",
-                " AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND c.relowner = role.oid) AS owns_application_relations,",
+                " AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S') AND c.relowner = role.oid) AS owns_application_relations,",
                 "has_table_privilege(current_user, 'public.websites', 'SELECT') AS can_read_all_website_columns,",
                 "has_column_privilege(current_user, 'public.websites', 'id', 'SELECT') AS can_read_id,",
                 "has_column_privilege(current_user, 'public.websites', 'organization_id', 'SELECT') AS can_read_workspace_id,",
@@ -459,9 +459,14 @@ jobs:
                 " has_table_privilege(current_user, c.oid, 'REFERENCES') OR has_table_privilege(current_user, c.oid, 'TRIGGER') OR",
                 " has_any_column_privilege(current_user, c.oid, 'INSERT') OR has_any_column_privilege(current_user, c.oid, 'UPDATE') OR",
                 " has_any_column_privilege(current_user, c.oid, 'REFERENCES'))) AS write_grants,",
+                "(SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace",
+                " WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'",
+                " AND c.relkind = 'S' AND (has_sequence_privilege(current_user, c.oid, 'SELECT') OR",
+                " has_sequence_privilege(current_user, c.oid, 'USAGE') OR has_sequence_privilege(current_user, c.oid, 'UPDATE'))) AS sequence_privileges,",
                 "(SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace",
                 " WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'",
-                " AND p.prosecdef AND has_function_privilege(current_user, p.oid, 'EXECUTE')) AS executable_security_definer_functions,",
+                " AND p.prosecdef AND has_schema_privilege(current_user, n.oid, 'USAGE')",
+                " AND has_function_privilege(current_user, p.oid, 'EXECUTE')) AS executable_security_definer_functions,",
                 "(SELECT count(*)::int FROM pg_namespace n",
                 " WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'",
                 " AND n.nspname <> 'public' AND has_schema_privilege(current_user, n.oid, 'USAGE')) AS non_public_schema_usage",
@@ -500,6 +505,7 @@ jobs:
                 row.unapproved_website_columns !== 0 ||
                 row.unrelated_read_grants !== 0 ||
                 row.write_grants !== 0 ||
+                row.sequence_privileges !== 0 ||
                 row.executable_security_definer_functions !== 0 ||
                 row.non_public_schema_usage !== 0
               ) {
