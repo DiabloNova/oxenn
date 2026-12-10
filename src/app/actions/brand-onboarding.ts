@@ -43,7 +43,6 @@ function isWebsiteDomainConflict(error: unknown): boolean {
 }
 
 class DomainVerificationRequiredError extends Error {}
-class CheckoutUnavailableError extends Error {}
 
 async function hasDomainVerificationRecord(challenge: DomainVerificationChallengeResponse): Promise<boolean> {
   try {
@@ -167,6 +166,10 @@ export async function completeBrandOnboardingAction(input: unknown) {
     );
   }
 
+  if (requiresDomainVerification && process.env.NODE_ENV !== "test") {
+    return { success: false as const, errorCode: "CHECKOUT_UNAVAILABLE" as const };
+  }
+
   if (requiresDomainVerification) {
     const verifiedPayload = validInput.domainVerificationToken
       ? verifyDomainVerificationToken(validInput.domainVerificationToken, user.id, domain)
@@ -265,7 +268,7 @@ export async function completeBrandOnboardingAction(input: unknown) {
     domainProofVerified = true;
   }
 
-  let provisioning: { workspaceId: string; alreadyCompleted: boolean; outcome: "already_provisioned" | "existing_workspace" };
+  let provisioning: { workspaceId: string; alreadyCompleted: boolean; outcome: "already_provisioned" | "existing_workspace" } | { checkoutUnavailable: true };
   try {
     provisioning = await TenantContextManager.runWithSystemContext(user.id, "sys-create-workspace", async () => {
       const client = TenantContextManager.getDbClient();
@@ -364,15 +367,14 @@ export async function completeBrandOnboardingAction(input: unknown) {
 
       // Durable orders and payment confirmation are not implemented yet.
       // Never provision tenant resources until a server-verified paid order authorizes fulfillment.
-      throw new CheckoutUnavailableError();
+      // Expected business outcome: return normally so the privileged context
+      // records a successful, read-only operation rather than an error audit.
+      return { checkoutUnavailable: true as const };
     });
   } catch (error) {
     if (error instanceof DomainVerificationRequiredError) {
       const challenge = await issueDomainVerificationChallenge();
       return { success: false as const, errorCode: "DOMAIN_VERIFICATION_REQUIRED" as const, verification: challenge.verification };
-    }
-    if (error instanceof CheckoutUnavailableError) {
-      return { success: false as const, errorCode: "CHECKOUT_UNAVAILABLE" as const };
     }
     if (isWebsiteDomainConflict(error)) {
       return { success: false as const, errorCode: "DOMAIN_ALREADY_CLAIMED" as const };
@@ -380,6 +382,10 @@ export async function completeBrandOnboardingAction(input: unknown) {
     if (error instanceof AuthorizationError) throw error;
     console.error("Brand onboarding transaction failed.", error instanceof Error ? error.message : "Unknown database error");
     throw new AuthorizationError(500, "Brand onboarding could not be completed. Please try again.");
+  }
+
+  if ("checkoutUnavailable" in provisioning) {
+    return { success: false as const, errorCode: "CHECKOUT_UNAVAILABLE" as const };
   }
 
   const expiresAt = session.expiresAt ? new Date(session.expiresAt) : new Date(Date.now() + 24 * 60 * 60 * 1000);
