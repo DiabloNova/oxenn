@@ -144,15 +144,15 @@ const workspaceOwnership = {
   diagnostic_finding_relationships: organizationScoped("organization_id"),
   diagnostic_findings: organizationScoped("organization_id"),
   document_embeddings: organizationScoped("tenant_id"),
-  email_verification_tokens: userOwned(
-    "Each token belongs to one user through its required user_id foreign key; it is an authentication artifact for that identity.",
-    "emailVerificationTokens.userId references users.id",
-  ),
   domain_verification_challenges: userOwned(
     "Each short-lived DNS ownership challenge belongs to one user and authenticated session; the table stores only the session-token hash, nonce hash, canonical domain, expiry, and one-time consumption state. Access is restricted to the system onboarding context.",
     "domainVerificationChallenges.userId references users.id; sessionTokenHash and nonceHash are hashes",
     "database/schema/index.ts",
     "database/drizzle/meta/0024_snapshot.json",
+  ),
+  email_verification_tokens: userOwned(
+    "Each token belongs to one user through its required user_id foreign key; it is an authentication artifact for that identity.",
+    "emailVerificationTokens.userId references users.id",
   ),
   entities: organizationScoped("organization_id"),
   entity_relationships: organizationScoped("organization_id"),
