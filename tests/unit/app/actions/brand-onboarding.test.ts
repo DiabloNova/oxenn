@@ -99,19 +99,21 @@ describe("completeBrandOnboardingAction", () => {
         return { rows: [{ id }] };
       }
       if (sql.includes("SELECT id") && sql.includes("FROM domain_verification_challenges")) {
-        const [id, userId, sessionTokenHash, domain, nonceHash] = params as [string, string, string, string, string];
+        const [id, userId, sessionTokenHash, domain, nonceHash, expiresAt] = params as [string, string, string, string, string, Date];
         const row = state.domainChallenges.find((item) =>
           item.id === id && item.userId === userId && item.sessionTokenHash === sessionTokenHash &&
           item.domain === domain && item.nonceHash === nonceHash &&
+          item.expiresAt.getTime() === new Date(expiresAt).getTime() &&
           item.expiresAt.getTime() > Date.now() && item.consumedAt === null
         );
         return { rows: row ? [{ id: row.id }] : [] };
       }
       if (sql.includes("UPDATE domain_verification_challenges")) {
-        const [id, userId, sessionTokenHash, domain, nonceHash] = params as [string, string, string, string, string];
+        const [id, userId, sessionTokenHash, domain, nonceHash, expiresAt] = params as [string, string, string, string, string, Date];
         const row = state.domainChallenges.find((item) =>
           item.id === id && item.userId === userId && item.sessionTokenHash === sessionTokenHash &&
           item.domain === domain && item.nonceHash === nonceHash &&
+          item.expiresAt.getTime() === new Date(expiresAt).getTime() &&
           item.expiresAt.getTime() > Date.now() && item.consumedAt === null
         );
         if (row) row.consumedAt = new Date();

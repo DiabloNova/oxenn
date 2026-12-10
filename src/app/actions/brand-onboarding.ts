@@ -200,10 +200,11 @@ export async function completeBrandOnboardingAction(input: unknown) {
            AND session_token_hash = $3
            AND domain = $4
            AND nonce_hash = $5
+           AND expires_at = $6
            AND expires_at > NOW()
            AND consumed_at IS NULL
          LIMIT 1`,
-        [verifiedPayload.challengeId, user.id, sessionTokenHash, domain, verifiedPayload.nonceHash],
+        [verifiedPayload.challengeId, user.id, sessionTokenHash, domain, verifiedPayload.nonceHash, new Date(verifiedPayload.expiresAt)],
       );
       return challengeRows.length === 1;
     });
@@ -248,10 +249,11 @@ export async function completeBrandOnboardingAction(input: unknown) {
            AND session_token_hash = $3
            AND domain = $4
            AND nonce_hash = $5
+           AND expires_at = $6
            AND expires_at > NOW()
            AND consumed_at IS NULL
          RETURNING id`,
-        [verifiedPayload.challengeId, user.id, sessionTokenHash, domain, verifiedPayload.nonceHash],
+        [verifiedPayload.challengeId, user.id, sessionTokenHash, domain, verifiedPayload.nonceHash, new Date(verifiedPayload.expiresAt)],
       );
       return consumedRows.length === 1;
     });

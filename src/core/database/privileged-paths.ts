@@ -78,7 +78,7 @@ export const PRIVILEGED_PATHS_REGISTRY: Record<PrivilegedPurposeTag, PrivilegedP
   "sys-create-workspace": definePath(
     ["users", "organizations", "websites", "brands", "organization_members", "sessions", "domain_verification_challenges", "audit_records"],
     ["src/app/actions/brand-onboarding.ts", "src/app/actions/workspace.ts"],
-    "Atomically provisions a Workspace, its initial Website, Brand, and administrator membership; the first-run flow also attaches the user-only session."
+    "Creates and validates a session-bound DNS ownership challenge, then atomically consumes its proof before the paid-onboarding gate. Workspace provisioning and session attachment remain blocked until authoritative payment fulfillment."
   ),
   "sys-list-workspaces": definePath(
     ["organizations", "organization_members", "audit_records"],
