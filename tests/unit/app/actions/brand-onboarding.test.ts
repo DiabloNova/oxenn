@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hashDomainVerificationSessionToken } from "@/services/auth/domain-verification-challenge";
 
 const dnsState = vi.hoisted(() => ({ resolveTxt: vi.fn(), records: [] as string[] }));
@@ -46,6 +46,8 @@ vi.mock("@/services/auth/workspace-locks", () => ({
 
 import { AuthorizationError } from "@/services/auth/authorization";
 import { completeBrandOnboardingAction } from "@/app/actions/brand-onboarding";
+
+afterEach(() => vi.unstubAllEnvs());
 
 const validInput = {
   organizationType: "brand" as const,
@@ -414,6 +416,9 @@ describe("completeBrandOnboardingAction", () => {
   it("does not commit provisioning when the session attachment affects no active row", async () => {
     state.client.query.mockImplementation(async (sql: string) => {
       if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
+      if (sql.includes("SELECT id") && sql.includes("FROM sessions")) return { rows: [{ id: "session-1" }] };
+      if (sql.includes("SELECT id") && sql.includes("FROM domain_verification_challenges")) return { rows: [{ id: "challenge-1" }] };
+      if (sql.includes("UPDATE domain_verification_challenges")) return { rows: [{ id: "challenge-1" }] };
       if (sql.includes("SELECT om.organization_id")) return { rows: [] };
       if (sql.includes("UPDATE sessions")) return { rows: [] };
       return { rows: [] };
@@ -451,6 +456,9 @@ describe("completeBrandOnboardingAction", () => {
     });
     state.client.query.mockImplementation(async (sql: string) => {
       if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
+      if (sql.includes("SELECT id") && sql.includes("FROM sessions")) return { rows: [{ id: "session-1" }] };
+      if (sql.includes("SELECT id") && sql.includes("FROM domain_verification_challenges")) return { rows: [{ id: "challenge-1" }] };
+      if (sql.includes("UPDATE domain_verification_challenges")) return { rows: [{ id: "challenge-1" }] };
       if (sql.includes("SELECT om.organization_id")) return { rows: [] };
       return { rows: [] };
     });

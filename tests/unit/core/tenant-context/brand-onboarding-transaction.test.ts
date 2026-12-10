@@ -36,6 +36,9 @@ function createTransactionalClient() {
       if (statement === "ROLLBACK") { transaction.rolledBack = true; return { rows: [], rowCount: 0 }; }
       if (statement.includes("FROM users") && statement.includes("FOR UPDATE")) return { rows: [{ id: "phase5-user" }], rowCount: 1 };
       if (statement.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }], rowCount: 1 };
+      if (statement.includes("SELECT id") && statement.includes("FROM sessions")) return { rows: [{ id: "phase5-session" }], rowCount: 1 };
+      if (statement.includes("SELECT id") && statement.includes("FROM domain_verification_challenges")) return { rows: [{ id: "phase5-challenge" }], rowCount: 1 };
+      if (statement.startsWith("UPDATE domain_verification_challenges")) return { rows: [{ id: "phase5-challenge" }], rowCount: 1 };
       if (statement.includes("SELECT om.organization_id")) return { rows: [], rowCount: 0 };
       return { rows: [], rowCount: 0 };
     }),
@@ -65,12 +68,16 @@ describe("first-run onboarding PostgreSQL transaction boundary", () => {
     vi.clearAllMocks();
     sessionState.cookieStore.get.mockReturnValue({ value: "phase5-token" });
     dnsState.recordValues.length = 0;
+    vi.stubEnv("DOMAIN_VERIFICATION_SECRET", "valid-domain-verification-secret-for-transaction-tests");
     dnsState.resolveTxt.mockImplementation(async () => dnsState.recordValues.map((value) => [value]));
     const configured = createTransactionalClient();
     transaction = configured.transaction;
     vi.spyOn(PostgresClient.getInstance(), "connectSystemClient").mockResolvedValue(configured.client as unknown as import("pg").PoolClient);
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
 
   it("rolls back and creates no tenant resources until paid checkout exists", async () => {
     const result = await completeWithDomainProof();
