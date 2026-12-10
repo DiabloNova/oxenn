@@ -76,7 +76,7 @@ export const PRIVILEGED_PATHS_REGISTRY: Record<PrivilegedPurposeTag, PrivilegedP
     "unreferenced"
   ),
   "sys-create-workspace": definePath(
-    ["users", "organizations", "websites", "brands", "organization_members", "sessions", "audit_records"],
+    ["users", "organizations", "websites", "brands", "organization_members", "sessions", "domain_verification_challenges", "audit_records"],
     ["src/app/actions/brand-onboarding.ts", "src/app/actions/workspace.ts"],
     "Atomically provisions a Workspace, its initial Website, Brand, and administrator membership; the first-run flow also attaches the user-only session."
   ),

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hashDomainVerificationSessionToken } from "@/services/auth/domain-verification-challenge";
 
 const dnsState = vi.hoisted(() => ({ resolveTxt: vi.fn(), records: [] as string[] }));
 
@@ -23,6 +24,7 @@ const state = vi.hoisted(() => {
     getDbClient: vi.fn(() => client),
     lockActiveUser: vi.fn(),
     lockActiveWorkspace: vi.fn(),
+    domainChallenges: [] as Array<{ id: string; userId: string; sessionTokenHash: string; domain: string; nonceHash: string; expiresAt: Date; consumedAt: Date | null }>,
   };
 });
 
@@ -71,6 +73,8 @@ describe("completeBrandOnboardingAction", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     dnsState.records.length = 0;
+    state.domainChallenges.length = 0;
+    vi.stubEnv("DOMAIN_VERIFICATION_SECRET", "valid-domain-verification-secret-for-onboarding-tests");
     dnsState.resolveTxt.mockImplementation(async () => dnsState.records.map((value) => [value]));
     state.requireSession.mockResolvedValue({
       user: { id: "user-1", name: "User", email: "user@example.com", role: null, workspaceId: null },
@@ -80,8 +84,39 @@ describe("completeBrandOnboardingAction", () => {
     state.lockActiveUser.mockResolvedValue(true);
     state.lockActiveWorkspace.mockResolvedValue(true);
     state.runWithSystemContext.mockImplementation(async (_userId, _purpose, work) => work());
-    state.client.query.mockImplementation(async (sql: string) => {
+    state.client.query.mockImplementation(async (sql: string, params: unknown[] = []) => {
       if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
+      if (sql.includes("SELECT id") && sql.includes("FROM sessions")) return { rows: [{ id: "session-1" }] };
+      if (sql.includes("DELETE FROM domain_verification_challenges")) {
+        const [userId] = params as [string];
+        const now = Date.now();
+        state.domainChallenges = state.domainChallenges.filter((row) => row.userId !== userId || row.expiresAt.getTime() > now);
+        return { rows: [] };
+      }
+      if (sql.includes("INSERT INTO domain_verification_challenges")) {
+        const [id, userId, sessionTokenHash, domain, nonceHash, expiresAt] = params as [string, string, string, string, string, Date];
+        state.domainChallenges.push({ id, userId, sessionTokenHash, domain, nonceHash, expiresAt: new Date(expiresAt), consumedAt: null });
+        return { rows: [{ id }] };
+      }
+      if (sql.includes("SELECT id") && sql.includes("FROM domain_verification_challenges")) {
+        const [id, userId, sessionTokenHash, domain, nonceHash] = params as [string, string, string, string, string];
+        const row = state.domainChallenges.find((item) =>
+          item.id === id && item.userId === userId && item.sessionTokenHash === sessionTokenHash &&
+          item.domain === domain && item.nonceHash === nonceHash &&
+          item.expiresAt.getTime() > Date.now() && item.consumedAt === null
+        );
+        return { rows: row ? [{ id: row.id }] : [] };
+      }
+      if (sql.includes("UPDATE domain_verification_challenges")) {
+        const [id, userId, sessionTokenHash, domain, nonceHash] = params as [string, string, string, string, string];
+        const row = state.domainChallenges.find((item) =>
+          item.id === id && item.userId === userId && item.sessionTokenHash === sessionTokenHash &&
+          item.domain === domain && item.nonceHash === nonceHash &&
+          item.expiresAt.getTime() > Date.now() && item.consumedAt === null
+        );
+        if (row) row.consumedAt = new Date();
+        return { rows: row ? [{ id: row.id }] : [] };
+      }
       if (sql.includes("FROM websites w")) return { rows: [] };
       if (sql.includes("SELECT om.organization_id")) return { rows: [] };
       if (sql.includes("UPDATE sessions")) return { rows: [{ id: "session-1" }] };
@@ -104,10 +139,15 @@ describe("completeBrandOnboardingAction", () => {
     });
     if (!result.success && result.errorCode === "DOMAIN_VERIFICATION_REQUIRED") {
       expect(new TextEncoder().encode(result.verification.recordValue).length).toBeLessThanOrEqual(255);
+      expect(state.domainChallenges[0].nonceHash).not.toBe(result.verification.recordValue.slice("oxenn-domain-verification=".length));
     }
     expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO organizations"))).toBe(false);
     expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO websites"))).toBe(false);
     expect(dnsState.resolveTxt).not.toHaveBeenCalled();
+    expect(state.domainChallenges).toHaveLength(1);
+    expect(state.domainChallenges[0].sessionTokenHash).toBe(hashDomainVerificationSessionToken("onboarding-session-token"));
+    expect(state.domainChallenges[0].sessionTokenHash).not.toBe("onboarding-session-token");
+    expect(state.domainChallenges[0].nonceHash).toHaveLength(64);
   });
 
   it("does not provision while the DNS verification record is absent", async () => {
@@ -123,6 +163,7 @@ describe("completeBrandOnboardingAction", () => {
 
     expect(result).toMatchObject({ success: false, errorCode: "DOMAIN_VERIFICATION_PENDING" });
     expect(dnsState.resolveTxt).toHaveBeenCalledWith("_oxenn-verification.example.com");
+    expect(state.domainChallenges[0].consumedAt).toBeNull();
     expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO websites"))).toBe(false);
   });
 
@@ -145,8 +186,11 @@ describe("completeBrandOnboardingAction", () => {
 
   it("rechecks membership inside the locked transaction so a removed membership cannot bypass DNS proof", async () => {
     let membershipReads = 0;
-    state.client.query.mockImplementation(async (sql: string) => {
+    state.client.query.mockImplementation(async (sql: string, _params: unknown[] = []) => {
       if (sql.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }] };
+      if (sql.includes("SELECT id") && sql.includes("FROM sessions")) return { rows: [{ id: "session-1" }] };
+      if (sql.includes("DELETE FROM domain_verification_challenges")) return { rows: [] };
+      if (sql.includes("INSERT INTO domain_verification_challenges")) return { rows: [] };
       if (sql.includes("SELECT om.organization_id")) {
         membershipReads += 1;
         return membershipReads === 1
@@ -178,6 +222,29 @@ describe("completeBrandOnboardingAction", () => {
     expect(queries.some((sql) => /INSERT INTO (organizations|websites|brands|organization_members)/.test(sql))).toBe(false);
     expect(queries.some((sql) => sql.includes("UPDATE sessions"))).toBe(false);
     expect(state.cookieStore.set).not.toHaveBeenCalled();
+  });
+
+  it("atomically consumes a successful DNS challenge and rejects its replay", async () => {
+    const challenge = await completeBrandOnboardingAction(validInput);
+    if (challenge.success || challenge.errorCode !== "DOMAIN_VERIFICATION_REQUIRED") {
+      throw new Error("Expected a domain verification challenge.");
+    }
+    dnsState.records.push(challenge.verification.recordValue);
+
+    const firstVerification = await completeBrandOnboardingAction({
+      ...validInput,
+      domainVerificationToken: challenge.verification.token,
+    });
+    expect(firstVerification).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE" });
+    expect(state.domainChallenges[0].consumedAt).toBeInstanceOf(Date);
+
+    const replay = await completeBrandOnboardingAction({
+      ...validInput,
+      domainVerificationToken: challenge.verification.token,
+    });
+    expect(replay).toMatchObject({ success: false, errorCode: "DOMAIN_VERIFICATION_REQUIRED" });
+    expect(dnsState.resolveTxt).toHaveBeenCalledTimes(1);
+    expect(state.domainChallenges).toHaveLength(2);
   });
 
   it("recognizes a session already attached by a committed onboarding attempt", async () => {

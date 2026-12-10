@@ -105,6 +105,12 @@ This visibility limitation does **not** remove the database constraints. The unc
 These are repository/schema observations, not statements about the live operational database.
 
 
+### DNS ownership challenge security
+
+A first-run DNS proof is a short-lived, session-bound challenge, not a client-generated authorization. The challenge token is signed with the independent server-only `DOMAIN_VERIFICATION_SECRET`; the user's session credential is never used as an HMAC key. Each challenge has a random UUID and nonce, and its persisted record binds the user, SHA-256 session-token hash, canonical domain, SHA-256 nonce hash, expiry, and consumption state. Raw session tokens and raw nonces are not persisted.
+
+The server accepts a DNS proof only when the token signature and payload are valid, the persisted challenge matches the authenticated user/session/domain and remains unexpired and unconsumed, and the exact TXT value is present. After DNS succeeds, a conditional database update consumes the challenge atomically; concurrent replays cannot both succeed. Missing, mismatched, expired, consumed, or cross-session challenges fail closed and require a new challenge. DNS verification remains distinct from paid fulfillment and never provisions a Workspace by itself.
+
 ## 7. Stage 3 acceptance gates
 
 Stage 3 is not accepted until all of the following are evidenced:

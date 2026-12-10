@@ -1,6 +1,11 @@
 "use server";
 
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
+import {
+  createDomainVerificationChallenge,
+  hashDomainVerificationSessionToken,
+  verifyDomainVerificationToken,
+  type DomainVerificationChallengeResponse,
+} from "@/services/auth/domain-verification-challenge";
 import { resolveTxt } from "node:dns/promises";
 import { AuthorizationError } from "@/services/auth/authorization";
 import { requireSession, getCookieStore, setTenantCookie } from "@/services/auth/session";
@@ -37,101 +42,10 @@ function isWebsiteDomainConflict(error: unknown): boolean {
   return databaseError.code === "23505" && databaseError.constraint === "idx_websites_domain";
 }
 
-const DOMAIN_VERIFICATION_TTL_MS = 60 * 60 * 1000;
-
 class DomainVerificationRequiredError extends Error {}
 class CheckoutUnavailableError extends Error {}
 
-type DomainVerificationPayload = {
-  version: 1;
-  userId: string;
-  domain: string;
-  expiresAt: number;
-  nonce: string;
-};
-
-type DomainVerificationChallenge = {
-  domain: string;
-  token: string;
-  recordName: string;
-  recordType: "TXT";
-  recordValue: string;
-  expiresAt: string;
-};
-
-function createDomainVerificationChallenge(
-  sessionToken: string,
-  userId: string,
-  domain: string,
-): DomainVerificationChallenge {
-  const expiresAt = Date.now() + DOMAIN_VERIFICATION_TTL_MS;
-  const payload: DomainVerificationPayload = {
-    version: 1,
-    userId,
-    domain,
-    expiresAt,
-    nonce: randomBytes(18).toString("base64url"),
-  };
-  const encodedPayload = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  const signature = createHmac("sha256", sessionToken).update(encodedPayload).digest("base64url");
-  const token = encodedPayload + "." + signature;
-  const recordName = "_oxenn-verification." + domain;
-  if (Buffer.byteLength(recordName, "ascii") > 253) {
-    throw new AuthorizationError(400, "The canonical Website domain is too long to verify.");
-  }
-  return {
-    domain,
-    token,
-    recordName,
-    recordType: "TXT",
-    // Keep the TXT character-string within the DNS 255-octet limit.
-    // The signed token retains the nonce; the public TXT value contains only it.
-    recordValue: "oxenn-domain-verification=" + payload.nonce,
-    expiresAt: new Date(expiresAt).toISOString(),
-  };
-}
-
-function verifyDomainVerificationToken(
-  token: string,
-  sessionToken: string,
-  userId: string,
-  domain: string,
-): DomainVerificationPayload | null {
-  const [encodedPayload, suppliedSignature, ...extra] = token.split(".");
-  if (!encodedPayload || !suppliedSignature || extra.length > 0) return null;
-
-  const expectedSignature = createHmac("sha256", sessionToken).update(encodedPayload).digest();
-  let actualSignature: Buffer;
-  try {
-    actualSignature = Buffer.from(suppliedSignature, "base64url");
-  } catch {
-    return null;
-  }
-  if (actualSignature.length !== expectedSignature.length || !timingSafeEqual(actualSignature, expectedSignature)) {
-    return null;
-  }
-
-  try {
-    const payload = JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8")) as Partial<DomainVerificationPayload>;
-    if (
-      payload.version !== 1 ||
-      payload.userId !== userId ||
-      payload.domain !== domain ||
-      typeof payload.expiresAt !== "number" ||
-      !Number.isSafeInteger(payload.expiresAt) ||
-      payload.expiresAt <= Date.now() ||
-      typeof payload.nonce !== "string" ||
-      !/^[A-Za-z0-9_-]{20,64}$/.test(payload.nonce)
-    ) {
-      return null;
-    }
-    return payload as DomainVerificationPayload;
-  } catch {
-    return null;
-  }
-}
-
-async function hasDomainVerificationRecord(challenge: DomainVerificationChallenge): Promise<boolean> {
+async function hasDomainVerificationRecord(challenge: DomainVerificationChallengeResponse): Promise<boolean> {
   try {
     const records = await resolveTxt(challenge.recordName);
     return records.some((chunks) => chunks.join("") === challenge.recordValue);
@@ -140,6 +54,7 @@ async function hasDomainVerificationRecord(challenge: DomainVerificationChalleng
     return false;
   }
 }
+
 
 export async function completeBrandOnboardingAction(input: unknown) {
   const parsedInput = brandOnboardingSchema.safeParse(input);
@@ -166,7 +81,45 @@ export async function completeBrandOnboardingAction(input: unknown) {
   const cookieStore = await getCookieStore();
   const rawSessionToken = cookieStore.get("oxenn_session")?.value;
   if (!rawSessionToken) throw new AuthorizationError(401, "The authenticated session could not be verified.");
-  const sessionTokenHash = createHash("sha256").update(rawSessionToken).digest("hex");
+  const sessionTokenHash = hashDomainVerificationSessionToken(rawSessionToken);
+  const issueDomainVerificationChallenge = async () => {
+    return TenantContextManager.runWithSystemContext(user.id, "sys-create-workspace", async () => {
+      const client = TenantContextManager.getDbClient();
+      if (!client) throw new Error("Failed to get DB client in system context");
+      if (!(await lockActiveUser(client, user.id))) {
+        throw new AuthorizationError(401, "Unauthorized: Account is no longer active.");
+      }
+      const { rows: activeSessions } = await client.query(
+        `SELECT id
+         FROM sessions
+         WHERE token_hash = $1
+           AND user_id = $2
+           AND revoked_at IS NULL
+           AND expires_at > NOW()
+         FOR UPDATE`,
+        [sessionTokenHash, user.id],
+      );
+      if (activeSessions.length !== 1) {
+        throw new AuthorizationError(401, "The authenticated onboarding session is no longer active.");
+      }
+
+      const challenge = createDomainVerificationChallenge(user.id, domain);
+      await client.query(
+        `DELETE FROM domain_verification_challenges
+         WHERE user_id = $1
+           AND expires_at <= NOW()`,
+        [user.id],
+      );
+      await client.query(
+        `INSERT INTO domain_verification_challenges
+          (id, user_id, session_token_hash, domain, nonce_hash, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [challenge.challengeId, user.id, sessionTokenHash, domain, challenge.nonceHash, challenge.expiresAt],
+      );
+      return challenge;
+    });
+  };
+
 
   // Do not require a fresh domain proof when this session already belongs to a
   // Workspace or the user already has a membership to recover. The final
@@ -215,22 +168,54 @@ export async function completeBrandOnboardingAction(input: unknown) {
   }
 
   if (requiresDomainVerification) {
-    const challenge = createDomainVerificationChallenge(rawSessionToken, user.id, domain);
-    if (!validInput.domainVerificationToken) {
-      return { success: false as const, errorCode: "DOMAIN_VERIFICATION_REQUIRED" as const, verification: challenge };
-    }
-    const verifiedPayload = verifyDomainVerificationToken(
-      validInput.domainVerificationToken,
-      rawSessionToken,
-      user.id,
-      domain,
-    );
+    const verifiedPayload = validInput.domainVerificationToken
+      ? verifyDomainVerificationToken(validInput.domainVerificationToken, user.id, domain)
+      : null;
+
     if (!verifiedPayload) {
-      return { success: false as const, errorCode: "DOMAIN_VERIFICATION_REQUIRED" as const, verification: challenge };
+      const challenge = await issueDomainVerificationChallenge();
+      return { success: false as const, errorCode: "DOMAIN_VERIFICATION_REQUIRED" as const, verification: challenge.verification };
     }
-    const suppliedChallenge: DomainVerificationChallenge = {
+
+    const persistedChallengeIsValid = await TenantContextManager.runWithSystemContext(user.id, "sys-create-workspace", async () => {
+      const client = TenantContextManager.getDbClient();
+      if (!client) throw new Error("Failed to get DB client in system context");
+      if (!(await lockActiveUser(client, user.id))) return false;
+      const { rows: activeSessions } = await client.query(
+        `SELECT id
+         FROM sessions
+         WHERE token_hash = $1
+           AND user_id = $2
+           AND revoked_at IS NULL
+           AND expires_at > NOW()
+         FOR UPDATE`,
+        [sessionTokenHash, user.id],
+      );
+      if (activeSessions.length !== 1) return false;
+      const { rows: challengeRows } = await client.query(
+        `SELECT id
+         FROM domain_verification_challenges
+         WHERE id = $1
+           AND user_id = $2
+           AND session_token_hash = $3
+           AND domain = $4
+           AND nonce_hash = $5
+           AND expires_at > NOW()
+           AND consumed_at IS NULL
+         LIMIT 1`,
+        [verifiedPayload.challengeId, user.id, sessionTokenHash, domain, verifiedPayload.nonceHash],
+      );
+      return challengeRows.length === 1;
+    });
+
+    if (!persistedChallengeIsValid) {
+      const challenge = await issueDomainVerificationChallenge();
+      return { success: false as const, errorCode: "DOMAIN_VERIFICATION_REQUIRED" as const, verification: challenge.verification };
+    }
+
+    const suppliedChallenge: DomainVerificationChallengeResponse = {
       domain,
-      token: validInput.domainVerificationToken,
+      token: validInput.domainVerificationToken!,
       recordName: "_oxenn-verification." + domain,
       recordType: "TXT",
       recordValue: "oxenn-domain-verification=" + verifiedPayload.nonce,
@@ -238,6 +223,42 @@ export async function completeBrandOnboardingAction(input: unknown) {
     };
     if (!(await hasDomainVerificationRecord(suppliedChallenge))) {
       return { success: false as const, errorCode: "DOMAIN_VERIFICATION_PENDING" as const, verification: suppliedChallenge };
+    }
+
+    const challengeConsumed = await TenantContextManager.runWithSystemContext(user.id, "sys-create-workspace", async () => {
+      const client = TenantContextManager.getDbClient();
+      if (!client) throw new Error("Failed to get DB client in system context");
+      if (!(await lockActiveUser(client, user.id))) return false;
+      const { rows: activeSessions } = await client.query(
+        `SELECT id
+         FROM sessions
+         WHERE token_hash = $1
+           AND user_id = $2
+           AND revoked_at IS NULL
+           AND expires_at > NOW()
+         FOR UPDATE`,
+        [sessionTokenHash, user.id],
+      );
+      if (activeSessions.length !== 1) return false;
+      const { rows: consumedRows } = await client.query(
+        `UPDATE domain_verification_challenges
+         SET consumed_at = NOW()
+         WHERE id = $1
+           AND user_id = $2
+           AND session_token_hash = $3
+           AND domain = $4
+           AND nonce_hash = $5
+           AND expires_at > NOW()
+           AND consumed_at IS NULL
+         RETURNING id`,
+        [verifiedPayload.challengeId, user.id, sessionTokenHash, domain, verifiedPayload.nonceHash],
+      );
+      return consumedRows.length === 1;
+    });
+
+    if (!challengeConsumed) {
+      const challenge = await issueDomainVerificationChallenge();
+      return { success: false as const, errorCode: "DOMAIN_VERIFICATION_REQUIRED" as const, verification: challenge.verification };
     }
     domainProofVerified = true;
   }
@@ -345,8 +366,8 @@ export async function completeBrandOnboardingAction(input: unknown) {
     });
   } catch (error) {
     if (error instanceof DomainVerificationRequiredError) {
-      const challenge = createDomainVerificationChallenge(rawSessionToken, user.id, domain);
-      return { success: false as const, errorCode: "DOMAIN_VERIFICATION_REQUIRED" as const, verification: challenge };
+      const challenge = await issueDomainVerificationChallenge();
+      return { success: false as const, errorCode: "DOMAIN_VERIFICATION_REQUIRED" as const, verification: challenge.verification };
     }
     if (error instanceof CheckoutUnavailableError) {
       return { success: false as const, errorCode: "CHECKOUT_UNAVAILABLE" as const };

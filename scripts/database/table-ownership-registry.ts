@@ -89,7 +89,7 @@ function unresolved(
   return { scope: "UNRESOLVED", status, rationale, evidence };
 }
 
-/** The 72 Workspace tables in the canonical Drizzle schema and modular exports. */
+/** The 73 Workspace tables in the canonical Drizzle schema and modular exports. */
 const workspaceOwnership = {
   admin_users: workspaceGlobal(
     "Legacy Workspace-database administrator records are consumed by the existing Workspace admin Postgres adapter. They are not Platform Admin identities: the isolated Platform Admin authentication boundary explicitly does not read this table.",
@@ -147,6 +147,12 @@ const workspaceOwnership = {
   email_verification_tokens: userOwned(
     "Each token belongs to one user through its required user_id foreign key; it is an authentication artifact for that identity.",
     "emailVerificationTokens.userId references users.id",
+  ),
+  domain_verification_challenges: userOwned(
+    "Each short-lived DNS ownership challenge belongs to one user and authenticated session; the table stores only the session-token hash, nonce hash, canonical domain, expiry, and one-time consumption state. Access is restricted to the system onboarding context.",
+    "domainVerificationChallenges.userId references users.id; sessionTokenHash and nonceHash are hashes",
+    "database/schema/index.ts",
+    "database/drizzle/meta/0024_snapshot.json",
   ),
   entities: organizationScoped("organization_id"),
   entity_relationships: organizationScoped("organization_id"),
