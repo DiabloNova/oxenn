@@ -290,7 +290,7 @@ export function GuidedBrandOnboarding() {
     setDomainVerification(restoredVerification);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRestoredForUser(userId);
-  }, [userId, draftStorageKey, language];
+  }, [userId, draftStorageKey, language]);
 
   useEffect(() => {
     if (!userId || !draftStorageKey || restoredForUser !== userId) return;
@@ -310,7 +310,6 @@ export function GuidedBrandOnboarding() {
     if (!userId || !verificationStorageKey || restoredForUser !== userId) return;
     try {
       const storedRaw = window.localStorage.getItem(verificationStorageKey);
-      const currentDomain = normalizeWebsiteUrl(draft.websiteUrl)?.domain ?? null;
       if (domainVerification) {
         const validVerification = restoreDomainVerificationState(domainVerification, draft.websiteUrl);
         if (validVerification) {
