@@ -15,7 +15,7 @@ on:
 permissions:
   actions: read
   contents: write
-  pull-requests: read
+  pull-requests: write
 
 jobs:
   record-remediation-event:
@@ -30,7 +30,7 @@ jobs:
           ref: main
           persist-credentials: false
 
-      - name: Record lifecycle and CI evidence
+      - name: Create reviewable pull request for lifecycle and CI evidence
         uses: actions/github-script@v9
         with:
           script: |
