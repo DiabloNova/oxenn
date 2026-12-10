@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createDomainVerificationChallenge,
@@ -7,7 +7,7 @@ import {
   verifyDomainVerificationToken,
 } from "@/services/auth/domain-verification-challenge";
 
-const DOMAIN_SECRET = "domain-verification-secret-for-unit-tests-only-32";
+const DOMAIN_SECRET = randomBytes(32).toString("hex");
 
 describe("domain verification challenge signing", () => {
   beforeEach(() => {
@@ -66,7 +66,7 @@ describe("domain verification challenge signing", () => {
   });
 
   it("hashes session tokens without retaining the raw credential", () => {
-    const sessionToken = "raw-session-credential";
+    const sessionToken = randomBytes(32).toString("hex");
     const hash = hashDomainVerificationSessionToken(sessionToken);
     expect(hash).toHaveLength(64);
     expect(hash).not.toContain(sessionToken);
