@@ -79,14 +79,15 @@ describe("first-run onboarding PostgreSQL transaction boundary", () => {
     vi.restoreAllMocks();
   });
 
-  it("rolls back and creates no tenant resources until paid checkout exists", async () => {
+  it("commits the consumed challenge but creates no tenant resources until paid checkout exists", async () => {
     const result = await completeWithDomainProof();
 
     expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE" });
     expect(transaction.statements[0]).toBe("BEGIN");
-    expect(transaction.statements).toContain("ROLLBACK");
-    expect(transaction.rolledBack).toBe(true);
-    expect(transaction.committed).toBe(false);
+    expect(transaction.statements).toContain("COMMIT");
+    expect(transaction.statements).not.toContain("ROLLBACK");
+    expect(transaction.rolledBack).toBe(false);
+    expect(transaction.committed).toBe(true);
     expect(transaction.statements.some((sql) => /INSERT INTO (organizations|websites|brands|organization_members)/.test(sql))).toBe(false);
     expect(transaction.statements.some((sql) => sql.startsWith("UPDATE sessions"))).toBe(false);
     expect(TenantContextManager.getContext()).toBeNull();
