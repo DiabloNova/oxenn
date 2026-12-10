@@ -1236,6 +1236,50 @@
 
 ---
 
+## Table: `domain_verification_challenges`
+
+- **Ownership Scope:** USER_OWNED
+- **RLS Policies Declared:** None
+- **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED)
+- **Migration Coverage:** Not applicable (USER_OWNED)
+- **Runtime Enforcement Verification:** Not applicable (USER_OWNED)
+- **Status:** `WIRED`
+- **Consumers:** `src/app/actions/brand-onboarding.ts`
+
+### Columns
+
+| Name | Type | Not Null | Primary Key | Default |
+|---|---|---|---|---|
+| `consumed_at` | `timestamp with time zone` | ❌ | ❌ | NULL |
+| `created_at` | `timestamp with time zone` | ✅ | ❌ | `NOW()` |
+| `domain` | `text` | ✅ | ❌ | NULL |
+| `expires_at` | `timestamp with time zone` | ✅ | ❌ | NULL |
+| `id` | `uuid` | ✅ | ✅ | `gen_random_uuid()` |
+| `nonce_hash` | `text` | ✅ | ❌ | NULL |
+| `session_token_hash` | `text` | ✅ | ❌ | NULL |
+| `user_id` | `text` | ✅ | ❌ | NULL |
+
+### Indexes
+
+| Name | Columns | Method | Unique | Predicate |
+|---|---|---|---|---|
+| `idx_domain_verification_challenges_expiry` | `expires_at` | `btree` | ❌ | — |
+| `idx_domain_verification_challenges_session_state` | `user_id, session_token_hash, domain, consumed_at, expires_at` | `btree` | ❌ | — |
+
+### Unique Constraints
+
+| Name | Columns | Nulls Not Distinct |
+|---|---|---|
+| `domain_verification_challenges_nonce_hash_unique` | `nonce_hash` | ❌ |
+
+### Foreign Keys
+
+| Name | Columns | Foreign Table | Foreign Columns | On Delete |
+|---|---|---|---|---|
+| `domain_verification_challenges_user_id_users_id_fk` | `user_id` | `users` | `id` | cascade |
+
+---
+
 ## Table: `email_verification_tokens`
 
 - **Ownership Scope:** USER_OWNED
@@ -3038,6 +3082,6 @@
 
 
 ## Summary
-- Total Tables: 72
-- WIRED Tables: 61
+- Total Tables: 73
+- WIRED Tables: 62
 - ORPHAN-TABLE (LEGACY-CANDIDATE) Tables: 11
