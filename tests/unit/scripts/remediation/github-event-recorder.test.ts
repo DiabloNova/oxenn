@@ -5,23 +5,23 @@ const require = createRequire(import.meta.url);
 type GitHubStub = {
   rest: {
     git: {
-      getRef: (args: { ref: string }) => Promise<{ data: { object: { sha: string } } }>;
-      getCommit: (args: { commit_sha: string }) => Promise<{ data: { tree: { sha: string } } }>;
-      getBlob: (args: { file_sha: string }) => Promise<{ data: { sha: string; size: number; encoding: string; content: string } }>;
-      createBlob: (args: { content: string }) => Promise<{ data: { sha: string } }>;
-      createTree: (args: { tree: Array<{ path: string }> }) => Promise<{ data: { sha: string } }>;
-      createCommit: (args: { parents: string[]; tree: string }) => Promise<{ data: { sha: string } }>;
-      createRef: (args: { ref: string; sha: string }) => Promise<unknown>;
-      updateRef: (args: { ref: string; sha: string; force: boolean }) => Promise<unknown>;
+      getRef: (args: Record<string, any>) => Promise<{ data: { object: { sha: string } } }>;
+      getCommit: (args: Record<string, any>) => Promise<{ data: { tree: { sha: string } } }>;
+      getBlob: (args: Record<string, any>) => Promise<{ data: { sha: string; size: number; encoding: string; content: string } }>;
+      createBlob: (args: Record<string, any>) => Promise<{ data: { sha: string } }>;
+      createTree: (args: Record<string, any>) => Promise<{ data: { sha: string } }>;
+      createCommit: (args: Record<string, any>) => Promise<{ data: { sha: string } }>;
+      createRef: (args: Record<string, any>) => Promise<unknown>;
+      updateRef: (args: Record<string, any>) => Promise<unknown>;
     };
     repos: {
-      getContent: (args: { path: string }) => Promise<{ data: unknown }>;
-      compareCommits: (args: Record<string, unknown>) => Promise<{ data: { status: string } }>;
-      getCommit: (args: { ref: string }) => Promise<{ data: Record<string, any> }>;
+      getContent: (args: Record<string, any>) => Promise<{ data: unknown }>;
+      compareCommits: (args: Record<string, any>) => Promise<{ data: { status: string } }>;
+      getCommit: (args: Record<string, any>) => Promise<{ data: Record<string, any> }>;
     };
     pulls: {
-      list: (args: Record<string, unknown>) => Promise<{ data: Array<Record<string, any>> }>;
-      create: (args: Record<string, unknown>) => Promise<{ data: Record<string, any> }>;
+      list: (args: Record<string, any>) => Promise<{ data: Array<Record<string, any>> }>;
+      create: (args: Record<string, any>) => Promise<{ data: Record<string, any> }>;
     };
   };
 };
@@ -314,8 +314,8 @@ describe("GitHub remediation event recorder", () => {
     historicalPullRequests?: Array<Record<string, any>>;
     extraCommitFiles?: Array<{ filename: string; status: string }>;
   } = {}) {
-    const progress = options.progress ?? "| [DOC-001](./findings/015-DOC-001.md) | Wave 1 | **Integrated — verification pending** | — | [Prior](https://example.test/prior) |\\n";
-    const finding = options.finding ?? "# DOC-001\\n\\n## Source\\n- Finding ID: DOC-001\\n- Status: **Integrated — verification pending**.\\n- Verification approval: **Approved**\\n\\n## Verification criteria\\n- [x] The remediation-specific acceptance test passes.\\n";
+    const progress = options.progress ?? "| [DOC-001](./findings/015-DOC-001.md) | Wave 1 | **Integrated — verification pending** | — | [Prior](https://example.test/prior) |\n";
+    const finding = options.finding ?? "# DOC-001\n\n## Source\n- Finding ID: DOC-001\n- Status: **Integrated — verification pending**.\n- Verification approval: **Approved**\n\n## Verification criteria\n- [x] The remediation-specific acceptance test passes.\n";
     const event = options.event;
     const mainSha = "base-main-sha";
     let branchSha: string | null = options.branchExists ? (options.branchSha ?? "branch-base-sha") : null;
@@ -734,7 +734,7 @@ describe("GitHub remediation event recorder", () => {
 
   it("does not create a branch or pull request for an event already recorded on the selected base", async () => {
     const record = { ...mergedRecord };
-    const fake = makeFakeGitHub({ event: JSON.stringify({ event_id: record.event_id }) + "\\n" });
+    const fake = makeFakeGitHub({ event: JSON.stringify({ event_id: record.event_id }) + "\n" });
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
     expect(fake.createdBranches).toHaveLength(0);
     expect(fake.createdPullRequests).toHaveLength(0);

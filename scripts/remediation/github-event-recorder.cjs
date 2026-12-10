@@ -654,7 +654,7 @@ async function persistRecords(github, owner, repo, records, core) {
     const pendingRecords = [];
 
     for (const record of records) {
-      // Pre-merge CI is intentionally not persisted as a remediation disposition: it is not a remediation disposition.
+      // Pre-merge CI is intentionally ignored; it is not an authoritative remediation disposition.
       if (record.event_type === "workflow_run.completed" && !record.is_post_merge_main_ci) continue;
       if (record.event_type === "workflow_run.completed" &&
           (!record.finding_ids || record.finding_ids.length === 0) &&
