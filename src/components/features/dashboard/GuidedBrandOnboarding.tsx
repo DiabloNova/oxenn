@@ -233,7 +233,6 @@ export function GuidedBrandOnboarding() {
   const pathname = usePathname();
   const userId = session.user?.id ?? null;
   const draftStorageKey = userId ? getOnboardingDraftStorageKey(userId) : null;
-  const verificationStorageKey = draftStorageKey ? `${draftStorageKey}:domain-verification` : null;
   const routeLocale = pathname.split("/")[1] === "fa" ? "fa" : "en";
   const isFa = language === "fa";
   const [step, setStep] = useState(0);
@@ -243,6 +242,9 @@ export function GuidedBrandOnboarding() {
   const [domainVerification, setDomainVerification] = useState<DomainVerificationState | null>(null);
   const [existingWorkspaceDetected, setExistingWorkspaceDetected] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => createDefaultDraft(language));
+  const verificationStorageKey = draftStorageKey
+    ? `${draftStorageKey}:domain-verification:${encodeURIComponent(normalizeWebsiteUrl(draft.websiteUrl)?.domain ?? "unresolved")}`
+    : null;
 
   useEffect(() => {
     if (!userId || !draftStorageKey) return;
@@ -258,8 +260,12 @@ export function GuidedBrandOnboarding() {
         const savedDraft = restoreOnboardingDraft(raw, restoredDraft);
         if (savedDraft) {
           restoredDraft = savedDraft;
-          const separateVerification = verificationStorageKey
-            ? window.localStorage.getItem(verificationStorageKey)
+          const savedDomain = normalizeWebsiteUrl(savedDraft.websiteUrl)?.domain ?? "unresolved";
+          const savedVerificationKey = draftStorageKey
+            ? `${draftStorageKey}:domain-verification:${encodeURIComponent(savedDomain)}`
+            : null;
+          const separateVerification = savedVerificationKey
+            ? window.localStorage.getItem(savedVerificationKey)
             : null;
           const savedVerification = separateVerification
             ? JSON.parse(separateVerification)
@@ -284,7 +290,7 @@ export function GuidedBrandOnboarding() {
     setDomainVerification(restoredVerification);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRestoredForUser(userId);
-  }, [userId, draftStorageKey, verificationStorageKey, language]);
+  }, [userId, draftStorageKey, language];
 
   useEffect(() => {
     if (!userId || !draftStorageKey || restoredForUser !== userId) return;
@@ -314,7 +320,7 @@ export function GuidedBrandOnboarding() {
       }
       if (storedRaw) {
         const storedVerification = restoreDomainVerificationState(JSON.parse(storedRaw), draft.websiteUrl);
-        if (!currentDomain || !storedVerification) window.localStorage.removeItem(verificationStorageKey);
+        if (!storedVerification) window.localStorage.removeItem(verificationStorageKey);
       }
     } catch {
       // A malformed or inaccessible browser cache never overrides server validation.
