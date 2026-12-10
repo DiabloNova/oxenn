@@ -103,7 +103,7 @@ describe("completeBrandOnboardingAction", () => {
         const row = state.domainChallenges.find((item) =>
           item.id === id && item.userId === userId && item.sessionTokenHash === sessionTokenHash &&
           item.domain === domain && item.nonceHash === nonceHash &&
-          item.expiresAt.getTime() === new Date(expiresAt).getTime() &&
+          item.expiresAt.getTime() === expiresAt.getTime() &&
           item.expiresAt.getTime() > Date.now() && item.consumedAt === null
         );
         return { rows: row ? [{ id: row.id }] : [] };
@@ -113,7 +113,7 @@ describe("completeBrandOnboardingAction", () => {
         const row = state.domainChallenges.find((item) =>
           item.id === id && item.userId === userId && item.sessionTokenHash === sessionTokenHash &&
           item.domain === domain && item.nonceHash === nonceHash &&
-          item.expiresAt.getTime() === new Date(expiresAt).getTime() &&
+          item.expiresAt.getTime() === expiresAt.getTime() &&
           item.expiresAt.getTime() > Date.now() && item.consumedAt === null
         );
         if (row) row.consumedAt = new Date();
