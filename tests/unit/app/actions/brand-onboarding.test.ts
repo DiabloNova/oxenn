@@ -128,6 +128,16 @@ describe("completeBrandOnboardingAction", () => {
     });
   });
 
+  it("returns checkout unavailable before requesting DNS proof when no paid checkout exists", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+
+    const result = await completeBrandOnboardingAction(validInput);
+
+    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE" });
+    expect(dnsState.resolveTxt).not.toHaveBeenCalled();
+    expect(state.domainChallenges).toHaveLength(0);
+  });
+
   it("requires a session-bound DNS TXT proof before a permanent domain claim can be attempted", async () => {
     const result = await completeBrandOnboardingAction(validInput);
 
