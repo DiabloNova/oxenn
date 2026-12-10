@@ -233,6 +233,7 @@ export function GuidedBrandOnboarding() {
   const pathname = usePathname();
   const userId = session.user?.id ?? null;
   const draftStorageKey = userId ? getOnboardingDraftStorageKey(userId) : null;
+  const verificationStorageKey = draftStorageKey ? `${draftStorageKey}:domain-verification` : null;
   const routeLocale = pathname.split("/")[1] === "fa" ? "fa" : "en";
   const isFa = language === "fa";
   const [step, setStep] = useState(0);
@@ -257,9 +258,13 @@ export function GuidedBrandOnboarding() {
         const savedDraft = restoreOnboardingDraft(raw, restoredDraft);
         if (savedDraft) {
           restoredDraft = savedDraft;
-          if (isRecord(stored)) {
-            restoredVerification = restoreDomainVerificationState(stored.domainVerification, savedDraft.websiteUrl);
-          }
+          const separateVerification = verificationStorageKey
+            ? window.localStorage.getItem(verificationStorageKey)
+            : null;
+          const savedVerification = separateVerification
+            ? JSON.parse(separateVerification)
+            : isRecord(stored) ? stored.domainVerification : null;
+          restoredVerification = restoreDomainVerificationState(savedVerification, savedDraft.websiteUrl);
         } else {
           window.localStorage.removeItem(draftStorageKey);
         }
@@ -279,7 +284,7 @@ export function GuidedBrandOnboarding() {
     setDomainVerification(restoredVerification);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRestoredForUser(userId);
-  }, [userId, draftStorageKey, language]);
+  }, [userId, draftStorageKey, verificationStorageKey, language]);
 
   useEffect(() => {
     if (!userId || !draftStorageKey || restoredForUser !== userId) return;
@@ -288,13 +293,49 @@ export function GuidedBrandOnboarding() {
         version: 2,
         expiresAt: Date.now() + DRAFT_TTL_MS,
         data: draft,
-        domainVerification,
       };
       window.localStorage.setItem(draftStorageKey, JSON.stringify(envelope));
     } catch {
       // Browser storage is best-effort; server validation remains authoritative.
     }
-  }, [draft, domainVerification, draftStorageKey, restoredForUser, userId]);
+  }, [draft, draftStorageKey, restoredForUser, userId]);
+
+  useEffect(() => {
+    if (!userId || !verificationStorageKey || restoredForUser !== userId) return;
+    try {
+      const storedRaw = window.localStorage.getItem(verificationStorageKey);
+      const currentDomain = normalizeWebsiteUrl(draft.websiteUrl)?.domain ?? null;
+      if (domainVerification) {
+        const validVerification = restoreDomainVerificationState(domainVerification, draft.websiteUrl);
+        if (validVerification) {
+          window.localStorage.setItem(verificationStorageKey, JSON.stringify(validVerification));
+          return;
+        }
+      }
+      if (storedRaw) {
+        const storedVerification = restoreDomainVerificationState(JSON.parse(storedRaw), draft.websiteUrl);
+        if (!currentDomain || !storedVerification) window.localStorage.removeItem(verificationStorageKey);
+      }
+    } catch {
+      // A malformed or inaccessible browser cache never overrides server validation.
+    }
+  }, [domainVerification, draft.websiteUrl, verificationStorageKey, restoredForUser, userId]);
+
+  useEffect(() => {
+    if (!verificationStorageKey || !userId) return;
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== verificationStorageKey) return;
+      try {
+        setDomainVerification(event.newValue
+          ? restoreDomainVerificationState(JSON.parse(event.newValue), draft.websiteUrl)
+          : null);
+      } catch {
+        setDomainVerification(null);
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [draft.websiteUrl, verificationStorageKey, userId]);
 
   const suggestedName = useMemo(() => suggestedNameFromUrl(draft.websiteUrl), [draft.websiteUrl]);
   const title = isFa ? "راه‌اندازی برند شما" : "Set up your brand";
