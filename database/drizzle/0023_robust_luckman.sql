@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "idx_websites_domain" ON "websites" USING btree ("domain");

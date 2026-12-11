@@ -51,6 +51,7 @@ describe("production build email configuration", () => {
     vi.stubEnv("VERCEL_ENV", "preview");
     vi.stubEnv("DATABASE_URL", "");
     vi.stubEnv("SESSION_SECRET", "");
+    vi.stubEnv("DOMAIN_VERIFICATION_SECRET", "");
     vi.stubEnv("EMAIL_PROVIDER", "");
     vi.stubEnv("MAILEROO_API_KEY", "");
     vi.stubEnv("RESEND_API_KEY", "");
@@ -69,13 +70,14 @@ describe("production build email configuration", () => {
     vi.stubEnv("VERCEL_ENV", "preview");
     vi.stubEnv("DATABASE_URL", "postgresql://app:secret@127.0.0.1:5432/oxenn_preview");
     vi.stubEnv("SESSION_SECRET", "");
+    vi.stubEnv("DOMAIN_VERIFICATION_SECRET", "");
     vi.stubEnv("EMAIL_PROVIDER", "maileroo");
     vi.stubEnv("MAILEROO_API_KEY", "");
     vi.stubEnv("RESEND_API_KEY", "");
     vi.stubEnv("EMAIL_FROM_ADDRESS", "");
 
     const result = validateEnv("build");
-    expect(result.missing).toEqual(expect.arrayContaining(["SESSION_SECRET", "MAILEROO_API_KEY"]));
+    expect(result.missing).toEqual(expect.arrayContaining(["SESSION_SECRET", "DOMAIN_VERIFICATION_SECRET", "MAILEROO_API_KEY"]));
     expect(result.invalid).toEqual(expect.arrayContaining([
       expect.objectContaining({ name: "EMAIL_FROM_ADDRESS" }),
     ]));
@@ -107,6 +109,7 @@ describe("production build email configuration", () => {
     expect(result.missing).toEqual(expect.arrayContaining([
       "DATABASE_URL",
       "SESSION_SECRET",
+      "DOMAIN_VERIFICATION_SECRET",
       "MAILEROO_API_KEY",
     ]));
     expect(result.invalid).toEqual(expect.arrayContaining([
@@ -118,6 +121,7 @@ describe("production build email configuration", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("DATABASE_URL", "postgresql://app:secret@127.0.0.1:5432/oxenn");
     vi.stubEnv("SESSION_SECRET", "valid-session-secret-with-more-than-32-chars");
+    vi.stubEnv("DOMAIN_VERIFICATION_SECRET", "valid-domain-verification-secret-with-more-than-32-chars");
     vi.stubEnv("EMAIL_PROVIDER", "maileroo");
     vi.stubEnv("MAILEROO_API_KEY", "maileroo-test-key");
     vi.stubEnv("EMAIL_FROM_ADDRESS", "noreply@example.com");
@@ -140,6 +144,7 @@ describe("production build email configuration", () => {
   it("preserves literal hash fragments in runtime session secrets", () => {
     vi.stubEnv("DATABASE_URL", "postgresql://app:secret@127.0.0.1:5432/oxenn");
     vi.stubEnv("SESSION_SECRET", "1234567890123456789012345678901 # retained");
+    vi.stubEnv("DOMAIN_VERIFICATION_SECRET", "valid-domain-verification-secret-with-more-than-32-chars");
     expect(validateEnv("dev")).toMatchObject({ missing: [], invalid: [], valid: true });
   });
 
@@ -199,7 +204,10 @@ describe("dotenv value parsing", () => {
 describe("validateEnv db:push settings", () => {
   function stubBaseEnvironment(mode: "dev" | "test") {
     vi.stubEnv("DATABASE_URL", "postgresql://app:secret@127.0.0.1:5432/oxenn");
-    if (mode === "dev") vi.stubEnv("SESSION_SECRET", "a-session-secret-with-at-least-32-characters");
+    if (mode === "dev") {
+      vi.stubEnv("SESSION_SECRET", "a-session-secret-with-at-least-32-characters");
+      vi.stubEnv("DOMAIN_VERIFICATION_SECRET", "a-domain-verification-secret-with-at-least-32-characters");
+    }
   }
 
   it("rejects a session secret shorter than 32 characters in dev mode", () => {
@@ -208,6 +216,22 @@ describe("validateEnv db:push settings", () => {
     const result = validateEnv("dev");
     expect(result.invalid).toEqual(expect.arrayContaining([
       expect.objectContaining({ name: "SESSION_SECRET" }),
+    ]));
+  });
+
+  it("rejects a domain verification secret shorter than 32 characters in dev mode", () => {
+    stubBaseEnvironment("dev");
+    vi.stubEnv("DOMAIN_VERIFICATION_SECRET", "too-short-secret");
+    expect(validateEnv("dev").invalid).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "DOMAIN_VERIFICATION_SECRET" }),
+    ]));
+  });
+
+  it("rejects the domain verification secret placeholder in dev mode", () => {
+    stubBaseEnvironment("dev");
+    vi.stubEnv("DOMAIN_VERIFICATION_SECRET", "replace-this-with-a-unique-domain-verification-secret");
+    expect(validateEnv("dev").invalid).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "DOMAIN_VERIFICATION_SECRET" }),
     ]));
   });
 
