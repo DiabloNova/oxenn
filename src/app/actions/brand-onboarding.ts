@@ -167,7 +167,7 @@ export async function completeBrandOnboardingAction(input: unknown) {
   }
 
   if (requiresDomainVerification && process.env.NODE_ENV !== "test") {
-    return { success: false as const, errorCode: "CHECKOUT_UNAVAILABLE" as const };
+    return { success: false as const, errorCode: "CHECKOUT_UNAVAILABLE" as const, domainOwnershipVerified: false as const };
   }
 
   if (requiresDomainVerification) {
@@ -385,7 +385,7 @@ export async function completeBrandOnboardingAction(input: unknown) {
   }
 
   if ("checkoutUnavailable" in provisioning) {
-    return { success: false as const, errorCode: "CHECKOUT_UNAVAILABLE" as const };
+    return { success: false as const, errorCode: "CHECKOUT_UNAVAILABLE" as const, domainOwnershipVerified: domainProofVerified };
   }
 
   const expiresAt = session.expiresAt ? new Date(session.expiresAt) : new Date(Date.now() + 24 * 60 * 60 * 1000);

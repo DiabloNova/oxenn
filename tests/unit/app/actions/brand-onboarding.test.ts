@@ -133,7 +133,7 @@ describe("completeBrandOnboardingAction", () => {
 
     const result = await completeBrandOnboardingAction(validInput);
 
-    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE" });
+    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE", domainOwnershipVerified: false });
     expect(dnsState.resolveTxt).not.toHaveBeenCalled();
     expect(state.domainChallenges).toHaveLength(0);
   });
@@ -228,7 +228,7 @@ describe("completeBrandOnboardingAction", () => {
   it("fails closed after DNS proof while paid checkout is not implemented", async () => {
     const result = await completeWithDomainProof(validInput);
 
-    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE" });
+    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE", domainOwnershipVerified: true });
     expect(state.runWithSystemContext).toHaveBeenCalledWith("user-1", "sys-create-workspace", expect.any(Function));
     expect(state.lockActiveUser).toHaveBeenCalledWith(state.client, "user-1");
 
@@ -249,7 +249,7 @@ describe("completeBrandOnboardingAction", () => {
       ...validInput,
       domainVerificationToken: challenge.verification.token,
     });
-    expect(firstVerification).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE" });
+    expect(firstVerification).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE", domainOwnershipVerified: true });
     expect(state.domainChallenges[0].consumedAt).toBeInstanceOf(Date);
 
     const replay = await completeBrandOnboardingAction({
@@ -392,7 +392,7 @@ describe("completeBrandOnboardingAction", () => {
   it("does not attempt a permanent domain claim before paid checkout exists", async () => {
     const result = await completeWithDomainProof(validInput);
 
-    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE" });
+    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE", domainOwnershipVerified: true });
     expect(state.cookieStore.set).not.toHaveBeenCalled();
     expect(state.client.query.mock.calls.some(([sql]) => /INSERT INTO (organizations|websites|brands|organization_members)/.test(String(sql)))).toBe(false);
   });
@@ -435,7 +435,7 @@ describe("completeBrandOnboardingAction", () => {
     });
 
     const result = await completeWithDomainProof(validInput);
-    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE" });
+    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE", domainOwnershipVerified: true });
     const statements = state.client.query.mock.calls.map(([sql]) => String(sql));
     expect(statements.some((sql) => /INSERT INTO (organizations|websites|brands|organization_members)/.test(sql))).toBe(false);
     expect(state.cookieStore.set).not.toHaveBeenCalled();
@@ -477,8 +477,8 @@ describe("completeBrandOnboardingAction", () => {
       completeWithDomainProof(validInput),
     ]);
     expect(results).toEqual([
-      { success: false, errorCode: "CHECKOUT_UNAVAILABLE" },
-      { success: false, errorCode: "CHECKOUT_UNAVAILABLE" },
+      { success: false, errorCode: "CHECKOUT_UNAVAILABLE", domainOwnershipVerified: true },
+      { success: false, errorCode: "CHECKOUT_UNAVAILABLE", domainOwnershipVerified: true },
     ]);
     expect(state.client.query.mock.calls.some(([sql]) => /INSERT INTO (organizations|websites|brands|organization_members)/.test(String(sql)))).toBe(false);
     expect(state.cookieStore.set).not.toHaveBeenCalled();

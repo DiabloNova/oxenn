@@ -82,7 +82,7 @@ describe("first-run onboarding PostgreSQL transaction boundary", () => {
   it("commits the consumed challenge but creates no tenant resources until paid checkout exists", async () => {
     const result = await completeWithDomainProof();
 
-    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE" });
+    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE", domainOwnershipVerified: true });
     expect(transaction.statements[0]).toBe("BEGIN");
     expect(transaction.statements).toContain("COMMIT");
     expect(transaction.statements).not.toContain("ROLLBACK");
