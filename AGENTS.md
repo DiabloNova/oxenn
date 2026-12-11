@@ -1278,3 +1278,25 @@ Adding a new privileged path is a sensitive operation that requires explicit jus
 ## 15. Authorization and `super_admin` Policies
 - The `organization_members.role` column is the sole authoritative source of truth for authorization decisions. Agents must never use `session.user.role` (which represents a stale snapshot) to authorize access.
 - The `super_admin` role is strictly operator-only and must never be assigned or minted by normal application flows (e.g., registration, API). Assignment is exclusively managed via the dedicated CLI tool `scripts/auth/grant-super-admin.ts`.
+
+
+## 46. Automated GitHub Write Boundary
+
+Automated repository recorders MUST NOT create commits directly on `main` or another protected/default branch.
+
+Every automated repository-content mutation MUST use this sequence:
+
+1. Read and record the current base-branch commit SHA.
+2. Derive a deterministic, task-scoped automation branch name from the immutable event identifiers.
+3. Create that branch at the recorded base SHA; never force-update it.
+4. Create the intended blobs, tree, and commit with exactly one parent: the recorded base SHA.
+5. Before opening a pull request, independently re-fetch the commit, its parent, the complete base and candidate trees, and every changed blob.
+6. Reject truncated trees, unexpected changed paths, missing files, non-regular file modes, parent mismatches, blob-SHA mismatches, or byte-level content mismatches.
+7. Open or reuse the pull request for that exact branch. Do not merge automatically.
+8. Treat an already-open pull request as an idempotent success; treat a closed prior pull request or any ambiguous branch state as a stop condition requiring human review.
+
+The approved file set is an explicit allowlist. The complete set of changed paths in the published commit MUST equal that allowlist exactly. A successful API response, commit SHA, or branch update is not proof of content integrity.
+
+The GitHub Actions workflow MUST grant only the permissions needed to create the branch commit and pull request. It MUST NOT check out or execute untrusted pull-request code in a `pull_request_target` workflow. Automated recorder pull requests MUST be excluded from the recorder's own lifecycle and CI event ingestion to prevent recursive pull-request creation.
+
+Normal CI, review, branch protection, and human merge approval remain mandatory. No automation in this path may merge, close, or bypass a pull request.

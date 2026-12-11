@@ -1568,3 +1568,14 @@ Optimize for making the authorized change correct, preserving everything outside
 When the next safe action is not established:
 
     STOP.
+
+
+## Automated GitHub Mutation and Commit Integrity
+
+Repository automation that records events or updates tracked evidence MUST publish changes through a dedicated pull request, never by advancing `main` directly.
+
+The automation records the base SHA, creates a deterministic event-scoped branch from that SHA, and creates a single-parent commit on that branch. Before opening the pull request, it independently fetches the published commit, verifies its parent, compares complete recursive base and candidate trees, and fetches each changed blob to compare its exact UTF-8 bytes and Git object SHA with the approved content. Truncated tree responses and any unexpected path or content mismatch are fatal verification failures.
+
+Retries are idempotent: an already-open pull request for the same event set is reused; an existing branch is reused only when its commit independently passes the same parent, path-set, and byte-integrity checks. A closed prior pull request or an ambiguous branch state is not reopened, overwritten, or silently replaced.
+
+The recorder's own automation branches are excluded from lifecycle and CI ingestion so creating or merging a recorder pull request cannot recursively generate further recorder pull requests. The automation never merges. CI, review, branch protection, and human merge approval remain the release gates.

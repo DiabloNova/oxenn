@@ -659,6 +659,15 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# ممیزی معماری اطلاعات و نقشه سایت Oxenn / Seorchable  - تاریخ بررسی: ۲۰۲۶-۱۰-۲۹ - شاخه ممیزی: \`docs/site-map-and-product-information-architecture\` - شاخه مبنا: \`main\` - commit مبنا: \`0a85219c90ccba91d0f796dc6cdd344d84b6e003\` - نوع اقدام: بررسی و مستندسازی فقط؛ هیچ صفحه، مسیر برنامه یا رفتار اجرایی در این شاخه تغییر نکرده است.  ## 1. تصمیم‌های معماری که باید رعایت شوند  1. «راهکارها و خدمات» فقط سطح معرفی، توضیح ارزش، مخاطب هدف، موارد استفاده، وضعیت عرضه و CTA است. کار واقعی با ابزارها در داشبور`
   },
   {
+    slug: "github-event-recorder-pull-request-boundary",
+    path: "tasks_reports/repository_hygiene/github-event-recorder-pull-request-boundary.md",
+    titleEn: "Automated Remediation Recorder Pull Request Boundary",
+    titleFa: "Automated Remediation Recorder Pull Request Boundary",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# Automated Remediation Recorder Pull Request Boundary  ## Status  Implementation prepared on \`chore/repository-change-control-pr-workflow-2026-12-10\`. Validation is pending until the exact published commit is checked by repository CI.  ## Baseline  - Repository: \`DiabloNova/oxenn\` - Base branch: \`main\` - Recorded base commit: \`c294863761fd5d1c49e3783728f88df2a9a24f3b\` - Related PR #200: inspected and left unchanged. - Active PR overlap check: no open PR modifies the files in this task's allowli`
+  },
+  {
     slug: "phase-3-repository-configuration-hygiene",
     path: "tasks_reports/repository_hygiene/phase-3-repository-configuration-hygiene.md",
     titleEn: "Phase 3 — Repository and Configuration Hygiene",
