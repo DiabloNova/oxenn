@@ -438,9 +438,14 @@ export function GuidedBrandOnboarding() {
           return;
         }
         if (result.errorCode === "CHECKOUT_UNAVAILABLE") {
+          const domainOwnershipVerified = result.domainOwnershipVerified === true;
           setError(isFa
-            ? "مالکیت دامنه تأیید شد، اما فرایند سفارش و پرداخت هنوز فعال نشده است. پیش‌نویس شما حفظ شده و هیچ فضای کاری ایجاد نشده است."
-            : "Domain ownership is verified, but checkout is not available yet. Your draft is preserved and no Workspace has been created.");
+            ? domainOwnershipVerified
+              ? "مالکیت دامنه تأیید شد، اما فرایند سفارش و پرداخت هنوز فعال نشده است. پیش‌نویس شما حفظ شده و هیچ فضای کاری ایجاد نشده است."
+              : "فرایند سفارش و پرداخت در حال حاضر فعال نیست و مالکیت دامنه هنوز تأیید نشده است. پیش‌نویس شما حفظ شده و هیچ فضای کاری ایجاد نشده است."
+            : domainOwnershipVerified
+              ? "Domain ownership is verified, but checkout is not available yet. Your draft is preserved and no Workspace has been created."
+              : "Checkout is currently unavailable, and domain ownership has not been verified. Your draft is preserved and no Workspace has been created.");
           return;
         }
         if (result.errorCode === "DOMAIN_ALREADY_CLAIMED") {
