@@ -11,6 +11,7 @@ import {
   customType,
   primaryKey,
   uniqueIndex,
+  unique,
   index,
   check,
   bigint,
@@ -1103,8 +1104,9 @@ export const competitiveAnalyses = pgTable("competitive_analyses", {
 export const aeoAnalyses = pgTable("aeo_analyses", {
   id: uuid("id").primaryKey().default(defaultUuid),
   tenantId: uuid("tenant_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  pageId: uuid("page_id"),
   url: text("url").notNull(),
-  targetKeyword: text("target_keyword").notNull(),
+  targetKeyword: text("target_keyword"),
   overallAeoScore: integer("overall_aeo_score").notNull(),
   answerabilityScore: integer("answerability_score").notNull(),
   entityCoverageScore: integer("entity_coverage_score").notNull(),
@@ -1113,42 +1115,82 @@ export const aeoAnalyses = pgTable("aeo_analyses", {
   citationReadinessScore: integer("citation_readiness_score").notNull(),
   structuredAnswerQualityScore: integer("structured_answer_quality_score").notNull(),
   analysisDetails: jsonb("analysis_details").notNull().default({}),
+  scoringVersion: text("scoring_version"),
+  analyzerVersion: text("analyzer_version"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(defaultNow),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().default(defaultNow),
 }, (table) => [
   index("idx_aeo_analyses_tenant").on(table.tenantId),
   index("idx_aeo_analyses_url").on(table.url),
+  unique("aeo_analyses_id_tenant_id_key").on(table.id, table.tenantId),
+  uniqueIndex("idx_aeo_analyses_tenant_page_versions")
+    .on(table.tenantId, table.pageId, table.analyzerVersion, table.scoringVersion)
+    .where(sql`page_id IS NOT NULL AND analyzer_version IS NOT NULL AND scoring_version IS NOT NULL`),
+  check(
+    "aeo_analyses_page_versions_check",
+    sql`page_id IS NULL OR (analyzer_version IS NOT NULL AND btrim(analyzer_version) <> '' AND scoring_version IS NOT NULL AND btrim(scoring_version) <> '')`
+  ),
+  foreignKey({
+    name: "aeo_analyses_page_id_tenant_id_fkey",
+    columns: [table.pageId, table.tenantId],
+    foreignColumns: [pages.id, pages.organizationId]
+  }).onDelete("cascade"),
   ...tenantPolicy("tenant_id")
 ]);
 
 export const faqOpportunities = pgTable("faq_opportunities", {
   id: uuid("id").primaryKey().default(defaultUuid),
   tenantId: uuid("tenant_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  aeoAnalysisId: uuid("aeo_analysis_id").notNull().references(() => aeoAnalyses.id, { onDelete: "cascade" }),
+  aeoAnalysisId: uuid("aeo_analysis_id").notNull(),
   questionText: text("question_text").notNull(),
   userIntent: text("user_intent").notNull().default("Informational"),
   opportunityScore: integer("opportunity_score").notNull().default(50),
   suggestedAnswer: text("suggested_answer"),
+  sourceType: text("source_type"),
+  evidenceSourceId: uuid("evidence_source_id"),
+  priority: text("priority"),
+  status: text("status"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(defaultNow),
 }, (table) => [
   index("idx_faq_opps_tenant").on(table.tenantId),
-  index("idx_faq_opps_analysis").on(table.aeoAnalysisId),
+  index("idx_faq_opps_analysis").on(table.aeoAnalysisId, table.tenantId),
+  uniqueIndex("idx_faq_opps_analysis_question").on(table.tenantId, table.aeoAnalysisId, table.questionText),
+  check("faq_opportunities_priority_check", sql`priority IS NULL OR priority IN ('low', 'medium', 'high')`),
+  check("faq_opportunities_status_check", sql`status IS NULL OR status IN ('active', 'implemented', 'ignored')`),
+  foreignKey({
+    name: "faq_opportunities_aeo_analysis_id_tenant_id_fkey",
+    columns: [table.aeoAnalysisId, table.tenantId],
+    foreignColumns: [aeoAnalyses.id, aeoAnalyses.tenantId]
+  }).onDelete("cascade"),
   ...tenantPolicy("tenant_id")
 ]);
 
 export const kgAlignments = pgTable("kg_alignments", {
   id: uuid("id").primaryKey().default(defaultUuid),
   tenantId: uuid("tenant_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
-  aeoAnalysisId: uuid("aeo_analysis_id").notNull().references(() => aeoAnalyses.id, { onDelete: "cascade" }),
+  aeoAnalysisId: uuid("aeo_analysis_id").notNull(),
   entityName: text("entity_name").notNull(),
   entityType: text("entity_type").notNull(),
   wikidataId: text("wikidata_id"),
   alignmentStatus: text("alignment_status").notNull().default("unmapped"),
-  confidence: doublePrecision("confidence").notNull().default(0.0),
+  confidence: doublePrecision("confidence"),
+  alignmentType: text("alignment_type"),
+  propertyName: text("property_name"),
+  expectedValue: text("expected_value"),
+  actualValue: text("actual_value"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(defaultNow),
 }, (table) => [
   index("idx_kg_alignments_tenant").on(table.tenantId),
-  index("idx_kg_alignments_analysis").on(table.aeoAnalysisId),
+  index("idx_kg_alignments_analysis").on(table.aeoAnalysisId, table.tenantId),
+  uniqueIndex("idx_kg_alignments_analysis_entity_property")
+    .on(table.tenantId, table.aeoAnalysisId, table.alignmentType, table.entityName, sql`COALESCE(${table.propertyName}, '')`)
+    .where(sql`alignment_type IS NOT NULL`),
+  foreignKey({
+    name: "kg_alignments_aeo_analysis_id_tenant_id_fkey",
+    columns: [table.aeoAnalysisId, table.tenantId],
+    foreignColumns: [aeoAnalyses.id, aeoAnalyses.tenantId]
+  }).onDelete("cascade"),
+  check("kg_alignments_alignment_type_check", sql`alignment_type IS NULL OR alignment_type IN ('kg_to_content', 'content_to_kg')`),
   ...tenantPolicy("tenant_id")
 ]);
 

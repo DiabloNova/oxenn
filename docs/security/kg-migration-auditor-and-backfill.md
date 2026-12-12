@@ -82,6 +82,48 @@ This checklist is not a self-service grant script. If the role already exists, s
 
 The auditor URL and migrator URL must target the same direct PostgreSQL host, port, and `oxenn_workspace` database. The tool rejects Neon pooler endpoints, role/database mismatches, TLS downgrade, destination overrides, and extra URL options. The migrator URL is read from `OXENN_WORKSPACE_MIGRATION_DATABASE_URL`; it is never substituted with a runtime URL.
 
+## AEO persistence migration preflight
+
+The AEO persistence migrations add a unique FAQ natural key and tenant-composite foreign keys. Before applying them, the protected Workspace migration workflows run `pnpm db:aeo-persistence-preflight` using a separate, read-only cross-tenant auditor. This check is intentionally separate from both the four-table Knowledge Graph auditor and the Website-domain auditor; do not broaden either existing role's column allowlist.
+
+Provision a dedicated `oxenn_workspace_aeo_auditor` role with `BYPASSRLS` solely so it can inspect all tenants. It must remain read-only, have no role memberships, own no database/schema/application relation, have no write or sequence privileges, and have no access to unrelated application tables or executable application `SECURITY DEFINER` functions. Store a direct, TLS-protected connection URL in the environment-scoped secret `OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL` in both `database-migration-rehearsal` and `production-database-migrations`. Also provide `OXENN_WORKSPACE_MIGRATION_DATABASE_URL` to the preflight step. The script verifies that both URLs target the same host, port, and database. The rehearsal secrets must target only the isolated rehearsal branch; the production secrets must target only Production.
+
+The auditor may read only these columns:
+
+- `public.aeo_analyses`: `id`, `tenant_id`.
+- `public.faq_opportunities`: `id`, `tenant_id`, `aeo_analysis_id`, `question_text`.
+- `public.kg_alignments`: `id`, `tenant_id`, `aeo_analysis_id`.
+
+Do not grant table-wide `SELECT`, access to `analysis_details`, suggested answers, evidence, KG values, or any other columns. The preflight uses `question_text` only to group duplicate FAQ natural keys; it never prints question text or answer content. It verifies the auditor identity, forced RLS state, exact column grants, absence of write/sequence/unrelated privileges, and then checks for duplicate FAQ keys and orphaned or cross-tenant child-to-analysis references. It performs no writes and never deletes or repairs data. Any conflict blocks the migration until an operator resolves it without automatically deleting user data.
+
+For a database where the role does not exist, the database owner can use this provisioning checklist. Set the password only through the approved Neon/secret-management interface; never place it in SQL or source control:
+
+```sql
+CREATE ROLE oxenn_workspace_aeo_auditor
+  LOGIN BYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE
+  NOREPLICATION NOINHERIT;
+
+ALTER ROLE oxenn_workspace_aeo_auditor
+  SET default_transaction_read_only = on;
+
+ALTER ROLE oxenn_workspace_aeo_auditor
+  SET row_security = on;
+
+GRANT CONNECT ON DATABASE oxenn_workspace TO oxenn_workspace_aeo_auditor;
+GRANT USAGE ON SCHEMA public TO oxenn_workspace_aeo_auditor;
+
+GRANT SELECT (id, tenant_id)
+  ON TABLE public.aeo_analyses TO oxenn_workspace_aeo_auditor;
+
+GRANT SELECT (id, tenant_id, aeo_analysis_id, question_text)
+  ON TABLE public.faq_opportunities TO oxenn_workspace_aeo_auditor;
+
+GRANT SELECT (id, tenant_id, aeo_analysis_id)
+  ON TABLE public.kg_alignments TO oxenn_workspace_aeo_auditor;
+```
+
+This is a DBA provisioning checklist, not an application migration. If the role already exists, inspect its memberships, database/table/column grants, ownership, and role configuration before changing it; the GRANT statements do not remove older privileges. If the secret or exact grants are absent, the preflight fails closed and no Workspace migration is started. Never substitute the migration role, Knowledge Graph auditor, or Website-domain auditor URL.
+
 ## Global Website-domain collision preflight
 
 The Production Database Migrations workflow runs a separate, read-only global Website-domain collision inventory before applying Workspace migrations. It must not broaden the Knowledge Graph auditor's four-table column allowlist. Use a separate dedicated role and credential:

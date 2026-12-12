@@ -359,6 +359,12 @@ jobs:
           OXENN_WORKSPACE_AUDIT_DATABASE_URL: ${{ secrets.OXENN_WORKSPACE_AUDIT_DATABASE_URL }}
         run: pnpm db:kg-integrity audit
 
+      - name: Preflight AEO persistence migration invariants
+        env:
+          OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL: ${{ secrets.OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL }}
+          OXENN_WORKSPACE_MIGRATION_DATABASE_URL: ${{ secrets.OXENN_WORKSPACE_MIGRATION_DATABASE_URL }}
+        run: pnpm db:aeo-persistence-preflight
+
       - name: Apply Workspace migrations to the isolated rehearsal branch
         env:
           NODE_ENV: production

@@ -46,6 +46,7 @@ import {
   BrandAssociation,
   RecommendationObservation,
   AeoAnalysis,
+  AeoAnalysisWithPage,
   FaqOpportunity,
   KgAlignment
 } from "../domain/types";
@@ -75,6 +76,17 @@ import {
   IBrandIntelligenceRepository,
   IAeoContentIntelligenceRepository
 } from "./interfaces";
+
+function compareAnalysisRecency(
+  left: AeoAnalysisWithPage,
+  right: AeoAnalysisWithPage,
+): number {
+  return (
+    new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime() ||
+    new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime() ||
+    right.id.localeCompare(left.id)
+  );
+}
 
 function parseJsonRecord(value: unknown): Record<string, unknown> {
   if (typeof value === "string") {
@@ -797,70 +809,314 @@ export class InMemoryBrandRepository implements IBrandRepository {
 
 export class AeoContentIntelligenceRepository implements IAeoContentIntelligenceRepository {
   private pg: PostgresClient;
+
   constructor(pg?: PostgresClient) {
     this.pg = pg || PostgresClient.getInstance();
   }
 
   private mapRowToAnalysis(row: Record<string, unknown>): AeoAnalysis {
+    const details = parseJsonRecord(row.analysis_details);
+    const pageId = typeof row.page_id === "string" ? row.page_id : null;
+    const scoringVersion = typeof row.scoring_version === "string" ? row.scoring_version : null;
+    const analyzerVersion = typeof row.analyzer_version === "string" ? row.analyzer_version : null;
+    const base = {
+      id: String(row.id),
+      organizationId: String(row.tenant_id),
+      pageId,
+      url: String(row.url),
+      targetKeyword: typeof row.target_keyword === "string" ? row.target_keyword : null,
+      overallScore: Number(row.overall_aeo_score),
+      analysisDetails: details,
+      scoringVersion,
+      analyzerVersion,
+      createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+      updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : String(row.updated_at)
+    };
+
+    if (pageId === null) {
+      return { ...base, pageId: null };
+    }
+
+    const requiredDetailKeys = [
+      "answerability",
+      "entityCoverage",
+      "semanticCoverage",
+      "questionCoverage",
+      "citationReadiness",
+      "structuredAnswerQuality",
+      "kgAlignment",
+      "provenance"
+    ];
+    const missingDetailKeys = requiredDetailKeys.filter((key) => details[key] === undefined || details[key] === null);
+    if (missingDetailKeys.length > 0) {
+      throw new Error(
+        `AEO analysis ${String(row.id)} is page-linked but missing required analysis details: ${missingDetailKeys.join(", ")}.`
+      );
+    }
+    if (!scoringVersion?.trim() || !analyzerVersion?.trim()) {
+      throw new Error(`AEO analysis ${String(row.id)} is page-linked but has no scoring/analyzer version.`);
+    }
+
     return {
-      id: row.id as string,
-      organizationId: row.organization_id as string,
-      pageId: row.page_id as string,
-      overallScore: row.overall_score as number,
-      answerability: typeof row.answerability === "string" ? JSON.parse(row.answerability) : ((row.answerability as AeoAnalysis["answerability"]) || {}),
-      entityCoverage: typeof row.entity_coverage === "string" ? JSON.parse(row.entity_coverage) : ((row.entity_coverage as AeoAnalysis["entityCoverage"]) || []),
-      semanticCoverage: typeof row.semantic_coverage === "string" ? JSON.parse(row.semantic_coverage) : ((row.semantic_coverage as AeoAnalysis["semanticCoverage"]) || {}),
-      questionCoverage: typeof row.question_coverage === "string" ? JSON.parse(row.question_coverage) : ((row.question_coverage as AeoAnalysis["questionCoverage"]) || {}),
-      citationReadiness: typeof row.citation_readiness === "string" ? JSON.parse(row.citation_readiness) : ((row.citation_readiness as AeoAnalysis["citationReadiness"]) || {}),
-      structuredAnswerQuality: typeof row.structured_answer_quality === "string" ? JSON.parse(row.structured_answer_quality) : ((row.structured_answer_quality as AeoAnalysis["structuredAnswerQuality"]) || {}),
-      kgAlignment: typeof row.kg_alignment === "string" ? JSON.parse(row.kg_alignment) : ((row.kg_alignment as AeoAnalysis["kgAlignment"]) || {}),
-      scoringVersion: row.scoring_version as string,
-      analyzerVersion: row.analyzer_version as string,
-      provenance: typeof row.provenance === "string" ? JSON.parse(row.provenance) : ((row.provenance as AeoAnalysis["provenance"]) || {}),
-      createdAt: row.created_at as string,
-      updatedAt: row.updated_at as string
+      ...base,
+      pageId,
+      answerability: details.answerability as AeoAnalysisWithPage["answerability"],
+      entityCoverage: details.entityCoverage as AeoAnalysisWithPage["entityCoverage"],
+      semanticCoverage: details.semanticCoverage as AeoAnalysisWithPage["semanticCoverage"],
+      questionCoverage: details.questionCoverage as AeoAnalysisWithPage["questionCoverage"],
+      citationReadiness: details.citationReadiness as AeoAnalysisWithPage["citationReadiness"],
+      structuredAnswerQuality: details.structuredAnswerQuality as AeoAnalysisWithPage["structuredAnswerQuality"],
+      kgAlignment: details.kgAlignment as AeoAnalysisWithPage["kgAlignment"],
+      componentScores: {
+        answerability: Number(row.answerability_score),
+        entityCoverage: Number(row.entity_coverage_score),
+        semanticCoverage: Number(row.semantic_coverage_score),
+        questionCoverage: Number(row.question_coverage_score),
+        citationReadiness: Number(row.citation_readiness_score),
+        structuredAnswerQuality: Number(row.structured_answer_quality_score)
+      },
+      scoringVersion,
+      analyzerVersion,
+      provenance: details.provenance as AeoAnalysisWithPage["provenance"]
     };
   }
 
   private mapRowToFaqOpportunity(row: Record<string, unknown>): FaqOpportunity {
     return {
-      id: row.id as string,
-      organizationId: row.organization_id as string,
-      pageId: row.page_id as string,
-      question: row.question as string,
-      sourceType: row.source_type as FaqOpportunity["sourceType"],
-      evidenceSourceId: (row.evidence_source_id as string) || undefined,
-      priority: row.priority as FaqOpportunity["priority"],
-      impactScore: row.impact_score as number,
-      status: row.status as FaqOpportunity["status"],
-      createdAt: row.created_at as string
+      id: String(row.id),
+      organizationId: String(row.tenant_id),
+      analysisId: String(row.aeo_analysis_id),
+      pageId: typeof row.page_id === "string" ? row.page_id : null,
+      question: String(row.question_text),
+      sourceType: typeof row.source_type === "string" ? row.source_type : null,
+      evidenceSourceId: typeof row.evidence_source_id === "string" ? row.evidence_source_id : null,
+      priority: row.priority === "low" || row.priority === "medium" || row.priority === "high" ? row.priority : null,
+      impactScore: Number(row.opportunity_score),
+      status: row.status === "active" || row.status === "implemented" || row.status === "ignored" ? row.status : null,
+      userIntent: typeof row.user_intent === "string" ? row.user_intent : null,
+      suggestedAnswer: typeof row.suggested_answer === "string" ? row.suggested_answer : null,
+      createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at)
     };
   }
 
   private mapRowToKgAlignment(row: Record<string, unknown>): KgAlignment {
+    const alignmentType = row.alignment_type === "kg_to_content" || row.alignment_type === "content_to_kg"
+      ? row.alignment_type
+      : null;
+    const allowedStatuses = new Set<KgAlignment["status"]>([
+      "aligned",
+      "missing_entity",
+      "missing_relationship",
+      "unresolved_entity",
+      "ambiguous_entity",
+      "potential_contradiction",
+      "conflicting_evidence",
+      "unmapped"
+    ]);
+    if (
+      typeof row.alignment_status !== "string" ||
+      !allowedStatuses.has(row.alignment_status as KgAlignment["status"])
+    ) {
+      throw new Error(
+        `KG alignment ${String(row.id)} has an unsupported status: ${String(row.alignment_status)}.`
+      );
+    }
+    const status = row.alignment_status as KgAlignment["status"];
+
     return {
-      id: row.id as string,
-      organizationId: row.organization_id as string,
-      pageId: row.page_id as string,
-      alignmentType: row.alignment_type as KgAlignment["alignmentType"],
-      entityName: row.entity_name as string,
-      propertyName: (row.property_name as string) || undefined,
-      expectedValue: (row.expected_value as string) || undefined,
-      actualValue: (row.actual_value as string) || undefined,
-      status: row.status as KgAlignment["status"],
-      createdAt: row.created_at as string
+      id: String(row.id),
+      organizationId: String(row.tenant_id),
+      analysisId: String(row.aeo_analysis_id),
+      pageId: typeof row.page_id === "string" ? row.page_id : null,
+      alignmentType,
+      entityName: String(row.entity_name),
+      entityType: String(row.entity_type),
+      wikidataId: typeof row.wikidata_id === "string" ? row.wikidata_id : null,
+      confidence: typeof row.confidence === "number" ? row.confidence : null,
+      propertyName: typeof row.property_name === "string" ? row.property_name : null,
+      expectedValue: typeof row.expected_value === "string" ? row.expected_value : null,
+      actualValue: typeof row.actual_value === "string" ? row.actual_value : null,
+      status,
+      createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at)
     };
   }
 
-  // AEO Analyses
+  private async persistAnalysis(analysis: AeoAnalysisWithPage): Promise<AeoAnalysisWithPage> {
+    if (!analysis.pageId?.trim() || !analysis.scoringVersion?.trim() || !analysis.analyzerVersion?.trim()) {
+      throw new Error("AEO persistence requires a page ID and non-empty analyzer/scoring versions.");
+    }
+
+    const componentScores = analysis.componentScores;
+    const analysisDetails = {
+      ...analysis.analysisDetails,
+      answerability: analysis.answerability,
+      entityCoverage: analysis.entityCoverage,
+      semanticCoverage: analysis.semanticCoverage,
+      questionCoverage: analysis.questionCoverage,
+      citationReadiness: analysis.citationReadiness,
+      structuredAnswerQuality: analysis.structuredAnswerQuality,
+      kgAlignment: analysis.kgAlignment,
+      componentScores,
+      provenance: analysis.provenance
+    };
+
+    const result = await this.pg.query(
+      `INSERT INTO aeo_analyses (
+        id, tenant_id, page_id, url, target_keyword, overall_aeo_score,
+        answerability_score, entity_coverage_score, semantic_coverage_score,
+        question_coverage_score, citation_readiness_score, structured_answer_quality_score,
+        analysis_details, scoring_version, analyzer_version, created_at, updated_at
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
+      )
+      ON CONFLICT (tenant_id, page_id, analyzer_version, scoring_version)
+        WHERE page_id IS NOT NULL AND analyzer_version IS NOT NULL AND scoring_version IS NOT NULL
+      DO UPDATE SET
+        url = EXCLUDED.url,
+        target_keyword = EXCLUDED.target_keyword,
+        overall_aeo_score = EXCLUDED.overall_aeo_score,
+        answerability_score = EXCLUDED.answerability_score,
+        entity_coverage_score = EXCLUDED.entity_coverage_score,
+        semantic_coverage_score = EXCLUDED.semantic_coverage_score,
+        question_coverage_score = EXCLUDED.question_coverage_score,
+        citation_readiness_score = EXCLUDED.citation_readiness_score,
+        structured_answer_quality_score = EXCLUDED.structured_answer_quality_score,
+        analysis_details = EXCLUDED.analysis_details,
+        updated_at = EXCLUDED.updated_at
+      RETURNING *;`,
+      [
+        analysis.id,
+        analysis.organizationId,
+        analysis.pageId,
+        analysis.url,
+        analysis.targetKeyword,
+        analysis.overallScore,
+        componentScores.answerability,
+        componentScores.entityCoverage,
+        componentScores.semanticCoverage,
+        componentScores.questionCoverage,
+        componentScores.citationReadiness,
+        componentScores.structuredAnswerQuality,
+        JSON.stringify(analysisDetails),
+        analysis.scoringVersion,
+        analysis.analyzerVersion,
+        analysis.createdAt,
+        analysis.updatedAt
+      ]
+    );
+
+    if (result.rowCount !== 1 || !result.rows[0]) {
+      throw new Error("AEO analysis persistence did not return exactly one canonical parent row.");
+    }
+
+    return this.mapRowToAnalysis(result.rows[0]) as AeoAnalysisWithPage;
+  }
+
+  private async persistFaqOpportunity(opportunity: FaqOpportunity): Promise<FaqOpportunity> {
+    const result = await this.pg.query(
+      `INSERT INTO faq_opportunities (
+        id, tenant_id, aeo_analysis_id, question_text, user_intent, opportunity_score,
+        suggested_answer, source_type, evidence_source_id, priority, status, created_at
+      )
+      SELECT $1, $2, parent.id, $5, COALESCE($6, 'Informational'), $7, $8, $9, $10, $11, $12, $13
+      FROM aeo_analyses AS parent
+      WHERE parent.id = $3 AND parent.tenant_id = $2 AND parent.page_id IS NOT DISTINCT FROM $4
+      ON CONFLICT (tenant_id, aeo_analysis_id, question_text)
+      DO UPDATE SET
+        user_intent = CASE WHEN $6 IS NULL THEN faq_opportunities.user_intent ELSE EXCLUDED.user_intent END,
+        opportunity_score = EXCLUDED.opportunity_score,
+        suggested_answer = COALESCE(EXCLUDED.suggested_answer, faq_opportunities.suggested_answer),
+        source_type = EXCLUDED.source_type,
+        evidence_source_id = EXCLUDED.evidence_source_id,
+        priority = EXCLUDED.priority
+      RETURNING *;`,
+      [
+        opportunity.id,
+        opportunity.organizationId,
+        opportunity.analysisId,
+        opportunity.pageId,
+        opportunity.question,
+        opportunity.userIntent,
+        opportunity.impactScore,
+        opportunity.suggestedAnswer,
+        opportunity.sourceType,
+        opportunity.evidenceSourceId ?? null,
+        opportunity.priority,
+        opportunity.status,
+        opportunity.createdAt
+      ]
+    );
+
+    if (result.rowCount !== 1 || !result.rows[0]) {
+      throw new Error(`FAQ opportunity ${opportunity.id} could not be attached to its matching AEO analysis.`);
+    }
+
+    return this.mapRowToFaqOpportunity({
+      ...result.rows[0],
+      page_id: opportunity.pageId
+    });
+  }
+
+  private async persistKgAlignment(alignment: KgAlignment): Promise<KgAlignment> {
+    if (alignment.alignmentType === null) {
+      throw new Error(`KG alignment ${alignment.id} cannot be persisted without a stable alignment type.`);
+    }
+
+    const result = await this.pg.query(
+      `INSERT INTO kg_alignments (
+        id, tenant_id, aeo_analysis_id, entity_name, entity_type, wikidata_id,
+        alignment_status, confidence, alignment_type, property_name,
+        expected_value, actual_value, created_at
+      )
+      SELECT $1, $2, parent.id, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+      FROM aeo_analyses AS parent
+      WHERE parent.id = $3 AND parent.tenant_id = $2 AND parent.page_id IS NOT DISTINCT FROM $4
+      ON CONFLICT (tenant_id, aeo_analysis_id, alignment_type, entity_name, (COALESCE(property_name, '')))
+        WHERE alignment_type IS NOT NULL
+      DO UPDATE SET
+        entity_type = EXCLUDED.entity_type,
+        wikidata_id = COALESCE(EXCLUDED.wikidata_id, kg_alignments.wikidata_id),
+        alignment_status = EXCLUDED.alignment_status,
+        confidence = COALESCE(EXCLUDED.confidence, kg_alignments.confidence),
+        expected_value = EXCLUDED.expected_value,
+        actual_value = EXCLUDED.actual_value
+      RETURNING *;`,
+      [
+        alignment.id,
+        alignment.organizationId,
+        alignment.analysisId,
+        alignment.pageId,
+        alignment.entityName,
+        alignment.entityType,
+        alignment.wikidataId,
+        alignment.status,
+        alignment.confidence ?? null,
+        alignment.alignmentType,
+        alignment.propertyName ?? null,
+        alignment.expectedValue ?? null,
+        alignment.actualValue ?? null,
+        alignment.createdAt
+      ]
+    );
+
+    if (result.rowCount !== 1 || !result.rows[0]) {
+      throw new Error(`KG alignment ${alignment.id} could not be attached to its matching AEO analysis.`);
+    }
+
+    return this.mapRowToKgAlignment({
+      ...result.rows[0],
+      page_id: alignment.pageId
+    });
+  }
+
   public async findAnalysisById(organizationId: string, id: string): Promise<AeoAnalysis | null> {
     enforceTenantContext(organizationId);
     try {
-      const sql = `SELECT * FROM aeo_analyses WHERE id = $1 AND organization_id = $2 LIMIT 1;`;
-      const res = await this.pg.query(sql, [id, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return this.mapRowToAnalysis(res.rows[0]);
-      }
+      const result = await this.pg.query(
+        "SELECT * FROM aeo_analyses WHERE id = $1 AND tenant_id = $2 LIMIT 1;",
+        [id, organizationId]
+      );
+      if (result.rowCount === 1 && result.rows[0]) return this.mapRowToAnalysis(result.rows[0]);
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findAnalysisById Error]: skipping DB.", err);
     }
@@ -869,117 +1125,189 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
     return item;
   }
 
-  public async findAnalysisByPageId(organizationId: string, pageId: string): Promise<AeoAnalysis | null> {
+  public async findAnalysisByPageId(organizationId: string, pageId: string): Promise<AeoAnalysisWithPage | null> {
     enforceTenantContext(organizationId);
     try {
-      const sql = `SELECT * FROM aeo_analyses WHERE page_id = $1 AND organization_id = $2 ORDER BY created_at DESC LIMIT 1;`;
-      const res = await this.pg.query(sql, [pageId, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return this.mapRowToAnalysis(res.rows[0]);
+      const result = await this.pg.query(
+        `SELECT * FROM aeo_analyses
+         WHERE page_id = $1 AND tenant_id = $2
+         ORDER BY updated_at DESC, created_at DESC, id DESC LIMIT 1;`,
+        [pageId, organizationId]
+      );
+      if (result.rowCount === 1 && result.rows[0]) {
+        return this.mapRowToAnalysis(result.rows[0]) as AeoAnalysisWithPage;
       }
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findAnalysisByPageId Error]: skipping DB.", err);
     }
-    for (const item of db.aeoAnalyses.values()) {
-      if (item.pageId === pageId && item.organizationId === organizationId) {
-        return item;
-      }
-    }
-    return null;
+    return Array.from(db.aeoAnalyses.values())
+      .filter((item): item is AeoAnalysisWithPage =>
+        item.pageId === pageId && item.organizationId === organizationId && item.pageId !== null
+      )
+      .sort(compareAnalysisRecency)[0] ?? null;
   }
 
-  public async findAnalysesByPageId(organizationId: string, pageId: string, params?: QueryParams): Promise<PaginatedResult<AeoAnalysis>> {
+  public async findAnalysesByPageId(
+    organizationId: string,
+    pageId: string,
+    params?: QueryParams
+  ): Promise<PaginatedResult<AeoAnalysisWithPage>> {
     enforceTenantContext(organizationId);
     try {
-      const sql = `SELECT * FROM aeo_analyses WHERE page_id = $1 AND organization_id = $2 ORDER BY created_at DESC;`;
-      const res = await this.pg.query(sql, [pageId, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        const mapped = res.rows.map(row => this.mapRowToAnalysis(row));
-        return paginateArray(mapped, params);
+      const result = await this.pg.query(
+        `SELECT * FROM aeo_analyses
+         WHERE page_id = $1 AND tenant_id = $2
+         ORDER BY updated_at DESC, created_at DESC, id DESC;`,
+        [pageId, organizationId]
+      );
+      if (result.rowCount !== null) {
+        return paginateArray(
+          result.rows.map((row) => this.mapRowToAnalysis(row) as AeoAnalysisWithPage),
+          params
+        );
       }
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findAnalysesByPageId Error]: skipping DB.", err);
     }
-    const list = Array.from(db.aeoAnalyses.values()).filter(
-      v => v.pageId === pageId && v.organizationId === organizationId
-    ).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const list = Array.from(db.aeoAnalyses.values())
+      .filter((item): item is AeoAnalysisWithPage =>
+        item.pageId === pageId && item.organizationId === organizationId && item.pageId !== null
+      )
+      .sort(compareAnalysisRecency);
     return paginateArray(list, params);
   }
 
-  public async saveAnalysis(analysis: AeoAnalysis): Promise<AeoAnalysis> {
+  public async saveAnalysis(analysis: AeoAnalysisWithPage): Promise<AeoAnalysisWithPage> {
     enforceTenantContext(analysis.organizationId);
-    try {
-      const sql = `
-        INSERT INTO aeo_analyses (id, organization_id, page_id, overall_score, answerability, entity_coverage, semantic_coverage, question_coverage, citation_readiness, structured_answer_quality, kg_alignment, scoring_version, analyzer_version, provenance, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-        ON CONFLICT (page_id, analyzer_version, scoring_version) DO UPDATE SET
-          overall_score = EXCLUDED.overall_score,
-          answerability = EXCLUDED.answerability,
-          entity_coverage = EXCLUDED.entity_coverage,
-          semantic_coverage = EXCLUDED.semantic_coverage,
-          question_coverage = EXCLUDED.question_coverage,
-          citation_readiness = EXCLUDED.citation_readiness,
-          structured_answer_quality = EXCLUDED.structured_answer_quality,
-          kg_alignment = EXCLUDED.kg_alignment,
-          provenance = EXCLUDED.provenance,
-          updated_at = EXCLUDED.updated_at;
-      `;
-      await this.pg.query(sql, [
-        analysis.id,
-        analysis.organizationId,
-        analysis.pageId,
-        analysis.overallScore,
-        JSON.stringify(analysis.answerability),
-        JSON.stringify(analysis.entityCoverage),
-        JSON.stringify(analysis.semanticCoverage),
-        JSON.stringify(analysis.questionCoverage),
-        JSON.stringify(analysis.citationReadiness),
-        JSON.stringify(analysis.structuredAnswerQuality),
-        JSON.stringify(analysis.kgAlignment),
-        analysis.scoringVersion,
-        analysis.analyzerVersion,
-        JSON.stringify(analysis.provenance),
-        analysis.createdAt,
-        analysis.updatedAt
-      ]);
-    } catch (err) {
-      console.warn("[AeoContentIntelligenceRepository.saveAnalysis Error]: skipping DB.", err);
-    }
-    db.aeoAnalyses.set(analysis.id, analysis);
-    return analysis;
+    return TenantContextManager.runWithTenantContext(
+      analysis.organizationId,
+      null,
+      `aeo-analysis-${analysis.id}`,
+      () => this.persistAnalysis(analysis),
+      { requireNewSavepoint: true }
+    );
+  }
+
+  public async saveAnalysisWithChildren(
+    analysis: AeoAnalysisWithPage,
+    faqOpportunities: FaqOpportunity[],
+    kgAlignments: KgAlignment[]
+  ): Promise<AeoAnalysisWithPage> {
+    enforceTenantContext(analysis.organizationId);
+    return TenantContextManager.runWithTenantContext(
+      analysis.organizationId,
+      null,
+      `aeo-analysis-${analysis.id}`,
+      async () => {
+        for (const opportunity of faqOpportunities) {
+          if (
+            opportunity.organizationId !== analysis.organizationId ||
+            opportunity.analysisId !== analysis.id ||
+            opportunity.pageId !== analysis.pageId
+          ) {
+            throw new Error(`FAQ opportunity ${opportunity.id} does not belong to the requested AEO analysis.`);
+          }
+        }
+        for (const alignment of kgAlignments) {
+          if (
+            alignment.organizationId !== analysis.organizationId ||
+            alignment.analysisId !== analysis.id ||
+            alignment.pageId !== analysis.pageId ||
+            alignment.alignmentType === null
+          ) {
+            throw new Error(`KG alignment ${alignment.id} does not belong to the requested AEO analysis or has no stable alignment type.`);
+          }
+        }
+
+        const persistedAnalysis = await this.persistAnalysis(analysis);
+
+        // These arrays are complete snapshots of the current derived child sets.
+        // Remove stale rows first, within the same savepoint, while keeping matching
+        // natural-key rows so user-maintained fields and external evidence survive.
+        await this.pg.query(
+          `DELETE FROM faq_opportunities
+           WHERE tenant_id = $1
+             AND aeo_analysis_id = $2
+             AND NOT (question_text = ANY($3::text[]));`,
+          [
+            analysis.organizationId,
+            persistedAnalysis.id,
+            faqOpportunities.map((opportunity) => opportunity.question)
+          ]
+        );
+
+        await this.pg.query(
+          `DELETE FROM kg_alignments AS existing
+           WHERE existing.tenant_id = $1
+             AND existing.aeo_analysis_id = $2
+             AND NOT EXISTS (
+               SELECT 1
+               FROM jsonb_to_recordset($3::jsonb) AS incoming(
+                 alignment_type text,
+                 entity_name text,
+                 property_name text
+               )
+               WHERE existing.alignment_type = incoming.alignment_type
+                 AND existing.entity_name = incoming.entity_name
+                 AND COALESCE(existing.property_name, '') = COALESCE(incoming.property_name, '')
+             );`,
+          [
+            analysis.organizationId,
+            persistedAnalysis.id,
+            JSON.stringify(
+              kgAlignments.map(({ alignmentType, entityName, propertyName }) => ({
+                alignment_type: alignmentType,
+                entity_name: entityName,
+                property_name: propertyName ?? null
+              }))
+            )
+          ]
+        );
+        for (const opportunity of faqOpportunities) {
+          await this.persistFaqOpportunity({ ...opportunity, analysisId: persistedAnalysis.id });
+        }
+        for (const alignment of kgAlignments) {
+          await this.persistKgAlignment({ ...alignment, analysisId: persistedAnalysis.id });
+        }
+        return persistedAnalysis;
+      },
+      { requireNewSavepoint: true }
+    );
   }
 
   public async deleteAnalysisSoft(organizationId: string, id: string, deletedBy: string): Promise<boolean> {
     enforceTenantContext(organizationId);
+    void deletedBy;
     try {
-      const sql = `DELETE FROM aeo_analyses WHERE id = $1 AND organization_id = $2;`;
-      const res = await this.pg.query(sql, [id, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
+      const result = await this.pg.query(
+        "DELETE FROM aeo_analyses WHERE id = $1 AND tenant_id = $2 RETURNING id;",
+        [id, organizationId]
+      );
+      if (result.rowCount === 1) {
         db.aeoAnalyses.delete(id);
         return true;
       }
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.deleteAnalysisSoft Error]: skipping DB.", err);
     }
-    if (db.aeoAnalyses.has(id)) {
-      const item = db.aeoAnalyses.get(id);
-      if (item && item.organizationId === organizationId) {
-        db.aeoAnalyses.delete(id);
-        return true;
-      }
-    }
-    return false;
+    const item = db.aeoAnalyses.get(id);
+    if (!item || item.organizationId !== organizationId) return false;
+    db.aeoAnalyses.delete(id);
+    return true;
   }
 
-  // FAQ Opportunities
   public async findFaqOpportunityById(organizationId: string, id: string): Promise<FaqOpportunity | null> {
     enforceTenantContext(organizationId);
     try {
-      const sql = `SELECT * FROM faq_opportunities WHERE id = $1 AND organization_id = $2 LIMIT 1;`;
-      const res = await this.pg.query(sql, [id, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return this.mapRowToFaqOpportunity(res.rows[0]);
-      }
+      const result = await this.pg.query(
+        `SELECT faq.*, analysis.page_id AS page_id
+         FROM faq_opportunities AS faq
+         INNER JOIN aeo_analyses AS analysis
+           ON analysis.id = faq.aeo_analysis_id AND analysis.tenant_id = faq.tenant_id
+         WHERE faq.id = $1 AND faq.tenant_id = $2 LIMIT 1;`,
+        [id, organizationId]
+      );
+      if (result.rowCount === 1 && result.rows[0]) return this.mapRowToFaqOpportunity(result.rows[0]);
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findFaqOpportunityById Error]: skipping DB.", err);
     }
@@ -991,83 +1319,66 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
   public async findFaqOpportunitiesByPageId(organizationId: string, pageId: string): Promise<FaqOpportunity[]> {
     enforceTenantContext(organizationId);
     try {
-      const sql = `SELECT * FROM faq_opportunities WHERE page_id = $1 AND organization_id = $2 ORDER BY created_at DESC;`;
-      const res = await this.pg.query(sql, [pageId, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return res.rows.map(row => this.mapRowToFaqOpportunity(row));
-      }
+      const result = await this.pg.query(
+        `SELECT faq.*, analysis.page_id AS page_id
+         FROM faq_opportunities AS faq
+         INNER JOIN aeo_analyses AS analysis
+           ON analysis.id = faq.aeo_analysis_id AND analysis.tenant_id = faq.tenant_id
+         WHERE faq.tenant_id = $1 AND analysis.page_id = $2
+         ORDER BY faq.created_at DESC, faq.id DESC;`,
+        [organizationId, pageId]
+      );
+      if (result.rowCount !== null) return result.rows.map((row) => this.mapRowToFaqOpportunity(row));
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findFaqOpportunitiesByPageId Error]: skipping DB.", err);
     }
     return Array.from(db.faqOpportunities.values()).filter(
-      p => p.pageId === pageId && p.organizationId === organizationId
+      (item) => item.pageId === pageId && item.organizationId === organizationId
     );
   }
 
   public async findAllFaqOpportunities(organizationId: string): Promise<FaqOpportunity[]> {
     enforceTenantContext(organizationId);
     try {
-      const sql = `SELECT * FROM faq_opportunities WHERE organization_id = $1 ORDER BY created_at DESC;`;
-      const res = await this.pg.query(sql, [organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return res.rows.map(row => this.mapRowToFaqOpportunity(row));
-      }
+      const result = await this.pg.query(
+        `SELECT faq.*, analysis.page_id AS page_id
+         FROM faq_opportunities AS faq
+         INNER JOIN aeo_analyses AS analysis
+           ON analysis.id = faq.aeo_analysis_id AND analysis.tenant_id = faq.tenant_id
+         WHERE faq.tenant_id = $1
+         ORDER BY faq.created_at DESC, faq.id DESC;`,
+        [organizationId]
+      );
+      if (result.rowCount !== null) return result.rows.map((row) => this.mapRowToFaqOpportunity(row));
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findAllFaqOpportunities Error]: skipping DB.", err);
     }
-    return Array.from(db.faqOpportunities.values()).filter(
-      p => p.organizationId === organizationId
-    );
+    return Array.from(db.faqOpportunities.values()).filter((item) => item.organizationId === organizationId);
   }
 
   public async saveFaqOpportunity(opportunity: FaqOpportunity): Promise<FaqOpportunity> {
     enforceTenantContext(opportunity.organizationId);
-    try {
-      const sql = `
-        INSERT INTO faq_opportunities (id, organization_id, page_id, question, source_type, evidence_source_id, priority, impact_score, status, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-        ON CONFLICT (page_id, question) DO UPDATE SET
-          priority = EXCLUDED.priority,
-          impact_score = EXCLUDED.impact_score,
-          status = EXCLUDED.status;
-      `;
-      await this.pg.query(sql, [
-        opportunity.id,
-        opportunity.organizationId,
-        opportunity.pageId,
-        opportunity.question,
-        opportunity.sourceType,
-        opportunity.evidenceSourceId || null,
-        opportunity.priority,
-        opportunity.impactScore,
-        opportunity.status,
-        opportunity.createdAt
-      ]);
-    } catch (err) {
-      console.warn("[AeoContentIntelligenceRepository.saveFaqOpportunity Error]: skipping DB.", err);
-    }
-
-    // Deduplicate in memory based on page_id and question to mirror PG constraint
-    let existingId = opportunity.id;
-    for (const [key, existing] of db.faqOpportunities.entries()) {
-      if (existing.pageId === opportunity.pageId && existing.question === opportunity.question && existing.organizationId === opportunity.organizationId) {
-        existingId = key;
-        break;
-      }
-    }
-    db.faqOpportunities.set(existingId, { ...opportunity, id: existingId });
-    return opportunity;
+    return TenantContextManager.runWithTenantContext(
+      opportunity.organizationId,
+      null,
+      `aeo-faq-${opportunity.id}`,
+      () => this.persistFaqOpportunity(opportunity),
+      { requireNewSavepoint: true }
+    );
   }
 
-  // KG Alignments
   public async findKgAlignmentById(organizationId: string, id: string): Promise<KgAlignment | null> {
     enforceTenantContext(organizationId);
     try {
-      const sql = `SELECT * FROM kg_alignments WHERE id = $1 AND organization_id = $2 LIMIT 1;`;
-      const res = await this.pg.query(sql, [id, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return this.mapRowToKgAlignment(res.rows[0]);
-      }
+      const result = await this.pg.query(
+        `SELECT kg.*, analysis.page_id AS page_id
+         FROM kg_alignments AS kg
+         INNER JOIN aeo_analyses AS analysis
+           ON analysis.id = kg.aeo_analysis_id AND analysis.tenant_id = kg.tenant_id
+         WHERE kg.id = $1 AND kg.tenant_id = $2 LIMIT 1;`,
+        [id, organizationId]
+      );
+      if (result.rowCount === 1 && result.rows[0]) return this.mapRowToKgAlignment(result.rows[0]);
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findKgAlignmentById Error]: skipping DB.", err);
     }
@@ -1079,78 +1390,52 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
   public async findKgAlignmentsByPageId(organizationId: string, pageId: string): Promise<KgAlignment[]> {
     enforceTenantContext(organizationId);
     try {
-      const sql = `SELECT * FROM kg_alignments WHERE page_id = $1 AND organization_id = $2 ORDER BY created_at DESC;`;
-      const res = await this.pg.query(sql, [pageId, organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return res.rows.map(row => this.mapRowToKgAlignment(row));
-      }
+      const result = await this.pg.query(
+        `SELECT kg.*, analysis.page_id AS page_id
+         FROM kg_alignments AS kg
+         INNER JOIN aeo_analyses AS analysis
+           ON analysis.id = kg.aeo_analysis_id AND analysis.tenant_id = kg.tenant_id
+         WHERE kg.tenant_id = $1 AND analysis.page_id = $2
+         ORDER BY kg.created_at DESC, kg.id DESC;`,
+        [organizationId, pageId]
+      );
+      if (result.rowCount !== null) return result.rows.map((row) => this.mapRowToKgAlignment(row));
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findKgAlignmentsByPageId Error]: skipping DB.", err);
     }
     return Array.from(db.kgAlignments.values()).filter(
-      p => p.pageId === pageId && p.organizationId === organizationId
+      (item) => item.pageId === pageId && item.organizationId === organizationId
     );
   }
 
   public async findAllKgAlignments(organizationId: string): Promise<KgAlignment[]> {
     enforceTenantContext(organizationId);
     try {
-      const sql = `SELECT * FROM kg_alignments WHERE organization_id = $1 ORDER BY created_at DESC;`;
-      const res = await this.pg.query(sql, [organizationId]);
-      if (res.rowCount && res.rowCount > 0) {
-        return res.rows.map(row => this.mapRowToKgAlignment(row));
-      }
+      const result = await this.pg.query(
+        `SELECT kg.*, analysis.page_id AS page_id
+         FROM kg_alignments AS kg
+         INNER JOIN aeo_analyses AS analysis
+           ON analysis.id = kg.aeo_analysis_id AND analysis.tenant_id = kg.tenant_id
+         WHERE kg.tenant_id = $1
+         ORDER BY kg.created_at DESC, kg.id DESC;`,
+        [organizationId]
+      );
+      if (result.rowCount !== null) return result.rows.map((row) => this.mapRowToKgAlignment(row));
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findAllKgAlignments Error]: skipping DB.", err);
     }
-    return Array.from(db.kgAlignments.values()).filter(
-      p => p.organizationId === organizationId
-    );
+    return Array.from(db.kgAlignments.values()).filter((item) => item.organizationId === organizationId);
   }
 
   public async saveKgAlignment(alignment: KgAlignment): Promise<KgAlignment> {
     enforceTenantContext(alignment.organizationId);
-    try {
-      const sql = `
-        INSERT INTO kg_alignments (id, organization_id, page_id, alignment_type, entity_name, property_name, expected_value, actual_value, status, created_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-        ON CONFLICT (page_id, alignment_type, entity_name, COALESCE(property_name, '')) DO UPDATE SET
-          expected_value = EXCLUDED.expected_value,
-          actual_value = EXCLUDED.actual_value,
-          status = EXCLUDED.status;
-      `;
-      await this.pg.query(sql, [
-        alignment.id,
-        alignment.organizationId,
-        alignment.pageId,
-        alignment.alignmentType,
-        alignment.entityName,
-        alignment.propertyName || null,
-        alignment.expectedValue || null,
-        alignment.actualValue || null,
-        alignment.status,
-        alignment.createdAt
-      ]);
-    } catch (err) {
-      console.warn("[AeoContentIntelligenceRepository.saveKgAlignment Error]: skipping DB.", err);
-    }
-
-    // Deduplicate in memory to mirror PG constraint
-    let existingId = alignment.id;
-    for (const [key, existing] of db.kgAlignments.entries()) {
-      if (
-        existing.pageId === alignment.pageId &&
-        existing.alignmentType === alignment.alignmentType &&
-        existing.entityName === alignment.entityName &&
-        (existing.propertyName || "") === (alignment.propertyName || "") &&
-        existing.organizationId === alignment.organizationId
-      ) {
-        existingId = key;
-        break;
-      }
-    }
-    db.kgAlignments.set(existingId, { ...alignment, id: existingId });
-    return alignment;
+    return TenantContextManager.runWithTenantContext(
+      alignment.organizationId,
+      null,
+      `aeo-kg-${alignment.id}`,
+      () => this.persistKgAlignment(alignment),
+      { requireNewSavepoint: true }
+    );
   }
 }
 
