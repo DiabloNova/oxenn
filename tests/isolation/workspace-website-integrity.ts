@@ -77,6 +77,25 @@ export async function verifyWorkspaceWebsiteIntegrity(
       [websiteBId, organizationBId],
     );
 
+    // Canonical domains are globally claimed across Workspaces, including
+    // retained soft-deleted Website rows.
+    await expectPostgresError(
+      client,
+      "A different Workspace claimed a domain held by a soft-deleted Website",
+      "23505",
+      `INSERT INTO websites (organization_id, domain, normalized_url)
+       VALUES ($1, 'deleted.example.test', 'https://deleted.example.test')`,
+      [organizationCId],
+    );
+    await expectPostgresError(
+      client,
+      "A different Workspace claimed a domain already owned by an active Website",
+      "23505",
+      `INSERT INTO websites (organization_id, domain, normalized_url)
+       VALUES ($1, 'workspace-b.example.test', 'https://workspace-b.example.test')`,
+      [organizationCId],
+    );
+
     await client.query(
       `INSERT INTO pages (id, organization_id, website_id, url, normalized_url, path)
        VALUES ($1, $2, $3, 'https://deleted.example.test/', 'https://deleted.example.test/', '/')`,
@@ -126,7 +145,7 @@ export async function verifyWorkspaceWebsiteIntegrity(
       [organizationCId, websiteAId],
     );
 
-    return 6;
+    return 8;
   } finally {
     await client.query("DELETE FROM organizations WHERE id = ANY($1::uuid[])", [
       [organizationAId, organizationBId, organizationCId],

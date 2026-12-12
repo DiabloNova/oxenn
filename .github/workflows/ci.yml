@@ -60,7 +60,7 @@ jobs:
       - name: Verify Drizzle migration chain
         run: pnpm exec drizzle-kit check --config=drizzle.config.ts
 
-      - name: Build (Vercel Preview environment; database and session secret intentionally absent)
+      - name: Build (Vercel Preview environment; database, session, and domain verification secrets intentionally absent)
         run: pnpm build
         env:
           VERCEL_ENV: preview

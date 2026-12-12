@@ -1,5 +1,5 @@
 {
-  "id": "c3f1c8c2-1bc7-4348-89c3-9e827583bb54",
+  "id": "af69c679-c040-4b76-bd39-333469d1a516",
   "prevId": "c80afb89-0d6e-4c9b-af0f-489ef1ed29f6",
   "version": "7",
   "dialect": "postgresql",
@@ -147,12 +147,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "page_id": {
-          "name": "page_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "url": {
           "name": "url",
           "type": "text",
@@ -163,7 +157,7 @@
           "name": "target_keyword",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "overall_aeo_score": {
           "name": "overall_aeo_score",
@@ -214,18 +208,6 @@
           "notNull": true,
           "default": "'{}'::jsonb"
         },
-        "scoring_version": {
-          "name": "scoring_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "analyzer_version": {
-          "name": "analyzer_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -271,61 +253,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "idx_aeo_analyses_id_tenant_id_fk": {
-          "name": "idx_aeo_analyses_id_tenant_id_fk",
-          "columns": [
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_aeo_analyses_tenant_page_versions": {
-          "name": "idx_aeo_analyses_tenant_page_versions",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "page_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "analyzer_version",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "scoring_version",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "page_id IS NOT NULL AND analyzer_version IS NOT NULL AND scoring_version IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -338,21 +265,6 @@
           ],
           "columnsTo": [
             "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "aeo_analyses_page_id_tenant_id_fkey": {
-          "name": "aeo_analyses_page_id_tenant_id_fkey",
-          "tableFrom": "aeo_analyses",
-          "tableTo": "pages",
-          "columnsFrom": [
-            "page_id",
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organization_id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -5758,30 +5670,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "source_type": {
-          "name": "source_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "evidence_source_id": {
-          "name": "evidence_source_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "priority": {
-          "name": "priority",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5814,42 +5702,9 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_faq_opps_analysis_question": {
-          "name": "idx_faq_opps_analysis_question",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "aeo_analysis_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "question_text",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -5869,17 +5724,15 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "faq_opportunities_aeo_analysis_id_tenant_id_fkey": {
-          "name": "faq_opportunities_aeo_analysis_id_tenant_id_fkey",
+        "faq_opportunities_aeo_analysis_id_aeo_analyses_id_fk": {
+          "name": "faq_opportunities_aeo_analysis_id_aeo_analyses_id_fk",
           "tableFrom": "faq_opportunities",
           "tableTo": "aeo_analyses",
           "columnsFrom": [
-            "aeo_analysis_id",
-            "tenant_id"
+            "aeo_analysis_id"
           ],
           "columnsTo": [
-            "id",
-            "tenant_id"
+            "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -5926,16 +5779,7 @@
           "using": "\"tenant_id\" = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid"
         }
       },
-      "checkConstraints": {
-        "faq_opportunities_priority_check": {
-          "name": "faq_opportunities_priority_check",
-          "value": "priority IS NULL OR priority IN ('low', 'medium', 'high')"
-        },
-        "faq_opportunities_status_check": {
-          "name": "faq_opportunities_status_check",
-          "value": "status IS NULL OR status IN ('active', 'implemented', 'ignored')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.feature_flags": {
@@ -6653,31 +6497,8 @@
           "name": "confidence",
           "type": "double precision",
           "primaryKey": false,
-          "notNull": false
-        },
-        "alignment_type": {
-          "name": "alignment_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "property_name": {
-          "name": "property_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expected_value": {
-          "name": "expected_value",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "actual_value": {
-          "name": "actual_value",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": 0
         },
         "created_at": {
           "name": "created_at",
@@ -6711,55 +6532,9 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_kg_alignments_analysis_entity_property": {
-          "name": "idx_kg_alignments_analysis_entity_property",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "aeo_analysis_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "alignment_type",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "entity_name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "COALESCE(\"property_name\", '')",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "alignment_type IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -6779,17 +6554,15 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "kg_alignments_aeo_analysis_id_tenant_id_fkey": {
-          "name": "kg_alignments_aeo_analysis_id_tenant_id_fkey",
+        "kg_alignments_aeo_analysis_id_aeo_analyses_id_fk": {
+          "name": "kg_alignments_aeo_analysis_id_aeo_analyses_id_fk",
           "tableFrom": "kg_alignments",
           "tableTo": "aeo_analyses",
           "columnsFrom": [
-            "aeo_analysis_id",
-            "tenant_id"
+            "aeo_analysis_id"
           ],
           "columnsTo": [
-            "id",
-            "tenant_id"
+            "id"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -6836,12 +6609,7 @@
           "using": "\"tenant_id\" = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid"
         }
       },
-      "checkConstraints": {
-        "kg_alignments_alignment_type_check": {
-          "name": "kg_alignments_alignment_type_check",
-          "value": "alignment_type IS NULL OR alignment_type IN ('kg_to_content', 'content_to_kg')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.kg_entities": {
@@ -12366,6 +12134,21 @@
           "columns": [
             {
               "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_websites_domain": {
+          "name": "idx_websites_domain",
+          "columns": [
+            {
+              "expression": "domain",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
