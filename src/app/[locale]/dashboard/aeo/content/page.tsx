@@ -26,7 +26,7 @@ import {
   getAeoContentDashboardDataAction,
   runAeoAnalysisForPageAction
 } from "@/app/actions/aeo-content-intelligence";
-import { Page, AeoAnalysis, FaqOpportunity, KgAlignment } from "@/features/ai-intelligence/domain/types";
+import { Page, AeoAnalysis, AeoAnalysisWithPage, FaqOpportunity, KgAlignment } from "@/features/ai-intelligence/domain/types";
 
 export default function AeoContentIntelligenceDashboard() {
   const { language } = useTheme();
@@ -70,7 +70,12 @@ export default function AeoContentIntelligenceDashboard() {
   }, [isRtl]);
 
   const activePage = pages.find(p => p.id === selectedPageId);
-  const activeAnalysis = analyses.find(a => a.pageId === selectedPageId);
+  const activeAnalysis = analyses.find(
+    (analysis): analysis is AeoAnalysisWithPage => analysis.pageId === selectedPageId,
+  );
+  const activeFaqOpportunities = activeAnalysis
+    ? faqOpportunities.filter(faq => faq.analysisId === activeAnalysis.id)
+    : [];
 
   const handlePageChange = (pageId: string) => {
     setSelectedPageId(pageId);
@@ -555,17 +560,17 @@ export default function AeoContentIntelligenceDashboard() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="py-4 space-y-3 text-xs">
-                  {faqOpportunities.filter(f => f.pageId === selectedPageId).length > 0 ? (
-                    faqOpportunities.filter(f => f.pageId === selectedPageId).map((faq, i) => (
+                  {activeFaqOpportunities.length > 0 ? (
+                    activeFaqOpportunities.map((faq, i) => (
                       <div key={i} className="p-3 bg-[var(--border)]/20 border border-[var(--border)] rounded-lg space-y-1.5">
                         <div className="flex justify-between items-center">
                           <span className="font-bold text-[var(--text-primary)]">{faq.question}</span>
                           <span className="px-1.5 py-0.5 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-500 text-[8px] font-bold rounded uppercase">
-                            {faq.priority}
+                            {faq.priority ?? "—"}
                           </span>
                         </div>
                         <div className="flex justify-between text-[10px] text-[var(--text-secondary)] font-mono">
-                          <span>{isRtl ? "منبع:" : "Source:"} {faq.sourceType.replace("_", " ")}</span>
+                          <span>{isRtl ? "منبع:" : "Source:"} {faq.sourceType?.replace("_", " ") ?? (isRtl ? "قدیمی" : "Legacy")}</span>
                           <span>{isRtl ? "تاثیر پیش‌بینی شده:" : "Impact lift:"} +{faq.impactScore}%</span>
                         </div>
                       </div>
