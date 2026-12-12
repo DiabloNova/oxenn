@@ -77,6 +77,17 @@ import {
   IAeoContentIntelligenceRepository
 } from "./interfaces";
 
+function compareAnalysisRecency(
+  left: AeoAnalysisWithPage,
+  right: AeoAnalysisWithPage,
+): number {
+  return (
+    new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime() ||
+    new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime() ||
+    right.id.localeCompare(left.id)
+  );
+}
+
 function parseJsonRecord(value: unknown): Record<string, unknown> {
   if (typeof value === "string") {
     const parsed: unknown = JSON.parse(value);
@@ -842,7 +853,7 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
         `AEO analysis ${String(row.id)} is page-linked but missing required analysis details: ${missingDetailKeys.join(", ")}.`
       );
     }
-    if (scoringVersion === null || analyzerVersion === null) {
+    if (!scoringVersion?.trim() || !analyzerVersion?.trim()) {
       throw new Error(`AEO analysis ${String(row.id)} is page-linked but has no scoring/analyzer version.`);
     }
 
@@ -931,6 +942,10 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
   }
 
   private async persistAnalysis(analysis: AeoAnalysisWithPage): Promise<AeoAnalysisWithPage> {
+    if (!analysis.pageId?.trim() || !analysis.scoringVersion?.trim() || !analysis.analyzerVersion?.trim()) {
+      throw new Error("AEO persistence requires a page ID and non-empty analyzer/scoring versions.");
+    }
+
     const componentScores = analysis.componentScores;
     const analysisDetails = {
       ...analysis.analysisDetails,
@@ -1116,7 +1131,7 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
       const result = await this.pg.query(
         `SELECT * FROM aeo_analyses
          WHERE page_id = $1 AND tenant_id = $2
-         ORDER BY created_at DESC, id DESC LIMIT 1;`,
+         ORDER BY updated_at DESC, created_at DESC, id DESC LIMIT 1;`,
         [pageId, organizationId]
       );
       if (result.rowCount === 1 && result.rows[0]) {
@@ -1125,12 +1140,11 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findAnalysisByPageId Error]: skipping DB.", err);
     }
-    for (const item of db.aeoAnalyses.values()) {
-      if (item.pageId === pageId && item.organizationId === organizationId && item.pageId !== null) {
-        return item as AeoAnalysisWithPage;
-      }
-    }
-    return null;
+    return Array.from(db.aeoAnalyses.values())
+      .filter((item): item is AeoAnalysisWithPage =>
+        item.pageId === pageId && item.organizationId === organizationId && item.pageId !== null
+      )
+      .sort(compareAnalysisRecency)[0] ?? null;
   }
 
   public async findAnalysesByPageId(
@@ -1143,7 +1157,7 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
       const result = await this.pg.query(
         `SELECT * FROM aeo_analyses
          WHERE page_id = $1 AND tenant_id = $2
-         ORDER BY created_at DESC, id DESC;`,
+         ORDER BY updated_at DESC, created_at DESC, id DESC;`,
         [pageId, organizationId]
       );
       if (result.rowCount !== null) {
@@ -1159,7 +1173,7 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
       .filter((item): item is AeoAnalysisWithPage =>
         item.pageId === pageId && item.organizationId === organizationId && item.pageId !== null
       )
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      .sort(compareAnalysisRecency);
     return paginateArray(list, params);
   }
 

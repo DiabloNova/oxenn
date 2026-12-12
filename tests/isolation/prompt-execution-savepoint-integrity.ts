@@ -285,13 +285,9 @@ export async function verifyPromptExecutionSavepointIntegrity(
 
     return assertions;
   } finally {
-    try {
-      await fixtureClient.query(
-        "DELETE FROM organizations WHERE id = ANY($1::uuid[])",
-        [[organizationAId, organizationBId]],
-      );
-    } finally {
-      await PostgresClient.getInstance().closePools();
-    }
+    await fixtureClient.query(
+      "DELETE FROM organizations WHERE id = ANY($1::uuid[])",
+      [[organizationAId, organizationBId]],
+    );
   }
 }

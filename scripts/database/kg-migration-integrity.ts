@@ -377,7 +377,7 @@ export const SEQUENCE_PRIVILEGE_INVENTORY_SQL = [
     "  )",
   ].join("\n");
 
-const AUDITOR_IDENTITY_SQL = [
+export const AUDITOR_IDENTITY_SQL = [
   "SELECT",
   "  current_database() AS database_name,",
   "  current_user AS role_name,",
@@ -563,10 +563,10 @@ export function classifyCandidateCount(candidateCount: number): "matched" | "unr
   return "ambiguous";
 }
 
-export function assertAuditorIdentity(row: Record<string, unknown>): void {
+export function assertAuditorIdentity(row: Record<string, unknown>, expectedRole = AUDITOR_ROLE): void {
   if (
     asString(row.database_name) !== WORKSPACE_DATABASE ||
-    asString(row.role_name) !== AUDITOR_ROLE ||
+    asString(row.role_name) !== expectedRole ||
     asString(row.transaction_read_only) !== "on" ||
     asString(row.default_transaction_read_only) !== "on" ||
     asString(row.row_security) !== "on" ||

@@ -1126,6 +1126,10 @@ export const aeoAnalyses = pgTable("aeo_analyses", {
   uniqueIndex("idx_aeo_analyses_tenant_page_versions")
     .on(table.tenantId, table.pageId, table.analyzerVersion, table.scoringVersion)
     .where(sql`page_id IS NOT NULL AND analyzer_version IS NOT NULL AND scoring_version IS NOT NULL`),
+  check(
+    "aeo_analyses_page_versions_check",
+    sql`page_id IS NULL OR (analyzer_version IS NOT NULL AND btrim(analyzer_version) <> '' AND scoring_version IS NOT NULL AND btrim(scoring_version) <> '')`
+  ),
   foreignKey({
     name: "aeo_analyses_page_id_tenant_id_fkey",
     columns: [table.pageId, table.tenantId],
