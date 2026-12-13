@@ -75,7 +75,8 @@ function safeError(error: unknown, connectionString: string): Error {
   return new Error(sanitized, { cause: error });
 }
 
-async function verifyAeoAuditorPrivileges(client: DatabaseClient): Promise<void> {
+async function verifyAeoAuditorPrivileges(client: DatabaseClient, verifyAeoTables = true): Promise<void> {
+  if (verifyAeoTables) {
   const rlsResult = await client.query(
     [
       "SELECT relation.relname AS table_name, relation.relrowsecurity AS rls_enabled,",
@@ -132,6 +133,8 @@ async function verifyAeoAuditorPrivileges(client: DatabaseClient): Promise<void>
         throw new Error("AEO auditor privilege verification did not find a required column.");
       }
     }
+  }
+
   }
 
   const publicSchema = firstRow(
@@ -285,8 +288,12 @@ export async function runAeoPersistencePreflight(options: AeoPreflightOptions = 
           tableState?.hasAnalyses === true &&
           tableState?.hasFaqOpportunities === true &&
           tableState?.hasKgAlignments === true;
-        if (hasCompleteAeoSchema) {
-          await verifyAeoAuditorPrivileges(client);
+        const hasNoAeoTables =
+          tableState?.hasAnalyses === false &&
+          tableState?.hasFaqOpportunities === false &&
+          tableState?.hasKgAlignments === false;
+        if (hasCompleteAeoSchema || hasNoAeoTables) {
+          await verifyAeoAuditorPrivileges(client, hasCompleteAeoSchema);
         }
       }
       return result;
