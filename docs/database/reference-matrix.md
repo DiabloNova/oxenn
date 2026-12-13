@@ -99,7 +99,7 @@
 
 | Name | Expression |
 |---|---|
-| `aeo_analyses_page_versions_check` | `page_id IS NULL OR (analyzer_version IS NOT NULL AND btrim(analyzer_version) <> '' AND scoring_version IS NOT NULL AND btrim(scoring_version) <> '')` |
+| `aeo_analyses_page_versions_check` | `page_id IS NULL OR (analyzer_version IS NOT NULL AND regexp_replace(analyzer_version, '[[:space:]]', '', 'g') <> '' AND scoring_version IS NOT NULL AND regexp_replace(scoring_version, '[[:space:]]', '', 'g') <> '')` |
 
 ### Foreign Keys
 
