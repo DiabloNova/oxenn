@@ -144,6 +144,31 @@ async function verifyAeoAuditorPrivileges(client: DatabaseClient, verifyAeoTable
     throw new Error("AEO auditor is missing USAGE on the public schema.");
   }
 
+  const defaultReadGrants = asCount(
+    firstRow(
+      await client.query(
+        [
+          "SELECT COUNT(*)::text AS unexpected_default_read_grants",
+          "FROM pg_default_acl AS defaults",
+          "JOIN pg_roles AS owner_role ON owner_role.oid = defaults.defaclrole",
+          "JOIN pg_roles AS auditor_role ON auditor_role.rolname = current_user",
+          "CROSS JOIN LATERAL aclexplode(COALESCE(defaults.defaclacl, acldefault(defaults.defaclobjtype, defaults.defaclrole))) AS acl",
+          "WHERE owner_role.rolname = $1",
+          "  AND defaults.defaclobjtype = 'r'",
+          "  AND (defaults.defaclnamespace = 0 OR defaults.defaclnamespace = 'public'::regnamespace)",
+          "  AND acl.privilege_type = 'SELECT'",
+          "  AND CASE WHEN acl.grantee = 0 THEN true ELSE pg_has_role(auditor_role.oid, acl.grantee, 'USAGE') END",
+        ].join("\n"),
+        [MIGRATOR_ROLE],
+      ),
+      "AEO auditor default table SELECT privilege inventory",
+    ).unexpected_default_read_grants,
+    "AEO auditor default table SELECT privilege inventory",
+  );
+  if (defaultReadGrants !== 0) {
+    throw new Error("AEO auditor or PUBLIC has an unexpected default table SELECT grant from the Workspace migrator.");
+  }
+
   const writeGrants = asCount(
     firstRow(
       await client.query(

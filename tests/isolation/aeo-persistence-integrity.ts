@@ -616,6 +616,29 @@ export async function verifyAeoPersistenceIntegrity(
     );
     assertions++;
 
+    // The database check must use the same Unicode whitespace definition as String.trim().
+    const whitespaceVersionCases = [
+      { label: "scoring version with tabs", scoringVersion: "\t\t", analyzerVersion: "isolation-analyzer-v1" },
+      { label: "analyzer version with non-breaking spaces", scoringVersion: "isolation-score-v1", analyzerVersion: "\u00a0\u00a0" },
+      { label: "scoring version with non-breaking spaces", scoringVersion: "\u00a0\u00a0", analyzerVersion: "isolation-analyzer-v1" },
+      { label: "analyzer version with tabs", scoringVersion: "isolation-score-v1", analyzerVersion: "\t\t" },
+    ] as const;
+    for (const invalidVersion of whitespaceVersionCases) {
+      await expectPostgresError(
+        fixtureClient,
+        `AEO accepted a page-linked analysis with a ${invalidVersion.label}`,
+        "23514",
+        `INSERT INTO aeo_analyses (
+           id, tenant_id, page_id, url, overall_aeo_score,
+           answerability_score, entity_coverage_score, semantic_coverage_score,
+           question_coverage_score, citation_readiness_score,
+           structured_answer_quality_score, scoring_version, analyzer_version
+         ) VALUES ($1, $2, $3, $4, 1, 1, 1, 1, 1, 1, 1, $5, $6)`,
+        [randomUUID(), organizationAId, pageAId, analysisA.url, invalidVersion.scoringVersion, invalidVersion.analyzerVersion],
+      );
+      assertions++;
+    }
+
     // Composite foreign keys must reject a tenant A row pointing to Tenant B's page or analysis.
     await expectPostgresError(
       fixtureClient,
