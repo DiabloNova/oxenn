@@ -33,7 +33,7 @@ export const DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL = [
   "FROM pg_default_acl AS defaults",
   "JOIN pg_roles AS owner_role ON owner_role.oid = defaults.defaclrole",
   "JOIN pg_roles AS auditor_role ON auditor_role.rolname = current_user",
-  "CROSS JOIN LATERAL aclexplode(COALESCE(defaults.defaclacl, acldefault(defaults.defaclobjtype, defaults.defaclrole))) AS acl",
+  "CROSS JOIN LATERAL aclexplode(COALESCE(defaults.defaclacl, acldefault(CASE WHEN defaults.defaclobjtype = 'S' THEN 's'::\"char\" ELSE defaults.defaclobjtype END, defaults.defaclrole))) AS acl",
   "WHERE owner_role.rolname = $1",
   "  AND defaults.defaclobjtype IN ('r', 'S')",
   "  AND (defaults.defaclnamespace = 0 OR defaults.defaclnamespace = 'public'::regnamespace)",

@@ -286,6 +286,7 @@ describe("AEO persistence migration auditor", () => {
     const sql = String(defaultAclQuery?.[0] ?? "");
 
     expect(sql).toContain("defaults.defaclobjtype IN ('r', 'S')");
+    expect(sql).toContain("THEN 's'::\"char\"");
     for (const privilege of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]) {
       expect(sql).toContain("'" + privilege + "'");
     }
