@@ -245,4 +245,35 @@ describe("AEO persistence migration auditor", () => {
     expect(client.query).toHaveBeenCalledWith("ROLLBACK");
   });
 
+  it("inspects global and public-schema default ACLs for table and sequence privileges", async () => {
+    const { client, query } = createClient();
+
+    await expect(
+      runAeoPersistencePreflight({
+        env: {
+          OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL: auditUrl,
+          OXENN_WORKSPACE_MIGRATION_DATABASE_URL: migrationUrl,
+        },
+        clientFactory: () => client,
+      }),
+    ).resolves.toBeUndefined();
+
+    const defaultAclQuery = query.mock.calls.find(([sql]) => sql.includes("FROM pg_default_acl AS defaults"));
+    expect(defaultAclQuery).toBeDefined();
+    const sql = String(defaultAclQuery?.[0] ?? "");
+
+    expect(sql).toContain("defaults.defaclobjtype = 'r'");
+    expect(sql).toContain("defaults.defaclobjtype = 'S'");
+    for (const privilege of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]) {
+      expect(sql).toContain("'" + privilege + "'");
+    }
+    for (const privilege of ["USAGE", "SELECT", "UPDATE"]) {
+      expect(sql).toContain("'" + privilege + "'");
+    }
+    expect(sql).toContain("acl.grantee = 0");
+    expect(sql).toContain("'MEMBER'");
+    expect(sql).toContain("defaults.defaclnamespace = 0");
+    expect(sql).toContain("'public'::regnamespace");
+  });
+
 });
