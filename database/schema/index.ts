@@ -1128,7 +1128,7 @@ export const aeoAnalyses = pgTable("aeo_analyses", {
     .where(sql`page_id IS NOT NULL AND analyzer_version IS NOT NULL AND scoring_version IS NOT NULL`),
   check(
     "aeo_analyses_page_versions_check",
-    sql`page_id IS NULL OR (analyzer_version IS NOT NULL AND analyzer_version !~ '^[[:space:]]*$' AND scoring_version IS NOT NULL AND scoring_version !~ '^[[:space:]]*$')`
+    sql`page_id IS NULL OR (analyzer_version IS NOT NULL AND regexp_replace(analyzer_version, '[[:space:]]', '', 'g') <> '' AND scoring_version IS NOT NULL AND regexp_replace(scoring_version, '[[:space:]]', '', 'g') <> '')`
   ),
   foreignKey({
     name: "aeo_analyses_page_id_tenant_id_fkey",
