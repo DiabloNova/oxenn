@@ -567,8 +567,8 @@ export async function verifyAeoPersistenceIntegrity(
         [organizationAId, analysisAId],
       );
       const foreignAnalysis = await db.query(
-        "SELECT count(*)::int AS count FROM public.aeo_analyses WHERE tenant_id = $1 AND id = $2",
-        [organizationAId, analysisBId],
+        "SELECT count(*)::int AS count FROM public.aeo_analyses WHERE id = $1",
+        [analysisBId],
       );
       if (Number(ownAnalysis.rows[0]?.count) !== 1 || Number(foreignAnalysis.rows[0]?.count) !== 0) {
         throw new Error("Tenant A could not read its own AEO analysis or read Tenant B's analysis.");
@@ -579,8 +579,8 @@ export async function verifyAeoPersistenceIntegrity(
         [organizationAId, analysisAId],
       );
       const foreignFaqs = await db.query(
-        "SELECT count(*)::int AS count FROM public.faq_opportunities WHERE tenant_id = $1 AND aeo_analysis_id = $2",
-        [organizationAId, analysisBId],
+        "SELECT count(*)::int AS count FROM public.faq_opportunities WHERE aeo_analysis_id = $1",
+        [analysisBId],
       );
       if (Number(ownFaqs.rows[0]?.count) !== 1 || Number(foreignFaqs.rows[0]?.count) !== 0) {
         throw new Error("AEO FAQ reads crossed or lost tenant boundaries.");
@@ -591,8 +591,8 @@ export async function verifyAeoPersistenceIntegrity(
         [organizationAId, analysisAId],
       );
       const foreignKgs = await db.query(
-        "SELECT count(*)::int AS count FROM public.kg_alignments WHERE tenant_id = $1 AND aeo_analysis_id = $2",
-        [organizationAId, analysisBId],
+        "SELECT count(*)::int AS count FROM public.kg_alignments WHERE aeo_analysis_id = $1",
+        [analysisBId],
       );
       if (Number(ownKgs.rows[0]?.count) !== 1 || Number(foreignKgs.rows[0]?.count) !== 0) {
         throw new Error("AEO KG reads crossed or lost tenant boundaries.");
