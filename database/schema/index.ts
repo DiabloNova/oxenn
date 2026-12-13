@@ -98,6 +98,26 @@ export const sessions = pgTable("sessions", {
   ip: text("ip"),
 });
 
+export const domainVerificationChallenges = pgTable("domain_verification_challenges", {
+  id: uuid("id").primaryKey().default(defaultUuid),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  sessionTokenHash: text("session_token_hash").notNull(),
+  domain: text("domain").notNull(),
+  nonceHash: text("nonce_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  consumedAt: timestamp("consumed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().default(defaultNow),
+}, (table) => [
+  index("idx_domain_verification_challenges_session_state").on(
+    table.userId,
+    table.sessionTokenHash,
+    table.domain,
+    table.consumedAt,
+    table.expiresAt,
+  ),
+  index("idx_domain_verification_challenges_expiry").on(table.expiresAt),
+]);
+
 export const userCredentials = pgTable("user_credentials", {
   id: uuid("id").primaryKey().default(defaultUuid),
   userId: text("user_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
@@ -432,6 +452,7 @@ export const websites = pgTable("websites", {
   version: integer("version").notNull().default(1),
 }, (table) => [
   uniqueIndex("idx_websites_organization").on(table.organizationId),
+  uniqueIndex("idx_websites_domain").on(table.domain),
   uniqueIndex("idx_websites_id_organization_id_fk").on(table.id, table.organizationId),
   ...tenantPolicy("organization_id")
 ]);

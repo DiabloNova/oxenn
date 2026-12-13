@@ -162,6 +162,20 @@
       "when": 1796302827768,
       "tag": "0022_lazy_darkhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796808397750,
+      "tag": "0023_robust_luckman",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796894128142,
+      "tag": "0024_domain_verification_challenges",
+      "breakpoints": true
     }
   ]
 }
