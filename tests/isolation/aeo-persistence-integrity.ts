@@ -558,21 +558,43 @@ export async function verifyAeoPersistenceIntegrity(
     );
     assertions++;
 
-    await withTenantContext(organizationAId, `aeo-read-a-${suffix}`, async () => {
-      if (!(await repository.findAnalysisById(organizationAId, analysisAId))) {
-        throw new Error("Tenant A could not read its own AEO analysis.");
+    await withTenantContext(organizationAId, `aeo-read-a-${suffix}`, async (db) => {
+      // Query PostgreSQL directly: repository read helpers intentionally fall
+      // back to in-memory maps after database errors, which could disguise a
+      // failed query as a successful empty result in this isolation test.
+      const ownAnalysis = await db.query(
+        "SELECT count(*)::int AS count FROM public.aeo_analyses WHERE tenant_id = $1 AND id = $2",
+        [organizationAId, analysisAId],
+      );
+      const foreignAnalysis = await db.query(
+        "SELECT count(*)::int AS count FROM public.aeo_analyses WHERE tenant_id = $1 AND id = $2",
+        [organizationAId, analysisBId],
+      );
+      if (Number(ownAnalysis.rows[0]?.count) !== 1 || Number(foreignAnalysis.rows[0]?.count) !== 0) {
+        throw new Error("Tenant A could not read its own AEO analysis or read Tenant B's analysis.");
       }
-      if (await repository.findAnalysisById(organizationAId, analysisBId)) {
-        throw new Error("Tenant A read Tenant B's AEO analysis.");
-      }
-      const ownFaqs = await repository.findFaqOpportunitiesByPageId(organizationAId, pageAId);
-      const foreignFaqs = await repository.findFaqOpportunitiesByPageId(organizationAId, pageBId);
-      const ownKgs = await repository.findKgAlignmentsByPageId(organizationAId, pageAId);
-      const foreignKgs = await repository.findKgAlignmentsByPageId(organizationAId, pageBId);
-      if (ownFaqs.length !== 1 || foreignFaqs.length !== 0) {
+
+      const ownFaqs = await db.query(
+        "SELECT count(*)::int AS count FROM public.faq_opportunities WHERE tenant_id = $1 AND aeo_analysis_id = $2",
+        [organizationAId, analysisAId],
+      );
+      const foreignFaqs = await db.query(
+        "SELECT count(*)::int AS count FROM public.faq_opportunities WHERE tenant_id = $1 AND aeo_analysis_id = $2",
+        [organizationAId, analysisBId],
+      );
+      if (Number(ownFaqs.rows[0]?.count) !== 1 || Number(foreignFaqs.rows[0]?.count) !== 0) {
         throw new Error("AEO FAQ reads crossed or lost tenant boundaries.");
       }
-      if (ownKgs.length !== 1 || foreignKgs.length !== 0) {
+
+      const ownKgs = await db.query(
+        "SELECT count(*)::int AS count FROM public.kg_alignments WHERE tenant_id = $1 AND aeo_analysis_id = $2",
+        [organizationAId, analysisAId],
+      );
+      const foreignKgs = await db.query(
+        "SELECT count(*)::int AS count FROM public.kg_alignments WHERE tenant_id = $1 AND aeo_analysis_id = $2",
+        [organizationAId, analysisBId],
+      );
+      if (Number(ownKgs.rows[0]?.count) !== 1 || Number(foreignKgs.rows[0]?.count) !== 0) {
         throw new Error("AEO KG reads crossed or lost tenant boundaries.");
       }
     });
