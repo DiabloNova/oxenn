@@ -570,7 +570,7 @@ export default function AeoContentIntelligenceDashboard() {
                           </span>
                         </div>
                         <div className="flex justify-between text-[10px] text-[var(--text-secondary)] font-mono">
-                          <span>{isRtl ? "منبع:" : "Source:"} {faq.sourceType?.replace("_", " ") ?? (isRtl ? "قدیمی" : "Legacy")}</span>
+                          <span>{isRtl ? "منبع:" : "Source:"} {faq.sourceType?.replace(/_/g, " ") ?? (isRtl ? "قدیمی" : "Legacy")}</span>
                           <span>{isRtl ? "تاثیر پیش‌بینی شده:" : "Impact lift:"} +{faq.impactScore}%</span>
                         </div>
                       </div>
