@@ -576,7 +576,7 @@ export async function verifyAeoPersistenceIntegrity(
         throw new Error("AEO KG reads crossed or lost tenant boundaries.");
       }
     });
-    assertions += 6;
+    assertions += 4;
 
     // A page-linked analysis must carry both version keys so the idempotency
     // index cannot be bypassed by NULL or blank version values.
