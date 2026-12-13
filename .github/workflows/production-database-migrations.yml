@@ -356,6 +356,193 @@ jobs:
           OXENN_WORKSPACE_AUDIT_DATABASE_URL: ${{ secrets.OXENN_WORKSPACE_AUDIT_DATABASE_URL }}
         run: pnpm db:kg-integrity audit
 
+      - name: Audit global Website-domain collisions before Workspace migrations
+        if: ${{ inputs.migration_scope == 'workspace' || inputs.migration_scope == 'both' }}
+        env:
+          OXENN_WORKSPACE_DOMAIN_AUDIT_DATABASE_URL: ${{ secrets.OXENN_WORKSPACE_DOMAIN_AUDIT_DATABASE_URL }}
+          WORKSPACE_MIGRATION_URL: ${{ secrets.OXENN_WORKSPACE_MIGRATION_DATABASE_URL }}
+        run: |
+          node <<'NODE'
+          const { Client } = require("pg");
+
+          (async () => {
+            const auditRaw = process.env.OXENN_WORKSPACE_DOMAIN_AUDIT_DATABASE_URL;
+            const migratorRaw = process.env.WORKSPACE_MIGRATION_URL;
+            if (!auditRaw || !migratorRaw) {
+              throw new Error("Workspace domain preflight requires both the dedicated auditor and migrator connection URLs.");
+            }
+            const auditUrl = new URL(auditRaw);
+            const migratorUrl = new URL(migratorRaw);
+            const auditDatabase = decodeURIComponent(auditUrl.pathname.slice(1));
+            const auditRole = decodeURIComponent(auditUrl.username);
+            const migratorDatabase = decodeURIComponent(migratorUrl.pathname.slice(1));
+            const normalizeHost = (url) => url.hostname.toLowerCase().replace(/\.$/, "");
+            const safeConnectionOptions = (url) => {
+              const entries = [...url.searchParams.entries()];
+              const keys = entries.map(([key]) => key);
+              const allowed = new Set(["sslmode", "channel_binding"]);
+              return entries.every(([key]) => allowed.has(key)) &&
+                new Set(keys).size === keys.length &&
+                url.searchParams.getAll("sslmode").length === 1;
+            };
+            if (
+              !["postgres:", "postgresql:"].includes(auditUrl.protocol) ||
+              !["postgres:", "postgresql:"].includes(migratorUrl.protocol) ||
+              auditDatabase !== "oxenn_workspace" ||
+              auditRole !== "oxenn_workspace_domain_auditor" ||
+              !auditUrl.password ||
+              !["require", "verify-ca", "verify-full"].includes((auditUrl.searchParams.get("sslmode") || "").toLowerCase()) ||
+              !safeConnectionOptions(auditUrl) ||
+              !safeConnectionOptions(migratorUrl) ||
+              auditUrl.hostname.includes("-pooler.") ||
+              migratorUrl.hostname.includes("-pooler.") ||
+              normalizeHost(auditUrl) !== normalizeHost(migratorUrl) ||
+              auditUrl.port !== migratorUrl.port ||
+              migratorDatabase !== "oxenn_workspace"
+            ) {
+              throw new Error("Workspace domain preflight connection identity, TLS, or direct-endpoint validation failed.");
+            }
+
+            const client = new Client({
+              connectionString: auditRaw,
+              connectionTimeoutMillis: 10000,
+              statement_timeout: 125000,
+              application_name: "oxenn-global-domain-collision-preflight",
+            });
+            let connected = false;
+            let transactionOpen = false;
+            try {
+              await client.connect();
+              connected = true;
+              const defaults = await client.query("SHOW default_transaction_read_only");
+              if (defaults.rows[0]?.default_transaction_read_only !== "on") {
+                throw new Error("The Workspace domain auditor must have default_transaction_read_only=on.");
+              }
+              await client.query("BEGIN READ ONLY");
+              transactionOpen = true;
+              await client.query("SET LOCAL statement_timeout = '120000ms'");
+              const identitySql = [
+                "SELECT current_database() AS database_name, current_user AS role_name,",
+                "role.rolbypassrls, role.rolsuper, role.rolcreatedb, role.rolcreaterole,",
+                "role.rolreplication, role.rolinherit, role.rolcanlogin,",
+                "(SELECT count(*)::int FROM pg_auth_members WHERE member = role.oid) AS role_memberships,",
+                "(SELECT count(*)::int FROM pg_database WHERE datname = current_database() AND datdba = role.oid) AS owns_database,",
+                "(SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace",
+                " WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'",
+                " AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S') AND c.relowner = role.oid) AS owns_application_relations,",
+                "has_table_privilege(current_user, 'public.websites', 'SELECT') AS can_read_all_website_columns,",
+                "has_column_privilege(current_user, 'public.websites', 'id', 'SELECT') AS can_read_id,",
+                "has_column_privilege(current_user, 'public.websites', 'organization_id', 'SELECT') AS can_read_workspace_id,",
+                "has_column_privilege(current_user, 'public.websites', 'domain', 'SELECT') AS can_read_domain,",
+                "has_column_privilege(current_user, 'public.websites', 'deleted_at', 'SELECT') AS can_read_deleted_at,",
+                "has_table_privilege(current_user, 'public.websites', 'INSERT') AS can_insert,",
+                "has_table_privilege(current_user, 'public.websites', 'UPDATE') AS can_update,",
+                "has_table_privilege(current_user, 'public.websites', 'DELETE') AS can_delete,",
+                "has_table_privilege(current_user, 'public.websites', 'TRUNCATE') AS can_truncate,",
+                "has_database_privilege(current_user, current_database(), 'CREATE') AS can_create_in_database,",
+                "has_schema_privilege(current_user, 'public', 'CREATE') AS can_create_in_public,",
+                "has_any_column_privilege(current_user, 'public.websites', 'INSERT') AS can_insert_columns,",
+                "has_any_column_privilege(current_user, 'public.websites', 'UPDATE') AS can_update_columns,",
+                "has_any_column_privilege(current_user, 'public.websites', 'REFERENCES') AS can_reference_columns,",
+                "(SELECT count(*)::int FROM pg_attribute a WHERE a.attrelid = 'public.websites'::regclass",
+                " AND a.attnum > 0 AND NOT a.attisdropped AND a.attname NOT IN ('id', 'organization_id', 'domain', 'deleted_at')",
+                " AND has_column_privilege(current_user, a.attrelid, a.attname, 'SELECT')) AS unapproved_website_columns,",
+                "(SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace",
+                " WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'",
+                " AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND NOT (n.nspname = 'public' AND c.relname = 'websites')",
+                " AND (has_table_privilege(current_user, c.oid, 'SELECT') OR has_any_column_privilege(current_user, c.oid, 'SELECT'))) AS unrelated_read_grants,",
+                "(SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace",
+                " WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'",
+                " AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND (",
+                " has_table_privilege(current_user, c.oid, 'INSERT') OR has_table_privilege(current_user, c.oid, 'UPDATE') OR",
+                " has_table_privilege(current_user, c.oid, 'DELETE') OR has_table_privilege(current_user, c.oid, 'TRUNCATE') OR",
+                " has_table_privilege(current_user, c.oid, 'REFERENCES') OR has_table_privilege(current_user, c.oid, 'TRIGGER') OR",
+                " has_any_column_privilege(current_user, c.oid, 'INSERT') OR has_any_column_privilege(current_user, c.oid, 'UPDATE') OR",
+                " has_any_column_privilege(current_user, c.oid, 'REFERENCES'))) AS write_grants,",
+                "(SELECT count(*)::int FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace",
+                " WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'",
+                " AND c.relkind = 'S' AND (has_sequence_privilege(current_user, c.oid, 'SELECT') OR",
+                " has_sequence_privilege(current_user, c.oid, 'USAGE') OR has_sequence_privilege(current_user, c.oid, 'UPDATE'))) AS sequence_privileges,",
+                "(SELECT count(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace",
+                " WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'",
+                " AND p.prosecdef AND has_schema_privilege(current_user, n.oid, 'USAGE')",
+                " AND has_function_privilege(current_user, p.oid, 'EXECUTE')) AS executable_security_definer_functions,",
+                "(SELECT count(*)::int FROM pg_namespace n",
+                " WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%'",
+                " AND n.nspname <> 'public' AND has_schema_privilege(current_user, n.oid, 'USAGE')) AS non_public_schema_usage",
+                "FROM pg_roles role WHERE role.rolname = current_user"
+              ].join(" ");
+              const identity = await client.query(identitySql);
+              const row = identity.rows[0];
+              if (
+                !row ||
+                row.database_name !== "oxenn_workspace" ||
+                row.role_name !== "oxenn_workspace_domain_auditor" ||
+                row.rolbypassrls !== true ||
+                row.rolsuper !== false ||
+                row.rolcreatedb !== false ||
+                row.rolcreaterole !== false ||
+                row.rolreplication !== false ||
+                row.rolinherit !== false ||
+                row.rolcanlogin !== true ||
+                row.role_memberships !== 0 ||
+                row.owns_database !== 0 ||
+                row.owns_application_relations !== 0 ||
+                row.can_read_all_website_columns !== false ||
+                row.can_read_id !== true ||
+                row.can_read_workspace_id !== true ||
+                row.can_read_domain !== true ||
+                row.can_read_deleted_at !== true ||
+                row.can_insert !== false ||
+                row.can_update !== false ||
+                row.can_delete !== false ||
+                row.can_truncate !== false ||
+                row.can_create_in_database !== false ||
+                row.can_create_in_public !== false ||
+                row.can_insert_columns !== false ||
+                row.can_update_columns !== false ||
+                row.can_reference_columns !== false ||
+                row.unapproved_website_columns !== 0 ||
+                row.unrelated_read_grants !== 0 ||
+                row.write_grants !== 0 ||
+                row.sequence_privileges !== 0 ||
+                row.executable_security_definer_functions !== 0 ||
+                row.non_public_schema_usage !== 0
+              ) {
+                throw new Error(
+                  "Workspace domain auditor is not safely configured for a global read-only Website inventory. " +
+                  "The DBA must verify the dedicated oxenn_workspace_domain_auditor BYPASSRLS, NOINHERIT, read-only role and grant only " +
+                  "SELECT (id, organization_id, domain, deleted_at) on public.websites. No migration was started."
+                );
+              }
+
+              const collisions = await client.query(
+                "SELECT domain, count(*)::int AS row_count, " +
+                "array_agg(id::text ORDER BY id) AS website_ids, " +
+                "array_agg(organization_id::text ORDER BY id) AS workspace_ids, " +
+                "array_agg((deleted_at IS NOT NULL) ORDER BY id) AS soft_deleted " +
+                "FROM public.websites GROUP BY domain HAVING count(*) > 1 ORDER BY domain"
+              );
+              await client.query("COMMIT");
+              transactionOpen = false;
+              if (collisions.rows.length > 0) {
+                console.error("Global Website-domain collisions found; resolve them before applying migration 0023:");
+                console.error(JSON.stringify(collisions.rows, null, 2));
+                throw new Error("Global Website-domain collision preflight failed. No Workspace migration was started.");
+              }
+              console.log("Global Website-domain inventory passed: no duplicate canonical claims exist across active or soft-deleted rows.");
+            } finally {
+              if (connected && transactionOpen) {
+                try { await client.query("ROLLBACK"); } catch { /* preserve the original failure */ }
+              }
+              if (connected) await client.end();
+            }
+          })().catch((error) => {
+            console.error(error.message);
+            process.exit(1);
+          });
+          NODE
+
       - name: Apply Workspace migrations
         if: ${{ inputs.migration_scope == 'workspace' || inputs.migration_scope == 'both' }}
         env:

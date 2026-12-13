@@ -84,8 +84,8 @@ export function normalizeWebsiteUrl(value: unknown): NormalizedWebsiteAddress | 
   const hostname = canonicalHostname(parsed.hostname);
   // www is ignored only for the canonical lookup key. The stored origin keeps
   // the actual hostname the user supplied (apart from DNS case/trailing dot).
-  // Strip www only when the result remains a registrable domain.
-  // Otherwise (for example com or co.uk), retain the original hostname.
+  // Strip the leading www. when tldts can identify a registrable domain
+  // in the remainder. Keep it only for bare public suffixes such as com or co.uk.
   const withoutWww = hostname.replace(/^www\./, "");
   const domain = hostname.startsWith("www.") && getDomain(withoutWww) === null
     ? hostname

@@ -82,6 +82,35 @@ This checklist is not a self-service grant script. If the role already exists, s
 
 The auditor URL and migrator URL must target the same direct PostgreSQL host, port, and `oxenn_workspace` database. The tool rejects Neon pooler endpoints, role/database mismatches, TLS downgrade, destination overrides, and extra URL options. The migrator URL is read from `OXENN_WORKSPACE_MIGRATION_DATABASE_URL`; it is never substituted with a runtime URL.
 
+## Global Website-domain collision preflight
+
+The Production Database Migrations workflow runs a separate, read-only global Website-domain collision inventory before applying Workspace migrations. It must not broaden the Knowledge Graph auditor's four-table column allowlist. Use a separate dedicated role and credential:
+
+| Role | RLS behavior | Required permissions | Purpose |
+| --- | --- | --- | --- |
+| oxenn_workspace_domain_auditor | BYPASSRLS | Column-level SELECT only on public.websites: id, organization_id, domain, deleted_at | Detect duplicate canonical-domain claims across every Workspace, including soft-deleted rows, before migration 0023 |
+
+Provision this role separately on the exact oxenn_workspace database and direct Neon endpoint for each protected database environment. Do not use it for application runtime, migrations, Knowledge Graph auditing, or any write operation. Store a branch-specific URL in the OXENN_WORKSPACE_DOMAIN_AUDIT_DATABASE_URL secret in both the database-migration-rehearsal and production-database-migrations environments. The rehearsal secret must target only the isolated rehearsal branch; the production secret must target only Production. Never reuse either credential across environments. The role must be LOGIN BYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT, have default_transaction_read_only=on, have no role memberships, own neither the database nor application tables, and have no write privileges or read grants beyond the four approved Website columns.
+
+For a database where the role does not exist, the database owner can use this provisioning checklist. Set the password only through the approved Neon/secret-management interface; never place it in SQL or source control:
+
+    CREATE ROLE oxenn_workspace_domain_auditor
+      LOGIN BYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE
+      NOREPLICATION NOINHERIT;
+
+    ALTER ROLE oxenn_workspace_domain_auditor
+      SET default_transaction_read_only = on;
+
+    ALTER ROLE oxenn_workspace_domain_auditor
+      SET row_security = on;
+
+    GRANT CONNECT ON DATABASE oxenn_workspace TO oxenn_workspace_domain_auditor;
+    GRANT USAGE ON SCHEMA public TO oxenn_workspace_domain_auditor;
+    GRANT SELECT (id, organization_id, domain, deleted_at)
+      ON TABLE public.websites TO oxenn_workspace_domain_auditor;
+
+The workflow validates the dedicated role, both connection URLs' exact endpoint identity and allowed query options, TLS, BYPASSRLS, read-only default, lack of memberships or application-object ownership, and the exact four Website column grants. It also rejects read or write grants on every non-system application schema, non-public schema usage, and executable SECURITY DEFINER functions before reading Website rows. It groups all rows by canonical domain without filtering deleted_at. Any duplicate aborts the migration before pnpm db:migrate runs; the workflow reports the conflicting Website and Workspace IDs for operator resolution. Do not auto-delete, merge, or reassign claims. If the secret or exact grants are absent, the preflight fails closed and no Workspace migration is started.
+
 ## Migration ordering
 
 1. Run the global `audit` before Workspace migrations. This checks the existing `entity_relationships` integrity targeted by migration 0017, the KG source/target endpoint integrity targeted by migration 0019, RLS, and role boundaries. Before migration 0018, canonical-resolution columns are reported as unavailable; that is expected.
