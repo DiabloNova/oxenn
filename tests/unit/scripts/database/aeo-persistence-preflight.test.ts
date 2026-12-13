@@ -56,6 +56,7 @@ function createClient(options: {
   unrelatedReadGrants?: string;
   unexpectedDefaultTablePrivileges?: string;
   unexpectedDefaultSequencePrivileges?: string;
+  unexpectedWriteGrants?: string;
   faqTenantMismatches?: Array<Record<string, unknown>>;
   kgTenantMismatches?: Array<Record<string, unknown>>;
   missingColumnGrant?: string;
@@ -71,7 +72,7 @@ function createClient(options: {
       unexpected_default_table_privileges: options.unexpectedDefaultTablePrivileges ?? '0',
       unexpected_default_sequence_privileges: options.unexpectedDefaultSequencePrivileges ?? '0',
     }] };
-    if (sql.includes('AS unexpected_write_grants')) return { rows: [{ unexpected_write_grants: '0' }] };
+    if (sql.includes('AS unexpected_write_grants')) return { rows: [{ unexpected_write_grants: options.unexpectedWriteGrants ?? '0' }] };
     if (sql.includes('sequence_privilege_count')) return { rows: [{ sequence_privilege_count: '0' }] };
     if (sql.includes('AS unrelated_read_grants')) return { rows: [{ unrelated_read_grants: options.unrelatedReadGrants ?? '0' }] };
     if (sql.includes('AS executable_security_definers')) return { rows: [{ executable_security_definers: '0' }] };
@@ -138,7 +139,7 @@ describe("AEO persistence migration auditor", () => {
         },
         clientFactory: () => client,
       }),
-    ).rejects.toThrow(/default table SELECT or write privilege/i);
+    ).rejects.toThrow(/default table SELECT, write, or maintenance privilege/i);
 
     const defaultAclQuery = query.mock.calls.find(([sql]) => sql.includes("AS unexpected_default_table_privileges"));
     expect(defaultAclQuery?.[1]).toEqual(["oxenn_workspace_migrator"]);
@@ -161,6 +162,28 @@ describe("AEO persistence migration auditor", () => {
       }),
     ).rejects.toThrow(/default sequence privilege/i);
 
+    expect(client.query).toHaveBeenCalledWith("ROLLBACK");
+  });
+
+  it("rejects PostgreSQL 17 MAINTAIN grants on existing application relations", async () => {
+    const { client, query } = createClient({
+      unexpectedWriteGrants: "1",
+    });
+
+    await expect(
+      runAeoPersistencePreflight({
+        env: {
+          OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL: auditUrl,
+          OXENN_WORKSPACE_MIGRATION_DATABASE_URL: migrationUrl,
+        },
+        clientFactory: () => client,
+      }),
+    ).rejects.toThrow(/maintenance privilege/i);
+
+    const relationAclQuery = query.mock.calls.find(([sql]) => sql.includes("AS unexpected_write_grants"));
+    expect(relationAclQuery).toBeDefined();
+    expect(String(relationAclQuery?.[0] ?? "")).toContain("current_setting('server_version_num')::integer >= 170000");
+    expect(String(relationAclQuery?.[0] ?? "")).toContain("has_table_privilege(current_user, relation.oid, 'MAINTAIN')");
     expect(client.query).toHaveBeenCalledWith("ROLLBACK");
   });
 
@@ -287,7 +310,7 @@ describe("AEO persistence migration auditor", () => {
 
     expect(sql).toContain("defaults.defaclobjtype IN ('r', 'S')");
     expect(sql).toContain("THEN 's'::\"char\"");
-    for (const privilege of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"]) {
+    for (const privilege of ["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER", "MAINTAIN"]) {
       expect(sql).toContain("'" + privilege + "'");
     }
     for (const privilege of ["USAGE", "SELECT", "UPDATE"]) {
@@ -295,6 +318,9 @@ describe("AEO persistence migration auditor", () => {
     }
     expect(sql).toContain("acl.grantee = 0");
     expect(sql).toContain("acl.grantee = auditor_role.oid");
+    expect(sql).toContain("current_setting('server_version_num')::integer >= 160000");
+    expect(sql).toContain("pg_has_role(auditor_role.oid, acl.grantee, 'USAGE')");
+    expect(sql).toContain("pg_has_role(auditor_role.oid, acl.grantee, 'SET')");
     expect(sql).toContain("'MEMBER'");
     expect(sql).toContain("defaults.defaclnamespace = 0");
     expect(sql).toContain("'public'::regnamespace");

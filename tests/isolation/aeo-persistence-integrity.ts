@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
-import { DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL } from "../../scripts/database/aeo-persistence-preflight";
+import {
+  DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL,
+  EXISTING_RELATION_WRITE_PRIVILEGE_INVENTORY_SQL,
+} from "../../scripts/database/aeo-persistence-preflight";
 import { TenantContextManager } from "../../src/core/database/tenant-context";
 import { PostgresClient } from "../../src/features/admin/infrastructure/persistence/postgres";
 import {
@@ -28,8 +31,9 @@ function postgresErrorCode(error: unknown): string | null {
 async function readDefaultAclInventory(
   client: PoolClient,
   migratorRole: string,
+  auditorRole: string,
 ): Promise<{ table: number; sequence: number }> {
-  await client.query("SET ROLE app_runtime");
+  await client.query(`SET ROLE "${auditorRole}"`);
   try {
     const result = await client.query(DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL, [migratorRole]);
     return {
@@ -41,24 +45,41 @@ async function readDefaultAclInventory(
   }
 }
 
+async function readExistingRelationWriteInventory(client: PoolClient, auditorRole: string): Promise<number> {
+  await client.query(`SET ROLE "${auditorRole}"`);
+  try {
+    const result = await client.query(EXISTING_RELATION_WRITE_PRIVILEGE_INVENTORY_SQL);
+    return Number(result.rows[0]?.unexpected_write_grants ?? Number.NaN);
+  } finally {
+    await client.query("RESET ROLE");
+  }
+}
+
 /**
- * Exercises the exact default-ACL catalog query used by the migration preflight
- * against PostgreSQL roles and ALTER DEFAULT PRIVILEGES in the disposable DB.
+ * Exercises the exact default and existing-relation ACL inventory queries used
+ * by the migration preflight against a disposable PostgreSQL cluster. All
+ * global roles, grants, defaults and probe relations live in one transaction
+ * and are rolled back even if an assertion or connection fails.
  */
 async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Promise<number> {
   const suffix = randomUUID().replaceAll("-", "");
   const migratorRole = `aeo_acl_migrator_${suffix}`;
+  const auditorRole = `aeo_acl_auditor_${suffix}`;
   const inheritedRole = `aeo_acl_member_${suffix}`;
   const unrelatedRole = `aeo_acl_unrelated_${suffix}`;
+  const probeRelation = `aeo_acl_probe_${suffix}`;
+  const serverVersion = Number((await client.query("SHOW server_version_num")).rows[0]?.server_version_num ?? 0);
   let assertions = 0;
 
+  await client.query("BEGIN");
   try {
     await client.query("RESET ROLE");
     await client.query(`CREATE ROLE "${migratorRole}" NOLOGIN`);
+    await client.query(`CREATE ROLE "${auditorRole}" NOLOGIN BYPASSRLS`);
     await client.query(`CREATE ROLE "${inheritedRole}" NOLOGIN`);
     await client.query(`CREATE ROLE "${unrelatedRole}" NOLOGIN`);
 
-    let inventory = await readDefaultAclInventory(client, migratorRole);
+    let inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
     if (inventory.table !== 0 || inventory.sequence !== 0) {
       throw new Error("AEO default ACL inventory reported grants before the disposable probe created any.");
     }
@@ -67,40 +88,40 @@ async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Pro
     await client.query(
       `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT DELETE ON TABLES TO "${unrelatedRole}"`,
     );
-    inventory = await readDefaultAclInventory(client, migratorRole);
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
     if (inventory.table !== 0 || inventory.sequence !== 0) {
       throw new Error("AEO default ACL inventory incorrectly treated an unrelated role grant as auditor access.");
     }
     assertions++;
 
     await client.query(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT SELECT ON TABLES TO app_runtime`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT SELECT ON TABLES TO "${auditorRole}"`,
     );
-    inventory = await readDefaultAclInventory(client, migratorRole);
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
     if (inventory.table === 0) {
       throw new Error("AEO default ACL inventory missed a direct default table SELECT grant.");
     }
     assertions++;
     await client.query(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE SELECT ON TABLES FROM app_runtime`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE SELECT ON TABLES FROM "${auditorRole}"`,
     );
 
     await client.query(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT DELETE ON TABLES TO app_runtime`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT DELETE ON TABLES TO "${auditorRole}"`,
     );
-    inventory = await readDefaultAclInventory(client, migratorRole);
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
     if (inventory.table === 0) {
       throw new Error("AEO default ACL inventory missed a direct default table write grant.");
     }
     assertions++;
     await client.query(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE DELETE ON TABLES FROM app_runtime`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE DELETE ON TABLES FROM "${auditorRole}"`,
     );
 
     await client.query(
       `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT INSERT ON TABLES TO PUBLIC`,
     );
-    inventory = await readDefaultAclInventory(client, migratorRole);
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
     if (inventory.table === 0) {
       throw new Error("AEO default ACL inventory missed a PUBLIC default table grant.");
     }
@@ -109,58 +130,99 @@ async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Pro
       `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE INSERT ON TABLES FROM PUBLIC`,
     );
 
-    await client.query(`GRANT "${inheritedRole}" TO app_runtime`);
+    if (serverVersion >= 160000) {
+      await client.query(`GRANT "${inheritedRole}" TO "${auditorRole}" WITH INHERIT FALSE, SET TRUE`);
+    } else {
+      await client.query(`GRANT "${inheritedRole}" TO "${auditorRole}"`);
+    }
     await client.query(
       `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT TRUNCATE ON TABLES TO "${inheritedRole}"`,
     );
-    inventory = await readDefaultAclInventory(client, migratorRole);
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
     if (inventory.table === 0) {
-      throw new Error("AEO default ACL inventory missed a default table grant inherited through role membership.");
+      throw new Error("AEO default ACL inventory missed a default table grant available through SET ROLE membership.");
     }
     assertions++;
     await client.query(
       `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE TRUNCATE ON TABLES FROM "${inheritedRole}"`,
     );
-    await client.query(`REVOKE "${inheritedRole}" FROM app_runtime`);
+    await client.query(`REVOKE "${inheritedRole}" FROM "${auditorRole}"`);
+
+    if (serverVersion >= 160000) {
+      await client.query(`GRANT "${inheritedRole}" TO "${auditorRole}" WITH INHERIT FALSE, SET FALSE`);
+      await client.query(
+        `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT TRUNCATE ON TABLES TO "${inheritedRole}"`,
+      );
+      inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+      if (inventory.table !== 0) {
+        throw new Error("AEO default ACL inventory treated a role grant with neither INHERIT nor SET as exercisable.");
+      }
+      assertions++;
+      await client.query(
+        `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE TRUNCATE ON TABLES FROM "${inheritedRole}"`,
+      );
+      await client.query(`REVOKE "${inheritedRole}" FROM "${auditorRole}"`);
+    }
 
     await client.query(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" GRANT UPDATE ON TABLES TO app_runtime`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" GRANT UPDATE ON TABLES TO "${auditorRole}"`,
     );
-    inventory = await readDefaultAclInventory(client, migratorRole);
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
     if (inventory.table === 0) {
       throw new Error("AEO default ACL inventory missed a global default table grant.");
     }
     assertions++;
     await client.query(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" REVOKE UPDATE ON TABLES FROM app_runtime`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" REVOKE UPDATE ON TABLES FROM "${auditorRole}"`,
     );
 
     await client.query(
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO app_runtime`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO "${auditorRole}"`,
     );
-    inventory = await readDefaultAclInventory(client, migratorRole);
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
     if (inventory.sequence < 3) {
       throw new Error("AEO default ACL inventory missed one or more default sequence privileges.");
     }
     assertions++;
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE USAGE, SELECT, UPDATE ON SEQUENCES FROM "${auditorRole}"`,
+    );
 
-    return assertions;
+    if (serverVersion >= 170000) {
+      await client.query(
+        `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT MAINTAIN ON TABLES TO "${auditorRole}"`,
+      );
+      inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+      if (inventory.table === 0) {
+        throw new Error("AEO default ACL inventory missed a PostgreSQL 17 default table MAINTAIN grant.");
+      }
+      assertions++;
+      await client.query(
+        `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE MAINTAIN ON TABLES FROM "${auditorRole}"`,
+      );
+
+      await client.query(`CREATE TABLE public."${probeRelation}" (id integer PRIMARY KEY)`);
+      await client.query(`GRANT MAINTAIN ON TABLE public."${probeRelation}" TO "${auditorRole}"`);
+      const existingRelationGrants = await readExistingRelationWriteInventory(client, auditorRole);
+      if (existingRelationGrants === 0) {
+        throw new Error("AEO existing-relation inventory missed a PostgreSQL 17 MAINTAIN grant.");
+      }
+      assertions++;
+    }
   } finally {
-    await client.query("RESET ROLE").catch(() => undefined);
-    const cleanup = [
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM app_runtime`,
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM PUBLIC`,
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM "${inheritedRole}"`,
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM "${unrelatedRole}"`,
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM app_runtime`,
-      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE USAGE, SELECT, UPDATE ON SEQUENCES FROM app_runtime`,
-      `REVOKE "${inheritedRole}" FROM app_runtime`,
-      `DROP ROLE IF EXISTS "${inheritedRole}"`,
-      `DROP ROLE IF EXISTS "${unrelatedRole}"`,
-      `DROP ROLE IF EXISTS "${migratorRole}"`,
-    ];
-    for (const statement of cleanup) await client.query(statement).catch(() => undefined);
+    await client.query("ROLLBACK");
   }
+
+  const remainingRoles = await client.query(
+    "SELECT COUNT(*)::text AS remaining FROM pg_roles WHERE rolname = ANY($1::text[])",
+    [[migratorRole, auditorRole, inheritedRole, unrelatedRole]],
+  );
+  const remainingRelation = await client.query("SELECT to_regclass($1) AS relation", [`public.${probeRelation}`]);
+  if (Number(remainingRoles.rows[0]?.remaining ?? Number.NaN) !== 0 || (remainingRelation.rows[0]?.relation !== null && remainingRelation.rows[0]?.relation !== undefined)) {
+    throw new Error("AEO disposable PostgreSQL ACL probe left temporary roles or relations behind after rollback.");
+  }
+  assertions++;
+  return assertions;
 }
 
 async function expectPostgresError(

@@ -28,7 +28,7 @@ const ALLOWED_COLUMNS: Readonly<Record<(typeof AEO_TABLES)[number], ReadonlySet<
  */
 export const DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL = [
   "SELECT",
-  "  (COUNT(*) FILTER (WHERE defaults.defaclobjtype = 'r' AND acl.privilege_type IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER')))::text AS unexpected_default_table_privileges,",
+  "  (COUNT(*) FILTER (WHERE defaults.defaclobjtype = 'r' AND acl.privilege_type IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN')))::text AS unexpected_default_table_privileges,",
   "  (COUNT(*) FILTER (WHERE defaults.defaclobjtype = 'S' AND acl.privilege_type IN ('USAGE', 'SELECT', 'UPDATE')))::text AS unexpected_default_sequence_privileges",
   "FROM pg_default_acl AS defaults",
   "JOIN pg_roles AS owner_role ON owner_role.oid = defaults.defaclrole",
@@ -40,8 +40,29 @@ export const DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL = [
   "  AND CASE",
   "    WHEN acl.grantee = 0 THEN true",
   "    WHEN acl.grantee = auditor_role.oid THEN true",
+  "    WHEN current_setting('server_version_num')::integer >= 160000 THEN (pg_has_role(auditor_role.oid, acl.grantee, 'USAGE') OR pg_has_role(auditor_role.oid, acl.grantee, 'SET'))",
   "    ELSE pg_has_role(auditor_role.oid, acl.grantee, 'MEMBER')",
   "  END",
+].join("\n");
+
+/** Effective write/maintenance access on already-created application relations. */
+export const EXISTING_RELATION_WRITE_PRIVILEGE_INVENTORY_SQL = [
+  "SELECT COUNT(*)::text AS unexpected_write_grants",
+  "FROM pg_class AS relation",
+  "JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace",
+  "WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')",
+  "  AND namespace.nspname NOT LIKE 'pg_toast%' AND namespace.nspname NOT LIKE 'pg_temp_%'",
+  "  AND relation.relkind IN ('r', 'p', 'v', 'm', 'f')",
+  "  AND (has_table_privilege(current_user, relation.oid, 'INSERT')",
+  "    OR has_table_privilege(current_user, relation.oid, 'UPDATE')",
+  "    OR has_table_privilege(current_user, relation.oid, 'DELETE')",
+  "    OR has_table_privilege(current_user, relation.oid, 'TRUNCATE')",
+  "    OR has_table_privilege(current_user, relation.oid, 'REFERENCES')",
+  "    OR has_table_privilege(current_user, relation.oid, 'TRIGGER')",
+  "    OR CASE WHEN current_setting('server_version_num')::integer >= 170000 THEN has_table_privilege(current_user, relation.oid, 'MAINTAIN') ELSE false END",
+  "    OR has_any_column_privilege(current_user, relation.oid, 'INSERT')",
+  "    OR has_any_column_privilege(current_user, relation.oid, 'UPDATE')",
+  "    OR has_any_column_privilege(current_user, relation.oid, 'REFERENCES'))",
 ].join("\n");
 
 export interface AeoPreflightEnvironment {
@@ -177,7 +198,7 @@ async function verifyAeoAuditorPrivileges(client: DatabaseClient, verifyAeoTable
   );
   if (defaultTablePrivileges !== 0) {
     throw new Error(
-      "AEO auditor or PUBLIC has an unexpected default table SELECT or write privilege from the Workspace migrator.",
+      "AEO auditor or PUBLIC has an unexpected default table SELECT, write, or maintenance privilege from the Workspace migrator.",
     );
   }
   const defaultSequencePrivileges = asCount(
@@ -192,31 +213,13 @@ async function verifyAeoAuditorPrivileges(client: DatabaseClient, verifyAeoTable
 
   const writeGrants = asCount(
     firstRow(
-      await client.query(
-        [
-          "SELECT COUNT(*)::text AS unexpected_write_grants",
-          "FROM pg_class AS relation",
-          "JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace",
-          "WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')",
-          "  AND namespace.nspname NOT LIKE 'pg_toast%' AND namespace.nspname NOT LIKE 'pg_temp_%'",
-          "  AND relation.relkind IN ('r', 'p', 'v', 'm', 'f')",
-          "  AND (has_table_privilege(current_user, relation.oid, 'INSERT')",
-          "    OR has_table_privilege(current_user, relation.oid, 'UPDATE')",
-          "    OR has_table_privilege(current_user, relation.oid, 'DELETE')",
-          "    OR has_table_privilege(current_user, relation.oid, 'TRUNCATE')",
-          "    OR has_table_privilege(current_user, relation.oid, 'REFERENCES')",
-          "    OR has_table_privilege(current_user, relation.oid, 'TRIGGER')",
-          "    OR has_any_column_privilege(current_user, relation.oid, 'INSERT')",
-          "    OR has_any_column_privilege(current_user, relation.oid, 'UPDATE')",
-          "    OR has_any_column_privilege(current_user, relation.oid, 'REFERENCES'))",
-        ].join("\n"),
-      ),
+      await client.query(EXISTING_RELATION_WRITE_PRIVILEGE_INVENTORY_SQL),
       "AEO auditor write privilege inventory",
     ).unexpected_write_grants,
     "AEO auditor write privilege inventory",
   );
   if (writeGrants !== 0) {
-    throw new Error("AEO auditor has a write or schema-changing privilege on an application relation.");
+    throw new Error("AEO auditor has a write, maintenance, or schema-changing privilege on an application relation.");
   }
 
   const sequencePrivileges = asCount(
