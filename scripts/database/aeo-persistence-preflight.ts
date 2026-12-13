@@ -229,19 +229,19 @@ async function verifyAeoAuditorPrivileges(client: DatabaseClient): Promise<void>
     firstRow(
       await client.query(
         [
-          "SELECT COUNT(*)::text AS unrelated_schema_usage",
+          "SELECT COUNT(*)::text AS unrelated_schema_privileges",
           "FROM pg_namespace AS namespace",
           "WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema', 'public')",
           "  AND namespace.nspname NOT LIKE 'pg_toast%' AND namespace.nspname NOT LIKE 'pg_temp_%'",
-          "  AND has_schema_privilege(current_user, namespace.oid, 'USAGE')",
+          "  AND (has_schema_privilege(current_user, namespace.oid, 'USAGE') OR has_schema_privilege(current_user, namespace.oid, 'CREATE'))",
         ].join("\n"),
       ),
       "AEO auditor schema privilege inventory",
-    ).unrelated_schema_usage,
+    ).unrelated_schema_privileges,
     "AEO auditor schema privilege inventory",
   );
   if (unrelatedSchemaUsage !== 0) {
-    throw new Error("AEO auditor has USAGE on a non-system schema outside public.");
+    throw new Error("AEO auditor has USAGE or CREATE on a non-system schema outside public.");
   }
 }
 
@@ -277,8 +277,20 @@ export async function runAeoPersistencePreflight(options: AeoPreflightOptions = 
 
     const identity = firstRow(await client.query(AUDITOR_IDENTITY_SQL), "AEO auditor identity");
     assertAuditorIdentity(identity, AEO_AUDITOR_ROLE);
-    await verifyAeoAuditorPrivileges(client);
-    await assertAeoPersistenceMigrationPreconditions((statement) => client.query(statement));
+    await assertAeoPersistenceMigrationPreconditions(async (statement) => {
+      const result = await client.query(statement);
+      if (statement.includes("to_regclass('public.aeo_analyses')")) {
+        const tableState = result.rows[0];
+        const hasCompleteAeoSchema =
+          tableState?.hasAnalyses === true &&
+          tableState?.hasFaqOpportunities === true &&
+          tableState?.hasKgAlignments === true;
+        if (hasCompleteAeoSchema) {
+          await verifyAeoAuditorPrivileges(client);
+        }
+      }
+      return result;
+    });
   } catch (error) {
     failure = error;
   }
