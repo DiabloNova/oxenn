@@ -206,8 +206,10 @@ describe("AEO persistence migration auditor", () => {
   });
 
   it.each([
-    ["FAQ", { faqTenantMismatches: [{ childId: "faq-1", childTenantId: "tenant-a", parentTenantId: "tenant-b" }] }],
-    ["KG", { kgTenantMismatches: [{ childId: "kg-1", childTenantId: "tenant-a", parentTenantId: "tenant-b" }] }],
+    ["FAQ cross-tenant", { faqTenantMismatches: [{ childId: "faq-cross-tenant", childTenantId: "tenant-a", parentTenantId: "tenant-b" }] }],
+    ["KG cross-tenant", { kgTenantMismatches: [{ childId: "kg-cross-tenant", childTenantId: "tenant-a", parentTenantId: "tenant-b" }] }],
+    ["orphaned FAQ", { faqTenantMismatches: [{ childId: "faq-orphan", childTenantId: "tenant-a", parentTenantId: null }] }],
+    ["orphaned KG", { kgTenantMismatches: [{ childId: "kg-orphan", childTenantId: "tenant-a", parentTenantId: null }] }],
   ])("blocks migration when %s child rows reference a missing or different-tenant analysis", async (_label, options) => {
     const { client } = createClient(options);
     await expect(runAeoPersistencePreflight({ env: { OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL: auditUrl, OXENN_WORKSPACE_MIGRATION_DATABASE_URL: migrationUrl }, clientFactory: () => client })).rejects.toThrow(/AEO migration preflight failed/i);
