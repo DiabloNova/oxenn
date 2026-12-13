@@ -1143,10 +1143,10 @@ Uncertainty MUST be surfaced, not concealed by confident language.
 
 This repository may contain additional control documents, including:
 
-    BLUEPRINT.md
-    SPEC.md
-    PLAN.md
-    SKILL.md
+   **BLUEPRINT.md
+   **SPEC.md
+   **PLAN.md
+   **SKILL.md
 
 Their purposes are distinct:
 
@@ -1167,7 +1167,6 @@ A specification does not authorize modifying files outside the plan.
 A procedure does not authorize destructive operations by itself.
 
 ---
-
 ## 41. Visual Verification Requirement
 
 For any task that modifies frontend code, UI components, layouts, styling, navigation, responsive behavior, localization, theming, or any other code that can affect the rendered appearance or behavior of the website, visual verification is mandatory before the task is considered complete.
@@ -1211,7 +1210,6 @@ The final report must include:
 - Any state that could not be verified and the exact reason.
 
 ---
-
 ## 42. Priority of Explicit Instructions
 
 The agent MUST distinguish between:
@@ -1228,7 +1226,6 @@ The agent MUST NOT cite a lower-priority document as justification for violating
 When instructions conflict, the agent MUST follow the applicable higher-priority instruction and clearly identify any resulting limitation when necessary.
 
 ---
-
 ## 43. Final Operating Rule
 
 The repository is not considered healthy merely because the requested change can be made.
@@ -1249,11 +1246,11 @@ Therefore:
 
 When uncertainty remains material to correctness, security, database integrity, repository integrity, or scope:
 
-    STOP.
+   ### STOP
 
 Do not hide uncertainty behind implementation.
-```0
 
+---
 ## 44. Application Role Model
 The database operates under a strict role separation model:
 - `app_owner`: Owns tables, executes DDL and migrations. Has BYPASSRLS capability where supported.
@@ -1261,12 +1258,12 @@ The database operates under a strict role separation model:
 Application code and tests must use `app_runtime` for normal operations to ensure tenant isolation is strictly enforced.
 
 ---
-
 ## 45. Privileged Database Paths
 
 Explicit system-context database leases (`runWithSystemContext`) bypass tenant validation. These must be rigorously controlled, tracked, and audited.
 
 Any new system-context database access path MUST:
+
 1. Be registered in the explicit registry at `src/core/database/privileged-paths.ts`.
 2. Use a distinct purpose tag.
 3. Be documented with a clear justification.
@@ -1275,12 +1272,14 @@ Any new system-context database access path MUST:
 
 Adding a new privileged path is a sensitive operation that requires explicit justification. Any unregistered string passed as a purpose tag to `runWithSystemContext` will be rejected at runtime.
 
-## 15. Authorization and `super_admin` Policies
+---
+## 46. Authorization and `super_admin` Policies
+
 - The `organization_members.role` column is the sole authoritative source of truth for authorization decisions. Agents must never use `session.user.role` (which represents a stale snapshot) to authorize access.
 - The `super_admin` role is strictly operator-only and must never be assigned or minted by normal application flows (e.g., registration, API). Assignment is exclusively managed via the dedicated CLI tool `scripts/auth/grant-super-admin.ts`.
 
-
-## 46. Automated GitHub Write Boundary
+---
+## 47. Automated GitHub Write Boundary
 
 Automated repository recorders MUST NOT create commits directly on `main` or another protected/default branch.
 
@@ -1300,3 +1299,12 @@ The approved file set is an explicit allowlist. The complete set of changed path
 The GitHub Actions workflow MUST grant only the permissions needed to create the branch commit and pull request. It MUST NOT check out or execute untrusted pull-request code in a `pull_request_target` workflow. Automated recorder pull requests MUST be excluded from the recorder's own lifecycle and CI event ingestion to prevent recursive pull-request creation.
 
 Normal CI, review, branch protection, and human merge approval remain mandatory. No automation in this path may merge, close, or bypass a pull request.
+
+---
+## 48. Native Language and Translation Rules (Oxenn and oxenn_components)
+
+The following instructions are mandatory for every AI agent working in either the `DiabloNova/oxenn` or `DiabloNova/oxenn_components` repository:
+
+1. These repositories are developed in Persian and English, with Persian as the native and primary language of the repositories.
+2. Any translation between Persian and English MUST be based on the location and context of the source text within the repository.
+3. Word-for-word translation is generally prohibited because it can introduce errors into the scope and behavior of repository deliverables. Any translation in these repositories MUST be conceptual and MUST be confirmed by a human developer before commit.
