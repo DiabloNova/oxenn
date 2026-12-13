@@ -1028,7 +1028,7 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
         suggested_answer = COALESCE(EXCLUDED.suggested_answer, faq_opportunities.suggested_answer),
         source_type = EXCLUDED.source_type,
         evidence_source_id = EXCLUDED.evidence_source_id,
-        priority = EXCLUDED.priority
+        priority = COALESCE(faq_opportunities.priority, EXCLUDED.priority)
       RETURNING *;`,
       [
         opportunity.id,
