@@ -76,63 +76,63 @@ function safeError(error: unknown, connectionString: string): Error {
 
 async function verifyAeoAuditorPrivileges(client: DatabaseClient, verifyAeoTables = true): Promise<void> {
   if (verifyAeoTables) {
-  const rlsResult = await client.query(
-    [
-      "SELECT relation.relname AS table_name, relation.relrowsecurity AS rls_enabled,",
-      "       relation.relforcerowsecurity AS rls_forced",
-      "FROM pg_class AS relation",
-      "JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace",
-      "WHERE namespace.nspname = 'public' AND relation.relname = ANY($1::text[])",
-    ].join("\n"),
-    [AEO_TABLES],
-  );
-  const rlsByTable = new Map(
-    rlsResult.rows.map((row) => [
-      asString(row.table_name),
-      asBoolean(row.rls_enabled) && asBoolean(row.rls_forced),
-    ]),
-  );
-  if (AEO_TABLES.some((table) => rlsByTable.get(table) !== true)) {
-    throw new Error("AEO auditor requires RLS to be enabled and forced on all three AEO tables.");
-  }
-
-  const columnResult = await client.query(
-    [
-      "SELECT relation.relname AS table_name, attribute.attname AS column_name,",
-      "       has_column_privilege(current_user, relation.oid, attribute.attname, 'SELECT') AS can_select",
-      "FROM pg_class AS relation",
-      "JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace",
-      "JOIN pg_attribute AS attribute ON attribute.attrelid = relation.oid",
-      "WHERE namespace.nspname = 'public'",
-      "  AND relation.relname = ANY($1::text[])",
-      "  AND attribute.attnum > 0 AND NOT attribute.attisdropped",
-    ].join("\n"),
-    [AEO_TABLES],
-  );
-
-  const checked = new Set<string>();
-  for (const row of columnResult.rows) {
-    const table = asString(row.table_name) as (typeof AEO_TABLES)[number];
-    const column = asString(row.column_name);
-    const key = table + "." + column;
-    const allowed = ALLOWED_COLUMNS[table]?.has(column) === true;
-    if (asBoolean(row.can_select) !== allowed) {
-      throw new Error(
-        allowed
-          ? "AEO auditor is missing an explicitly required column-level SELECT grant."
-          : "AEO auditor can read an unapproved AEO table column; remove that grant before migration.",
-      );
+    const rlsResult = await client.query(
+      [
+        "SELECT relation.relname AS table_name, relation.relrowsecurity AS rls_enabled,",
+        "       relation.relforcerowsecurity AS rls_forced",
+        "FROM pg_class AS relation",
+        "JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace",
+        "WHERE namespace.nspname = 'public' AND relation.relname = ANY($1::text[])",
+      ].join("\n"),
+      [AEO_TABLES],
+    );
+    const rlsByTable = new Map(
+      rlsResult.rows.map((row) => [
+        asString(row.table_name),
+        asBoolean(row.rls_enabled) && asBoolean(row.rls_forced),
+      ]),
+    );
+    if (AEO_TABLES.some((table) => rlsByTable.get(table) !== true)) {
+      throw new Error("AEO auditor requires RLS to be enabled and forced on all three AEO tables.");
     }
-    checked.add(key);
-  }
 
-  for (const [table, columns] of Object.entries(ALLOWED_COLUMNS)) {
-    for (const column of columns) {
-      if (!checked.has(table + "." + column)) {
-        throw new Error("AEO auditor privilege verification did not find a required column.");
+    const columnResult = await client.query(
+      [
+        "SELECT relation.relname AS table_name, attribute.attname AS column_name,",
+        "       has_column_privilege(current_user, relation.oid, attribute.attname, 'SELECT') AS can_select",
+        "FROM pg_class AS relation",
+        "JOIN pg_namespace AS namespace ON namespace.oid = relation.relnamespace",
+        "JOIN pg_attribute AS attribute ON attribute.attrelid = relation.oid",
+        "WHERE namespace.nspname = 'public'",
+        "  AND relation.relname = ANY($1::text[])",
+        "  AND attribute.attnum > 0 AND NOT attribute.attisdropped",
+      ].join("\n"),
+      [AEO_TABLES],
+    );
+
+    const checked = new Set<string>();
+    for (const row of columnResult.rows) {
+      const table = asString(row.table_name) as (typeof AEO_TABLES)[number];
+      const column = asString(row.column_name);
+      const key = table + "." + column;
+      const allowed = ALLOWED_COLUMNS[table]?.has(column) === true;
+      if (asBoolean(row.can_select) !== allowed) {
+        throw new Error(
+          allowed
+            ? "AEO auditor is missing an explicitly required column-level SELECT grant."
+            : "AEO auditor can read an unapproved AEO table column; remove that grant before migration.",
+        );
+      }
+      checked.add(key);
+    }
+
+    for (const [table, columns] of Object.entries(ALLOWED_COLUMNS)) {
+      for (const column of columns) {
+        if (!checked.has(table + "." + column)) {
+          throw new Error("AEO auditor privilege verification did not find a required column.");
+        }
       }
     }
-  }
 
   }
 
