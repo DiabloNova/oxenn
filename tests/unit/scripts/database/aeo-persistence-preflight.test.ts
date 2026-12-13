@@ -53,22 +53,26 @@ function createClient(options: {
   duplicateFaqs?: Array<Record<string, unknown>>;
   tableState?: { hasAnalyses: boolean; hasFaqOpportunities: boolean; hasKgAlignments: boolean };
   unrelatedSchemaPrivileges?: string;
+  unrelatedReadGrants?: string;
+  faqTenantMismatches?: Array<Record<string, unknown>>;
+  kgTenantMismatches?: Array<Record<string, unknown>>;
+  missingColumnGrant?: string;
 } = {}) {
   const query = vi.fn(async (sql: string, _values?: readonly unknown[]) => {
     if (sql === "BEGIN READ ONLY" || sql === "ROLLBACK" || sql.startsWith("SET LOCAL")) return { rows: [] };
     if (sql.includes('current_database()')) return { rows: [auditorIdentity(options.identity)] };
     if (sql.includes("to_regclass('public.aeo_analyses')")) return { rows: [options.tableState ?? { hasAnalyses: true, hasFaqOpportunities: true, hasKgAlignments: true }] };
     if (sql.includes('relation.relrowsecurity AS rls_enabled')) return { rows: ['aeo_analyses', 'faq_opportunities', 'kg_alignments'].map((table_name) => ({ table_name, rls_enabled: true, rls_forced: true })) };
-    if (sql.includes('has_column_privilege(current_user')) return { rows: [...allowedColumns.map(([table_name, column_name]) => ({ table_name, column_name, can_select: true })), ...(options.extraColumnGrant ? [options.extraColumnGrant] : [])] };
+    if (sql.includes('has_column_privilege(current_user')) return { rows: [...allowedColumns.map(([table_name, column_name]) => ({ table_name, column_name, can_select: options.missingColumnGrant !== table_name + '.' + column_name })), ...(options.extraColumnGrant ? [options.extraColumnGrant] : [])] };
     if (sql.includes('AS can_use_public')) return { rows: [{ can_use_public: true }] };
     if (sql.includes('AS unexpected_write_grants')) return { rows: [{ unexpected_write_grants: '0' }] };
     if (sql.includes('sequence_privilege_count')) return { rows: [{ sequence_privilege_count: '0' }] };
-    if (sql.includes('AS unrelated_read_grants')) return { rows: [{ unrelated_read_grants: '0' }] };
+    if (sql.includes('AS unrelated_read_grants')) return { rows: [{ unrelated_read_grants: options.unrelatedReadGrants ?? '0' }] };
     if (sql.includes('AS executable_security_definers')) return { rows: [{ executable_security_definers: '0' }] };
     if (sql.includes('AS unrelated_schema_privileges')) return { rows: [{ unrelated_schema_privileges: options.unrelatedSchemaPrivileges ?? '0' }] };
     if (sql.includes('GROUP BY tenant_id, aeo_analysis_id, question_text')) return { rows: options.duplicateFaqs ?? [] };
-    if (sql.includes('FROM public.faq_opportunities AS child')) return { rows: [] };
-    if (sql.includes('FROM public.kg_alignments AS child')) return { rows: [] };
+    if (sql.includes('FROM public.faq_opportunities AS child')) return { rows: options.faqTenantMismatches ?? [] };
+    if (sql.includes('FROM public.kg_alignments AS child')) return { rows: options.kgTenantMismatches ?? [] };
     throw new Error('Unexpected AEO auditor query: ' + sql);
   });
   const client: DatabaseClient = { connect: vi.fn(async () => undefined), query, end: vi.fn(async () => undefined) };
@@ -194,4 +198,26 @@ describe("AEO persistence migration auditor", () => {
     expect(client.query).toHaveBeenCalledWith("ROLLBACK");
     expect(client.end).toHaveBeenCalledOnce();
   });
+  it("runs general privilege inventories on a fresh database", async () => {
+    const { client, query } = createClient({ tableState: { hasAnalyses: false, hasFaqOpportunities: false, hasKgAlignments: false }, unrelatedReadGrants: "1" });
+    await expect(runAeoPersistencePreflight({ env: { OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL: auditUrl, OXENN_WORKSPACE_MIGRATION_DATABASE_URL: migrationUrl }, clientFactory: () => client })).rejects.toThrow(/read access outside the three explicitly approved AEO tables/i);
+    expect(query.mock.calls.some(([sql]) => sql.includes("AS unrelated_read_grants"))).toBe(true);
+    expect(query.mock.calls.some(([sql]) => sql.includes("relation.relrowsecurity AS rls_enabled"))).toBe(false);
+  });
+
+  it.each([
+    ["FAQ", { faqTenantMismatches: [{ childId: "faq-1", childTenantId: "tenant-a", parentTenantId: "tenant-b" }] }],
+    ["KG", { kgTenantMismatches: [{ childId: "kg-1", childTenantId: "tenant-a", parentTenantId: "tenant-b" }] }],
+  ])("blocks migration when %s child rows reference a missing or different-tenant analysis", async (_label, options) => {
+    const { client } = createClient(options);
+    await expect(runAeoPersistencePreflight({ env: { OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL: auditUrl, OXENN_WORKSPACE_MIGRATION_DATABASE_URL: migrationUrl }, clientFactory: () => client })).rejects.toThrow(/AEO migration preflight failed/i);
+    expect(client.query).toHaveBeenCalledWith("ROLLBACK");
+  });
+
+  it("rejects a missing required column-level SELECT grant", async () => {
+    const { client } = createClient({ missingColumnGrant: "faq_opportunities.question_text" });
+    await expect(runAeoPersistencePreflight({ env: { OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL: auditUrl, OXENN_WORKSPACE_MIGRATION_DATABASE_URL: migrationUrl }, clientFactory: () => client })).rejects.toThrow(/missing an explicitly required column-level SELECT grant/i);
+    expect(client.query).toHaveBeenCalledWith("ROLLBACK");
+  });
+
 });
