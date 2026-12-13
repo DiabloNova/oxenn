@@ -70,7 +70,7 @@ function firstRow(
 function safeError(error: unknown, connectionString: string): Error {
   const raw = error instanceof Error ? error.message : String(error);
   const withoutDetails = raw.split(/\b(?:DETAIL|CONTEXT|SQL query):/i, 1)[0] ?? raw;
-  const sanitized = sanitizeErrorMessage(withoutDetails, connectionString)
+  const sanitized = sanitizeErrorMessage(withoutDetails, connectionString);
   return new Error(sanitized, { cause: error });
 }
 
