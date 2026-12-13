@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
+import { DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL } from "../../scripts/database/aeo-persistence-preflight";
 import { TenantContextManager } from "../../src/core/database/tenant-context";
 import { PostgresClient } from "../../src/features/admin/infrastructure/persistence/postgres";
 import {
@@ -21,6 +22,145 @@ type Queryable = {
 function postgresErrorCode(error: unknown): string | null {
   if (typeof error !== "object" || error === null || !("code" in error)) return null;
   return String((error as { code?: unknown }).code ?? "");
+}
+
+
+async function readDefaultAclInventory(
+  client: PoolClient,
+  migratorRole: string,
+): Promise<{ table: number; sequence: number }> {
+  await client.query("SET ROLE app_runtime");
+  try {
+    const result = await client.query(DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL, [migratorRole]);
+    return {
+      table: Number(result.rows[0]?.unexpected_default_table_privileges ?? Number.NaN),
+      sequence: Number(result.rows[0]?.unexpected_default_sequence_privileges ?? Number.NaN),
+    };
+  } finally {
+    await client.query("RESET ROLE");
+  }
+}
+
+/**
+ * Exercises the exact default-ACL catalog query used by the migration preflight
+ * against PostgreSQL roles and ALTER DEFAULT PRIVILEGES in the disposable DB.
+ */
+async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Promise<number> {
+  const suffix = randomUUID().replaceAll("-", "");
+  const migratorRole = `aeo_acl_migrator_${suffix}`;
+  const inheritedRole = `aeo_acl_member_${suffix}`;
+  const unrelatedRole = `aeo_acl_unrelated_${suffix}`;
+  let assertions = 0;
+
+  try {
+    await client.query("RESET ROLE");
+    await client.query(`CREATE ROLE "${migratorRole}" NOLOGIN`);
+    await client.query(`CREATE ROLE "${inheritedRole}" NOLOGIN`);
+    await client.query(`CREATE ROLE "${unrelatedRole}" NOLOGIN`);
+
+    let inventory = await readDefaultAclInventory(client, migratorRole);
+    if (inventory.table !== 0 || inventory.sequence !== 0) {
+      throw new Error("AEO default ACL inventory reported grants before the disposable probe created any.");
+    }
+    assertions++;
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT DELETE ON TABLES TO "${unrelatedRole}"`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole);
+    if (inventory.table !== 0 || inventory.sequence !== 0) {
+      throw new Error("AEO default ACL inventory incorrectly treated an unrelated role grant as auditor access.");
+    }
+    assertions++;
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT SELECT ON TABLES TO app_runtime`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole);
+    if (inventory.table === 0) {
+      throw new Error("AEO default ACL inventory missed a direct default table SELECT grant.");
+    }
+    assertions++;
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE SELECT ON TABLES FROM app_runtime`,
+    );
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT DELETE ON TABLES TO app_runtime`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole);
+    if (inventory.table === 0) {
+      throw new Error("AEO default ACL inventory missed a direct default table write grant.");
+    }
+    assertions++;
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE DELETE ON TABLES FROM app_runtime`,
+    );
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT INSERT ON TABLES TO PUBLIC`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole);
+    if (inventory.table === 0) {
+      throw new Error("AEO default ACL inventory missed a PUBLIC default table grant.");
+    }
+    assertions++;
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE INSERT ON TABLES FROM PUBLIC`,
+    );
+
+    await client.query(`GRANT "${inheritedRole}" TO app_runtime`);
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT TRUNCATE ON TABLES TO "${inheritedRole}"`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole);
+    if (inventory.table === 0) {
+      throw new Error("AEO default ACL inventory missed a default table grant inherited through role membership.");
+    }
+    assertions++;
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE TRUNCATE ON TABLES FROM "${inheritedRole}"`,
+    );
+    await client.query(`REVOKE "${inheritedRole}" FROM app_runtime`);
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" GRANT UPDATE ON TABLES TO app_runtime`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole);
+    if (inventory.table === 0) {
+      throw new Error("AEO default ACL inventory missed a global default table grant.");
+    }
+    assertions++;
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" REVOKE UPDATE ON TABLES FROM app_runtime`,
+    );
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO app_runtime`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole);
+    if (inventory.sequence < 3) {
+      throw new Error("AEO default ACL inventory missed one or more default sequence privileges.");
+    }
+    assertions++;
+
+    return assertions;
+  } finally {
+    await client.query("RESET ROLE").catch(() => undefined);
+    const cleanup = [
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM app_runtime`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM PUBLIC`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM "${inheritedRole}"`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM "${unrelatedRole}"`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" REVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM app_runtime`,
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA public REVOKE USAGE, SELECT, UPDATE ON SEQUENCES FROM app_runtime`,
+      `REVOKE "${inheritedRole}" FROM app_runtime`,
+      `DROP ROLE IF EXISTS "${inheritedRole}"`,
+      `DROP ROLE IF EXISTS "${unrelatedRole}"`,
+      `DROP ROLE IF EXISTS "${migratorRole}"`,
+    ];
+    for (const statement of cleanup) await client.query(statement).catch(() => undefined);
+  }
 }
 
 async function expectPostgresError(
@@ -273,6 +413,7 @@ export async function verifyAeoPersistenceIntegrity(
 
   try {
     await fixtureClient.query("RESET ROLE");
+    assertions += await verifyDefaultAclInventoryAgainstPostgres(fixtureClient);
     await fixtureClient.query(
       `INSERT INTO organizations (id, name, slug)
        VALUES ($1, 'AEO isolation A', $2), ($3, 'AEO isolation B', $4)`,
@@ -599,6 +740,26 @@ export async function verifyAeoPersistenceIntegrity(
       }
     });
     assertions += 4;
+
+    const repositoryCrossTenantReads = await withTenantContext(
+      organizationAId,
+      `aeo-repository-cross-tenant-${suffix}`,
+      async () => ({
+        analysisById: await repository.findAnalysisById(organizationAId, analysisBId),
+        analysisByPage: await repository.findAnalysisByPageId(organizationAId, pageBId),
+        faqsByPage: await repository.findFaqOpportunitiesByPageId(organizationAId, pageBId),
+        kgsByPage: await repository.findKgAlignmentsByPageId(organizationAId, pageBId),
+      }),
+    );
+    if (
+      repositoryCrossTenantReads.analysisById !== null ||
+      repositoryCrossTenantReads.analysisByPage !== null ||
+      repositoryCrossTenantReads.faqsByPage.length !== 0 ||
+      repositoryCrossTenantReads.kgsByPage.length !== 0
+    ) {
+      throw new Error("AEO repository reads exposed Tenant B data while the active PostgreSQL context belonged to Tenant A.");
+    }
+    assertions++;
 
     // A page-linked analysis must carry both version keys so the idempotency
     // index cannot be bypassed by NULL or blank version values.

@@ -21,6 +21,29 @@ const ALLOWED_COLUMNS: Readonly<Record<(typeof AEO_TABLES)[number], ReadonlySet<
   kg_alignments: new Set(["id", "tenant_id", "aeo_analysis_id"]),
 };
 
+/**
+ * Inspect privileges that will be copied onto future tables and sequences
+ * created by the Workspace migrator. Global defaults and public-schema
+ * defaults are separate catalog entries and both must be checked.
+ */
+export const DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL = [
+  "SELECT",
+  "  (COUNT(*) FILTER (WHERE defaults.defaclobjtype = 'r' AND acl.privilege_type IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER')))::text AS unexpected_default_table_privileges,",
+  "  (COUNT(*) FILTER (WHERE defaults.defaclobjtype = 'S' AND acl.privilege_type IN ('USAGE', 'SELECT', 'UPDATE')))::text AS unexpected_default_sequence_privileges",
+  "FROM pg_default_acl AS defaults",
+  "JOIN pg_roles AS owner_role ON owner_role.oid = defaults.defaclrole",
+  "JOIN pg_roles AS auditor_role ON auditor_role.rolname = current_user",
+  "CROSS JOIN LATERAL aclexplode(COALESCE(defaults.defaclacl, acldefault(defaults.defaclobjtype, defaults.defaclrole))) AS acl",
+  "WHERE owner_role.rolname = $1",
+  "  AND defaults.defaclobjtype IN ('r', 'S')",
+  "  AND (defaults.defaclnamespace = 0 OR defaults.defaclnamespace = 'public'::regnamespace)",
+  "  AND CASE",
+  "    WHEN acl.grantee = 0 THEN true",
+  "    WHEN acl.grantee = auditor_role.oid THEN true",
+  "    ELSE pg_has_role(auditor_role.oid, acl.grantee, 'MEMBER')",
+  "  END",
+].join("\n");
+
 export interface AeoPreflightEnvironment {
   OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL?: string;
   OXENN_WORKSPACE_MIGRATION_DATABASE_URL?: string;
@@ -144,29 +167,27 @@ async function verifyAeoAuditorPrivileges(client: DatabaseClient, verifyAeoTable
     throw new Error("AEO auditor is missing USAGE on the public schema.");
   }
 
-  const defaultReadGrants = asCount(
-    firstRow(
-      await client.query(
-        [
-          "SELECT COUNT(*)::text AS unexpected_default_read_grants",
-          "FROM pg_default_acl AS defaults",
-          "JOIN pg_roles AS owner_role ON owner_role.oid = defaults.defaclrole",
-          "JOIN pg_roles AS auditor_role ON auditor_role.rolname = current_user",
-          "CROSS JOIN LATERAL aclexplode(COALESCE(defaults.defaclacl, acldefault(defaults.defaclobjtype, defaults.defaclrole))) AS acl",
-          "WHERE owner_role.rolname = $1",
-          "  AND defaults.defaclobjtype = 'r'",
-          "  AND (defaults.defaclnamespace = 0 OR defaults.defaclnamespace = 'public'::regnamespace)",
-          "  AND acl.privilege_type = 'SELECT'",
-          "  AND CASE WHEN acl.grantee = 0 THEN true ELSE pg_has_role(auditor_role.oid, acl.grantee, 'USAGE') END",
-        ].join("\n"),
-        [MIGRATOR_ROLE],
-      ),
-      "AEO auditor default table SELECT privilege inventory",
-    ).unexpected_default_read_grants,
-    "AEO auditor default table SELECT privilege inventory",
+  const defaultAclInventory = firstRow(
+    await client.query(DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL, [MIGRATOR_ROLE]),
+    "AEO auditor default table and sequence privilege inventory",
   );
-  if (defaultReadGrants !== 0) {
-    throw new Error("AEO auditor or PUBLIC has an unexpected default table SELECT grant from the Workspace migrator.");
+  const defaultTablePrivileges = asCount(
+    defaultAclInventory.unexpected_default_table_privileges,
+    "AEO auditor default table privilege inventory",
+  );
+  if (defaultTablePrivileges !== 0) {
+    throw new Error(
+      "AEO auditor or PUBLIC has an unexpected default table SELECT or write privilege from the Workspace migrator.",
+    );
+  }
+  const defaultSequencePrivileges = asCount(
+    defaultAclInventory.unexpected_default_sequence_privileges,
+    "AEO auditor default sequence privilege inventory",
+  );
+  if (defaultSequencePrivileges !== 0) {
+    throw new Error(
+      "AEO auditor or PUBLIC has an unexpected default sequence privilege from the Workspace migrator.",
+    );
   }
 
   const writeGrants = asCount(
