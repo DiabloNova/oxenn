@@ -1,1 +1,1 @@
-ALTER TABLE "aeo_analyses" ADD CONSTRAINT "aeo_analyses_page_versions_check" CHECK (page_id IS NULL OR (analyzer_version IS NOT NULL AND btrim(analyzer_version) <> '' AND scoring_version IS NOT NULL AND btrim(scoring_version) <> ''));
+ALTER TABLE "aeo_analyses" ADD CONSTRAINT "aeo_analyses_page_versions_check" CHECK (page_id IS NULL OR (analyzer_version IS NOT NULL AND regexp_replace(analyzer_version, '[[:space:]]', '', 'g') <> '' AND scoring_version IS NOT NULL AND regexp_replace(scoring_version, '[[:space:]]', '', 'g') <> ''));
