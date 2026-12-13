@@ -116,6 +116,9 @@ GRANT USAGE ON SCHEMA public TO oxenn_workspace_aeo_auditor;
 -- auditor inherits PUBLIC privileges, so remove that grant at the database level.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 
+-- Preserve migration capability after removing the PUBLIC grant.
+GRANT CREATE ON SCHEMA public TO oxenn_workspace_migrator;
+
 -- Verify the auditor cannot create objects in public (must return false).
 SELECT has_schema_privilege('oxenn_workspace_aeo_auditor', 'public', 'CREATE') AS auditor_can_create_in_public;
 
