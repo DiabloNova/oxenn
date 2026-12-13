@@ -33,13 +33,14 @@ describe("AEO repository tenant isolation during in-memory fallback", () => {
     vi.spyOn(TenantContextManager, "getRequiredTenantId").mockReturnValue(tenantA);
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
 
-    db.aeoAnalyses.set(analysisId, {
+    const seededAnalysis = {
       id: analysisId,
       organizationId: tenantB,
       pageId: pageB,
       createdAt: timestamp,
       updatedAt: timestamp,
-    } as AeoAnalysis);
+    } as AeoAnalysis;
+    db.aeoAnalyses.set(analysisId, seededAnalysis);
     db.faqOpportunities.set(faqId, {
       id: faqId,
       organizationId: tenantB,
@@ -56,7 +57,11 @@ describe("AEO repository tenant isolation during in-memory fallback", () => {
       await expect(repository.findAnalysisByPageId(tenantA, pageB)).resolves.toBeNull();
       await expect(repository.findFaqOpportunitiesByPageId(tenantA, pageB)).resolves.toEqual([]);
       await expect(repository.findKgAlignmentsByPageId(tenantA, pageB)).resolves.toEqual([]);
-      expect(pg.query).toHaveBeenCalledTimes(4);
+
+      // Positive control: the same fallback must return the row to its owning tenant.
+      vi.mocked(TenantContextManager.getRequiredTenantId).mockReturnValue(tenantB);
+      await expect(repository.findAnalysisById(tenantB, analysisId)).resolves.toBe(seededAnalysis);
+      expect(pg.query).toHaveBeenCalledTimes(5);
     } finally {
       db.aeoAnalyses.delete(analysisId);
       db.faqOpportunities.delete(faqId);
