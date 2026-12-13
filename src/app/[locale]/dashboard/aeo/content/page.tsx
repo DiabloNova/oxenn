@@ -272,7 +272,7 @@ export default function AeoContentIntelligenceDashboard() {
                   <div className="flex justify-between items-center p-2.5 bg-[var(--border)]/30 rounded-lg">
                     <span className="font-bold text-[var(--text-primary)]">{isRtl ? "سطح پاسخ‌دهی محتوا:" : "Answerability level:"}</span>
                     <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-[var(--sky-blue-500)]/10 text-[var(--sky-blue-500)]">
-                      {activeAnalysis.answerability.level.replace("_", " ")}
+                      {activeAnalysis.answerability.level.replace(/_/g, " ")}
                     </span>
                   </div>
 
