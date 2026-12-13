@@ -24,4 +24,17 @@ ALTER TABLE "aeo_analyses" ADD CONSTRAINT "aeo_analyses_id_tenant_id_key" UNIQUE
 ALTER TABLE "faq_opportunities" ADD CONSTRAINT "faq_opportunities_priority_check" CHECK (priority IS NULL OR priority IN ('low', 'medium', 'high'));--> statement-breakpoint
 ALTER TABLE "faq_opportunities" ADD CONSTRAINT "faq_opportunities_status_check" CHECK (status IS NULL OR status IN ('active', 'implemented', 'ignored'));--> statement-breakpoint
 ALTER TABLE "kg_alignments" ADD CONSTRAINT "kg_alignments_alignment_type_check" CHECK (alignment_type IS NULL OR alignment_type IN ('kg_to_content', 'content_to_kg'));--> statement-breakpoint
-ALTER TABLE "aeo_analyses" ADD CONSTRAINT "aeo_analyses_page_versions_check" CHECK ("page_id" IS NULL OR ("analyzer_version" IS NOT NULL AND "analyzer_version" !~ '^[[:space:]]*$' AND "scoring_version" IS NOT NULL AND "scoring_version" !~ '^[[:space:]]*$'));
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'aeo_analyses_page_versions_check'
+      AND conrelid = 'public.aeo_analyses'::regclass
+  ) THEN
+    ALTER TABLE "aeo_analyses"
+      ADD CONSTRAINT "aeo_analyses_page_versions_check"
+      CHECK ("page_id" IS NULL OR ("analyzer_version" IS NOT NULL AND "analyzer_version" !~ '^[[:space:]]*
+ AND "scoring_version" IS NOT NULL AND "scoring_version" !~ '^[[:space:]]*
+));
+  END IF;
+END $;
