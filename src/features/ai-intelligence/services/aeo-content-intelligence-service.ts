@@ -629,7 +629,7 @@ export class AeoContentIntelligenceService {
         priority: "high",
         impactScore: 85,
         status: "active",
-        userIntent: "Informational",
+        userIntent: null,
         suggestedAnswer: null,
         createdAt: new Date().toISOString()
       }));
