@@ -178,7 +178,7 @@ describe("AEO persistence migration auditor", () => {
         },
         clientFactory: () => client,
       }),
-    ).rejects.toThrow(/maintenance privilege/i);
+    ).rejects.toThrow(/maintenance, or schema-changing privilege/i);
 
     const relationAclQuery = query.mock.calls.find(([sql]) => sql.includes("AS unexpected_write_grants"));
     expect(relationAclQuery).toBeDefined();
