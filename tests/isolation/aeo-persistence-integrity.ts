@@ -34,25 +34,24 @@ async function readDefaultAclInventory(
   auditorRole: string,
 ): Promise<{ table: number; sequence: number }> {
   await client.query(`SET ROLE "${auditorRole}"`);
-  try {
-    const result = await client.query(DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL, [migratorRole]);
-    return {
-      table: Number(result.rows[0]?.unexpected_default_table_privileges ?? Number.NaN),
-      sequence: Number(result.rows[0]?.unexpected_default_sequence_privileges ?? Number.NaN),
-    };
-  } finally {
-    await client.query("RESET ROLE");
-  }
+  // Do not issue RESET ROLE after a failed catalog query: PostgreSQL marks
+  // the transaction aborted, so RESET would mask the original permission or
+  // catalog error. The caller owns this transaction and always rolls it back.
+  const result = await client.query(DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL, [migratorRole]);
+  await client.query("RESET ROLE");
+  return {
+    table: Number(result.rows[0]?.unexpected_default_table_privileges ?? Number.NaN),
+    sequence: Number(result.rows[0]?.unexpected_default_sequence_privileges ?? Number.NaN),
+  };
 }
 
 async function readExistingRelationWriteInventory(client: PoolClient, auditorRole: string): Promise<number> {
   await client.query(`SET ROLE "${auditorRole}"`);
-  try {
-    const result = await client.query(EXISTING_RELATION_WRITE_PRIVILEGE_INVENTORY_SQL);
-    return Number(result.rows[0]?.unexpected_write_grants ?? Number.NaN);
-  } finally {
-    await client.query("RESET ROLE");
-  }
+  // A failed query aborts the caller's transaction; let its ROLLBACK reset
+  // the role instead of masking the original error with RESET ROLE.
+  const result = await client.query(EXISTING_RELATION_WRITE_PRIVILEGE_INVENTORY_SQL);
+  await client.query("RESET ROLE");
+  return Number(result.rows[0]?.unexpected_write_grants ?? Number.NaN);
 }
 
 /**
@@ -209,6 +208,23 @@ async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Pro
       }
       assertions++;
     }
+
+    // Force the catalog inventory to fail while SET ROLE is active. The
+    // helper must preserve PostgreSQL's original permission error; the outer
+    // transaction rollback is responsible for clearing the role state.
+    await client.query(`REVOKE SELECT ON pg_catalog.pg_default_acl FROM PUBLIC, "${auditorRole}"`);
+    let originalCatalogError: unknown;
+    try {
+      await readDefaultAclInventory(client, migratorRole, auditorRole);
+    } catch (error: unknown) {
+      originalCatalogError = error;
+    }
+    if (postgresErrorCode(originalCatalogError) !== "42501") {
+      throw new Error(
+        `AEO catalog inventory did not preserve the original permission error; received ${postgresErrorCode(originalCatalogError) ?? "no error"}.`,
+      );
+    }
+    assertions++;
   } finally {
     await client.query("ROLLBACK");
   }
