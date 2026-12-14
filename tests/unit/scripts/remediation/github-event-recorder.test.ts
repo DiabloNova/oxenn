@@ -329,10 +329,10 @@ describe("GitHub remediation event recorder", () => {
     const github = { rest: {
       git: {
         getRef: async ({ ref }: { ref: string }) => {
-          if (ref === "heads/main") return { data: { object: { sha: mainSha } } };
+          if (ref === "heads/main") return { data: { object: { type: "commit", sha: mainSha } } };
           const sha = branchRefs.get(ref);
           if (!sha) throw missing();
-          return { data: { object: { sha } } };
+          return { data: { object: { type: "commit", sha } } };
         },
         getCommit: async ({ commit_sha }: { commit_sha: string }) => {
           const commit = commits.get(commit_sha);
