@@ -423,6 +423,20 @@ describe("GitHub remediation event recorder", () => {
     file_finding_ids: [{ finding_id: "DOC-001", path: "ai_tasks/problem-register/findings/015-DOC-001.md" }],
   };
 
+  function getPersistedEvent(blobs: string[], eventId: string): Record<string, unknown> | undefined {
+    for (const blob of blobs) {
+      for (const line of blob.split(/\r?\n/).filter(Boolean)) {
+        try {
+          const parsed = JSON.parse(line) as Record<string, unknown>;
+          if (parsed.event_id === eventId) return parsed;
+        } catch {
+          // Other blobs are Markdown; only JSONL event records are relevant here.
+        }
+      }
+    }
+    return undefined;
+  }
+
   it("requires exactly one explicit approval declaration in the canonical Finding file", () => {
     expect(recorder.hasFindingVerificationApproval("## Source\n- Verification approval: **Approved**\n")).toBe(true);
     expect(recorder.hasFindingVerificationApproval("## Source\n- Verification approval: **Approved**\n## Source\n- Verification approval: **Approved**\n")).toBe(false);
@@ -473,7 +487,8 @@ describe("GitHub remediation event recorder", () => {
       changed_files: [],
     };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
-    expect(record.event_file).toBe("ai_tasks/problem-register/events/2026-11-001.jsonl");
+    const stored = getPersistedEvent(fake.blobs, String(record.event_id));
+    expect(stored?.event_file).toBe("ai_tasks/problem-register/events/2026-11-001.jsonl");
     expect(fake.blobs.some((blob) => blob.includes(record.event_id as string))).toBe(true);
   });
 
@@ -482,8 +497,9 @@ describe("GitHub remediation event recorder", () => {
     const findingWithoutApproval = "# DOC-001\n\n## Source\n- Finding ID: DOC-001\n- Status: **Integrated — verification pending**.\n\n## Verification criteria\n- [x] Acceptance test passes\n";
     const fake = makeFakeGitHub({ finding: findingWithoutApproval });
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
-    expect(record.verification_rejected).toBe(true);
-    expect(record.resulting_statuses).toEqual({});
+    const stored = getPersistedEvent(fake.blobs, String(record.event_id));
+    expect(stored?.verification_rejected).toBe(true);
+    expect(stored?.resulting_statuses).toEqual({});
     expect(fake.blobs.some((blob) => blob.includes("- Status: **Verified complete**"))).toBe(false);
     expect(fake.blobs.some((blob) => blob.includes(record.event_id as string))).toBe(true);
   });
@@ -493,8 +509,9 @@ describe("GitHub remediation event recorder", () => {
     const fake = makeFakeGitHub({ finding });
     const record: Record<string, unknown> = { ...mergedRecord };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
-    expect(record.verification_rejected).toBe(true);
-    expect(record.resulting_statuses).toEqual({});
+    const stored = getPersistedEvent(fake.blobs, String(record.event_id));
+    expect(stored?.verification_rejected).toBe(true);
+    expect(stored?.resulting_statuses).toEqual({});
     expect(fake.blobs.some((blob) => blob.includes("- Status: **Verified complete**"))).toBe(false);
   });
 
@@ -509,7 +526,8 @@ describe("GitHub remediation event recorder", () => {
     const fake = makeFakeGitHub();
     const record: Record<string, unknown> = { ...mergedRecord, finding_ids: ["DOC-001", "SCR-999"] };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
-    expect(record.resulting_statuses).toEqual({});
+    const stored = getPersistedEvent(fake.blobs, String(record.event_id));
+    expect(stored?.resulting_statuses).toEqual({});
     expect(fake.blobs.some((blob) => blob.includes("Integrated — verification pending"))).toBe(false);
     expect(fake.updateCalls).toBe(1);
   });
@@ -525,9 +543,10 @@ describe("GitHub remediation event recorder", () => {
       workflow_run: null,
     };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
-    expect(record.resulting_statuses).toEqual({});
-    expect(record.transition_rejected).toBe(true);
-    expect(record.canonical_mapping_complete).toBe(true);
+    const stored = getPersistedEvent(fake.blobs, String(record.event_id));
+    expect(stored?.resulting_statuses).toEqual({});
+    expect(stored?.transition_rejected).toBe(true);
+    expect(stored?.canonical_mapping_complete).toBe(true);
     expect(fake.blobs).toHaveLength(1);
     expect(fake.blobs[0]).toContain(record.event_id);
   });
@@ -564,8 +583,9 @@ describe("GitHub remediation event recorder", () => {
       changed_files: [],
     };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
-    expect(record.recognized_candidate_finding_ids).toEqual(["DOC-001"]);
-    expect(record.resulting_statuses).toEqual({});
+    const stored = getPersistedEvent(fake.blobs, String(record.event_id));
+    expect(stored?.recognized_candidate_finding_ids).toEqual(["DOC-001"]);
+    expect(stored?.resulting_statuses).toEqual({});
     expect(fake.blobs).toHaveLength(1);
     expect(fake.updateCalls).toBe(1);
   });
@@ -643,8 +663,9 @@ describe("GitHub remediation event recorder", () => {
       workflow_run: null,
     };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
-    expect(record.canonical_mapping_complete).toBe(false);
-    expect(record.resulting_statuses).toEqual({});
+    const stored = getPersistedEvent(fake.blobs, String(record.event_id));
+    expect(stored?.canonical_mapping_complete).toBe(false);
+    expect(stored?.resulting_statuses).toEqual({});
     expect(fake.blobs).toHaveLength(1);
     expect(fake.blobs[0]).toContain(record.event_id);
     expect(fake.updateCalls).toBe(1);
@@ -658,8 +679,9 @@ describe("GitHub remediation event recorder", () => {
     const fake = makeFakeGitHub({ findingDirectory: duplicateDirectory });
     const record: Record<string, unknown> = { ...mergedRecord, event_id: "workflow_run.completed:42:1:125:ambiguous" };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
-    expect(record.canonical_mapping_complete).toBe(false);
-    expect(record.resulting_statuses).toEqual({});
+    const stored = getPersistedEvent(fake.blobs, String(record.event_id));
+    expect(stored?.canonical_mapping_complete).toBe(false);
+    expect(stored?.resulting_statuses).toEqual({});
     expect(fake.blobs).toHaveLength(1);
     expect(fake.blobs[0]).toContain(record.event_id);
     expect(fake.updateCalls).toBe(1);
@@ -694,8 +716,9 @@ describe("GitHub remediation event recorder", () => {
     const fake = makeFakeGitHub({ progress: staleProgress, finding: validFinding });
     const record: Record<string, unknown> = { ...mergedRecord };
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [record], { info: () => {}, warning: () => {} });
-    expect(record.transition_rejected).toBeUndefined();
-    expect(record.resulting_statuses).toEqual({ "DOC-001": "Verified complete" });
+    const stored = getPersistedEvent(fake.blobs, String(record.event_id));
+    expect(stored?.transition_rejected).toBeUndefined();
+    expect(stored?.resulting_statuses).toEqual({ "DOC-001": "Verified complete" });
     expect(fake.blobs.some((blob) => blob.includes("| [abcdef12](https://github.com/DiabloNova/oxenn/commit/abcdef1234567890) |"))).toBe(true);
     expect(fake.blobs.some((blob) => blob.includes("https://example.test/commit/oldsha1"))).toBe(false);
     expect(fake.blobs.some((blob) => blob.includes("- Status: **Verified complete**"))).toBe(true);
