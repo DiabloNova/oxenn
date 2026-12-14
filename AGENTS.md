@@ -1143,10 +1143,10 @@ Uncertainty MUST be surfaced, not concealed by confident language.
 
 This repository may contain additional control documents, including:
 
-   **BLUEPRINT.md
-   **SPEC.md
-   **PLAN.md
-   **SKILL.md
+- `BLUEPRINT.md`
+- `SPEC.md`
+- `PLAN.md`
+- `SKILL.md`
 
 Their purposes are distinct:
 
@@ -1246,7 +1246,7 @@ Therefore:
 
 When uncertainty remains material to correctness, security, database integrity, repository integrity, or scope:
 
-   ### STOP
+    STOP
 
 Do not hide uncertainty behind implementation.
 
