@@ -113,5 +113,41 @@ describe("AEO repository tenant isolation during in-memory fallback", () => {
       .rejects.toThrow(/missing required analysis details/);
     expect(pg.query).toHaveBeenCalledTimes(3);
   });
+  it("propagates unsupported persisted KG alignment statuses instead of falling back to memory", async () => {
+    const tenantId = "tenant-a-malformed-kg-test";
+    const pageId = "page-a-malformed-kg-test";
+    const malformedRow = {
+      id: "kg-a-malformed-kg-test",
+      tenant_id: tenantId,
+      aeo_analysis_id: "analysis-a-malformed-kg-test",
+      page_id: pageId,
+      alignment_type: "kg_to_content",
+      entity_name: "Example",
+      entity_type: "Organization",
+      wikidata_id: null,
+      alignment_status: "unsupported_status",
+      confidence: 0.5,
+      property_name: null,
+      expected_value: null,
+      actual_value: null,
+      created_at: new Date("2026-01-01T00:00:00.000Z"),
+    };
+    const pg = {
+      query: vi.fn().mockResolvedValue({ rowCount: 1, rows: [malformedRow] }),
+    } as unknown as PostgresClient;
+    const repository = new AeoContentIntelligenceRepository(pg);
+
+    vi.spyOn(TenantContextManager, "isSystemMode").mockReturnValue(false);
+    vi.spyOn(TenantContextManager, "getRequiredTenantId").mockReturnValue(tenantId);
+
+    await expect(repository.findKgAlignmentById(tenantId, malformedRow.id))
+      .rejects.toThrow(/unsupported status/);
+    await expect(repository.findKgAlignmentsByPageId(tenantId, pageId))
+      .rejects.toThrow(/unsupported status/);
+    await expect(repository.findAllKgAlignments(tenantId))
+      .rejects.toThrow(/unsupported status/);
+    expect(pg.query).toHaveBeenCalledTimes(3);
+  });
+
 
 });
