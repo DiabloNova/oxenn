@@ -17,7 +17,7 @@ type GitHubStub = {
       updateRef: (args: { ref: string; sha: string; force: boolean }) => Promise<unknown>;
     };
     pulls: {
-      list: (args: { state: string; head: string; base: string; per_page: number }) => Promise<{ data: Array<{ number: number; state: string; merged: boolean; html_url: string; head: { ref: string; sha: string }; base: { ref: string } }> }>;
+      list: (args: { state: string; head: string; base?: string; per_page: number; page?: number }) => Promise<{ data: Array<{ number: number; state: string; merged: boolean; html_url: string; user: { login: string }; head: { ref: string; sha: string; repo: { full_name: string } }; base: { ref: string } }> }>;
       create: (args: { title: string; head: string; base: string; body: string }) => Promise<{ data: { number: number; html_url: string; head: { ref: string; sha: string }; base: { ref: string } } }>;
     };
     repos: {
@@ -310,7 +310,7 @@ describe("GitHub remediation event recorder", () => {
     const forceFlags: boolean[] = [];
     const createdRefs: string[] = [];
     const updatedRefs: string[] = [];
-    const pullRequests: Array<{ number: number; state: string; merged: boolean; html_url: string; head: { ref: string; sha: string }; base: { ref: string }; title?: string; body?: string }> = [];
+    const pullRequests: Array<{ number: number; state: string; merged: boolean; html_url: string; user: { login: string }; head: { ref: string; sha: string; repo: { full_name: string } }; base: { ref: string }; title?: string; body?: string }> = [];
     const blobContents = new Map<string, string>();
     const trees = new Map<string, Array<{ path: string; mode: string; type: string; sha: string }>>([["tree-base", []]]);
     const commits = new Map<string, { sha: string; tree: { sha: string }; parents: Array<{ sha: string }> }>([["base-1", { sha: "base-1", tree: { sha: "tree-base" }, parents: [] }]]);
@@ -367,12 +367,12 @@ describe("GitHub remediation event recorder", () => {
         },
       },
       pulls: {
-        list: async ({ head, base }: { state: string; head: string; base: string; per_page: number }) => {
+        list: async ({ head, base }: { state: string; head: string; base?: string; per_page: number; page?: number }) => {
           const branch = head.split(":")[1];
-          return { data: pullRequests.filter((pullRequest) => pullRequest.head.ref === branch && pullRequest.base.ref === base) };
+          return { data: pullRequests.filter((pullRequest) => pullRequest.head.ref === branch && (!base || pullRequest.base.ref === base)) };
         },
         create: async ({ title, head, base, body }: { title: string; head: string; base: string; body: string }) => {
-          const pullRequest = { number: 999, state: "open", merged: false, html_url: "https://example.test/pull/999", head: { ref: head, sha: branchRefs.get("heads/" + head) ?? "commit-new" }, base: { ref: base }, title, body };
+          const pullRequest = { number: 999, state: "open", merged: false, html_url: "https://example.test/pull/999", user: { login: "github-actions[bot]" }, head: { ref: head, sha: branchRefs.get("heads/" + head) ?? "commit-new", repo: { full_name: "DiabloNova/oxenn" } }, base: { ref: base }, title, body };
           pullRequests.push(pullRequest);
           return { data: pullRequest };
         },
@@ -382,9 +382,9 @@ describe("GitHub remediation event recorder", () => {
           status: base === head ? "identical" : (mainAncestryValid && base === "base-1" && head === "base-2" ? "ahead" : "behind"),
           merge_base_commit: { sha: mainAncestryValid ? base : "unrelated-base" },
         } }),
-        getContent: async ({ path }: { path: string }) => {
+        getContent: async ({ path, ref }: { path: string; ref?: string }) => {
           if (options.getContentFailure && path.endsWith("REMEDIATION_PROGRESS.md")) throw missing(options.getContentFailure);
-          if (path === "ai_tasks/problem-register/REMEDIATION_PROGRESS.md") return encode(progress);
+          if (path === "ai_tasks/problem-register/REMEDIATION_PROGRESS.md") return encode(ref === "base-2" ? progress + "<!-- advanced main revision -->\\n" : progress);
           if (path === "ai_tasks/problem-register/events") return { data: event === undefined ? [] : [{ type: "file", name: "2026-11.jsonl", path: "ai_tasks/problem-register/events/2026-11.jsonl" }] };
           if (path === "ai_tasks/problem-register/events/2026-11.jsonl") return event === undefined ? Promise.reject(missing()) : encode(event);
           if (path === "ai_tasks/problem-register/findings") return { data: options.findingDirectory ?? [{ type: "file", name: "015-DOC-001.md", path: "ai_tasks/problem-register/findings/015-DOC-001.md" }] };
@@ -396,6 +396,7 @@ describe("GitHub remediation event recorder", () => {
     return {
       github, blobs, forceFlags, createdRefs, updatedRefs, pullRequests, branchRefs,
       advanceMain() { commits.set("base-2", { sha: "base-2", tree: { sha: "tree-base" }, parents: [{ sha: "base-1" }] }); mainSha = "base-2"; },
+      branchRefs,
       rewriteMainHistory() {
         commits.set("base-2", { sha: "base-2", tree: { sha: "tree-base" }, parents: [{ sha: "unrelated-base" }] });
         mainAncestryValid = false;
@@ -790,6 +791,41 @@ describe("GitHub remediation event recorder", () => {
     expect(recorder.isRecorderOwnedPullRequest({ ...base, user: { login: "contributor" } }, "DiabloNova", "oxenn")).toBe(false);
     expect(recorder.isRecorderOwnedPullRequest({ ...base, head: { ...base.head, repo: { full_name: "contributor/oxenn" } } }, "DiabloNova", "oxenn")).toBe(false);
     expect(recorder.isRecorderOwnedPullRequest({ ...base, head: { ...base.head, ref: "feature/normal" } }, "DiabloNova", "oxenn")).toBe(false);
+  });
+
+  it("does not mutate the caller's event input while preparing a persisted record", async () => {
+    const fake = makeFakeGitHub();
+    const input = { ...mergedRecord };
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [input], { info: () => {}, warning: () => {} });
+    expect(input).toEqual(mergedRecord);
+  });
+
+  it("recovers a branch left at its original base before current-main filters can discard the event", async () => {
+    const fake = makeFakeGitHub();
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    const branchRef = fake.createdRefs[0].replace("refs/", "");
+    fake.branchRefs.set(branchRef, "base-1");
+    fake.pullRequests.splice(0);
+    fake.advanceMain();
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    expect(fake.branchRefs.get(branchRef)).toBe("commit-new");
+    expect(fake.pullRequests).toHaveLength(1);
+  });
+
+  it("rejects an existing same-branch pull request owned by a different actor", async () => {
+    const fake = makeFakeGitHub();
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    fake.pullRequests[0].user.login = "contributor";
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("not owned");
+  });
+
+  it("detects a prior same-branch pull request retargeted away from main", async () => {
+    const fake = makeFakeGitHub();
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    fake.pullRequests[0].base.ref = "release";
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("does not target main");
   });
 
   it("reuses an integrity-verified event commit when main advances after the original commit", async () => {
