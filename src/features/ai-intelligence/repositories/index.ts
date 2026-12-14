@@ -1111,15 +1111,19 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
 
   public async findAnalysisById(organizationId: string, id: string): Promise<AeoAnalysis | null> {
     enforceTenantContext(organizationId);
+    let row: Record<string, unknown> | null = null;
     try {
       const result = await this.pg.query(
         "SELECT * FROM aeo_analyses WHERE id = $1 AND tenant_id = $2 LIMIT 1;",
         [id, organizationId]
       );
-      if (result.rowCount === 1 && result.rows[0]) return this.mapRowToAnalysis(result.rows[0]);
+      if (result.rowCount === 1 && result.rows[0]) row = result.rows[0];
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findAnalysisById Error]: skipping DB.", err);
     }
+    // Keep row mapping outside the database-query catch: malformed persisted
+    // data is an integrity failure, not a database outage eligible for fallback.
+    if (row) return this.mapRowToAnalysis(row);
     const item = db.aeoAnalyses.get(id);
     if (!item || item.organizationId !== organizationId) return null;
     return item;
@@ -1127,6 +1131,7 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
 
   public async findAnalysisByPageId(organizationId: string, pageId: string): Promise<AeoAnalysisWithPage | null> {
     enforceTenantContext(organizationId);
+    let row: Record<string, unknown> | null = null;
     try {
       const result = await this.pg.query(
         `SELECT * FROM aeo_analyses
@@ -1134,12 +1139,11 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
          ORDER BY updated_at DESC, created_at DESC, id DESC LIMIT 1;`,
         [pageId, organizationId]
       );
-      if (result.rowCount === 1 && result.rows[0]) {
-        return this.mapRowToAnalysis(result.rows[0]) as AeoAnalysisWithPage;
-      }
+      if (result.rowCount === 1 && result.rows[0]) row = result.rows[0];
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findAnalysisByPageId Error]: skipping DB.", err);
     }
+    if (row) return this.mapRowToAnalysis(row) as AeoAnalysisWithPage;
     return Array.from(db.aeoAnalyses.values())
       .filter((item): item is AeoAnalysisWithPage =>
         item.pageId === pageId && item.organizationId === organizationId && item.pageId !== null
@@ -1153,6 +1157,7 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
     params?: QueryParams
   ): Promise<PaginatedResult<AeoAnalysisWithPage>> {
     enforceTenantContext(organizationId);
+    let rows: Record<string, unknown>[] | null = null;
     try {
       const result = await this.pg.query(
         `SELECT * FROM aeo_analyses
@@ -1160,14 +1165,15 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
          ORDER BY updated_at DESC, created_at DESC, id DESC;`,
         [pageId, organizationId]
       );
-      if (result.rowCount !== null) {
-        return paginateArray(
-          result.rows.map((row) => this.mapRowToAnalysis(row) as AeoAnalysisWithPage),
-          params
-        );
-      }
+      if (result.rowCount !== null) rows = result.rows;
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findAnalysesByPageId Error]: skipping DB.", err);
+    }
+    if (rows !== null) {
+      return paginateArray(
+        rows.map((row) => this.mapRowToAnalysis(row) as AeoAnalysisWithPage),
+        params
+      );
     }
     const list = Array.from(db.aeoAnalyses.values())
       .filter((item): item is AeoAnalysisWithPage =>
@@ -1369,6 +1375,7 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
 
   public async findKgAlignmentById(organizationId: string, id: string): Promise<KgAlignment | null> {
     enforceTenantContext(organizationId);
+    let row: Record<string, unknown> | null = null;
     try {
       const result = await this.pg.query(
         `SELECT kg.*, analysis.page_id AS page_id
@@ -1378,10 +1385,11 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
          WHERE kg.id = $1 AND kg.tenant_id = $2 LIMIT 1;`,
         [id, organizationId]
       );
-      if (result.rowCount === 1 && result.rows[0]) return this.mapRowToKgAlignment(result.rows[0]);
+      if (result.rowCount === 1 && result.rows[0]) row = result.rows[0];
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findKgAlignmentById Error]: skipping DB.", err);
     }
+    if (row) return this.mapRowToKgAlignment(row);
     const item = db.kgAlignments.get(id);
     if (!item || item.organizationId !== organizationId) return null;
     return item;
@@ -1389,6 +1397,7 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
 
   public async findKgAlignmentsByPageId(organizationId: string, pageId: string): Promise<KgAlignment[]> {
     enforceTenantContext(organizationId);
+    let rows: Record<string, unknown>[] | null = null;
     try {
       const result = await this.pg.query(
         `SELECT kg.*, analysis.page_id AS page_id
@@ -1399,10 +1408,11 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
          ORDER BY kg.created_at DESC, kg.id DESC;`,
         [organizationId, pageId]
       );
-      if (result.rowCount !== null) return result.rows.map((row) => this.mapRowToKgAlignment(row));
+      if (result.rowCount !== null) rows = result.rows;
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findKgAlignmentsByPageId Error]: skipping DB.", err);
     }
+    if (rows !== null) return rows.map((row) => this.mapRowToKgAlignment(row));
     return Array.from(db.kgAlignments.values()).filter(
       (item) => item.pageId === pageId && item.organizationId === organizationId
     );
@@ -1410,6 +1420,7 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
 
   public async findAllKgAlignments(organizationId: string): Promise<KgAlignment[]> {
     enforceTenantContext(organizationId);
+    let rows: Record<string, unknown>[] | null = null;
     try {
       const result = await this.pg.query(
         `SELECT kg.*, analysis.page_id AS page_id
@@ -1420,10 +1431,11 @@ export class AeoContentIntelligenceRepository implements IAeoContentIntelligence
          ORDER BY kg.created_at DESC, kg.id DESC;`,
         [organizationId]
       );
-      if (result.rowCount !== null) return result.rows.map((row) => this.mapRowToKgAlignment(row));
+      if (result.rowCount !== null) rows = result.rows;
     } catch (err) {
       console.warn("[AeoContentIntelligenceRepository.findAllKgAlignments Error]: skipping DB.", err);
     }
+    if (rows !== null) return rows.map((row) => this.mapRowToKgAlignment(row));
     return Array.from(db.kgAlignments.values()).filter((item) => item.organizationId === organizationId);
   }
 
