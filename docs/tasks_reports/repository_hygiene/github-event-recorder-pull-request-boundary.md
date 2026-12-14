@@ -27,6 +27,7 @@ Replace the remediation event recorder's direct write to `main` with a determini
 - `tests/unit/scripts/git/github-commit-integrity.test.ts`
 - `tests/unit/scripts/remediation/github-event-recorder.test.ts`
 - `docs/tasks_reports/repository_hygiene/github-event-recorder-pull-request-boundary.md`
+- `src/lib/docsIndex.ts`
 
 No dependency, lockfile, database, application feature, PR #200, or `main` changes are authorized by this task.
 
@@ -36,17 +37,19 @@ No dependency, lockfile, database, application feature, PR #200, or `main` chang
 - The recorder commits only to that branch with a single recorded-base parent and a non-force ref update.
 - A dedicated verifier re-fetches the candidate and parent commits, reads complete recursive trees, requires the changed path set to match the exact expected files, and re-fetches each blob to compare Git SHA and UTF-8 bytes.
 - The recorder opens or reuses the matching pull request; it never merges automatically.
-- The workflow receives `pull-requests: write` for PR creation.
+- The workflow receives `pull-requests: write` for PR creation and `actions: write` solely to dispatch/check the trusted `CI` workflow on the generated branch when the default `GITHUB_TOKEN` suppresses the PR event.
 - The recorder ignores its own generated branch and PR events to prevent recursive PR generation.
+- After opening a PR, the recorder rechecks both the PR head SHA and branch ref; it closes the PR if either differs from the independently verified commit.
 - Existing governance documents are extended in place; no parallel protocol document or dependency is introduced.
 
 ## Validation
 
 - Live source and workflow inspection: completed.
 - Open pull request overlap check: completed; no target-file overlap found.
-- Unit tests and static checks: pending.
-- Exact published commit/tree/blob verification: pending.
-- CI for the exact published SHA: pending.
+- JavaScript syntax checks for both changed CommonJS files: completed.
+- Standalone integrity-verifier checks (valid commit and rejection of an unexpected changed path): completed.
+- Recorder-published commit re-fetch, single-parent check, complete recursive tree diff, exact allowlist, and blob/compare/tree SHA plus UTF-8 byte verification: completed for the previously published recorder commit.
+- Full Vitest, typecheck, and repository CI for the current PR head: pending until the updated head is checked.
 
 ## Remaining limitations
 

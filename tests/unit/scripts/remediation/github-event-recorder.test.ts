@@ -302,17 +302,23 @@ describe("GitHub remediation event recorder", () => {
     expect(second.content).toBe(first.content);
   });
 
-  function makeFakeGitHub(options: { progress?: string; finding?: string; findingDirectory?: Array<{ type: string; name: string; path: string }>; event?: string; updateRef?: (call: number, ref: string) => Promise<void>; getContentFailure?: number } = {}) {
+  function makeFakeGitHub(options: { progress?: string; finding?: string; findingDirectory?: Array<{ type: string; name: string; path: string }>; event?: string; updateRef?: (call: number, ref: string) => Promise<void>; getContentFailure?: number; raceBranchAfterPrCreate?: boolean } = {}) {
     const progress = options.progress ?? "| [DOC-001](./findings/015-DOC-001.md) | Wave 1 | **Integrated — verification pending** | — | [Prior](https://example.test/prior) |\n";
     const finding = options.finding ?? "# DOC-001\n\n## Source\n- Finding ID: DOC-001\n- Status: **Integrated — verification pending**.\n- Verification approval: **Approved**\n\n## Verification criteria\n- [x] The remediation-specific acceptance test passes.\n";
-    const event = options.event;
+    let event = options.event;
     const blobs: string[] = [];
+    const workflowDispatches: string[] = [];
+    const workflowRuns: Array<{ head_sha: string; event: string }> = [];
     const forceFlags: boolean[] = [];
     const createdRefs: string[] = [];
     const updatedRefs: string[] = [];
     const pullRequests: Array<{ number: number; state: string; merged: boolean; html_url: string; user: { login: string }; head: { ref: string; sha: string; repo: { full_name: string } }; base: { ref: string }; title?: string; body?: string }> = [];
-    const blobContents = new Map<string, string>();
-    const trees = new Map<string, Array<{ path: string; mode: string; type: string; sha: string }>>([["tree-base", []]]);
+    const baseTreeContent = "unchanged base content\n";
+    const baseTreeBlobSha = integrity.gitBlobSha(baseTreeContent);
+    const blobContents = new Map<string, string>([[baseTreeBlobSha, baseTreeContent]]);
+    const trees = new Map<string, Array<{ path: string; mode: string; type: string; sha: string }>>([["tree-base", [
+      { path: "README.md", mode: "100644", type: "blob", sha: baseTreeBlobSha },
+    ]]]);
     const commits = new Map<string, { sha: string; tree: { sha: string }; parents: Array<{ sha: string }> }>([["base-1", { sha: "base-1", tree: { sha: "tree-base" }, parents: [] }]]);
     const branchRefs = new Map<string, string>();
     const progressRefs: Array<string | undefined> = [];
@@ -334,7 +340,10 @@ describe("GitHub remediation event recorder", () => {
           if (!commit) throw missing();
           return { data: commit };
         },
-        getTree: async ({ tree_sha }: { tree_sha: string }) => ({ data: { tree: trees.get(tree_sha) ?? [], truncated: false } }),
+        getTree: async ({ tree_sha, recursive }: { tree_sha: string; recursive: string }) => {
+          if (recursive !== "1") throw new Error("tree verification must request recursive results");
+          return { data: { tree: trees.get(tree_sha) ?? [], truncated: false } };
+        },
         getBlob: async ({ file_sha }: { file_sha: string }) => {
           const content = blobContents.get(file_sha);
           if (content === undefined) throw missing();
@@ -346,8 +355,10 @@ describe("GitHub remediation event recorder", () => {
           blobContents.set(sha, content);
           return { data: { sha } };
         },
-        createTree: async ({ tree }: { base_tree: string; tree: Array<{ path: string; mode: string; type: string; sha: string }> }) => {
-          trees.set("tree-new", [...(trees.get("tree-base") ?? []), ...tree]);
+        createTree: async ({ base_tree, tree }: { base_tree: string; tree: Array<{ path: string; mode: string; type: string; sha: string }> }) => {
+          const baseEntries = trees.get(base_tree);
+          if (!baseEntries) throw new Error("candidate tree must extend the requested base tree");
+          trees.set("tree-new", [...baseEntries, ...tree]);
           return { data: { sha: "tree-new" } };
         },
         createCommit: async ({ tree, parents }: { tree: string; parents: string[]; message: string }) => {
@@ -355,8 +366,9 @@ describe("GitHub remediation event recorder", () => {
           return { data: { sha: "commit-new" } };
         },
         createRef: async ({ ref, sha }: { ref: string; sha: string }) => {
-          if (branchRefs.has(ref)) throw Object.assign(new Error("already exists"), { status: 422 });
-          branchRefs.set(ref, sha);
+          const normalizedRef = ref.replace(/^refs\//, "");
+          if (branchRefs.has(normalizedRef)) throw Object.assign(new Error("already exists"), { status: 422 });
+          branchRefs.set(normalizedRef, sha);
           createdRefs.push(ref);
         },
         updateRef: async ({ ref, sha, force }: { ref: string; sha: string; force: boolean }) => {
@@ -375,7 +387,22 @@ describe("GitHub remediation event recorder", () => {
         create: async ({ title, head, base, body }: { title: string; head: string; base: string; body: string }) => {
           const pullRequest = { number: 999, state: "open", merged: false, html_url: "https://example.test/pull/999", user: { login: "github-actions[bot]" }, head: { ref: head, sha: branchRefs.get("heads/" + head) ?? "commit-new", repo: { full_name: "DiabloNova/oxenn" } }, base: { ref: base }, title, body };
           pullRequests.push(pullRequest);
+          if (options.raceBranchAfterPrCreate) branchRefs.set("heads/" + head, "commit-raced");
           return { data: pullRequest };
+        },
+        update: async ({ pull_number, state }: { pull_number: number; state: string }) => {
+          const pullRequest = pullRequests.find((item) => item.number === pull_number);
+          if (!pullRequest) throw missing();
+          pullRequest.state = state;
+          return { data: pullRequest };
+        },
+      },
+      actions: {
+        listWorkflowRuns: async () => ({ data: { workflow_runs: workflowRuns } }),
+        createWorkflowDispatch: async ({ ref }: { ref: string }) => {
+          workflowDispatches.push(ref);
+          workflowRuns.push({ head_sha: branchRefs.get("heads/" + ref) ?? "", event: "workflow_dispatch" });
+          return {};
         },
       },
       repos: {
@@ -398,7 +425,12 @@ describe("GitHub remediation event recorder", () => {
       },
     } };
     return {
-      github, blobs, forceFlags, createdRefs, updatedRefs, pullRequests, branchRefs, progressRefs,
+      github, blobs, forceFlags, createdRefs, updatedRefs, pullRequests, branchRefs, progressRefs, workflowDispatches,
+      mergePublishedEvent() {
+        event = JSON.stringify({ ...mergedRecord, event_file: "ai_tasks/problem-register/events/2026-11.jsonl" }) + "\n";
+        mainSha = "commit-new";
+        if (pullRequests[0]) { pullRequests[0].state = "closed"; pullRequests[0].merged = true; }
+      },
       advanceMain() { commits.set("base-2", { sha: "base-2", tree: { sha: "tree-base" }, parents: [{ sha: "base-1" }] }); mainSha = "base-2"; },
       rewriteMainHistory() {
         commits.set("base-2", { sha: "base-2", tree: { sha: "tree-base" }, parents: [{ sha: "unrelated-base" }] });
@@ -762,6 +794,7 @@ describe("GitHub remediation event recorder", () => {
     expect(fake.pullRequests[0].base.ref).toBe("main");
     expect(fake.pullRequests[0].head.ref).toBe(fake.createdRefs[0].replace("refs/heads/", ""));
     expect(fake.pullRequests[0].body).toContain("never merges automatically");
+    expect(fake.workflowDispatches).toEqual([fake.createdRefs[0].replace("refs/heads/", "")]);
     expect(fake.updatedRefs).not.toContain("heads/main");
   });
 
@@ -773,6 +806,26 @@ describe("GitHub remediation event recorder", () => {
     expect(fake.createdRefs).toHaveLength(1);
     expect(fake.updateCalls).toBe(firstUpdateCount);
     expect(fake.pullRequests).toHaveLength(1);
+    expect(fake.workflowDispatches).toHaveLength(1);
+  });
+
+  it("closes a generated pull request if its branch moves after integrity verification", async () => {
+    const fake = makeFakeGitHub({ raceBranchAfterPrCreate: true });
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("does not point to the integrity-verified commit");
+    expect(fake.pullRequests).toHaveLength(1);
+    expect(fake.pullRequests[0].state).toBe("closed");
+    expect(fake.workflowDispatches).toHaveLength(0);
+  });
+
+  it("returns cleanly when a merged recorder pull request already persisted every event on main", async () => {
+    const fake = makeFakeGitHub();
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    fake.mergePublishedEvent();
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    expect(fake.pullRequests[0].state).toBe("closed");
+    expect(fake.pullRequests[0].merged).toBe(true);
+    expect(fake.updateCalls).toBe(1);
   });
 
   it("does not retry or create a pull request when the automation branch update fails", async () => {

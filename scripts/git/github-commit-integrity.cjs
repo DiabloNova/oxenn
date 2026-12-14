@@ -25,8 +25,8 @@ async function verifyCommitIntegrity({ github, owner, repo, commitSha, expectedP
 
   const commitResponse = await github.rest.git.getCommit({ owner, repo, commit_sha: commitSha });
   const commit = commitResponse.data;
-  if (!commit || (commit.sha && commit.sha !== commitSha)) {
-    throw new Error("GitHub returned a different commit than the one requested.");
+  if (!commit || commit.sha !== commitSha) {
+    throw new Error("GitHub returned a missing or different candidate commit identity than the one requested.");
   }
   const parents = Array.isArray(commit.parents) ? commit.parents.map((parent) => parent.sha) : [];
   if (parents.length !== 1 || parents[0] !== expectedParentSha) {
@@ -35,7 +35,10 @@ async function verifyCommitIntegrity({ github, owner, repo, commitSha, expectedP
   if (!commit.tree || !commit.tree.sha) throw new Error("GitHub commit has no verifiable tree.");
 
   const parentResponse = await github.rest.git.getCommit({ owner, repo, commit_sha: expectedParentSha });
-  if (!parentResponse.data || !parentResponse.data.tree || !parentResponse.data.tree.sha) {
+  if (!parentResponse.data || parentResponse.data.sha !== expectedParentSha) {
+    throw new Error("GitHub returned a missing or different parent commit identity than the one requested.");
+  }
+  if (!parentResponse.data.tree || !parentResponse.data.tree.sha) {
     throw new Error("The recorded parent commit has no verifiable tree.");
   }
   const [baseTree, targetTree] = await Promise.all([
