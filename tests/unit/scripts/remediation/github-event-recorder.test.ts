@@ -302,7 +302,7 @@ describe("GitHub remediation event recorder", () => {
     expect(second.content).toBe(first.content);
   });
 
-  function makeFakeGitHub(options: { progress?: string; finding?: string; findingDirectory?: Array<{ type: string; name: string; path: string }>; event?: string; updateRef?: (call: number, ref: string) => Promise<void>; getContentFailure?: number; raceBranchAfterPrCreate?: boolean } = {}) {
+  function makeFakeGitHub(options: { progress?: string; finding?: string; findingDirectory?: Array<{ type: string; name: string; path: string }>; event?: string; updateRef?: (call: number, ref: string) => Promise<void>; getContentFailure?: number; raceBranchAfterPrCreate?: boolean; failBranchRefAfterPrCreate?: boolean } = {}) {
     const progress = options.progress ?? "| [DOC-001](./findings/015-DOC-001.md) | Wave 1 | **Integrated — verification pending** | — | [Prior](https://example.test/prior) |\n";
     const finding = options.finding ?? "# DOC-001\n\n## Source\n- Finding ID: DOC-001\n- Status: **Integrated — verification pending**.\n- Verification approval: **Approved**\n\n## Verification criteria\n- [x] The remediation-specific acceptance test passes.\n";
     let event = options.event;
@@ -322,6 +322,7 @@ describe("GitHub remediation event recorder", () => {
     const branchRefs = new Map<string, string>();
     const progressRefs: Array<string | undefined> = [];
     let mainSha = "base-1";
+    let pullRequestCreated = false;
     let mainAncestryValid = true;
     let updateCalls = 0;
     const missing = (status = 404) => Object.assign(new Error("not found"), { status });
@@ -330,6 +331,9 @@ describe("GitHub remediation event recorder", () => {
       git: {
         getRef: async ({ ref }: { ref: string }) => {
           if (ref === "heads/main") return { data: { object: { type: "commit", sha: mainSha } } };
+          if (pullRequestCreated && options.failBranchRefAfterPrCreate && ref.startsWith("heads/automation/")) {
+            throw Object.assign(new Error("temporary ref lookup failure"), { status: 503 });
+          }
           const sha = branchRefs.get(ref);
           if (!sha) throw missing();
           return { data: { object: { type: "commit", sha } } };
@@ -387,6 +391,7 @@ describe("GitHub remediation event recorder", () => {
         create: async ({ title, head, base, body }: { title: string; head: string; base: string; body: string }) => {
           const pullRequest = { number: 999, state: "open", merged: false, html_url: "https://example.test/pull/999", user: { login: "github-actions[bot]" }, head: { ref: head, sha: branchRefs.get("heads/" + head) ?? "commit-new", repo: { full_name: "DiabloNova/oxenn" } }, base: { ref: base }, title, body };
           pullRequests.push(pullRequest);
+          pullRequestCreated = true;
           if (options.raceBranchAfterPrCreate) branchRefs.set("heads/" + head, "commit-raced");
           return { data: pullRequest };
         },
@@ -810,6 +815,15 @@ describe("GitHub remediation event recorder", () => {
     await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
       .rejects.toThrow("immutable remediation CI tag");
     expect(fake.createdTags).toHaveLength(1);
+  });
+
+  it("leaves a generated pull request open when post-create branch verification is temporarily unavailable", async () => {
+    const fake = makeFakeGitHub({ failBranchRefAfterPrCreate: true });
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("temporary ref lookup failure");
+    expect(fake.pullRequests).toHaveLength(1);
+    expect(fake.pullRequests[0].state).toBe("open");
+    expect(fake.createdTags).toHaveLength(0);
   });
 
   it("closes a generated pull request if its branch moves after integrity verification", async () => {

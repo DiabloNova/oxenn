@@ -1001,13 +1001,8 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
 
   const createdPullRequest = pullRequest && pullRequest.data;
   let latestBranchSha = null;
-  try {
-    const latestBranchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
-    latestBranchSha = latestBranchRef && latestBranchRef.data && latestBranchRef.data.object && latestBranchRef.data.object.sha;
-  } catch (error) {
-    await closeUnverifiedPullRequest(github, owner, repo, createdPullRequest, core);
-    throw error;
-  }
+  const latestBranchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
+  latestBranchSha = latestBranchRef && latestBranchRef.data && latestBranchRef.data.object && latestBranchRef.data.object.sha;
   if (!createdPullRequest || !createdPullRequest.head || createdPullRequest.head.ref !== branch ||
       createdPullRequest.head.sha !== commitSha || latestBranchSha !== commitSha ||
       !createdPullRequest.base || createdPullRequest.base.ref !== "main") {
