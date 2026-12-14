@@ -132,6 +132,49 @@ GRANT SELECT (id, tenant_id, aeo_analysis_id)
   ON TABLE public.kg_alignments TO oxenn_workspace_aeo_auditor;
 ```
 
+Before considering the role ready, inventory every non-system SECURITY DEFINER
+function that the auditor can execute. This uses the same effective privilege
+checks as the AEO preflight:
+
+```sql
+SELECT
+  namespace.nspname AS schema_name,
+  routine.oid::regprocedure AS function_signature
+FROM pg_proc AS routine
+JOIN pg_namespace AS namespace ON namespace.oid = routine.pronamespace
+WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+  AND namespace.nspname NOT LIKE 'pg_toast%'
+  AND namespace.nspname NOT LIKE 'pg_temp_%'
+  AND has_schema_privilege(
+    'oxenn_workspace_aeo_auditor',
+    namespace.oid,
+    'USAGE'
+  )
+  AND routine.prosecdef
+  AND has_function_privilege(
+    'oxenn_workspace_aeo_auditor',
+    routine.oid,
+    'EXECUTE'
+  );
+```
+
+The query must return no rows. Review each result and its application callers
+before changing privileges. For a function whose execution is not required,
+revoke the inherited PUBLIC grant using its exact identity signature, for
+example:
+
+```sql
+REVOKE EXECUTE ON FUNCTION public.example_function(uuid, text) FROM PUBLIC;
+```
+
+If EXECUTE was granted directly to the auditor, revoke that direct grant as
+well. If an application role legitimately needs the function, replace the
+broad PUBLIC grant with an explicit grant to only the required application
+role(s), then test those callers before rerunning the inventory. Do not run a
+blanket REVOKE EXECUTE ON ALL FUNCTIONS; it can break unrelated application
+behavior. Repeat the inventory after provisioning and require zero executable
+non-system SECURITY DEFINER functions before the preflight is allowed to pass.
+
 This is a DBA provisioning checklist, not an application migration. If the role already exists, inspect its memberships, database/table/column grants, ownership, and role configuration before changing it; the GRANT statements do not remove older privileges. If the secret or exact grants are absent, the preflight fails closed and no Workspace migration is started. Never substitute the migration role, Knowledge Graph auditor, or Website-domain auditor URL.
 
 ## Global Website-domain collision preflight
