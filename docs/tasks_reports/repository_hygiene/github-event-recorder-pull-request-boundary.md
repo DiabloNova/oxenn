@@ -49,7 +49,9 @@ No dependency, lockfile, database, application feature, PR #200, or `main` chang
 - JavaScript syntax checks for both changed CommonJS files: completed.
 - Standalone integrity-verifier checks (valid commit and rejection of an unexpected changed path): completed.
 - Recorder-published commit re-fetch, single-parent check, complete recursive tree diff, exact allowlist, and blob/compare/tree SHA plus UTF-8 byte verification: completed for the previously published recorder commit.
-- Full Vitest, typecheck, and repository CI for the current PR head: pending until the updated head is checked.
+- Full unit, UI, and database-guard test suites plus the isolation suite: passed on PR head `5af9498b7617ef72ed86bf5c8692e0cc01eb75a9`.
+- Typecheck, lint, schema/RLS checks, documentation checks, migration validation, build, and generated-file drift check: passed on that same PR head.
+- The subsequent report-only follow-up commit is subject to the repository's normal CI and branch-protection checks.
 
 ## Remaining limitations
 
