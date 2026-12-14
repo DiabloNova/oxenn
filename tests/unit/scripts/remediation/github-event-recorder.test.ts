@@ -315,6 +315,7 @@ describe("GitHub remediation event recorder", () => {
     const trees = new Map<string, Array<{ path: string; mode: string; type: string; sha: string }>>([["tree-base", []]]);
     const commits = new Map<string, { sha: string; tree: { sha: string }; parents: Array<{ sha: string }> }>([["base-1", { sha: "base-1", tree: { sha: "tree-base" }, parents: [] }]]);
     const branchRefs = new Map<string, string>();
+    const progressRefs: Array<string | undefined> = [];
     let mainSha = "base-1";
     let mainAncestryValid = true;
     let updateCalls = 0;
@@ -384,7 +385,10 @@ describe("GitHub remediation event recorder", () => {
         } }),
         getContent: async ({ path, ref }: { path: string; ref?: string }) => {
           if (options.getContentFailure && path.endsWith("REMEDIATION_PROGRESS.md")) throw missing(options.getContentFailure);
-          if (path === "ai_tasks/problem-register/REMEDIATION_PROGRESS.md") return encode(ref === "base-2" ? progress + "<!-- advanced main revision -->\\n" : progress);
+          if (path === "ai_tasks/problem-register/REMEDIATION_PROGRESS.md") {
+            progressRefs.push(ref);
+            return encode(ref === "base-2" ? progress + "<!-- advanced main revision -->\\n" : progress);
+          }
           if (path === "ai_tasks/problem-register/events") return { data: event === undefined ? [] : [{ type: "file", name: "2026-11.jsonl", path: "ai_tasks/problem-register/events/2026-11.jsonl" }] };
           if (path === "ai_tasks/problem-register/events/2026-11.jsonl") return event === undefined ? Promise.reject(missing()) : encode(event);
           if (path === "ai_tasks/problem-register/findings") return { data: options.findingDirectory ?? [{ type: "file", name: "015-DOC-001.md", path: "ai_tasks/problem-register/findings/015-DOC-001.md" }] };
@@ -394,9 +398,8 @@ describe("GitHub remediation event recorder", () => {
       },
     } };
     return {
-      github, blobs, forceFlags, createdRefs, updatedRefs, pullRequests, branchRefs,
+      github, blobs, forceFlags, createdRefs, updatedRefs, pullRequests, branchRefs, progressRefs,
       advanceMain() { commits.set("base-2", { sha: "base-2", tree: { sha: "tree-base" }, parents: [{ sha: "base-1" }] }); mainSha = "base-2"; },
-      branchRefs,
       rewriteMainHistory() {
         commits.set("base-2", { sha: "base-2", tree: { sha: "tree-base" }, parents: [{ sha: "unrelated-base" }] });
         mainAncestryValid = false;
@@ -835,6 +838,8 @@ describe("GitHub remediation event recorder", () => {
     fake.advanceMain();
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
     expect(fake.pullRequests).toHaveLength(1); expect(fake.updateCalls).toBe(1); expect(fake.pullRequests[0].head.sha).toBe("commit-new");
+    expect(fake.progressRefs).toContain("base-1");
+    expect(fake.progressRefs).not.toContain("base-2");
   });
 
   it("fails closed when the original event base is no longer in main history", async () => {
