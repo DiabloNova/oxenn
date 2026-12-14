@@ -692,7 +692,9 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
       branchSha = branchRef.data.object.sha;
     } catch (error) {
       if (error.status !== 404) throw error;
-      if (existingPullRequest) throw new Error("An existing remediation pull request has no corresponding branch; refusing to recreate or replace it.");
+      if (existingPullRequest && !(existingPullRequest.merged === true || Boolean(existingPullRequest.merged_at))) {
+        throw new Error("An existing unmerged remediation pull request has no corresponding branch; refusing to recreate or replace it.");
+      }
     }
 
     // Recover an interrupted publication before current-main eligibility filters can discard its event.

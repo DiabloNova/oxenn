@@ -426,10 +426,11 @@ describe("GitHub remediation event recorder", () => {
     } };
     return {
       github, blobs, forceFlags, createdRefs, updatedRefs, pullRequests, branchRefs, progressRefs, workflowDispatches,
-      mergePublishedEvent() {
+      mergePublishedEvent(deleteBranch = false) {
         event = JSON.stringify({ ...mergedRecord, event_file: "ai_tasks/problem-register/events/2026-11.jsonl" }) + "\n";
         mainSha = "commit-new";
         if (pullRequests[0]) { pullRequests[0].state = "closed"; pullRequests[0].merged = true; }
+        if (deleteBranch && createdRefs[0]) branchRefs.delete(createdRefs[0].replace(/^refs\//, ""));
       },
       advanceMain() { commits.set("base-2", { sha: "base-2", tree: { sha: "tree-base" }, parents: [{ sha: "base-1" }] }); mainSha = "base-2"; },
       rewriteMainHistory() {
@@ -821,7 +822,7 @@ describe("GitHub remediation event recorder", () => {
   it("returns cleanly when a merged recorder pull request already persisted every event on main", async () => {
     const fake = makeFakeGitHub();
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
-    fake.mergePublishedEvent();
+    fake.mergePublishedEvent(true);
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
     expect(fake.pullRequests[0].state).toBe("closed");
     expect(fake.pullRequests[0].merged).toBe(true);
