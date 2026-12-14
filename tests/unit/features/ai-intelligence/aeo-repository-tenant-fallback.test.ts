@@ -58,14 +58,60 @@ describe("AEO repository tenant isolation during in-memory fallback", () => {
       await expect(repository.findFaqOpportunitiesByPageId(tenantA, pageB)).resolves.toEqual([]);
       await expect(repository.findKgAlignmentsByPageId(tenantA, pageB)).resolves.toEqual([]);
 
-      // Positive control: the same fallback must return the row to its owning tenant.
+      // Positive controls: each page lookup must return its row to the owning tenant.
       vi.mocked(TenantContextManager.getRequiredTenantId).mockReturnValue(tenantB);
-      await expect(repository.findAnalysisById(tenantB, analysisId)).resolves.toBe(seededAnalysis);
-      expect(pg.query).toHaveBeenCalledTimes(5);
+      await expect(repository.findAnalysisById(tenantB, analysisId)).resolves.toEqual(seededAnalysis);
+      await expect(repository.findAnalysisByPageId(tenantB, pageB)).resolves.toEqual(seededAnalysis);
+      await expect(repository.findFaqOpportunitiesByPageId(tenantB, pageB)).resolves.toEqual([
+        db.faqOpportunities.get(faqId),
+      ]);
+      await expect(repository.findKgAlignmentsByPageId(tenantB, pageB)).resolves.toEqual([
+        db.kgAlignments.get(kgId),
+      ]);
+      expect(pg.query).toHaveBeenCalledTimes(8);
     } finally {
       db.aeoAnalyses.delete(analysisId);
       db.faqOpportunities.delete(faqId);
       db.kgAlignments.delete(kgId);
     }
   });
+  it("propagates malformed persisted page-linked analyses instead of falling back to memory", async () => {
+    const tenantId = "tenant-a-malformed-analysis-test";
+    const pageId = "page-a-malformed-analysis-test";
+    const malformedRow = {
+      id: "analysis-a-malformed-analysis-test",
+      tenant_id: tenantId,
+      page_id: pageId,
+      url: "https://example.invalid",
+      target_keyword: "example",
+      overall_aeo_score: 50,
+      answerability_score: 50,
+      entity_coverage_score: 50,
+      semantic_coverage_score: 50,
+      question_coverage_score: 50,
+      citation_readiness_score: 50,
+      structured_answer_quality_score: 50,
+      analysis_details: {},
+      scoring_version: "scoring-v1",
+      analyzer_version: "analyzer-v1",
+      created_at: new Date("2026-01-01T00:00:00.000Z"),
+      updated_at: new Date("2026-01-01T00:00:00.000Z"),
+    };
+    const pg = {
+      query: vi.fn().mockResolvedValue({ rowCount: 1, rows: [malformedRow] }),
+    } as unknown as PostgresClient;
+    const repository = new AeoContentIntelligenceRepository(pg);
+
+    vi.spyOn(TenantContextManager, "isSystemMode").mockReturnValue(false);
+    vi.spyOn(TenantContextManager, "getRequiredTenantId").mockReturnValue(tenantId);
+
+    await expect(repository.findAnalysisById(tenantId, malformedRow.id))
+      .rejects.toThrow(/missing required analysis details/);
+    await expect(repository.findAnalysisByPageId(tenantId, pageId))
+      .rejects.toThrow(/missing required analysis details/);
+    await expect(repository.findAnalysesByPageId(tenantId, pageId))
+      .rejects.toThrow(/missing required analysis details/);
+    expect(pg.query).toHaveBeenCalledTimes(3);
+  });
+
 });
