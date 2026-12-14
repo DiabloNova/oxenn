@@ -1143,10 +1143,10 @@ Uncertainty MUST be surfaced, not concealed by confident language.
 
 This repository may contain additional control documents, including:
 
-    BLUEPRINT.md
-    SPEC.md
-    PLAN.md
-    SKILL.md
+- `BLUEPRINT.md`
+- `SPEC.md`
+- `PLAN.md`
+- `SKILL.md`
 
 Their purposes are distinct:
 
@@ -1252,7 +1252,8 @@ When uncertainty remains material to correctness, security, database integrity, 
     STOP.
 
 Do not hide uncertainty behind implementation.
-```0
+
+---
 
 ## 44. Application Role Model
 The database operates under a strict role separation model:
@@ -1298,7 +1299,7 @@ Every automated repository-content mutation MUST use this sequence:
 
 The approved file set is an explicit allowlist. The complete set of changed paths in the published commit MUST equal that allowlist exactly. A successful API response, commit SHA, or branch update is not proof of content integrity.
 
-The GitHub Actions workflow MUST grant only the permissions needed to create the branch commit, pull request, and trusted CI dispatch. The `actions: write` permission is required solely to check for and dispatch the repository's trusted `CI` workflow through `workflow_dispatch` on the generated branch, because the default `GITHUB_TOKEN` suppresses the resulting `pull_request` event. It MUST NOT check out or execute untrusted pull-request code in a `pull_request_target` workflow. Automated recorder pull requests MUST be excluded only from the recorder's own lifecycle and CI event ingestion; normal required CI checks MUST still run.
+The recorder job MUST grant only the `contents: write` and `pull-requests: write` permissions needed to publish the verified branch commit and open its pull request; it MUST NOT receive `actions: write`. A separate CI-dispatch job MUST receive `actions: write` and `contents: read) solely to verify the commit-specific immutable tag and dispatch the trusted `CI` workflow through `workflow_dispatch`. The dispatch job MUST reject any tag that does not resolve to the exact verified commit SHA. This separate dispatch is necessary because the default `GITHUB_TOKEN` suppresses the resulting `pull_request` event. The workflow MUST NOT check out or execute untrusted pull-request code in a `pull_request_target` workflow. Automated recorder pull requests MUST be excluded only from the recorder's own lifecycle and CI event ingestion; normal required CI checks MUST still run.
 
 Normal CI, review, branch protection, and human merge approval remain mandatory. No automation in this path may merge, close, or bypass a pull request.
 

@@ -37,7 +37,7 @@ No dependency, lockfile, database, application feature, PR #200, or `main` chang
 - The recorder commits only to that branch with a single recorded-base parent and a non-force ref update.
 - A dedicated verifier re-fetches the candidate and parent commits, reads complete recursive trees, requires the changed path set to match the exact expected files, and re-fetches each blob to compare Git SHA and UTF-8 bytes.
 - The recorder opens or reuses the matching pull request; it never merges automatically.
-- The workflow receives `pull-requests: write` for PR creation and `actions: write` solely to dispatch/check the trusted `CI` workflow on the generated branch when the default `GITHUB_TOKEN` suppresses the PR event.
+- The recorder job receives only `contents: write` and `pull-requests: write`; a separate dispatch job receives `actions: write` and `contents: read` solely to verify the commit-specific immutable CI tag and dispatch trusted `ci.yml` on that exact commit.
 - The recorder ignores its own generated branch and PR events to prevent recursive PR generation.
 - After opening a PR, the recorder rechecks both the PR head SHA and branch ref; it closes the PR if either differs from the independently verified commit.
 - Existing governance documents are extended in place; no parallel protocol document or dependency is introduced.

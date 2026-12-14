@@ -307,8 +307,7 @@ describe("GitHub remediation event recorder", () => {
     const finding = options.finding ?? "# DOC-001\n\n## Source\n- Finding ID: DOC-001\n- Status: **Integrated — verification pending**.\n- Verification approval: **Approved**\n\n## Verification criteria\n- [x] The remediation-specific acceptance test passes.\n";
     let event = options.event;
     const blobs: string[] = [];
-    const workflowDispatches: string[] = [];
-    const workflowRuns: Array<{ head_sha: string; event: string }> = [];
+    const createdTags: string[] = [];
     const forceFlags: boolean[] = [];
     const createdRefs: string[] = [];
     const updatedRefs: string[] = [];
@@ -369,7 +368,8 @@ describe("GitHub remediation event recorder", () => {
           const normalizedRef = ref.replace(/^refs\//, "");
           if (branchRefs.has(normalizedRef)) throw Object.assign(new Error("already exists"), { status: 422 });
           branchRefs.set(normalizedRef, sha);
-          createdRefs.push(ref);
+          if (normalizedRef.startsWith("heads/")) createdRefs.push(ref);
+          if (normalizedRef.startsWith("tags/")) createdTags.push(ref);
         },
         updateRef: async ({ ref, sha, force }: { ref: string; sha: string; force: boolean }) => {
           updateCalls += 1;
@@ -397,14 +397,6 @@ describe("GitHub remediation event recorder", () => {
           return { data: pullRequest };
         },
       },
-      actions: {
-        listWorkflowRuns: async () => ({ data: { workflow_runs: workflowRuns } }),
-        createWorkflowDispatch: async ({ ref }: { ref: string }) => {
-          workflowDispatches.push(ref);
-          workflowRuns.push({ head_sha: branchRefs.get("heads/" + ref) ?? "", event: "workflow_dispatch" });
-          return {};
-        },
-      },
       repos: {
         compareCommits: async ({ base, head }: { base: string; head: string }) => ({ data: {
           status: base === head ? "identical" : (mainAncestryValid && base === "base-1" && head === "base-2" ? "ahead" : "behind"),
@@ -425,7 +417,7 @@ describe("GitHub remediation event recorder", () => {
       },
     } };
     return {
-      github, blobs, forceFlags, createdRefs, updatedRefs, pullRequests, branchRefs, progressRefs, workflowDispatches,
+      github, blobs, forceFlags, createdRefs, createdTags, updatedRefs, pullRequests, branchRefs, progressRefs,
       mergePublishedEvent(deleteBranch = false) {
         event = JSON.stringify({ ...mergedRecord, event_file: "ai_tasks/problem-register/events/2026-11.jsonl" }) + "\n";
         mainSha = "commit-new";
@@ -786,8 +778,10 @@ describe("GitHub remediation event recorder", () => {
 
   it("writes the verified commit only to a deterministic automation branch and opens a pull request", async () => {
     const fake = makeFakeGitHub();
-    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    const result = await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    expect(result).toEqual({ ciRef: "automation/remediation-ci-commit-new", ciSha: "commit-new" });
     expect(fake.createdRefs).toHaveLength(1);
+    expect(fake.createdTags).toEqual(["refs/tags/automation/remediation-ci-commit-new"]);
     expect(fake.createdRefs[0]).toMatch(/^refs\/heads\/automation\/remediation-events-[a-f0-9]{16}$/);
     expect(fake.updatedRefs).toEqual([fake.createdRefs[0].replace("refs/", "")]);
     expect(fake.forceFlags).toEqual([false]);
@@ -795,7 +789,6 @@ describe("GitHub remediation event recorder", () => {
     expect(fake.pullRequests[0].base.ref).toBe("main");
     expect(fake.pullRequests[0].head.ref).toBe(fake.createdRefs[0].replace("refs/heads/", ""));
     expect(fake.pullRequests[0].body).toContain("never merges automatically");
-    expect(fake.workflowDispatches).toEqual([fake.createdRefs[0].replace("refs/heads/", "")]);
     expect(fake.updatedRefs).not.toContain("heads/main");
   });
 
@@ -807,7 +800,16 @@ describe("GitHub remediation event recorder", () => {
     expect(fake.createdRefs).toHaveLength(1);
     expect(fake.updateCalls).toBe(firstUpdateCount);
     expect(fake.pullRequests).toHaveLength(1);
-    expect(fake.workflowDispatches).toHaveLength(1);
+    expect(fake.createdTags).toHaveLength(1);
+  });
+
+  it("fails closed if the immutable CI tag is moved to another commit", async () => {
+    const fake = makeFakeGitHub();
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    fake.branchRefs.set("tags/automation/remediation-ci-commit-new", "different-commit");
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("immutable remediation CI tag");
+    expect(fake.createdTags).toHaveLength(1);
   });
 
   it("closes a generated pull request if its branch moves after integrity verification", async () => {
@@ -816,7 +818,7 @@ describe("GitHub remediation event recorder", () => {
       .rejects.toThrow("does not point to the integrity-verified commit");
     expect(fake.pullRequests).toHaveLength(1);
     expect(fake.pullRequests[0].state).toBe("closed");
-    expect(fake.workflowDispatches).toHaveLength(0);
+    expect(fake.createdTags).toHaveLength(0);
   });
 
   it("returns cleanly when a merged recorder pull request already persisted every event on main", async () => {

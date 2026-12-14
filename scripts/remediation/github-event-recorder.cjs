@@ -50,21 +50,26 @@ async function isCommitAncestor(github, owner, repo, ancestorSha, descendantSha)
   return Boolean(response.data && response.data.status === "ahead" && response.data.merge_base_commit && response.data.merge_base_commit.sha === ancestorSha);
 }
 
-async function ensureTrustedCiRun(github, owner, repo, branch, commitSha, core) {
-  if (!github.rest.actions || !github.rest.actions.listWorkflowRuns || !github.rest.actions.createWorkflowDispatch) {
-    throw new Error("Cannot verify or dispatch required CI for the remediation pull request.");
+async function ensureCiDispatchTag(github, owner, repo, commitSha) {
+  const ciRef = "automation/remediation-ci-" + commitSha;
+  const ref = "tags/" + ciRef;
+  let tagResponse;
+  try {
+    tagResponse = await github.rest.git.getRef({ owner, repo, ref });
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    try {
+      await github.rest.git.createRef({ owner, repo, ref: "refs/" + ref, sha: commitSha });
+    } catch (createError) {
+      if (createError.status !== 422) throw createError;
+    }
+    tagResponse = await github.rest.git.getRef({ owner, repo, ref });
   }
-  const response = await github.rest.actions.listWorkflowRuns({
-    owner, repo, workflow_id: "ci.yml", branch, event: "workflow_dispatch", per_page: 100,
-  });
-  const runs = response && response.data && response.data.workflow_runs;
-  if (!Array.isArray(runs)) throw new Error("Cannot establish whether trusted CI has run for the remediation commit.");
-  if (runs.some((run) => run && run.head_sha === commitSha && run.event === "workflow_dispatch")) {
-    core.info("Trusted CI has already been dispatched for remediation commit " + commitSha + ".");
-    return;
+  if (!tagResponse || !tagResponse.data || !tagResponse.data.object ||
+      tagResponse.data.object.type !== "commit" || tagResponse.data.object.sha !== commitSha) {
+    throw new Error("The immutable remediation CI tag does not point to the integrity-verified commit.");
   }
-  await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: "ci.yml", ref: branch });
-  core.info("Dispatched the trusted CI workflow for remediation commit " + commitSha + ".");
+  return { ciRef, ciSha: commitSha };
 }
 
 async function closeUnverifiedPullRequest(github, owner, repo, pullRequest, core) {
@@ -915,9 +920,8 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
   }
   if (existingPullRequest) {
     if (existingPullRequest.state === "open" && branchSha !== baseSha && existingPullRequest.head && existingPullRequest.head.sha === branchSha) {
-      await ensureTrustedCiRun(github, owner, repo, branch, branchSha, core);
       core.info("Remediation event pull request already exists and its head is integrity-verified: " + existingPullRequest.html_url);
-      return;
+      return ensureCiDispatchTag(github, owner, repo, branchSha);
     }
     throw new Error("A prior remediation event pull request for this exact event set is closed or does not match the verified branch head; refusing to create a duplicate or reopen it automatically.");
   }
@@ -955,8 +959,9 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
   }
 
   const ids = Array.from(new Set(pendingRecords.flatMap((record) => record.finding_ids || []))).sort();
+  let pullRequest;
   try {
-    const pullRequest = await github.rest.pulls.create({
+    pullRequest = await github.rest.pulls.create({
       owner,
       repo,
       title: "chore(remediation): record GitHub lifecycle evidence",
@@ -973,23 +978,6 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
         "- Normal CI, review, and branch-protection requirements apply.",
       ].join("\n"),
     });
-    const createdPullRequest = pullRequest && pullRequest.data;
-    let latestBranchSha = null;
-    try {
-      const latestBranchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
-      latestBranchSha = latestBranchRef && latestBranchRef.data && latestBranchRef.data.object && latestBranchRef.data.object.sha;
-    } catch (error) {
-      await closeUnverifiedPullRequest(github, owner, repo, createdPullRequest, core);
-      throw error;
-    }
-    if (!createdPullRequest || !createdPullRequest.head || createdPullRequest.head.ref !== branch ||
-        createdPullRequest.head.sha !== commitSha || latestBranchSha !== commitSha ||
-        !createdPullRequest.base || createdPullRequest.base.ref !== "main") {
-      await closeUnverifiedPullRequest(github, owner, repo, createdPullRequest, core);
-      throw new Error("The created remediation pull request or its branch ref does not point to the integrity-verified commit; the pull request was closed where possible.");
-    }
-    await ensureTrustedCiRun(github, owner, repo, branch, commitSha, core);
-    core.info("Opened remediation event pull request " + createdPullRequest.html_url + " from verified commit " + commitSha + ".");
   } catch (error) {
     if (error.status === 422) {
       const racedPullRequests = await listPullRequestsForBranch(github, owner, repo, branch);
@@ -1000,9 +988,8 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
           await closeUnverifiedPullRequest(github, owner, repo, racedPullRequest, core);
           throw new Error("The concurrently created remediation pull request branch no longer points to the integrity-verified commit.");
         }
-        await ensureTrustedCiRun(github, owner, repo, branch, commitSha, core);
         core.info("Remediation event pull request was created concurrently for the verified commit: " + racedPullRequest.html_url);
-        return;
+        return ensureCiDispatchTag(github, owner, repo, commitSha);
       }
       if (racedPullRequest && racedPullRequest.head && racedPullRequest.head.sha !== commitSha) {
         await closeUnverifiedPullRequest(github, owner, repo, racedPullRequest, core);
@@ -1011,6 +998,24 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
     }
     throw error;
   }
+
+  const createdPullRequest = pullRequest && pullRequest.data;
+  let latestBranchSha = null;
+  try {
+    const latestBranchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
+    latestBranchSha = latestBranchRef && latestBranchRef.data && latestBranchRef.data.object && latestBranchRef.data.object.sha;
+  } catch (error) {
+    await closeUnverifiedPullRequest(github, owner, repo, createdPullRequest, core);
+    throw error;
+  }
+  if (!createdPullRequest || !createdPullRequest.head || createdPullRequest.head.ref !== branch ||
+      createdPullRequest.head.sha !== commitSha || latestBranchSha !== commitSha ||
+      !createdPullRequest.base || createdPullRequest.base.ref !== "main") {
+    await closeUnverifiedPullRequest(github, owner, repo, createdPullRequest, core);
+    throw new Error("The created remediation pull request or its branch ref does not point to the integrity-verified commit; the pull request was closed where possible.");
+  }
+  core.info("Opened remediation event pull request " + createdPullRequest.html_url + " from verified commit " + commitSha + ".");
+  return ensureCiDispatchTag(github, owner, repo, commitSha);
 }
 
 async function recordGitHubEvent({ github, context, core }) {
@@ -1061,7 +1066,7 @@ async function recordGitHubEvent({ github, context, core }) {
     core.info("No applicable GitHub event was found.");
     return;
   }
-  await persistRecords(github, owner, repo, records, core);
+  return await persistRecords(github, owner, repo, records, core);
 }
 
 module.exports = {
