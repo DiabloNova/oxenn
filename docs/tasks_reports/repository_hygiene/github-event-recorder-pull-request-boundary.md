@@ -49,10 +49,13 @@ No dependency, lockfile, database, application feature, PR #200, or `main` chang
 - JavaScript syntax checks for both changed CommonJS files: completed.
 - Standalone integrity-verifier checks (valid commit and rejection of an unexpected changed path): completed.
 - Recorder-published commit re-fetch, single-parent check, complete recursive tree diff, exact allowlist, and blob/compare/tree SHA plus UTF-8 byte verification: completed for the previously published recorder commit.
-- Full unit, UI, and database-guard test suites plus the isolation suite: passed on PR head `5af9498b7617ef72ed86bf5c8692e0cc01eb75a9`.
-- Typecheck, lint, schema/RLS checks, documentation checks, migration validation, build, and generated-file drift check: passed on that same PR head.
-- The subsequent report-only follow-up commit is subject to the repository's normal CI and branch-protection checks.
+- Full unit, UI, and database-guard test suites plus the isolation suite: passed on implementation commit `75f7b52db155ac22b45ef03214422db7867d5be2`.
+- Typecheck, lint, schema/RLS checks, documentation checks, migration validation, build, and generated-file drift check: passed on that same implementation commit.
+- Database Performance Smoke, Database Lifecycle Audit, Stategraph, and both Vercel status checks: passed on that same implementation commit.
+- This validation-record update is documentation-only and remains subject to the repository's normal PR-head CI and branch-protection checks.
 
 ## Remaining limitations
+
+Repository-level prerequisite: the Actions setting **Allow GitHub Actions to create and approve pull requests** must be enabled for the recorder's `GITHUB_TOKEN` to open its evidence PR. This setting is separate from `pull-requests: write` and could not be verified through the available repository connection; a repository administrator must confirm it before relying on automated PR creation.
 
 Do not mark this task complete until the exact published commit has passed the repository's applicable CI and the published content has been independently re-fetched and compared. No automatic merge is permitted.
