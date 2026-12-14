@@ -15,6 +15,37 @@ function isRecorderOwnedPullRequest(pullRequest, owner, repo) {
     pullRequest.head.repo && pullRequest.head.repo.full_name === owner + "/" + repo);
 }
 
+async function listPullRequestsForBranch(github, owner, repo, branch) {
+  const pullRequests = [];
+  for (let page = 1; page <= 100; page += 1) {
+    const response = await github.rest.pulls.list({ owner, repo, state: "all", head: owner + ":" + branch, per_page: 100, page });
+    if (!response || !Array.isArray(response.data)) {
+      throw new Error("Cannot establish the complete pull request history for remediation branch " + branch + ".");
+    }
+    pullRequests.push(...response.data);
+    if (response.data.length < 100) {
+      return pullRequests.filter((pullRequest) => pullRequest && pullRequest.head && pullRequest.head.ref === branch);
+    }
+  }
+  throw new Error("The remediation branch pull request history exceeded the safe pagination limit; refusing ambiguous reuse.");
+}
+
+function validateExistingRecorderPullRequest(pullRequests, owner, repo, branch) {
+  if (pullRequests.length > 1) throw new Error("Multiple pull requests exist for remediation branch " + branch + "; refusing ambiguous reuse.");
+  if (pullRequests.length === 0) return null;
+  const pullRequest = pullRequests[0];
+  if (!isRecorderOwnedPullRequest(pullRequest, owner, repo)) {
+    throw new Error("The existing remediation branch pull request is not owned by this repository recorder; refusing reuse.");
+  }
+  if (!pullRequest.base || pullRequest.base.ref !== "main") {
+    throw new Error("The existing remediation branch pull request does not target main; refusing reuse.");
+  }
+  if (pullRequest.state !== "open") {
+    throw new Error("A prior remediation event pull request for this exact event set is closed; refusing to reopen or replace it automatically.");
+  }
+  return pullRequest;
+}
+
 async function isCommitAncestor(github, owner, repo, ancestorSha, descendantSha) {
   if (ancestorSha === descendantSha) return true;
   if (!github.rest.repos.compareCommits) throw new Error("Cannot safely reuse a remediation branch without GitHub commit ancestry verification.");
@@ -621,6 +652,46 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
   if (recordedBaseSha && !(await isCommitAncestor(github, owner, repo, recordedBaseSha, currentMainSha))) {
     throw new Error("The remediation commit's original base is no longer an ancestor of main; refusing automatic reuse.");
   }
+
+  const eventIds = Array.from(new Set(records.map((record) => String(record && record.event_id || "")).filter(Boolean))).sort();
+  const branchSuffix = eventIds.length
+    ? crypto.createHash("sha256").update(eventIds.join("\n"), "utf8").digest("hex").slice(0, 16)
+    : null;
+  const branch = branchSuffix ? RECORDER_BRANCH_PREFIX + branchSuffix : null;
+  let existingPullRequest = null;
+  let branchSha = null;
+  if (branch) {
+    const branchPullRequests = await listPullRequestsForBranch(github, owner, repo, branch);
+    existingPullRequest = validateExistingRecorderPullRequest(branchPullRequests, owner, repo, branch);
+    try {
+      const branchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
+      branchSha = branchRef.data.object.sha;
+    } catch (error) {
+      if (error.status !== 404) throw error;
+      if (existingPullRequest) throw new Error("An existing remediation pull request has no corresponding branch; refusing to recreate or replace it.");
+    }
+
+    // Recover an interrupted publication before current-main eligibility filters can discard its event.
+    if (branchSha && !recordedBaseSha && branchSha !== currentMainSha) {
+      if (!existingPullRequest && await isCommitAncestor(github, owner, repo, branchSha, currentMainSha)) {
+        core.info("Recovering an event branch left at its original base " + branchSha + ".");
+        return persistRecords(github, owner, repo, records, core, branchSha);
+      }
+      const branchCommit = await github.rest.git.getCommit({ owner, repo, commit_sha: branchSha });
+      const parents = Array.isArray(branchCommit.data && branchCommit.data.parents) ? branchCommit.data.parents.map((parent) => parent.sha) : [];
+      if (parents.length !== 1 || !parents[0]) {
+        throw new Error("An existing remediation branch has an ambiguous or non-single-parent state; refusing automatic recovery.");
+      }
+      if (parents[0] !== currentMainSha) {
+        if (!(await isCommitAncestor(github, owner, repo, parents[0], currentMainSha))) {
+          throw new Error("The existing remediation commit's original base is not an ancestor of main; refusing automatic reuse.");
+        }
+        core.info("Replaying the original event input against its verified original base " + parents[0] + ".");
+        return persistRecords(github, owner, repo, records, core, parents[0]);
+      }
+    }
+  }
+
   const baseCommit = await github.rest.git.getCommit({ owner, repo, commit_sha: baseSha });
   const progressFile = await readFile(github, owner, repo, PROGRESS_PATH, baseSha);
   if (!progressFile) throw new Error("The remediation progress ledger is missing from main.");
@@ -631,7 +702,9 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
   const changed = new Map();
   const pendingRecords = [];
 
-  for (const record of records) {
+  for (const inputRecord of records) {
+    // Each replay starts from untouched event input; derived fields belong only to this pass.
+    const record = { ...inputRecord };
     // Pre-merge CI is intentionally not persisted to main: it is not a remediation disposition.
     if (record.event_type === "workflow_run.completed" && !record.is_post_merge_main_ci) continue;
     if (record.event_type === "workflow_run.completed" &&
@@ -778,28 +851,8 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
   if (progress !== progressFile.content) changed.set(PROGRESS_PATH, progress);
   if (changed.size === 0) return;
 
-  const eventIds = pendingRecords.map((record) => String(record.event_id || "")).filter(Boolean).sort();
-  if (eventIds.length === 0) throw new Error("Cannot create a remediation pull request without stable event IDs.");
-  const branchSuffix = crypto.createHash("sha256").update(eventIds.join("\n"), "utf8").digest("hex").slice(0, 16);
-  const branch = RECORDER_BRANCH_PREFIX + branchSuffix;
-  const existingPullRequests = await github.rest.pulls.list({
-    owner,
-    repo,
-    state: "all",
-    base: "main",
-    head: owner + ":" + branch,
-    per_page: 100,
-  });
-  const existingPullRequest = (existingPullRequests.data || []).find((pullRequest) =>
-    pullRequest.head && pullRequest.head.ref === branch && pullRequest.base && pullRequest.base.ref === "main"
-  );
-  let branchSha = null;
-  try {
-    const branchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
-    branchSha = branchRef.data.object.sha;
-  } catch (error) {
-    if (error.status !== 404) throw error;
-    if (existingPullRequest) throw new Error("An existing remediation pull request has no corresponding branch; refusing to recreate or replace it.");
+  if (!branch) throw new Error("Cannot create a remediation pull request without stable event IDs.");
+  if (!branchSha) {
     try {
       await github.rest.git.createRef({ owner, repo, ref: "refs/heads/" + branch, sha: baseSha });
       branchSha = baseSha;
@@ -894,8 +947,8 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
     core.info("Opened remediation event pull request " + pullRequest.data.html_url + " from verified commit " + commitSha + ".");
   } catch (error) {
     if (error.status === 422) {
-      const racedPullRequests = await github.rest.pulls.list({ owner, repo, state: "open", base: "main", head: owner + ":" + branch, per_page: 100 });
-      const racedPullRequest = (racedPullRequests.data || []).find((pullRequest) => pullRequest.head && pullRequest.head.ref === branch);
+      const racedPullRequests = await listPullRequestsForBranch(github, owner, repo, branch);
+      const racedPullRequest = validateExistingRecorderPullRequest(racedPullRequests, owner, repo, branch);
       if (racedPullRequest && racedPullRequest.head && racedPullRequest.head.sha === commitSha) {
         core.info("Remediation event pull request was created concurrently for the verified commit: " + racedPullRequest.html_url);
         return;
