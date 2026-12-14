@@ -391,7 +391,7 @@ describe("GitHub remediation event recorder", () => {
           }
           if (path === "ai_tasks/problem-register/events") return { data: event === undefined ? [] : [{ type: "file", name: "2026-11.jsonl", path: "ai_tasks/problem-register/events/2026-11.jsonl" }] };
           if (path === "ai_tasks/problem-register/events/2026-11.jsonl") return event === undefined ? Promise.reject(missing()) : encode(event);
-          if (path === "ai_tasks/problem-register/findings") return { data: options.findingDirectory ?? [{ type: "file", name: "015-DOC-001.md", path: "ai_tasks/problem-register/findings/015-DOC-001.md" }] };
+          if (path === "ai_tasks/problem-register/findings") return { data: ref === "base-2" ? [] : (options.findingDirectory ?? [{ type: "file", name: "015-DOC-001.md", path: "ai_tasks/problem-register/findings/015-DOC-001.md" }]) };
           if (path === "ai_tasks/problem-register/findings/015-DOC-001.md") return encode(finding);
           throw missing();
         },
@@ -826,14 +826,25 @@ describe("GitHub remediation event recorder", () => {
     expect(input).toEqual(mergedRecord);
   });
 
-  it("recovers a branch left at its original base before current-main filters can discard the event", async () => {
+  it("recovers an interrupted unmerged-closure event before current-main eligibility filters discard it", async () => {
     const fake = makeFakeGitHub();
-    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    const interruptedRecord = {
+      event_id: "pull_request.closed:125:2026-11-09T15:00:00Z:unmerged-recovery",
+      event_type: "pull_request.closed",
+      occurred_at: "2026-11-09T15:00:00Z",
+      finding_ids: [],
+      candidate_finding_ids: ["DOC-001"],
+      file_finding_ids: [],
+      mapping_complete: true,
+      pull_request: { number: 125, merged: false },
+      changed_files: [],
+    };
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [interruptedRecord], { info: () => {}, warning: () => {} });
     const branchRef = fake.createdRefs[0].replace("refs/", "");
     fake.branchRefs.set(branchRef, "base-1");
     fake.pullRequests.splice(0);
     fake.advanceMain();
-    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [interruptedRecord], { info: () => {}, warning: () => {} });
     expect(fake.branchRefs.get(branchRef)).toBe("commit-new");
     expect(fake.pullRequests).toHaveLength(1);
   });
