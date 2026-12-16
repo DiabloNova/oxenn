@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation prepared on `chore/repository-change-control-pr-workflow-2026-12-10`. Validation is pending until the exact published commit is checked by repository CI.
+Corrective implementation is committed on `chore/repository-change-control-pr-workflow-2026-12-10`. The latest validated head at the time of this report is `a2d34bfc98c5c2275e21f0145c77773df7b78741`; PR #208 remains open and has not been merged.
 
 ## Baseline
 
@@ -53,10 +53,13 @@ No dependency, lockfile, database, application feature, PR #200, or `main` chang
 - JavaScript syntax checks for both changed CommonJS files: completed.
 - Standalone integrity-verifier checks (valid commit and rejection of an unexpected changed path): completed.
 - Recorder-published commit re-fetch, single-parent check, complete recursive tree diff, exact allowlist, and blob/compare/tree SHA plus UTF-8 byte verification: completed for the previously published recorder commit.
-- Full unit, UI, and database-guard test suites plus the isolation suite: passed on implementation commit `75f7b52db155ac22b45ef03214422db7867d5be2`.
-- Typecheck, lint, schema/RLS checks, documentation checks, migration validation, build, and generated-file drift check: passed on that same implementation commit.
-- Database Performance Smoke, Database Lifecycle Audit, Stategraph, and both Vercel status checks: passed on that same implementation commit.
-- This validation-record update is documentation-only and remains subject to the repository's normal PR-head CI and branch-protection checks.
+- Regression tests were first added independently; the initial red run exposed the expected unsafe behaviors. After implementation, the complete unit, UI, and database-guard suites plus the isolation suite passed on PR head `a2d34bfc98c5c2275e21f0145c77773df7b78741`.
+- Typecheck, lint, tenant schema alignment, RLS coverage, documentation consistency, migration-chain validation, production-safe build, reference-matrix generation, and generated-file drift checks all passed on that head.
+- Database Performance Smoke and Database Lifecycle Audit both passed on that head.
+- Vercel Preview Comments passed with zero unresolved feedback.
+- GitHub Actions CI run `49815275255` completed successfully. The PR remains open; no merge was attempted.
+- HeyDeer did not automatically review this revision because the repository is configured for one automatic review per PR; Cubic's revision review was still running at the time of this report. DeepSource skipped analysis because the account quota was exhausted. These are review-tool limitations, not passing results.
+- The repository-level prerequisite for allowing GitHub Actions to create and approve pull requests remains unverified through the available connection; an administrator must confirm it before relying on automated PR creation.
 
 ## Remaining limitations
 
