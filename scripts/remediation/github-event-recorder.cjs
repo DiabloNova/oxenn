@@ -8,6 +8,7 @@ const crypto = require("node:crypto");
 const { verifyCommitIntegrity } = require("../git/github-commit-integrity.cjs");
 const RECORDER_BRANCH_PREFIX = "automation/remediation-events-";
 const RECORDER_BOT_LOGIN = "github-actions[bot]";
+const RECORDER_PUBLICATION_LOCK_REF = "tags/automation/remediation-recorder-publication-lock";
 
 function isRecorderOwnedPullRequest(pullRequest, owner, repo) {
   return Boolean(pullRequest && pullRequest.user && pullRequest.user.login === RECORDER_BOT_LOGIN &&
@@ -43,6 +44,91 @@ function validateExistingRecorderPullRequest(pullRequests, owner, repo, branch) 
   return pullRequest;
 }
 
+async function acquireRecorderPublicationLock(github, owner, repo, baseSha) {
+  try {
+    await github.rest.git.createRef({ owner, repo, ref: "refs/" + RECORDER_PUBLICATION_LOCK_REF, sha: baseSha });
+  } catch (error) {
+    if (error.status === 422) {
+      throw new Error("A remediation recorder publication lock already exists; another publication may be running or a previous run was interrupted. Inspect the lock ref before retrying.");
+    }
+    throw error;
+  }
+  let released = false;
+  return async function releaseRecorderPublicationLock() {
+    if (released) return;
+    try {
+      await github.rest.git.deleteRef({ owner, repo, ref: RECORDER_PUBLICATION_LOCK_REF });
+      released = true;
+    } catch (error) {
+      if (error.status === 404) { released = true; return; }
+      throw new Error("Could not release the remediation recorder publication lock: " + String(error && error.message || error));
+    }
+  };
+}
+
+async function withRecorderPublicationLock(github, owner, repo, baseSha, core, operation) {
+  const release = await acquireRecorderPublicationLock(github, owner, repo, baseSha);
+  let operationError = null;
+  try {
+    return await operation();
+  } catch (error) {
+    operationError = error;
+    throw error;
+  } finally {
+    try {
+      await release();
+    } catch (releaseError) {
+      if (operationError) {
+        core.warning("The recorder publication failed and its temporary lock could not be released: " + String(releaseError && releaseError.message || releaseError));
+      } else {
+        throw releaseError;
+      }
+    }
+  }
+}
+
+async function assertNoOverlappingRecorderPullRequests(github, owner, repo, branch, expectedPaths) {
+  const openPullRequests = [];
+  for (let page = 1; page <= 100; page += 1) {
+    const response = await github.rest.pulls.list({ owner, repo, state: "open", base: "main", per_page: 100, page });
+    if (!response || !Array.isArray(response.data)) {
+      throw new Error("Cannot enumerate open pull requests to verify remediation evidence path conflicts.");
+    }
+    openPullRequests.push(...response.data);
+    if (response.data.length < 100) break;
+    if (page === 100) throw new Error("Open pull request history exceeded the safe pagination limit; refusing remediation publication.");
+  }
+
+  const expected = new Set(expectedPaths);
+  for (const pullRequest of openPullRequests) {
+    const headRef = pullRequest && pullRequest.head && pullRequest.head.ref;
+    if (typeof headRef !== "string" || !headRef.startsWith(RECORDER_BRANCH_PREFIX) || headRef === branch) continue;
+    if (!isRecorderOwnedPullRequest(pullRequest, owner, repo)) {
+      throw new Error("An open pull request uses the reserved remediation branch namespace but is not owned by this recorder; refusing publication for human review.");
+    }
+    if (typeof github.rest.pulls.listFiles !== "function") {
+      throw new Error("Cannot inspect changed paths for an open remediation pull request; refusing potentially conflicting publication.");
+    }
+    const changedPaths = [];
+    for (let page = 1; page <= 100; page += 1) {
+      const response = await github.rest.pulls.listFiles({ owner, repo, pull_number: pullRequest.number, per_page: 100, page });
+      if (!response || !Array.isArray(response.data)) {
+        throw new Error("Cannot enumerate changed paths for remediation pull request #" + pullRequest.number + ".");
+      }
+      for (const file of response.data) {
+        if (!file || typeof file.filename !== "string") throw new Error("A remediation pull request returned an invalid changed-file entry.");
+        changedPaths.push(file.filename);
+      }
+      if (response.data.length < 100) break;
+      if (page === 100) throw new Error("Changed-file history for remediation pull request #" + pullRequest.number + " exceeded the safe pagination limit.");
+    }
+    const overlap = Array.from(new Set(changedPaths.filter((path) => expected.has(path)))).sort();
+    if (overlap.length > 0) {
+      throw new Error("Open remediation pull request #" + pullRequest.number + " overlaps this event's evidence files (" + overlap.join(", ") + "). Re-run this workflow after that pull request is merged or closed.");
+    }
+  }
+}
+
 async function isCommitAncestor(github, owner, repo, ancestorSha, descendantSha) {
   if (ancestorSha === descendantSha) return true;
   if (!github.rest.repos.compareCommits) throw new Error("Cannot safely reuse a remediation branch without GitHub commit ancestry verification.");
@@ -70,16 +156,6 @@ async function ensureCiDispatchTag(github, owner, repo, commitSha) {
     throw new Error("The immutable remediation CI tag does not point to the integrity-verified commit.");
   }
   return { ciRef, ciSha: commitSha };
-}
-
-async function closeUnverifiedPullRequest(github, owner, repo, pullRequest, core) {
-  if (!pullRequest || !pullRequest.number || !github.rest.pulls.update) return;
-  try {
-    await github.rest.pulls.update({ owner, repo, pull_number: pullRequest.number, state: "closed" });
-    core.warning("Closed a remediation pull request whose head did not match the integrity-verified commit.");
-  } catch (error) {
-    core.warning("Could not close a remediation pull request with an unverified head: " + String(error && error.message || error));
-  }
 }
 
 function extractIdTokens(value) {
@@ -888,6 +964,30 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
   if (changed.size === 0) return;
 
   if (!branch) throw new Error("Cannot create a remediation pull request without stable event IDs.");
+  if (branchSha && branchSha !== baseSha) {
+    const existingCommitResponse = await github.rest.git.getCommit({ owner, repo, commit_sha: branchSha });
+    const existingParents = existingCommitResponse.data && Array.isArray(existingCommitResponse.data.parents)
+      ? existingCommitResponse.data.parents.map((parent) => parent.sha) : [];
+    if (existingParents.length !== 1 || !existingParents[0]) throw new Error("An existing remediation branch does not contain exactly one verifiable original base parent.");
+    const originalBaseSha = existingParents[0];
+    if (originalBaseSha !== baseSha) {
+      if (recordedBaseSha) throw new Error("The existing remediation commit does not match its recorded original base.");
+      if (!(await isCommitAncestor(github, owner, repo, originalBaseSha, currentMainSha))) {
+        throw new Error("The existing remediation commit's original base is not an ancestor of main; refusing automatic reuse.");
+      }
+      core.info("Retrying remediation persistence against the original verified base " + originalBaseSha + " rather than the advanced main head.");
+      return persistRecords(github, owner, repo, records, core, originalBaseSha);
+    }
+  }
+
+  return withRecorderPublicationLock(github, owner, repo, baseSha, core, async () => {
+    const latestMainRef = await github.rest.git.getRef({ owner, repo, ref: "heads/main" });
+    const latestMainSha = latestMainRef && latestMainRef.data && latestMainRef.data.object && latestMainRef.data.object.sha;
+    if (!recordedBaseSha && latestMainSha !== currentMainSha) {
+      throw new Error("main advanced while the remediation event was being prepared; refusing a stale-base publication. Re-run the workflow.");
+    }
+    await assertNoOverlappingRecorderPullRequests(github, owner, repo, branch, Array.from(changed.keys()));
+
   if (!branchSha) {
     try {
       await github.rest.git.createRef({ owner, repo, ref: "refs/heads/" + branch, sha: baseSha });
@@ -907,14 +1007,7 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
       ? existingCommitResponse.data.parents.map((parent) => parent.sha) : [];
     if (existingParents.length !== 1 || !existingParents[0]) throw new Error("An existing remediation branch does not contain exactly one verifiable original base parent.");
     const originalBaseSha = existingParents[0];
-    if (originalBaseSha !== baseSha) {
-      if (recordedBaseSha) throw new Error("The existing remediation commit does not match its recorded original base.");
-      if (!(await isCommitAncestor(github, owner, repo, originalBaseSha, currentMainSha))) {
-        throw new Error("The existing remediation commit's original base is not an ancestor of main; refusing automatic reuse.");
-      }
-      core.info("Retrying remediation persistence against the original verified base " + originalBaseSha + " rather than the advanced main head.");
-      return persistRecords(github, owner, repo, records, core, originalBaseSha);
-    }
+    if (originalBaseSha !== baseSha) throw new Error("The existing remediation commit does not match its recorded original base.");
     await verifyCommitIntegrity({ github, owner, repo, commitSha: branchSha, expectedParentSha: originalBaseSha, expectedFiles });
     core.info("Reusing an already-created, integrity-verified remediation commit on " + branch + ".");
   }
@@ -985,15 +1078,15 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
       if (racedPullRequest && racedPullRequest.state === "open" && racedPullRequest.head && racedPullRequest.head.sha === commitSha) {
         const latestBranchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
         if (latestBranchRef.data.object.sha !== commitSha) {
-          await closeUnverifiedPullRequest(github, owner, repo, racedPullRequest, core);
+          core.warning("The concurrently created remediation pull request branch no longer points to the integrity-verified commit; leaving the pull request open for human review.");
           throw new Error("The concurrently created remediation pull request branch no longer points to the integrity-verified commit.");
         }
         core.info("Remediation event pull request was created concurrently for the verified commit: " + racedPullRequest.html_url);
         return ensureCiDispatchTag(github, owner, repo, commitSha);
       }
       if (racedPullRequest && racedPullRequest.head && racedPullRequest.head.sha !== commitSha) {
-        await closeUnverifiedPullRequest(github, owner, repo, racedPullRequest, core);
-        throw new Error("A concurrently created remediation pull request has an unverified head; the pull request was closed where possible.");
+        core.warning("A concurrently created remediation pull request has an unverified head; leaving it open for human review.");
+        throw new Error("A concurrently created remediation pull request has an unverified head.");
       }
     }
     throw error;
@@ -1006,11 +1099,12 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
   if (!createdPullRequest || !createdPullRequest.head || createdPullRequest.head.ref !== branch ||
       createdPullRequest.head.sha !== commitSha || latestBranchSha !== commitSha ||
       !createdPullRequest.base || createdPullRequest.base.ref !== "main") {
-    await closeUnverifiedPullRequest(github, owner, repo, createdPullRequest, core);
-    throw new Error("The created remediation pull request or its branch ref does not point to the integrity-verified commit; the pull request was closed where possible.");
+    core.warning("The created remediation pull request or its branch ref does not point to the integrity-verified commit; leaving the pull request open for human review and withholding CI dispatch.");
+    throw new Error("The created remediation pull request or its branch ref does not point to the integrity-verified commit.");
   }
   core.info("Opened remediation event pull request " + createdPullRequest.html_url + " from verified commit " + commitSha + ".");
   return ensureCiDispatchTag(github, owner, repo, commitSha);
+  });
 }
 
 async function recordGitHubEvent({ github, context, core }) {
