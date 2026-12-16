@@ -145,7 +145,32 @@ export async function verifyWorkspaceWebsiteIntegrity(
       [organizationCId, websiteAId],
     );
 
-    return 8;
+    // Website identity remains immutable even after the row is soft-deleted.
+    await expectPostgresError(
+      client,
+      "a soft-deleted Website domain was changed directly in PostgreSQL",
+      "23514",
+      "UPDATE websites SET domain = 'changed.example.test' WHERE id = $1",
+      [websiteAId],
+    );
+    await expectPostgresError(
+      client,
+      "a soft-deleted Website normalized URL was changed directly in PostgreSQL",
+      "23514",
+      "UPDATE websites SET normalized_url = 'https://changed.example.test/' WHERE id = $1",
+      [websiteAId],
+    );
+
+    // Identity immutability must not block legitimate lifecycle metadata changes.
+    const metadataUpdate = await client.query(
+      "UPDATE websites SET status = 'paused', updated_at = NOW() WHERE id = $1 RETURNING status",
+      [websiteBId],
+    );
+    if (metadataUpdate.rows[0]?.status !== "paused") {
+      throw new Error("Website identity guard blocked an allowed metadata update.");
+    }
+
+    return 11;
   } finally {
     await client.query("DELETE FROM organizations WHERE id = ANY($1::uuid[])", [
       [organizationAId, organizationBId, organizationCId],
