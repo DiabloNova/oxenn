@@ -806,7 +806,7 @@ describe("GitHub remediation event recorder", () => {
     await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
     const secondRecord = { ...mergedRecord, event_id: String(mergedRecord.event_id) + ":second-event" };
     await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [secondRecord], { info: () => {}, warning: () => {} }))
-      .rejects.toThrow("overlapping");
+      .rejects.toThrow("overlaps");
     expect(fake.pullRequests).toHaveLength(1);
     expect(fake.createdRefs).toHaveLength(1);
   });
