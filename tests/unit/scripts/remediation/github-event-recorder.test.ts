@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
@@ -15,9 +16,11 @@ type GitHubStub = {
       createCommit: (args: { tree: string; parents: string[]; message: string }) => Promise<{ data: { sha: string } }>;
       createRef: (args: { ref: string; sha: string }) => Promise<unknown>;
       updateRef: (args: { ref: string; sha: string; force: boolean }) => Promise<unknown>;
+      deleteRef: (args: { ref: string }) => Promise<unknown>;
     };
     pulls: {
-      list: (args: { state: string; head: string; base?: string; per_page: number; page?: number }) => Promise<{ data: Array<{ number: number; state: string; merged: boolean; html_url: string; user: { login: string }; head: { ref: string; sha: string; repo: { full_name: string } }; base: { ref: string } }> }>;
+      list: (args: { state: string; head?: string; base?: string; per_page: number; page?: number }) => Promise<{ data: Array<{ number: number; state: string; merged: boolean; html_url: string; user: { login: string }; head: { ref: string; sha: string; repo: { full_name: string } }; base: { ref: string } }> }>;
+      listFiles: (args: { pull_number: number; per_page: number; page: number }) => Promise<{ data: Array<{ filename: string }> }>;
       create: (args: { title: string; head: string; base: string; body: string }) => Promise<{ data: { number: number; html_url: string; head: { ref: string; sha: string }; base: { ref: string } } }>;
     };
     repos: {
@@ -302,7 +305,7 @@ describe("GitHub remediation event recorder", () => {
     expect(second.content).toBe(first.content);
   });
 
-  function makeFakeGitHub(options: { progress?: string; finding?: string; findingDirectory?: Array<{ type: string; name: string; path: string }>; event?: string; updateRef?: (call: number, ref: string) => Promise<void>; getContentFailure?: number; raceBranchAfterPrCreate?: boolean; failBranchRefAfterPrCreate?: boolean } = {}) {
+  function makeFakeGitHub(options: { progress?: string; finding?: string; findingDirectory?: Array<{ type: string; name: string; path: string }>; event?: string; updateRef?: (call: number, ref: string) => Promise<void>; getContentFailure?: number; raceBranchAfterPrCreate?: boolean; failBranchRefAfterPrCreate?: boolean; publicationLockExists?: boolean } = {}) {
     const progress = options.progress ?? "| [DOC-001](./findings/015-DOC-001.md) | Wave 1 | **Integrated — verification pending** | — | [Prior](https://example.test/prior) |\n";
     const finding = options.finding ?? "# DOC-001\n\n## Source\n- Finding ID: DOC-001\n- Status: **Integrated — verification pending**.\n- Verification approval: **Approved**\n\n## Verification criteria\n- [x] The remediation-specific acceptance test passes.\n";
     let event = options.event;
@@ -311,7 +314,7 @@ describe("GitHub remediation event recorder", () => {
     const forceFlags: boolean[] = [];
     const createdRefs: string[] = [];
     const updatedRefs: string[] = [];
-    const pullRequests: Array<{ number: number; state: string; merged: boolean; html_url: string; user: { login: string }; head: { ref: string; sha: string; repo: { full_name: string } }; base: { ref: string }; title?: string; body?: string }> = [];
+    const pullRequests: Array<{ number: number; state: string; merged: boolean; html_url: string; user: { login: string }; head: { ref: string; sha: string; repo: { full_name: string } }; base: { ref: string }; title?: string; body?: string; files?: string[] }> = [];
     const baseTreeContent = "unchanged base content\n";
     const baseTreeBlobSha = integrity.gitBlobSha(baseTreeContent);
     const blobContents = new Map<string, string>([[baseTreeBlobSha, baseTreeContent]]);
@@ -319,7 +322,7 @@ describe("GitHub remediation event recorder", () => {
       { path: "README.md", mode: "100644", type: "blob", sha: baseTreeBlobSha },
     ]]]);
     const commits = new Map<string, { sha: string; tree: { sha: string }; parents: Array<{ sha: string }> }>([["base-1", { sha: "base-1", tree: { sha: "tree-base" }, parents: [] }]]);
-    const branchRefs = new Map<string, string>();
+    const branchRefs = new Map<string, string>(options.publicationLockExists ? [["tags/automation/remediation-recorder-publication-lock", "base-1"]] : []);
     const progressRefs: Array<string | undefined> = [];
     let mainSha = "base-1";
     let pullRequestCreated = false;
@@ -373,8 +376,9 @@ describe("GitHub remediation event recorder", () => {
           if (branchRefs.has(normalizedRef)) throw Object.assign(new Error("already exists"), { status: 422 });
           branchRefs.set(normalizedRef, sha);
           if (normalizedRef.startsWith("heads/")) createdRefs.push(ref);
-          if (normalizedRef.startsWith("tags/")) createdTags.push(ref);
+          if (normalizedRef.startsWith("tags/") && normalizedRef !== "tags/automation/remediation-recorder-publication-lock") createdTags.push(ref);
         },
+        deleteRef: async ({ ref }: { ref: string }) => { branchRefs.delete(ref); },
         updateRef: async ({ ref, sha, force }: { ref: string; sha: string; force: boolean }) => {
           updateCalls += 1;
           updatedRefs.push(ref);
@@ -384,12 +388,20 @@ describe("GitHub remediation event recorder", () => {
         },
       },
       pulls: {
-        list: async ({ head, base }: { state: string; head: string; base?: string; per_page: number; page?: number }) => {
-          const branch = head.split(":")[1];
-          return { data: pullRequests.filter((pullRequest) => pullRequest.head.ref === branch && (!base || pullRequest.base.ref === base)) };
+        list: async ({ head, base, state }: { state: string; head?: string; base?: string; per_page: number; page?: number }) => {
+          const branch = head ? head.split(":")[1] : null;
+          return { data: pullRequests.filter((pullRequest) => (!branch || pullRequest.head.ref === branch) && (!base || pullRequest.base.ref === base) && (state === "all" || pullRequest.state === state)) };
+        },
+        listFiles: async ({ pull_number }: { pull_number: number; per_page: number; page: number }) => {
+          const pullRequest = pullRequests.find((item) => item.number === pull_number);
+          return { data: (pullRequest?.files || []).map((filename) => ({ filename })) };
         },
         create: async ({ title, head, base, body }: { title: string; head: string; base: string; body: string }) => {
-          const pullRequest = { number: 999, state: "open", merged: false, html_url: "https://example.test/pull/999", user: { login: "github-actions[bot]" }, head: { ref: head, sha: branchRefs.get("heads/" + head) ?? "commit-new", repo: { full_name: "DiabloNova/oxenn" } }, base: { ref: base }, title, body };
+          const headSha = branchRefs.get("heads/" + head) ?? "commit-new";
+          const commitData = commits.get(headSha);
+          const treeEntries = commitData ? (trees.get(commitData.tree.sha) ?? []) : [];
+          const files = treeEntries.filter((entry) => entry.path !== "README.md").map((entry) => entry.path);
+          const pullRequest = { number: 999, state: "open", merged: false, html_url: "https://example.test/pull/999", user: { login: "github-actions[bot]" }, head: { ref: head, sha: headSha, repo: { full_name: "DiabloNova/oxenn" } }, base: { ref: base }, title, body, files };
           pullRequests.push(pullRequest);
           pullRequestCreated = true;
           if (options.raceBranchAfterPrCreate) branchRefs.set("heads/" + head, "commit-raced");
@@ -781,6 +793,32 @@ describe("GitHub remediation event recorder", () => {
     expect(fake.blobs).toHaveLength(0);
   });
 
+  it("refuses publication while another recorder publication holds the atomic lock", async () => {
+    const fake = makeFakeGitHub({ publicationLockExists: true });
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("publication lock");
+    expect(fake.blobs).toHaveLength(0);
+    expect(fake.createdRefs).toHaveLength(0);
+  });
+
+  it("does not publish a second recorder PR while an open recorder PR changes the same evidence files", async () => {
+    const fake = makeFakeGitHub();
+    await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
+    const secondRecord = { ...mergedRecord, event_id: String(mergedRecord.event_id) + ":second-event" };
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [secondRecord], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("overlapping");
+    expect(fake.pullRequests).toHaveLength(1);
+    expect(fake.createdRefs).toHaveLength(1);
+  });
+
+  it("scopes trusted CI dispatch deduplication to the exact SHA and retries unsuccessful runs", () => {
+    const workflow = readFileSync(new URL("../../../../.github/workflows/remediation-event-recorder.yml", import.meta.url), "utf8");
+    expect(workflow).toContain("head_sha: expectedSha");
+    expect(workflow).toContain("run.conclusion === 'success'");
+    expect(workflow).toContain("run.status !== 'completed'");
+    expect(workflow).toContain("concurrency:");
+  });
+
   it("writes the verified commit only to a deterministic automation branch and opens a pull request", async () => {
     const fake = makeFakeGitHub();
     const result = await recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} });
@@ -794,6 +832,7 @@ describe("GitHub remediation event recorder", () => {
     expect(fake.pullRequests[0].base.ref).toBe("main");
     expect(fake.pullRequests[0].head.ref).toBe(fake.createdRefs[0].replace("refs/heads/", ""));
     expect(fake.pullRequests[0].body).toContain("never merges automatically");
+    expect(fake.branchRefs.has("tags/automation/remediation-recorder-publication-lock")).toBe(false);
     expect(fake.updatedRefs).not.toContain("heads/main");
   });
 
@@ -826,12 +865,12 @@ describe("GitHub remediation event recorder", () => {
     expect(fake.createdTags).toHaveLength(0);
   });
 
-  it("closes a generated pull request if its branch moves after integrity verification", async () => {
+  it("leaves a generated pull request open if its branch moves after integrity verification", async () => {
     const fake = makeFakeGitHub({ raceBranchAfterPrCreate: true });
     await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
       .rejects.toThrow("does not point to the integrity-verified commit");
     expect(fake.pullRequests).toHaveLength(1);
-    expect(fake.pullRequests[0].state).toBe("closed");
+    expect(fake.pullRequests[0].state).toBe("open");
     expect(fake.createdTags).toHaveLength(0);
   });
 
