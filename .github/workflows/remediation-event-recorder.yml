@@ -47,6 +47,9 @@ jobs:
   dispatch-trusted-ci:
     needs: record-remediation-event
     if: needs.record-remediation-event.outputs.ci_ref != ''
+    concurrency:
+      group: remediation-trusted-ci-${{ needs.record-remediation-event.outputs.ci_sha }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -67,14 +70,21 @@ jobs:
             if (!tag.data.object || tag.data.object.type !== 'commit' || tag.data.object.sha !== expectedSha) {
               throw new Error('The immutable CI tag no longer points to the verified remediation commit.');
             }
-            const response = await github.rest.actions.listWorkflowRuns({
-              owner, repo, workflow_id: 'ci.yml', event: 'workflow_dispatch', per_page: 100,
-            });
-            const runs = response.data && response.data.workflow_runs;
-            if (!Array.isArray(runs)) throw new Error('Cannot verify existing CI runs for the remediation commit.');
-            if (!runs.some((run) => run && run.head_sha === expectedSha && run.event === 'workflow_dispatch')) {
+            let hasSuccessfulOrActiveRun = false;
+            for (let page = 1; page <= 100; page += 1) {
+              const response = await github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: 'ci.yml', event: 'workflow_dispatch', head_sha: expectedSha, per_page: 100, page,
+              });
+              const runs = response.data && response.data.workflow_runs;
+              if (!Array.isArray(runs)) throw new Error('Cannot verify existing CI runs for the remediation commit.');
+              hasSuccessfulOrActiveRun = runs.some((run) => run && run.head_sha === expectedSha && run.event === 'workflow_dispatch' &&
+                (run.status !== 'completed' || run.conclusion === 'success'));
+              if (hasSuccessfulOrActiveRun || runs.length < 100) break;
+              if (page === 100) throw new Error('CI run history for the verified remediation commit exceeded the safe pagination limit.');
+            }
+            if (!hasSuccessfulOrActiveRun) {
               await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: 'ci.yml', ref: ciRef });
               core.info('Dispatched trusted CI for verified commit ' + expectedSha + '.');
             } else {
-              core.info('Trusted CI already exists for verified commit ' + expectedSha + '.');
+              core.info('A successful or active trusted CI run already exists for verified commit ' + expectedSha + '.');
             }
