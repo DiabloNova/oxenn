@@ -36,10 +36,14 @@ No dependency, lockfile, database, application feature, PR #200, or `main` chang
 - The recorder derives a deterministic branch suffix from the event IDs and creates `automation/remediation-events-<hash>` from the recorded `main` SHA.
 - The recorder commits only to that branch with a single recorded-base parent and a non-force ref update.
 - A dedicated verifier re-fetches the candidate and parent commits, reads complete recursive trees, requires the changed path set to match the exact expected files, and re-fetches each blob to compare Git SHA and UTF-8 bytes.
-- The recorder opens or reuses the matching pull request; it never merges automatically.
+- The recorder opens or reuses the matching pull request; it never merges or closes a pull request automatically.
+- A temporary atomic publication-lock tag serializes the short commit-and-PR publication window. The lock is released after the attempt; if a run is forcibly terminated before cleanup, the next run fails closed until the stale lock is inspected and cleared by an operator.
+- Before publishing, the recorder checks every open recorder-owned PR's changed paths and refuses any overlapping file set. The failed event workflow must be re-run after the conflicting PR is merged or closed; it does not create a second conflicting PR.
+- The recorder re-fetches `main` immediately before publication and refuses to publish from a stale base if `main` advanced during preparation.
 - The recorder job receives only `contents: write` and `pull-requests: write`; a separate dispatch job receives `actions: write` and `contents: read` solely to verify the commit-specific immutable CI tag and dispatch trusted `ci.yml` on that exact commit.
+- Trusted CI dispatch is filtered by the exact verified `head_sha`, paginated, serialized per SHA, and deduplicated only by a successful or still-active run. Failed, cancelled, or timed-out runs can be retried.
 - The recorder ignores its own generated branch and PR events to prevent recursive PR generation.
-- After opening a PR, the recorder rechecks both the PR head SHA and branch ref; it closes the PR if either differs from the independently verified commit.
+- After opening a PR, the recorder rechecks both the PR head SHA and branch ref; on mismatch it leaves the PR open for human disposition, emits a warning, and withholds CI dispatch.
 - Existing governance documents are extended in place; no parallel protocol document or dependency is introduced.
 
 ## Validation
