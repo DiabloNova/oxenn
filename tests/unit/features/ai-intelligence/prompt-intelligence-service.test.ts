@@ -288,7 +288,7 @@ describe("PromptIntelligenceService execution input guard", () => {
       try {
         const discovery = vi.fn().mockResolvedValue([]);
         const { service } = createCitationDiscoveryHarness(discovery);
-        const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "sonar-medium");
+        const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "gemini-1.5-flash");
 
         expect(execution.status).toBe("succeeded");
         expect(discovery).toHaveBeenCalledOnce();
