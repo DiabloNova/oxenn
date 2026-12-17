@@ -56,6 +56,27 @@ describe("AI visibility audit evidence semantics", () => {
     });
   });
 
+  it("counts only structured provider grounding metadata as citations", () => {
+    const engine = new AIVisibilityAuditEngine(
+      {} as BrandRepository,
+      {} as AIVisibilityAuditRepository,
+    );
+
+    const analysis = engine.analyzeResponse(
+      "Example Brand provides products and services.",
+      "Example Brand",
+      ["Example Brand"],
+      "example.test",
+      "brand discovery",
+      [{ url: "https://source.example/article", title: "Grounded source" }],
+    );
+
+    expect(analysis.citationPresence.status).toBe("observed");
+    expect(analysis.citationPresence.present).toBe(true);
+    expect(analysis.citationPresence.citations).toHaveLength(1);
+    expect(analysis.sourceAuthority.status).toBe("unknown");
+  });
+
   it("matches Persian brand mentions across Arabic Yeh/Kaf variants", () => {
     const engine = new AIVisibilityAuditEngine(
       {} as BrandRepository,
