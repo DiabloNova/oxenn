@@ -110,8 +110,8 @@ export default function GeoVisibilityAuditDashboard() {
       metrics: {},
       promptsCoverage: { total: 7, executed: 0, analyzed: 0, failed: 0, skipped: 0 },
       evidenceSummary: { mentions: [], citations: [], entityRecognition: [], answerInclusion: [] },
-      scoringVersion: "1.0.0",
-      analyzerVersion: "1.0.0",
+      scoringVersion: "2.0.0",
+      analyzerVersion: "2.0.0",
       audit: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), createdBy: "", updatedBy: "", version: 1 }
     });
 
