@@ -140,8 +140,8 @@ export class AeoContentIntelligenceService {
     const kgAlignment = await this.evaluateKgAlignment(organizationId, pageText, brandName);
 
     // 9. Scoring and normalisation
-    const scoringVersion = "1.0.0";
-    const analyzerVersion = "1.0.0";
+    const scoringVersion = "2.0.0";
+    const analyzerVersion = "2.0.0";
     const overallScore = this.calculateOverallScore({
       answerability,
       entityCoverage,
