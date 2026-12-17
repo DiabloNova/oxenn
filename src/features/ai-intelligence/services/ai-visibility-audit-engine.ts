@@ -38,6 +38,10 @@ export class AIVisibilityAuditEngine {
       throw new Error(`Brand with ID ${brandId} not found in organization ${organizationId}.`);
     }
 
+    // Resolve the provider before creating audit/prompt records. Missing live
+    // configuration must not leave a customer-visible audit stuck in ANALYZING.
+    const provider = AIVisibilityProviderRegistry.getProvider(providerType);
+
     const brandName = brand.name;
     const brandWebsite = brand.website || "";
     let brandDomain = "";
@@ -130,8 +134,6 @@ export class AIVisibilityAuditEngine {
     audit.status = "ANALYZING";
     audit.audit.updatedAt = new Date().toISOString();
     await this.auditRepo.save(audit);
-
-    const provider = AIVisibilityProviderRegistry.getProvider(providerType);
 
     let executedCount = 0;
     let failedCount = 0;
