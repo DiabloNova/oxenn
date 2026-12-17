@@ -589,3 +589,21 @@ PR #213 current head is `967e5f4da5f77dac3b6cf514777dd3d15decb358`. The review-t
 
 **PR #213 decision:** do not merge or apply migrations 0025–0027 until both current-head findings are addressed and independently reviewed, the auditor role's effective grants/default privileges are verified, the owner approves the BYPASSRLS/read-only auditor design, and the full migration chain is rehearsed against the intended database using dedicated least-privilege credentials. Passing unit/CI checks is insufficient for this security boundary.
 
+
+
+### 3.7 Workspace, Website, Brand, Offer, and sales-channel boundary
+
+The current Drizzle model includes `organizations` (Workspace/tenant), `organization_members`, `brands`, `entities`, `entity_relationships`, `brand_entity_associations`, `websites`, `pages`, and the SEO/AEO/knowledge-graph tables. The inspected schema index does not declare explicit `offers`, `social_profiles`, or `marketplace_stores` tables.
+
+The current `websites` definition has a unique index on `organization_id`, enforcing at most one Website per Workspace in this schema. The authorization helper `assertWorkspaceUser` rejects a user without `workspaceId` and returns HTTP 409 with the message "Complete Website onboarding before accessing Workspace data."
+
+These are concrete current-code constraints. They do not by themselves prove every social-commerce seller is blocked, because the full onboarding flow and possible non-Website sales-channel representations have not been audited. They do establish a direct conflict that DOC-262 already lists for owner resolution: the MVP includes social-commerce sellers and existing offers, while the current schema/onboarding contract is Website-centered and enforces one Website per Workspace.
+
+**Safe disposition:** do not remove the single-Website constraint or add a nullable Website shortcut as an isolated patch. First decide the customer path and canonical relationships among Workspace, Brand, Website, Social Profile, Marketplace Store, Offer, seller, and sales channel. Then model Website as one possible presence/channel rather than assuming every seller's offer must be hosted on a Website. Preserve the existing uniqueness constraint until a reviewed migration and data/backfill strategy are approved.
+
+## 8B. Additional conflict — social-commerce and offer domain model
+
+| ID | Conflict / risk | Evidence | Recommended safe disposition |
+|---|---|---|---|
+| C-14 | The approved MVP includes social-commerce sellers and existing offers, but current onboarding/schema are Website-centered and enforce one Website per Workspace. | `websites.organization_id` unique index; `assertWorkspaceUser` requires `workspaceId` and directs incomplete users to Website onboarding; no explicit Offer/Social Profile/Marketplace Store table in inspected schema index. | Resolve the owner decision in DOC-262 first; define Workspace/Brand/Website/Social Profile/Marketplace Store/Offer relationships and onboarding paths before changing schema or auth guards. |
+
