@@ -364,7 +364,7 @@ export class PromptIntelligenceService {
       // 4. Perform position analysis, then persist citations against this completed execution.
       await this.analyzeExecutionPositions(organizationId, persisted, brand, definition.competitors);
 
-      if (persisted.responseOrigin === "live") {
+      if (persisted.responseOrigin === "live" && result.groundingSources && result.groundingSources.length > 0) {
         try {
           const citationService =
             this.citationService ||
@@ -381,7 +381,8 @@ export class PromptIntelligenceService {
             () =>
               citationService.discoverCitationsFromExecution(
                 organizationId,
-                persisted.id
+                persisted.id,
+                result.groundingSources ?? [],
               )
           );
         } catch (citationError: unknown) {
