@@ -48,3 +48,10 @@ Authority represents the established trust level of the publisher. Evaluated sep
 
 - **Discovery Idempotency:** A pre-save check is run before saving occurrences. If the exact `(source_id, observation_id, url)` combination already exists, the discovery pipeline gracefully continues without duplicate insertions.
 - **Tenant Isolation:** All operations are partitioned on `organization_id`, and fully enforced via database RLS policies.
+## 5. Provider-grounded citation admission (2026-12-17)
+
+- A URL copied into a model response is not proof that the provider retrieved or cited that source. Free-form URLs are retained only as unverified model-output references.
+- Citation occurrences may be persisted only from structured provider grounding metadata (source URL/title/excerpt) attached to the exact execution. The discovery service must not parse raw response text to manufacture citation records.
+- The current Gemini text adapter returns no grounding metadata; therefore its responses cannot currently populate verified citation occurrences. Do not display an empty result as proof that no real-world sources exist.
+- Domain classification and publisher authority are separate. A domain suffix or category is not a validated authority score; authority remains unknown until an approved independent resolver exists.
+
