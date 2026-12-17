@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useTheme } from "@/components/ThemeProvider";
-import AeoContentIntelligenceDashboard from "@/app/[locale]/dashboard/aeo/content/page";
+import AeoContentIntelligenceDashboard from "@/components/features/aeo/AeoContentIntelligenceDashboard";
 import {
   Activity,
   ArrowUpRight,
