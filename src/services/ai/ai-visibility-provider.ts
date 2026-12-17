@@ -1,5 +1,11 @@
 import { getLLMClient, GeminiLLMClient } from "./llm-client";
 
+export interface AIVisibilityGroundingSource {
+  url: string;
+  title?: string;
+  excerpt?: string;
+}
+
 export interface AIVisibilityProviderResult {
   provider: string;
   model: string;
@@ -12,6 +18,8 @@ export interface AIVisibilityProviderResult {
   status: "success" | "failed";
   error?: string;
   reproducibilityMetadata?: Record<string, unknown>;
+  /** Sources explicitly grounded by the provider, not URLs merely emitted in free-form text. */
+  groundingSources?: AIVisibilityGroundingSource[];
   /** True when the response is canned simulator output rather than a real model answer. */
   simulated?: boolean;
 }
@@ -120,7 +128,7 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
       const response = await this.client.generateText(prompt, {
         model: this.modelName,
         temperature: 0.1,
-        systemPrompt: "You are a helpful conversational AI assistant. Be direct, authoritative, and provide high-quality links and citations where appropriate."
+        systemPrompt: "Answer clearly and cautiously using only information you can support. Do not invent URLs, citations, source titles, rankings, current facts, or claims of web browsing. If reliable evidence is unavailable, say so explicitly. Distinguish known facts from uncertainty."
       });
 
       const latencyMs = Date.now() - startTime;
