@@ -523,7 +523,7 @@ export class AIVisibilityAuditEngine {
       answerVisibility: { level: visibilityLevel, evidence: "", confidence: 1 },
       brandMentions: { detected: mentionDetected, count: mentionCount, type: "text", evidence: "", confidence: 1 },
       entityRecognition: { status: entityStatus, evidence: "", confidence: 1 },
-      citationPresence: { present: citationPresent, count: citations.length, citations, confidence: 1 },
+      citationPresence: { status: citationPresent ? "observed" : "not_observed", present: citationPresent, count: citations.length, citations, confidence: citationPresent ? 1 : 0 },
       sourceAuthority: { status: authorityStatus, averageScore: averageAuthority, evidence: "" },
       answerInclusion: { status: answerInclusion, evidence: "", confidence: 1 },
       scoreContribution: 0
@@ -548,17 +548,17 @@ export class AIVisibilityAuditEngine {
         confidence: mentionDetected ? 0.92 : 1.0
       },
       citationPresence: {
+        status: citationPresent ? "observed" : "not_observed",
         present: citationPresent,
         count: citations.length,
         citations,
-        confidence: citationPresent ? 0.95 : 1.0
+        confidence: citationPresent ? 1.0 : 0.0
       },
+      unverifiedReferences: Array.from(unverifiedReferences.values()),
       sourceAuthority: {
         status: authorityStatus,
         averageScore: averageAuthority,
-        evidence: authorityStatus === "resolved"
-          ? `میانگین اعتبار مراجع استخراج شده برابر ${averageAuthority} است.`
-          : "هیچ مرجعی با دامنه اعتبار معتبر یافت نشد."
+        evidence: "اعتبار ناشر هنوز با منبع مستقل ارزیابی نشده است."
       },
       answerInclusion: {
         status: answerInclusion,
