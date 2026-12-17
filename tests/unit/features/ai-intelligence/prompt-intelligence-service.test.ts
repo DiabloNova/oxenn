@@ -197,7 +197,7 @@ describe("PromptIntelligenceService execution input guard", () => {
 
   it("runs citation discovery after successful execution persistence", async () => {
     const discovery = vi.fn().mockResolvedValue([]);
-    const { service, repository, citationService } = createCitationDiscoveryHarness(discovery);
+    const { service, repository, citationService } = createCitationDiscoveryHarness(discovery, { groundingSources: [{ url: "https://source.example/article", title: "Grounded source", excerpt: "Provider-grounded source excerpt." }] });
 
     const execution = await service.executePrompt(
       "tenant-test",
@@ -210,6 +210,7 @@ describe("PromptIntelligenceService execution input guard", () => {
     expect(citationService.discoverCitationsFromExecution).toHaveBeenCalledWith(
       "tenant-test",
       execution.id,
+      [{ url: "https://source.example/article", title: "Grounded source", excerpt: "Provider-grounded source excerpt." }],
     );
     // Without an enclosing tenant transaction, citation discovery runs directly;
     // it must not open a second transaction just to perform optional analysis.
@@ -269,7 +270,7 @@ describe("PromptIntelligenceService execution input guard", () => {
 
   it("does not mark a successful execution failed when citation discovery fails", async () => {
     const discovery = vi.fn().mockRejectedValue(new Error("citation persistence unavailable"));
-    const { service, citationService } = createCitationDiscoveryHarness(discovery);
+    const { service, citationService } = createCitationDiscoveryHarness(discovery, { groundingSources: [{ url: "https://source.example/article", title: "Grounded source", excerpt: "Provider-grounded source excerpt." }] });
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     try {
@@ -339,7 +340,7 @@ describe("PromptIntelligenceService execution input guard", () => {
       const { context } = withActiveTransaction();
       try {
         const discovery = vi.fn().mockResolvedValue([]);
-        const { service } = createCitationDiscoveryHarness(discovery);
+        const { service } = createCitationDiscoveryHarness(discovery, { groundingSources: [{ url: "https://source.example/article", title: "Grounded source", excerpt: "Provider-grounded source excerpt." }] });
         const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "gemini-1.5-flash");
 
         expect(execution.status).toBe("succeeded");
@@ -362,7 +363,7 @@ describe("PromptIntelligenceService execution input guard", () => {
       const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
       try {
         const discovery = vi.fn().mockRejectedValue(new Error("statement timeout"));
-        const { service } = createCitationDiscoveryHarness(discovery);
+        const { service } = createCitationDiscoveryHarness(discovery, { groundingSources: [{ url: "https://source.example/article", title: "Grounded source", excerpt: "Provider-grounded source excerpt." }] });
         const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "gemini-1.5-flash");
 
         expect(execution.status).toBe("succeeded");
