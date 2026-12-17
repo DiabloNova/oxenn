@@ -218,6 +218,23 @@ describe("PromptIntelligenceService execution input guard", () => {
     expect(repository.saveExecution).toHaveBeenCalledTimes(3);
   });
 
+  it("does not create citation evidence from URLs in free-form model text", async () => {
+    const discovery = vi.fn().mockResolvedValue([]);
+    const { service, citationService } = createCitationDiscoveryHarness(discovery, {
+      response: "This answer mentions https://unverified.example/source but provides no grounding metadata.",
+    });
+
+    const execution = await service.executePrompt(
+      "tenant-test",
+      "prompt-test",
+      { topic: "SEO" },
+      "gemini-1.5-flash",
+    );
+
+    expect(execution.status).toBe("succeeded");
+    expect(citationService.discoverCitationsFromExecution).not.toHaveBeenCalled();
+  });
+
   it("passes the exact selected Gemini model to the provider adapter", async () => {
     const discovery = vi.fn().mockResolvedValue([]);
     const { service } = createCitationDiscoveryHarness(discovery, {
