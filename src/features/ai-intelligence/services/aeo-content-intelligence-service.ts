@@ -658,7 +658,13 @@ export class AeoContentIntelligenceService {
     pageId: string
   ): Promise<Array<{ code: string; level: "warning" | "opportunity"; message: string }>> {
     const analysis = await this.repo.findAnalysisByPageId(organizationId, pageId);
-    if (!analysis) return [];
+    if (
+      !analysis ||
+      analysis.analyzerVersion !== "2.0.0" ||
+      analysis.provenance.provider !== "website-crawl"
+    ) {
+      return [];
+    }
 
     const alerts: Array<{ code: string; level: "warning" | "opportunity"; message: string }> = [];
 
