@@ -331,8 +331,8 @@ The following notes describe source-level changes on the dedicated branch feat/s
 - The AI visibility provider registry no longer defaults to MockAIVisibilityProvider. A live Google Gemini provider requires GOOGLE_AI_API_KEY; explicit mock selection is forbidden when NODE_ENV=production.
 - The GEO audit engine resolves the provider before creating audit/prompt records, so missing provider configuration should not leave a new audit stuck in an intermediate state.
 - Successful prompt observations persist provider, model, version, response origin, execution timestamp, latency, and reproducibility metadata in the prompt analysis JSON.
-- If every prompt sample fails, the audit score is null (unknown), not zero. The new GEO view filters out historical v1 audits and shows the latest v2 observation only.
-- The current customer-facing GEO observation UI supports Google Gemini only. ChatGPT and Perplexity are not implemented by this provider registry and must not be advertised as supported.
+- If every prompt sample fails, or fewer than four of the seven controlled samples succeed, the audit score is null (unknown), not zero. Successful prompt records persist provider/model/version/response-origin/timestamp/latency provenance. The new GEO view filters out historical v1 audits and shows the latest v2 observation only.
+- The current customer-facing GEO observation UI supports Google Gemini only. ChatGPT and Perplexity are not implemented by this provider registry and must not be advertised as supported. Prompt Intelligence also rejects inactive/unsupported models before creating an execution and passes the exact selected Gemini model to the adapter; the prompt playground no longer offers the simulator as a customer model.
 
 ### SEO legacy endpoint
 - The legacy /api/v1/optimization/technical endpoint no longer returns fixed technical scores or heuristic findings and no longer invokes the external crawler outside the canonical acquisition path. It returns an explicit 503 unavailable response until connected to tenant-scoped acquisition and persisted page evidence.
