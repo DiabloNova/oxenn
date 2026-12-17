@@ -56,6 +56,24 @@ describe("AI visibility audit evidence semantics", () => {
     });
   });
 
+  it("matches Persian brand mentions across Arabic Yeh/Kaf variants", () => {
+    const engine = new AIVisibilityAuditEngine(
+      {} as BrandRepository,
+      {} as AIVisibilityAuditRepository,
+    );
+
+    const analysis = engine.analyzeResponse(
+      "پژوهشكده نوين یک مجموعه فناوری است.",
+      "پژوهشکده نوین",
+      ["پژوهشکده نوین"],
+      "",
+      "brand discovery",
+    );
+
+    expect(analysis.brandMentions.detected).toBe(true);
+    expect(analysis.brandMentions.count).toBe(1);
+  });
+
   it("persists the live provider and model provenance with each successful observation", async () => {
     providerMocks.getProvider.mockReturnValue({
       executePrompt: vi.fn().mockResolvedValue({
