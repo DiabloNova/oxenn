@@ -91,6 +91,42 @@ describe("PromptIntelligenceService execution input guard", () => {
     expect(findBrandById).not.toHaveBeenCalled();
     expect(saveExecution).not.toHaveBeenCalled();
   });
+  it("rejects inactive or unsupported models before creating an execution", async () => {
+    findBrandById.mockResolvedValue({
+      id: "brand-test",
+      organizationId: "tenant-test",
+      name: "Example Brand",
+      website: "https://example.test",
+      audit: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), createdBy: "test", updatedBy: "test", version: 1 },
+    });
+
+    await expect(
+      createService().executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "sonar-medium"),
+    ).rejects.toThrow("PROMPT_MODEL_UNAVAILABLE");
+
+    expect(saveExecution).not.toHaveBeenCalled();
+    expect(providerMocks.getProvider).not.toHaveBeenCalled();
+  });
+
+  it("resolves provider credentials before persisting a queued execution", async () => {
+    findBrandById.mockResolvedValue({
+      id: "brand-test",
+      organizationId: "tenant-test",
+      name: "Example Brand",
+      website: "https://example.test",
+      audit: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), createdBy: "test", updatedBy: "test", version: 1 },
+    });
+    providerMocks.getProvider.mockImplementation(() => {
+      throw new Error("AI_VISIBILITY_PROVIDER_UNAVAILABLE");
+    });
+
+    await expect(
+      createService().executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "gemini-1.5-flash"),
+    ).rejects.toThrow("AI_VISIBILITY_PROVIDER_UNAVAILABLE");
+
+    expect(saveExecution).not.toHaveBeenCalled();
+  });
+
   function createCitationDiscoveryHarness(
     discovery: ReturnType<typeof vi.fn>,
     providerResult: Record<string, unknown> = {},
