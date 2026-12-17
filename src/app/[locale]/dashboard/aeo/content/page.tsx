@@ -158,11 +158,11 @@ export default function AeoContentIntelligenceDashboard() {
 
           <button
             onClick={handleRunAnalysis}
-            disabled={isLoading || isPending || !selectedPageId || !activeAnalysis}
+            disabled={true}
             className="flex items-center gap-2 px-4 py-2 mt-4 bg-[var(--sky-blue-500)] hover:bg-[var(--sky-blue-600)] disabled:opacity-50 text-white rounded-lg text-xs font-black shadow-sm transition-all cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isPending ? "animate-spin" : ""}`} />
-            <span>{activeAnalysis ? (isRtl ? "تحلیل مجدد محتوا" : "Re-run Content Analysis") : (isRtl ? "در انتظار شواهد محتوای واقعی" : "Waiting for acquired page content")}</span>
+            <span>{isRtl ? "اجرای تحلیل پس از اتصال دریافت محتوای واقعی فعال می‌شود" : "Analysis will be enabled after verified content acquisition is connected"}</span>
           </button>
         </div>
       </div>
