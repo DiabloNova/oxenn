@@ -35,7 +35,7 @@ The domain models are defined in `src/features/ai-intelligence/domain/types/inde
 
 The domain layer depends on the `IAIVisibilityProvider` interface rather than a direct concrete SDK:
 - **`MockAIVisibilityProvider`:** Deterministic test/development simulator only. It must be selected explicitly and is rejected when NODE_ENV=production. It is never a customer evidence source.
-- **`GeminiAIVisibilityProvider`:** Integrates with the existing Google Gemini LLM client. The current customer-facing GEO path requires GOOGLE_AI_API_KEY and supports Gemini 1.5 Flash/Pro through explicit model selection. No ChatGPT or Perplexity adapter is currently available.
+- **`GeminiAIVisibilityProvider`:** Integrates with the existing Google Gemini LLM client. The current customer-facing GEO path requires GOOGLE_AI_API_KEY and supports Gemini 3.8 Flash (stable) and Gemini 3.1 Pro (preview) through explicit model selection. No ChatGPT or Perplexity adapter is currently available.
 
 ---
 
