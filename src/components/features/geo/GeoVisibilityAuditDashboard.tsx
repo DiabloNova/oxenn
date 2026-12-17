@@ -295,8 +295,8 @@ export default function GeoVisibilityAuditDashboard() {
                         ? (isRtl ? "هیچ نمونه موفقی دریافت نشد؛ امتیاز صفر نیست و وضعیت آن نامشخص است." : "No prompt sample succeeded. The score is unknown, not zero.")
                         : (isRtl ? "برای انتشار شاخص، دست‌کم ۴ نمونه موفق از ۷ پرسش لازم است. پوشش نمونه‌ها را در ادامه بررسی کنید." : "At least 4 of the 7 prompt samples must succeed before an aggregate index is shown. Review sample coverage below."))
                       : (isRtl
-                        ? "این شاخص خلاصه‌ای از نمونه‌های موفق Gemini در این نوبت است؛ سهم بازار، رتبه‌بندی قطعی یا میزان دیده‌شدن در همه مدل‌ها را نشان نمی‌دهد."
-                        : "This index summarizes successful Gemini samples in this run; it is not market share, a guaranteed ranking, or visibility across all models.")}
+                        ? "این شاخص خلاصه‌ای از نمونه‌های موفق Gemini در این نوبت است؛ ابعاد فاقد داده استنادی از امتیاز کنار گذاشته می‌شوند. این شاخص سهم بازار یا رتبه‌بندی قطعی نیست."
+                        : "This index summarizes successful Gemini samples in this run. Dimensions without provider-grounded evidence are excluded and weights redistributed; it is not market share or a guaranteed ranking.")}
                   </p>
                 </div>
               </CardContent>
