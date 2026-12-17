@@ -81,3 +81,8 @@ If citation authority is missing, it is stored strictly as `"unknown"` (separate
 - Publisher authority is a separate dimension and remains UNKNOWN until an independent, approved authority resolver is connected. A missing authority measurement is not a score of zero.
 - GEO aggregate scoring excludes citation/authority dimensions that were not observed and redistributes their weights across observed dimensions. The UI must disclose this behavior.
 
+## 8. Calibration and transport limitations
+
+The current v2 index is a rule-based diagnostic, not a statistically calibrated probability. Confidence values and category heuristics must not be marketed as calibrated probabilities. Before commercial use, validate the scoring contract against a human-reviewed bilingual dataset, measure inter-rater agreement, publish the sampling protocol, and evaluate drift across provider/model versions.
+
+The current adapter uses the repository's existing AI SDK generateText path. Google's current Gemini documentation identifies the Interactions API as the default integration direction and GenerateContent as legacy. A transport migration is a required follow-up after SDK compatibility is verified and the package lockfile can be regenerated and tested.
