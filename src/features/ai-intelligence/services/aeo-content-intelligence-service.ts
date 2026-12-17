@@ -63,24 +63,59 @@ export class AeoContentIntelligenceService {
     organizationId: string,
     pageId: string,
     options?: {
-      provider?: string;
-      model?: string;
       questionUniverseType?: string;
-      overridePageContent?: string; // used for testing specific text scenarios
+      /** Acquired page content with explicit source provenance. Never accept metadata as a substitute for body text. */
+      contentEvidence?: {
+        text: string;
+        sourceUrl: string;
+        acquiredAt: string;
+        acquisitionMethod: "website_crawl";
+      };
+      /** Test-only fixture input. Server actions must never expose this field to customers. */
+      overridePageContent?: string;
     }
   ): Promise<AeoAnalysis> {
+    const analysisStartedAt = Date.now();
     const page = await this.pageRepo.findById(organizationId, pageId);
     if (!page) {
       throw new Error(`Page not found: ${pageId}`);
     }
 
-    // 1. Fetch Tenant Context
-    const brandsRes = await this.brandRepo.findByOrganizationId(organizationId);
-    const brand = brandsRes.data[0]; // Active brand context
-    const brandName = brand ? brand.name : "رشا گستر";
+    const contentEvidence = options?.contentEvidence;
+    const pageText = contentEvidence?.text ?? options?.overridePageContent ?? "";
+    if (!pageText.trim()) {
+      throw new Error(
+        "AEO_CONTENT_UNAVAILABLE: no acquired page-body evidence is available for this page. " +
+        "Page title and meta description are not sufficient for a content-readiness assessment."
+      );
+    }
 
-    // Retrieve full page text for analysis
-    const pageText = options?.overridePageContent || this.extractContentText(page);
+    if (contentEvidence) {
+      let sourceUrl: URL;
+      let targetUrl: URL;
+      try {
+        sourceUrl = new URL(contentEvidence.sourceUrl);
+        targetUrl = new URL(page.url);
+      } catch {
+        throw new Error("AEO_CONTENT_SOURCE_INVALID: acquired content must reference a valid page URL.");
+      }
+
+      if (sourceUrl.origin !== targetUrl.origin || sourceUrl.pathname !== targetUrl.pathname) {
+        throw new Error("AEO_CONTENT_SOURCE_MISMATCH: acquired content does not belong to the selected page.");
+      }
+
+      if (!Number.isFinite(Date.parse(contentEvidence.acquiredAt))) {
+        throw new Error("AEO_CONTENT_TIMESTAMP_INVALID: acquired content must include a valid timestamp.");
+      }
+    }
+
+    // 1. Fetch the tenant-owned Brand context; never substitute a demo brand.
+    const brandsRes = await this.brandRepo.findByOrganizationId(organizationId);
+    const brand = brandsRes.data[0];
+    if (!brand) {
+      throw new Error("AEO_BRAND_UNAVAILABLE: configure a tenant-owned brand profile before running AEO analysis.");
+    }
+    const brandName = brand.name;
 
     // 2. Perform Answerability Evaluation
     const answerability = this.evaluateAnswerability(pageText, brandName);
@@ -139,33 +174,17 @@ export class AeoContentIntelligenceService {
       scoringVersion,
       analyzerVersion,
       provenance: {
-        provider: options?.provider || "Google Gemini via Mock",
-        model: options?.model || "gemini-1.5-pro",
-        modelVersion: "1.5-pro-002",
-        timestamp: new Date().toISOString(),
-        latencyMs: 125
+        provider: contentEvidence ? "website-crawl" : "test-fixture",
+        model: "deterministic-rule-engine",
+        modelVersion: analyzerVersion,
+        timestamp: contentEvidence?.acquiredAt ?? new Date().toISOString(),
+        latencyMs: Date.now() - analysisStartedAt
       },
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
 
     return await this.repo.saveAnalysis(analysis);
-  }
-
-  /**
-   * Helper to parse text content from page description/title/url
-   */
-  private extractContentText(page: Page): string {
-    const textBuilder: string[] = [];
-    if (page.title) textBuilder.push(page.title);
-    if (page.description) textBuilder.push(page.description);
-
-    // Simulate raw HTML/markdown body if page properties are present
-    textBuilder.push(`درباره ما: شرکت رشا گستر با آدرس اینترنتی secure-site.com ارائه‌دهنده راه‌حل‌های هوشمند سئو معنایی و بهینه‌سازی موتورهای هوش مصنوعی AEO است.`);
-    textBuilder.push(`خدمات ما شامل پایش دقیق رویت‌پذیری هوش مصنوعی و تحلیل گراف‌های دانش معنایی می‌باشد.`);
-    textBuilder.push(`سوالی که مطرح می‌شود این است: سئو معنایی چقدر زمان می‌برد؟ سئو معنایی معمولاً طی ۲ الی ۶ هفته اثربخشی نشان می‌دهد.`);
-
-    return textBuilder.join("\n");
   }
 
   /**
