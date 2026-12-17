@@ -37,14 +37,14 @@ export const SUPPORTED_MODELS: ModelDefinition[] = [
   },
   {
     provider: "Google",
-    model: "gemini-1.5-flash",
+    model: "gemini-3.8-flash",
     version: "1.5",
     capabilities: ["RAG", "web_search", "large_context"],
     isActive: true
   },
   {
     provider: "Google",
-    model: "gemini-1.5-pro",
+    model: "gemini-3.1-pro-preview",
     version: "1.5",
     capabilities: ["RAG", "web_search", "large_context", "complex_reasoning"],
     isActive: true
@@ -302,7 +302,7 @@ export class PromptIntelligenceService {
         `PROMPT_PROVIDER_UNAVAILABLE: provider "${modelDef.provider}" has no production adapter configured.`
       );
     }
-    if (modelDef.model !== "gemini-1.5-flash" && modelDef.model !== "gemini-1.5-pro") {
+    if (modelDef.model !== "gemini-3.8-flash" && modelDef.model !== "gemini-3.1-pro-preview") {
       throw new Error(
         `PROMPT_MODEL_UNAVAILABLE: model "${modelDef.model}" has no matching production adapter.`
       );
