@@ -227,7 +227,8 @@ export class AIVisibilityAuditEngine {
     // 5. Final Synthesis and Scoring (Fail overall if all prompts failed completely)
     if (analyzedCount === 0) {
       audit.status = "FAILED";
-      audit.overallScore = 0;
+      // No successful observations means the score is unknown, not zero.
+      audit.overallScore = null;
       audit.audit.updatedAt = new Date().toISOString();
       await this.auditRepo.save(audit);
       return audit;
