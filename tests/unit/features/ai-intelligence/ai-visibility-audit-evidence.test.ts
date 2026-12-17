@@ -117,6 +117,13 @@ describe("AI visibility audit evidence semantics", () => {
         executedAt: "2026-12-17T00:00:00.000Z",
       }),
     );
+    expect(firstPrompt.analysis.citationPresence?.status).toBe("not_observed");
+    expect(firstPrompt.analysis.citationPresence?.present).toBe(false);
+    expect(firstPrompt.analysis.unverifiedReferences).toEqual([
+      { url: "https://example.test/", domain: "example.test" },
+    ]);
+    expect(audit.metrics.citationPresenceScore).toBeNull();
+    expect(audit.metrics.sourceAuthorityScore).toBeNull();
   });
 
   it("withholds the aggregate score when fewer than four of seven samples succeed", async () => {
