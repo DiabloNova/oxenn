@@ -11,6 +11,10 @@ import {
 import { BrandRepository, AIVisibilityAuditRepository } from "../repositories";
 import { AIVisibilityProviderRegistry } from "../../../services/ai/ai-visibility-provider";
 
+// The default GEO sample set contains seven prompts. A score is withheld unless
+// a majority of those prompts produced successful, attributable observations.
+const MINIMUM_SUCCESSFUL_SAMPLES = 4;
+
 export class AIVisibilityAuditEngine {
   private brandRepo: BrandRepository;
   private auditRepo: AIVisibilityAuditRepository;
@@ -244,6 +248,21 @@ export class AIVisibilityAuditEngine {
       audit.audit.updatedAt = new Date().toISOString();
       await this.auditRepo.save(audit);
       return audit;
+    }
+
+    if (analyzedCount < MINIMUM_SUCCESSFUL_SAMPLES) {
+      // The run completed, but fewer than four of seven samples are not enough
+      // to publish a representative aggregate score.
+      audit.status = "COMPLETED";
+      audit.overallScore = null;
+      audit.evidenceSummary = {
+        mentions: mentionsEvidence,
+        citations: citationsEvidence,
+        entityRecognition: entityRecEvidence,
+        answerInclusion: answerInclEvidence
+      };
+      audit.audit.updatedAt = new Date().toISOString();
+      return await this.auditRepo.save(audit);
     }
 
     // Aggregate individual dimensions scores across all successful runs
