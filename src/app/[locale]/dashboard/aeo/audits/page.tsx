@@ -50,10 +50,6 @@ export default function AeoAuditsPage() {
         setBrands(res.result);
         setSelectedBrandId(res.result[0].id);
 
-        // Find existing audits if any
-        const brandId = res.result[0].id;
-        const detailsRes = await getAuditDetailsAction({ auditId: `audit-vis-dummy` }).catch(() => null);
-        // If dummy fails, we fetch last saved in db or leave empty
       } else if (!res.success) {
         setErrorMsg(isRtl ? "خطا در بارگذاری برندهای متصل" : "Failed to load tenant brands");
       }
@@ -129,15 +125,15 @@ export default function AeoAuditsPage() {
         <div>
           <h1 className="text-2xl font-black text-[var(--text-primary)] font-display flex items-center gap-2.5">
             <Sparkles className="text-[var(--sky-blue-500)] animate-pulse" size={24} />
-            <span>{isRtl ? "سنجش رویت‌پذیری هوش مصنوعی" : "AI Visibility Audits"}</span>
+            <span>{isRtl ? "پایش حضور برند در پاسخ‌های هوش مصنوعی (GEO)" : "Generative Engine Brand Visibility (GEO)"}</span>
             <span className="px-2.5 py-0.5 text-[10px] font-bold bg-gradient-to-r from-[var(--sky-blue-500)] to-blue-600 text-white rounded-full uppercase tracking-wider">
-              Core Engine v1.0
+              GEO Observation Engine v2.0
             </span>
           </h1>
           <p className="text-xs text-[var(--text-secondary)] mt-1.5 max-w-2xl leading-relaxed">
             {isRtl
-              ? "پلتفرم مانیتورینگ جامع سهم صدای برند و مراجع استنادی شما در مدل‌های پاسخ‌دهی زبان بزرگ (ChatGPT, Perplexity, Gemini). پیشنهادهای هدفمند به دست آمده به صورت قطعی و مستدل در دیتابیس ثبت می‌شوند."
-              : "Enterprise intelligence suite designed to monitor, track, and score brand discoverability, entity association, and citation authority across search models."}
+              ? "این نسخه فقط از Google Gemini در صورت پیکربندی معتبر استفاده می‌کند. نتایج بر اساس نمونه‌های مشخص و پاسخ‌های مشاهده‌شده ثبت می‌شوند؛ پوشش ChatGPT و Perplexity هنوز فعال نیست و هیچ نتیجه‌ای از شبیه‌سازی به‌عنوان داده واقعی نمایش داده نمی‌شود."
+              : "Measure observable brand mentions, inclusion, and citations from explicitly sampled Google Gemini responses. ChatGPT and Perplexity are not yet supported in this release; simulated output is never presented as customer evidence."}
           </p>
         </div>
 
@@ -167,7 +163,7 @@ export default function AeoAuditsPage() {
             className="flex items-center gap-2 px-4 py-2 mt-4 bg-[var(--sky-blue-500)] hover:bg-[var(--sky-blue-600)] disabled:opacity-50 text-white rounded-lg text-xs font-black shadow-sm transition-all cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isPending ? "animate-spin" : ""}`} />
-            <span>{isRtl ? "اجرای پایش هوشمند جدید" : "Run AI Visibility Audit"}</span>
+            <span>{isRtl ? "اجرای نمونه‌گیری GEO با Gemini" : "Run GEO sample with Gemini"}</span>
           </button>
         </div>
       </div>
@@ -198,8 +194,8 @@ export default function AeoAuditsPage() {
           </h3>
           <p className="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
             {isRtl
-              ? "هیچ سابقه سنجش رویت‌پذیری هوش مصنوعی برای این برند وجود ندارد. پایش هوشمند را برای شروع استخراج مراجع اجرا کنید."
-              : "Perform your first comprehensive AI visibility evaluation to construct semantic entity metrics and trace response citations."}
+              ? "هنوز نمونه مشاهده‌شده‌ای برای این برند ثبت نشده است. برای شروع، یک نمونه‌گیری کنترل‌شده از پاسخ‌های Gemini اجرا کنید."
+              : "Run a controlled Gemini sample to begin collecting observable brand representation and citation evidence."}
           </p>
           <button
             onClick={triggerNewAudit}
