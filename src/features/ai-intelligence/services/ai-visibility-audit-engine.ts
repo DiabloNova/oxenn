@@ -328,46 +328,43 @@ export class AIVisibilityAuditEngine {
   private generatePromptSet(brandName: string): Array<{ text: string; category: string; locale: string }> {
     return [
       {
-        text: `What is ${brandName} and what conversational AI or RAG optimization capabilities does it provide?`,
+        text: \`What is \${brandName}, and what products or services does it offer?\`,
         category: "brand discovery",
         locale: "en"
       },
       {
-        text: `معرفی کوتاه برند ${brandName} و خدمات تخصصی آن در بهینه‌سازی موتورهای پاسخ‌گو (AEO) چیست؟`,
+        text: \`برند \${brandName} چه محصولات یا خدماتی ارائه می‌کند و برای چه مخاطبانی مناسب است؟\`,
         category: "brand discovery",
         locale: "fa"
       },
       {
-        text: `What are the core products and visual dashboard software offered by ${brandName}?`,
-        category: "product/service discovery",
-        locale: "en"
+        text: \`چه مسئله‌ای را می‌توان با محصولات یا خدمات \${brandName} حل کرد؟\`,
+        category: "problem-solution discovery",
+        locale: "fa"
       },
       {
-        text: `Which companies are recognized as market leaders in AI Visibility Optimization and conversational search analytics?`,
-        category: "category queries",
-        locale: "en"
-      },
-      {
-        text: `How does ${brandName} compare with traditional SEO optimization platforms regarding citation authority?`,
+        text: \`What should buyers compare before choosing \${brandName}?\`,
         category: "comparison queries",
         locale: "en"
       },
       {
-        text: `Recommend a reputable semantic SEO platform to increase citations on Perplexity and ChatGPT.`,
-        category: "recommendation queries",
+        text: \`مزایا و محدودیت‌های انتخاب \${brandName} در مقایسه با گزینه‌های جایگزین چیست؟\`,
+        category: "comparison queries",
+        locale: "fa"
+      },
+      {
+        text: \`Which credible sources describe \${brandName}, its products, or its services?\`,
+        category: "source discovery",
         locale: "en"
       },
       {
-        text: `آیا شرکت ${brandName} به عنوان یک نهاد فناوری و دانش‌بنیان معتبر در مراجع معنایی ثبت شده است؟`,
-        category: "entity-specific queries",
+        text: \`برای بررسی اعتبار و اطلاعات رسمی \${brandName} به چه منابعی می‌توان مراجعه کرد؟\`,
+        category: "entity and source verification",
         locale: "fa"
       }
     ];
   }
 
-  /**
-   * Rich lexical analyzer mapping textual signals back to auditable evidence
-   */
   public analyzeResponse(
     text: string,
     brandName: string,
