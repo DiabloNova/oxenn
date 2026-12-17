@@ -480,3 +480,30 @@ No acceptance claim is made for any row without current evidence.
 - No historical task was completed, cancelled, archived, or resumed.
 - No migration or production workflow was dispatched by this WS0 pass.
 - The only repository changes are WS0 documentation artifacts on the dedicated branch.
+
+
+### 3.5 Additional high-priority legacy branch comparisons
+
+A second comparison pass covered branches containing older database, authorization, workspace, dashboard, and AI work. These results reinforce the hold/revalidate rule.
+
+| Branch | Ahead | Behind | Changed files | Changes | Disposition |
+|---|---:|---:|---:|---:|---|
+| `fix/kg-migration-rls-safe-auditor-backfill-2026-11-27` | 69 | 537 | 9 | 2,767 | High-risk migration/backfill workflow; preserve and hold. |
+| `fix/doc-144-stage3-gates-2026-12-06` | 5 | 78 | 8 | 347 | Revalidate operation-scope registry and repository changes against current main. |
+| `fix/aeo-backend-stage-a-recovery-2026-11-15` | 0 | 793 | 0 | 0 | Fully behind main; no unique diff to continue. |
+| `fix/auth-recovery-timing-outbox-2026-11-14` | 0 | 863 | 0 | 0 | Fully behind main; no unique diff to continue. |
+| `fix/stage3-workspace-website-gate-2026-11-30` | 14 | 477 | 11 | 304 | Revalidate against current Workspace/Website contract; do not merge old history. |
+| `fix/stage-3-website-page-ownership-2026-11-29` | 0 | 477 | 0 | 0 | Fully behind main; no unique diff to continue. |
+| `fix/registration-validation-verification-2026-11-15` | 0 | 576 | 0 | 0 | Fully behind main; no unique diff to continue. |
+| `feat/dashboard-integration-and-production-readiness` | 0 | 572 | 0 | 0 | Fully behind main; no unique diff to continue. |
+| `feat/architecture-driven-dashboard` | 19 | 1,317 | 16 | 1,815 | Historical UI architecture; retain docs, revalidate before reuse. |
+| `feat/my-brand-page-ux-2026-11-30` | 55 | 340 | 32 | 5,451 | Large divergent UI/brand implementation; hold for requirement and regression review. |
+| `feat/brand-user-identity-form-2026-11-22` | 7 | 555 | 35 | 13,397 | Includes old migration 0017 and a large schema snapshot; do not replay or merge. |
+| `feat/claimtrace-technical-rfc` | 5 | 197 | 3 | 1,325 | Architecture RFC; retain as research input, not an implementation branch. |
+| `audit/wave0-remediation-lock-2026-11-11` | 0 | 1,084 | 0 | 0 | Fully behind main; historical evidence only. |
+| `audit/048-src-002-privileged-db-path-registry` | 1 | 1,084 | 1 | 11 | Historical remediation note; revalidate only if current privileged-path audit needs it. |
+| `review/stage-3-entity-integrity-2026-11-25` | 30 | 537 | 22 | 25,701 | Historical migrations 0018–0019 and schema snapshots; do not replay. |
+| `test/langgraph-ai-visibility-baseline` | 1 | 0 | 1 | 269 | Test-only candidate; inspect test intent and fixtures before selectively reusing. |
+
+Branches reported as fully behind current main have no unique diff in the compare result. They should not be cherry-picked or merged merely to "finish" them. Diverged branches retain unique work but also carry stale ancestry; any reuse must be file- and requirement-specific, not branch-level.
+
