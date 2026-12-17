@@ -378,7 +378,7 @@ export class AIVisibilityAuditEngine {
       // Normalized aliases contain only letters/numbers and spaces.
       const escapedAlias = alias.replace(/\s+/g, "\\s+");
       const regex = new RegExp(
-        \`(?<![\\p{L}\\p{N}])\${escapedAlias}(?![\\p{L}\\p{N}])\`,
+        "(?<![\\p{L}\\p{N}])" + escapedAlias + "(?![\\p{L}\\p{N}])",
         "gu",
       );
 
