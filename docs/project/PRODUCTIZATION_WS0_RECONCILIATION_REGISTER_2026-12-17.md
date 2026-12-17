@@ -638,3 +638,47 @@ This confirms that the inspected execution entrypoints enforce authentication/te
 
 **Recommended next audit:** trace all SEO/AEO/GEO entrypoints, middleware, job handlers, exports, and API versions. Build a matrix of service SKU × action × required entitlement × quota/usage reservation × tenant/Offer scope. Enforce the decision server-side in a shared policy layer, with fail-closed behavior and tests for direct API invocation. Do not assume that hiding a UI button is an authorization boundary.
 
+
+
+## 9. WS0 follow-up — evidence provenance and service entitlement audit (2026-12-17)
+
+A further source-level audit has been completed and recorded in the dedicated [Evidence Provenance and Service Entitlement Matrix](PRODUCTIZATION_WS0_EVIDENCE_AND_ENTITLEMENT_MATRIX_2026-12-17.md).
+
+### 9.1 Scope and verification boundary
+
+The pass reviewed all 18 `src/app/api/v1/**/route.ts` handlers, 13 relevant product Server Action modules, core AI Visibility/AEO/billing/quota/acquisition services, selected job abstractions, the Inngest registry, and tests covering Prompt Intelligence/Citation Intelligence origin handling. Current `main` remains `8517bae5e5cd2a67ace3109a388b2204d64120c7`; the WS0 branch was `9683596d09cde03efa57f618e43fde41e888a247` before this documentation update.
+
+No tests were executed, no live database/runtime was queried, and no provider credentials were used. These are source-level findings, not proof that production customers have already received or stored synthetic data.
+
+### 9.2 Additional confirmed evidence-integrity findings
+
+- **AI Visibility:** the Server Action omits `providerType`; the registry therefore selects Mock. The engine persists response text and marks prompts/audits completed but does not persist the Mock provider's `simulated` / `responseOrigin` marker in the legacy AuditPrompt model.
+- **AEO Content:** dashboard loading invokes an action that seeds fixed sample Pages when none exist. The analysis service also appends fixed Rasha Gostar sample body text and persists the analysis, FAQ opportunities, and KG alignments.
+- **Legacy Technical SEO API:** absent/failed Firecrawl leads to simulated analysis; performance metrics are generated with `Math.random()`; the resulting values can be written to `technical_audits`.
+- **AEO Insight:** database failures substitute fixed metrics; empty sentiment evidence defaults to a non-empty health score; LLM/JSON failures return canned recommendations without a source-origin state.
+- **Analytics Summary:** returns hard-coded mention/sentiment/trend data rather than querying customer observations.
+- **Analytics LLM:** explicitly asks an LLM to simulate other models' answers. The `simulatedResponse` field is an important signal, but this is not a live ChatGPT/Claude/Gemini/Perplexity measurement.
+- **Core Audit Engine:** combines real secure crawl signals with deterministic `simulateAiVisibility()` estimates; the AEO estimate must not be treated as observed engine visibility.
+- **Content Studio / Premium Audit:** both can return fixed fallback material when crawl/LLM work fails. Premium Audit has a real crawl but combines it with fallback recommendations and fixed competitor comparison values.
+
+### 9.3 Positive controls confirmed
+
+Prompt Intelligence persists `responseOrigin` and actual provider/model, its tests verify Mock fallback remains `simulated`, and Citation Intelligence rejects simulated/unknown executions as citation evidence. The free single-page audit uses a real internal HTTP crawler, labels its mode `LIVE`, and has dedicated authenticated user/IP/global/idempotency limits. The newer Technical SEO and Site Architecture dashboard actions, plus Competitive Analysis API, return explicit unavailable/evidence-required states rather than fabricate analysis. The newer acquisition ProviderRouter uses explicitly configured providers and fails with a configuration error when none are configured.
+
+### 9.4 Expanded service-entitlement conclusion
+
+The route/action matrix confirms the earlier targeted gap at a wider entrypoint level:
+- Among the inspected product Server Actions, no service-SKU entitlement or service-specific usage reservation is visible at the action boundary.
+- Of the 18 inspected v1 routes, Premium Audit applies only the generic `canRunPremiumAudit` plan flag; Crawl and Crawler Start use the effective plan to choose redirect policy, not to enforce a service SKU or usage quota; Free Audit has a separate custom free-tier quota; the remaining inspected routes authenticate or return unavailable but do not enforce independent SEO/AEO/GEO service entitlements.
+- The optional Public API quota middleware is not wired into the inspected v1 route set.
+- Inngest contains a monitoring placeholder and free-audit cleanup job. Generic JobService/JobExecutionManager enforce Workspace context but do not themselves enforce service entitlements; their full production caller/registration inventory remains open.
+
+This confirms a repository-level design/enforcement gap against KNOW-25, not that every endpoint is unprotected or that all services should be paid. Each entrypoint still needs an explicit classification as free, shared platform infrastructure, or a specific Service SKU.
+
+### 9.5 Required decisions and safe disposition
+
+Do not patch individual routes with ad-hoc booleans, add a generic `isPaid` flag, or introduce schema migrations yet. First resolve whether entitlements attach to Workspace, Offer, or both, and define how independent SEO/AEO/GEO SKUs coexist with subscriptions and optional bundles. Then design a shared server-side policy and atomic usage reservation for Server Actions, APIs, job submission, and workers.
+
+For evidence integrity, the preferred patterns to preserve are Prompt Intelligence's origin tracking/Citation Intelligence's live-only evidence guard and the newer unavailable-until-real-crawl actions. The legacy mock-producing paths should eventually fail closed in production, keep demo output explicitly simulated, and prevent synthetic results from entering customer observations/baselines. Dashboard reads should not create or persist sample customer data.
+
+**WS0 remains IN PROGRESS.** Runtime/production-data verification, complete job caller inventory, owner commercial decisions, legacy API caller audit, and final owner review remain open. This pass authorizes no code, schema, migration, provider, PR, or deployment changes.
