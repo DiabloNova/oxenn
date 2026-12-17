@@ -10,6 +10,7 @@ import {
 } from "../domain/types";
 import { BrandRepository, AIVisibilityAuditRepository } from "../repositories";
 import { AIVisibilityProviderRegistry } from "../../../services/ai/ai-visibility-provider";
+import { normalizeSearchText } from "../domain/services/persian-text-normalizer";
 
 // The default GEO sample set contains seven prompts. A score is withheld unless
 // a majority of those prompts produced successful, attributable observations.
@@ -290,28 +291,26 @@ export class AIVisibilityAuditEngine {
    * Helper extracting a robust array of brand casing, spelling, and translation variants to handle bilinguality
    */
   private resolveBrandAliases(brand: Brand): string[] {
-    const list = new Set<string>();
-    list.add(brand.name.trim().toLowerCase());
+    const normalizedName = normalizeSearchText(brand.name);
+    const aliases = new Set<string>();
 
-    // Guess translation/spelling variations
-    if (brand.name.toLowerCase() === "rasha gostar") {
-      list.add("رشا گستر");
-      list.add("شرکت رشا گستر");
-      list.add("رشا");
-      list.add("rasha");
-    } else if (brand.name === "رشا گستر") {
-      list.add("rasha gostar");
-      list.add("rasha");
-      list.add("رشا");
-    }
+    if (normalizedName) aliases.add(normalizedName);
 
-    // Add general suffix stripping or variations
-    const trimmed = brand.name.replace(/co\.|corp|llc|inc|company|شرکت/gi, "").trim().toLowerCase();
-    if (trimmed && trimmed.length > 2) {
-      list.add(trimmed);
-    }
+    // Remove only common legal/entity prefixes and suffixes. Do not guess
+    // transliterations or brand aliases that the tenant has not supplied.
+    const withoutPersianPrefix = normalizedName.replace(
+      /^(?:شرکت|گروه|موسسه|مؤسسه|سازمان)\s+/u,
+      "",
+    ).trim();
+    if (withoutPersianPrefix.length > 2) aliases.add(withoutPersianPrefix);
 
-    return Array.from(list);
+    const withoutEnglishSuffix = normalizedName.replace(
+      /\s+(?:company|co|corp|corporation|inc|llc|ltd)$/u,
+      "",
+    ).trim();
+    if (withoutEnglishSuffix.length > 2) aliases.add(withoutEnglishSuffix);
+
+    return Array.from(aliases);
   }
 
   /**
@@ -368,37 +367,34 @@ export class AIVisibilityAuditEngine {
     category: string
   ): AuditPromptAnalysis {
     const lowerText = text.toLowerCase();
+    const normalizedText = normalizeSearchText(text);
 
-    // 1. Brand Mention Detection
-    let mentionDetected = false;
-    let mentionCount = 0;
+    // 1. Brand Mention Detection — Unicode-aware boundaries are required for
+    // Persian/Arabic letters; JavaScript's \b is ASCII-centric.
+    const matchedPositions = new Set<number>();
     let matchedSnippet = "";
 
-    // Find occurrences
-    for (const alias of aliases) {
-      const escapedAlias = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const regex = new RegExp(`\\b${escapedAlias}\\b|${escapedAlias}`, "gi");
-      const matches = text.match(regex);
-      if (matches && matches.length > 0) {
-        mentionDetected = true;
-        mentionCount += matches.length;
+    for (const alias of new Set(aliases.map(normalizeSearchText).filter(Boolean))) {
+      // Normalized aliases contain only letters/numbers and spaces.
+      const escapedAlias = alias.replace(/\s+/g, "\\s+");
+      const regex = new RegExp(
+        \`(?<![\\p{L}\\p{N}])\${escapedAlias}(?![\\p{L}\\p{N}])\`,
+        "gu",
+      );
 
-        // Extract a snippet centered around the first occurrence of match
+      for (const match of normalizedText.matchAll(regex)) {
+        const index = match.index ?? 0;
+        matchedPositions.add(index);
         if (!matchedSnippet) {
-          const firstIdx = lowerText.indexOf(alias);
-          if (firstIdx !== -1) {
-            const start = Math.max(0, firstIdx - 60);
-            const end = Math.min(text.length, firstIdx + alias.length + 60);
-            matchedSnippet = "..." + text.substring(start, end).trim() + "...";
-          }
+          const start = Math.max(0, index - 60);
+          const end = Math.min(normalizedText.length, index + alias.length + 60);
+          matchedSnippet = normalizedText.slice(start, end);
         }
       }
     }
 
-    // Avoid false positives (e.g., if mention was detected but only as a substring of an unrelated larger word, though regex bounds limit this)
-    if (mentionDetected && !matchedSnippet) {
-      matchedSnippet = text.substring(0, 120) + "...";
-    }
+    const mentionCount = matchedPositions.size;
+    const mentionDetected = mentionCount > 0;
 
     // 2. Answer Visibility
     let visibilityLevel: AuditPromptAnalysis["answerVisibility"]["level"] = "not_mentioned";
@@ -408,12 +404,12 @@ export class AIVisibilityAuditEngine {
       const preferredPatterns = [
         "highly recommend", "recommend", "best choice", "preferred", "برتر", "توصیه", "بهترین گزینه", "پیشنهاد ما"
       ];
-      const hasPreference = preferredPatterns.some(p => lowerText.includes(p));
+      const hasPreference = preferredPatterns.some((pattern) => normalizedText.includes(normalizeSearchText(pattern)));
 
       const prominentPatterns = [
         "stands out", "pioneered", "leader", "pioneer", "پیشگام", "پیشرو", "نوآور"
       ];
-      const hasProminence = prominentPatterns.some(p => lowerText.includes(p));
+      const hasProminence = prominentPatterns.some((pattern) => normalizedText.includes(normalizeSearchText(pattern)));
 
       if (hasPreference) {
         visibilityLevel = "recommended_preferred";
@@ -435,7 +431,7 @@ export class AIVisibilityAuditEngine {
       const categoryPatterns = [
         "platform", "software", "solution", "brand", "company", "firm", "پلتفرم", "سامانه", "شرکت", "برند", "هوش مصنوعی"
       ];
-      const matchesCategoryContext = categoryPatterns.some(p => lowerText.includes(p));
+      const matchesCategoryContext = categoryPatterns.some((pattern) => normalizedText.includes(normalizeSearchText(pattern)));
 
       if (matchesCategoryContext && mentionCount >= 2) {
         entityStatus = "strongly_associated";
