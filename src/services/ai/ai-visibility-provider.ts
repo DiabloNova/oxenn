@@ -136,7 +136,7 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
       return {
         provider: "Google",
         model: this.modelName,
-        version: "1.5",
+        version: this.modelName === "gemini-3.1-pro-preview" ? "3.1-preview" : "3.8",
         responseOrigin: "live",
         prompt,
         response,
