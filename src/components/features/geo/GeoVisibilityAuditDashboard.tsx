@@ -335,15 +335,15 @@ export default function GeoVisibilityAuditDashboard() {
                   },
                   {
                     name: isRtl ? "حضور در ارجاعات استنادی (Citation Presence)" : "Citation Presence Rating",
-                    score: activeAudit.metrics.citationPresenceScore || 0,
+                    score: activeAudit.metrics.citationPresenceScore ?? null,
                     weight: "15%",
-                    desc: isRtl ? "وجود لینک‌های مراجع و سایت برند در پاسخ" : "Verification of parsed URL references pointing to first/third parties"
+                    desc: isRtl ? "فقط منابعی که ارائه‌دهنده به‌صورت ساختاریافته تأیید کرده باشد؛ لینک‌های متن مدل کافی نیستند." : "Only provider-grounded sources count; URLs emitted in free-form model text are not citations."
                   },
                   {
                     name: isRtl ? "اعتبار مراجع استناد (Source Authority)" : "Source Authority Score",
-                    score: activeAudit.metrics.sourceAuthorityScore || 0,
+                    score: activeAudit.metrics.sourceAuthorityScore ?? null,
                     weight: "15%",
-                    desc: isRtl ? "اعتبار دامنه‌های استناد داده شده (یا نامشخص)" : "Authority score of links, displaying 'unknown' for missing domain data",
+                    desc: isRtl ? "تا اتصال ارزیاب مستقل اعتبار ناشر، این معیار نامشخص می‌ماند." : "Publisher authority remains unknown until an independent authority resolver is connected.",
                     isAuthority: true
                   },
                   {
@@ -361,9 +361,9 @@ export default function GeoVisibilityAuditDashboard() {
                           {isRtl ? "وزن: " : "Weight: "}{factor.weight}
                         </span>
                         <span className="text-[var(--text-primary)] font-black">
-                          {factor.isAuthority && factor.score === 0 ? (
+                          {factor.score === null || (factor.isAuthority && factor.score === 0) ? (
                             <span className="text-amber-500 bg-amber-50 dark:bg-amber-950/20 px-1.5 py-0.5 rounded text-[10px]">
-                              {isRtl ? "نامشخص" : "unknown"}
+                              {isRtl ? "مشاهده نشده" : "not observed"}
                             </span>
                           ) : (
                             `${factor.score}%`
@@ -375,7 +375,7 @@ export default function GeoVisibilityAuditDashboard() {
                     <div className="w-full bg-[var(--border)]/50 rounded-full h-1.5 overflow-hidden">
                       <div
                         className="bg-[var(--sky-blue-500)] h-1.5 rounded-full transition-all duration-500"
-                        style={{ width: `${factor.score}%` }}
+                        style={{ width: factor.score === null ? "0%" : `${factor.score}%` }}
                       ></div>
                     </div>
                     <p className="text-[10px] text-[var(--text-secondary)] leading-relaxed">
@@ -597,8 +597,22 @@ export default function GeoVisibilityAuditDashboard() {
                                 </div>
                               ) : (
                                 <p className="text-[10px] text-[var(--text-muted)] italic">
-                                  {isRtl ? "هیچ لینک استنادی در متن پاسخ یافت نشد." : "No citation links detected in response text."}
+                                  {isRtl
+                                    ? "منبع استنادیِ تأییدشده توسط ارائه‌دهنده در دسترس نیست؛ این وضعیت به معنی نبود منبع در جهان واقعی نیست."
+                                    : "No provider-grounded citation metadata is available; this does not prove that no real-world source exists."}
                                 </p>
+                              )}
+                              {prompt.analysis.unverifiedReferences && prompt.analysis.unverifiedReferences.length > 0 && (
+                                <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
+                                  <p className="text-[10px] font-bold text-amber-600">
+                                    {isRtl ? "نشانی‌های ذکرشده در متن مدل — تأییدنشده" : "URLs mentioned in model text — unverified"}
+                                  </p>
+                                  {prompt.analysis.unverifiedReferences.map((reference, referenceIndex) => (
+                                    <div key={referenceIndex} className="break-all text-[10px] text-[var(--text-secondary)]">
+                                      {reference.url}
+                                    </div>
+                                  ))}
+                                </div>
                               )}
                             </div>
 
