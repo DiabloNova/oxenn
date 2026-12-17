@@ -132,6 +132,8 @@ Use the repository's TDD workflow. Tests must be written first for behavior chan
 - GEO currently supports Google Gemini only, and only when an approved GOOGLE_AI_API_KEY is configured. ChatGPT and Perplexity are explicitly not claimed as supported.
 - The SEO technical endpoint is fail-closed, not a completed crawler integration. The next engineering step is to connect it to the approved tenant-scoped acquisition pipeline and derive findings only from persisted observations.
 - Existing AEO scoring heuristics (semantic coverage, question matching, citation readiness, structured-answer checks) need a full evidence/methodology redesign before v2 results can be enabled for customers. The new evidence gate prevents current production execution until that work is complete.
+- GEO's current aggregate is an experimental, rule-based diagnostic index, not a calibrated probability or cross-engine visibility measure. It requires calibration against human-reviewed datasets and broader market/provider coverage before commercial claims.
+- The Gemini adapter's model IDs are current, but the transport still uses the existing AI SDK generateText path. Google's current documentation identifies the Interactions API as the default direction and GenerateContent as legacy; migrate the transport after verifying supported SDK versions and updating the lockfile.
 - Product/legal/provider decisions remain open where required by MVP-00; this branch does not set pricing, SKU rules, retention policy, launch market, or paid-provider terms.
 
 ### Verification status
