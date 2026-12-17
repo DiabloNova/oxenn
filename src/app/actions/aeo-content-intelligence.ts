@@ -51,7 +51,15 @@ export async function getAeoContentDashboardDataAction() {
       const analyses = [];
       for (const pg of pages) {
         const analysis = await repo.findAnalysisByPageId(tenantId, pg.id);
-        if (analysis) analyses.push(analysis);
+        // Historical v1 records may contain demo-derived content and fixed provenance.
+        // Only expose v2 analyses created from acquired page-body evidence.
+        if (
+          analysis &&
+          analysis.analyzerVersion === "2.0.0" &&
+          analysis.provenance.provider === "website-crawl"
+        ) {
+          analyses.push(analysis);
+        }
       }
 
       // 3. Fetch FAQ Opportunities
