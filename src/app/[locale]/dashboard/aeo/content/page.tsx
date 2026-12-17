@@ -158,11 +158,11 @@ export default function AeoContentIntelligenceDashboard() {
 
           <button
             onClick={handleRunAnalysis}
-            disabled={isLoading || isPending || !selectedPageId}
+            disabled={isLoading || isPending || !selectedPageId || !activeAnalysis}
             className="flex items-center gap-2 px-4 py-2 mt-4 bg-[var(--sky-blue-500)] hover:bg-[var(--sky-blue-600)] disabled:opacity-50 text-white rounded-lg text-xs font-black shadow-sm transition-all cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isPending ? "animate-spin" : ""}`} />
-            <span>{isRtl ? "تحلیل مجدد محتوا" : "Re-run Content Analysis"}</span>
+            <span>{activeAnalysis ? (isRtl ? "تحلیل مجدد محتوا" : "Re-run Content Analysis") : (isRtl ? "در انتظار شواهد محتوای واقعی" : "Waiting for acquired page content")}</span>
           </button>
         </div>
       </div>
@@ -180,6 +180,36 @@ export default function AeoContentIntelligenceDashboard() {
           <div className="lg:col-span-1 h-80 bg-[var(--border)]/30 rounded-xl"></div>
           <div className="lg:col-span-2 h-80 bg-[var(--border)]/30 rounded-xl"></div>
         </div>
+      )}
+
+      {!isLoading && pages.length === 0 && (
+        <Card className="border border-[var(--border)] bg-[var(--card)] rounded-xl">
+          <CardHeader>
+            <CardTitle className="text-sm font-black text-[var(--text-primary)]">
+              {isRtl ? "هنوز صفحه‌ای برای تحلیل وجود ندارد" : "No crawled pages are available"}
+            </CardTitle>
+            <CardDescription className="text-xs leading-6">
+              {isRtl
+                ? "پس از اتصال وب‌سایت و اجرای خزش واقعی، صفحات کشف‌شده در این بخش نمایش داده می‌شوند. این صفحه هیچ صفحه نمونه یا امتیاز ساختگی ایجاد نمی‌کند."
+                : "Discovered pages will appear here after the Workspace website is connected and a real crawl completes. This dashboard does not create demo pages or synthetic scores."}
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
+
+      {!isLoading && pages.length > 0 && !activeAnalysis && (
+        <Card className="border border-[var(--border)] bg-[var(--card)] rounded-xl">
+          <CardHeader>
+            <CardTitle className="text-sm font-black text-[var(--text-primary)]">
+              {isRtl ? "شواهد محتوایی کافی در دسترس نیست" : "Verified page-content evidence is not available"}
+            </CardTitle>
+            <CardDescription className="text-xs leading-6">
+              {isRtl
+                ? "اطلاعات فعلی صفحات فقط شامل فراداده‌هایی مانند عنوان و توضیحات است. برای ارزیابی معتبر AEO باید متن واقعی صفحه از خزش معتبر و همراه با نشانی منبع و زمان دریافت ثبت شود. تا آن زمان امتیازی نمایش داده نمی‌شود."
+                : "The current Page records contain metadata such as titles and descriptions, not acquired page-body text. A valid AEO assessment requires the actual page content, its source URL, and acquisition timestamp. No score is shown until that evidence exists."}
+            </CardDescription>
+          </CardHeader>
+        </Card>
       )}
 
       {/* Main Content Layout */}
