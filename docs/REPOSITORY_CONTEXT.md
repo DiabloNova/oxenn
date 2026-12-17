@@ -316,3 +316,34 @@ When evidence is missing, use **unknown** rather than converting an intention, d
 ---
 
 *This file was prepared from the verified repository snapshot identified at the top. Update the snapshot metadata and relevant sections whenever the repository's material architecture or operational contracts change.*
+
+## 13. Search Intelligence execution branch — 2026-12-17
+
+The following notes describe source-level changes on the dedicated branch feat/search-intelligence-platform-2026-12-17 at commit a1a4059d0331c9c7bffd01d3d8046f8399adba2f. They do **not** update or replace the historical main snapshot metadata above, and they do not establish runtime, production, or CI verification.
+
+### AEO content evidence boundary
+- The current canonical Page domain/persistence path stores URL/path, title, meta description, HTTP/indexability metadata, content hash, word count, and crawl timestamps. It does not persist the acquired page body.
+- The AEO content service now requires explicit acquired body text with a matching page URL and valid acquisition timestamp. Test-only text overrides remain internal to the service and are not exposed through the server action.
+- The AEO dashboard read path no longer seeds example pages or runs analyses as a read side effect. Legacy v1 analyses and their unversioned FAQ/KG/alert outputs are hidden from the new customer-facing view.
+- The AEO content dashboard is intentionally unavailable until a real page-body acquisition/snapshot path is connected. Its UI must not show a score derived from title/meta description or sample copy.
+
+### GEO provider and observation provenance
+- The AI visibility provider registry no longer defaults to MockAIVisibilityProvider. A live Google Gemini provider requires GOOGLE_AI_API_KEY; explicit mock selection is forbidden when NODE_ENV=production.
+- The GEO audit engine resolves the provider before creating audit/prompt records, so missing provider configuration should not leave a new audit stuck in an intermediate state.
+- Successful prompt observations persist provider, model, version, response origin, execution timestamp, latency, and reproducibility metadata in the prompt analysis JSON.
+- If every prompt sample fails, the audit score is null (unknown), not zero. The new GEO view filters out historical v1 audits and shows the latest v2 observation only.
+- The current customer-facing GEO observation UI supports Google Gemini only. ChatGPT and Perplexity are not implemented by this provider registry and must not be advertised as supported.
+
+### SEO legacy endpoint
+- The legacy /api/v1/optimization/technical endpoint no longer returns fixed technical scores or heuristic findings and no longer invokes the external crawler outside the canonical acquisition path. It returns an explicit 503 unavailable response until connected to tenant-scoped acquisition and persisted page evidence.
+- The technical SEO dashboard action remains the source for the current UI's availability state. A 503 from the legacy endpoint is not evidence that the full SEO service is complete or permanently unavailable.
+
+### Frontend route ownership
+- The AEO root page now presents the seven owner-approved AEO sections; the content-readiness panel uses the extracted AEO content dashboard component.
+- The GEO root page now owns the five GEO capability areas and the brand-observation workflow. The old /dashboard/aeo/audits route redirects to /dashboard/geo.
+- The SEO root page now presents the six owner-approved SEO sections and links to the technical SEO workspace.
+- These are branch-local UI changes; browser, responsive, accessibility, RTL/LTR, and light/dark visual verification remains pending.
+
+### Verification caveat
+Vitest, typecheck, lint, build, database/RLS checks, and browser visual checks have not been run for this branch. Added tests are source artifacts, not passing test evidence. No schema, migration, production configuration, secrets, deployment, main branch, or merge operation was changed. Consult PLAN.md on the branch for the full execution plan, known blockers, and acceptance criteria.
+
