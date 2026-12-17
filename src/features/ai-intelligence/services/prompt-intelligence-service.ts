@@ -302,9 +302,14 @@ export class PromptIntelligenceService {
         `PROMPT_PROVIDER_UNAVAILABLE: provider "${modelDef.provider}" has no production adapter configured.`
       );
     }
+    if (modelDef.model !== "gemini-1.5-flash" && modelDef.model !== "gemini-1.5-pro") {
+      throw new Error(
+        `PROMPT_MODEL_UNAVAILABLE: model "${modelDef.model}" has no matching production adapter.`
+      );
+    }
 
-    // Resolve credentials before persisting a queued/running execution.
-    const provider = AIVisibilityProviderRegistry.getProvider("gemini");
+    // Resolve the exact requested model and credentials before persisting a queued/running execution.
+    const provider = AIVisibilityProviderRegistry.getProvider("gemini", modelDef.model);
     const executionId = crypto.randomUUID();
 
     const execution: PromptExecution = {
