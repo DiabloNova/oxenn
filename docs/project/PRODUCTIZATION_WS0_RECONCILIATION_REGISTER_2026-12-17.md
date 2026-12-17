@@ -622,3 +622,19 @@ The admin feature contains `AdminMockDatabase` with seeded simulated tenants/pro
 
 The remaining mock/live audit must search all call sites and data persistence paths, not just files named `mock`. Classify each path by environment guard, caller, persistence, user-visible label, and whether synthetic values can enter customer assessments.
 
+
+
+### 3.6.1 Route-level entitlement enforcement spot check
+
+A targeted spot check of the current customer-facing entrypoints found:
+- `src/app/actions/ai-visibility-audit.ts` calls `requireWorkspaceSession` but does not call `subscriptionService.checkEntitlement`, `getEffectiveSubscription`, or a quota/credit service in the inspected action file.
+- `src/app/actions/aeo-content-intelligence.ts` calls `requireWorkspaceSession` but does not call a subscription/entitlement/quota service in the inspected action file.
+- `src/app/actions/technical-seo.ts` calls `requireWorkspaceSession` but does not call a subscription/entitlement/quota service in the inspected action file.
+- `src/app/api/v1/optimization/technical/route.ts` calls `authorizeApiRequest` but does not call a subscription/entitlement/quota service in the inspected route file.
+- `src/app/api/v1/audit/aeo-insight/route.ts` calls `authorizeApiRequest` but does not call a subscription/entitlement/quota service in the inspected route file.
+- `requireWorkspaceSession` and `authorizeApiRequest` establish authenticated Workspace membership/context; they are not service-SKU entitlement checks.
+
+This confirms that the inspected execution entrypoints enforce authentication/tenant access but do not visibly enforce the independent service entitlements and quotas required by KNOW-25. Other middleware or callers may exist, so this is a targeted entrypoint finding, not a claim that every route in the repository is unguarded.
+
+**Recommended next audit:** trace all SEO/AEO/GEO entrypoints, middleware, job handlers, exports, and API versions. Build a matrix of service SKU × action × required entitlement × quota/usage reservation × tenant/Offer scope. Enforce the decision server-side in a shared policy layer, with fail-closed behavior and tests for direct API invocation. Do not assume that hiding a UI button is an authorization boundary.
+
