@@ -9,8 +9,8 @@ import { AeoContentIntelligenceService } from "@/features/ai-intelligence/servic
 import { AeoContentIntelligenceRepository, PageRepository, WebsiteRepository } from "@/features/ai-intelligence/repositories";
 
 /**
- * Exposes aggregated AEO Content Intelligence analytics for the active workspace.
- * Automatically seeds default pages and executes baseline analyses if empty.
+ * Exposes only persisted AEO content evidence for the active workspace.
+ * It never creates demo Pages or runs an analysis as a side effect of viewing the dashboard.
  */
 export async function getAeoContentDashboardDataAction() {
   let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
@@ -43,65 +43,15 @@ export async function getAeoContentDashboardDataAction() {
           "Resolve that Website before using this dashboard."
         );
       }
-      const websiteOrigin = new URL(website.normalizedUrl).origin;
-
       const pagesRes = await pageRepo.findByWebsiteId(tenantId, website.id);
-      let pages = pagesRes.data;
+      const pages = pagesRes.data;
 
-      // Seed pages if empty
-      if (pages.length === 0) {
-        const homepage = await pageRepo.save({
-          id: crypto.randomUUID(),
-          organizationId: tenantId,
-          websiteId: website.id,
-          url: `${websiteOrigin}/`,
-          normalizedUrl: `${websiteOrigin}/`,
-          path: "/",
-          statusCode: 200,
-          indexability: "indexable",
-          title: "شرکت رشا گستر - صفحه اصلی بهینه‌سازی موتورهای هوش مصنوعی AEO",
-          description: "درباره ما: شرکت رشا گستر با راه‌حل‌های هوشمند سئو معنایی و بهینه‌سازی موتورهای هوش مصنوعی AEO.",
-          audit: {
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            createdBy: userId,
-            updatedBy: userId,
-            version: 1
-          }
-        });
-
-        const pricingPage = await pageRepo.save({
-          id: crypto.randomUUID(),
-          organizationId: tenantId,
-          websiteId: website.id,
-          url: `${websiteOrigin}/pricing`,
-          normalizedUrl: `${websiteOrigin}/pricing`,
-          path: "/pricing",
-          statusCode: 200,
-          indexability: "indexable",
-          title: "تعرفه و قیمت خدمات سئو معنایی و هوش مصنوعی رشا گستر",
-          description: "هزینه و قیمت پلن‌های مختلف پایش رویت‌پذیری هوش مصنوعی و سئو فنی.",
-          audit: {
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            createdBy: userId,
-            updatedBy: userId,
-            version: 1
-          }
-        });
-
-        pages = [homepage, pricingPage];
-      }
-
-      // 2. Fetch or execute analysis for each page
+      // Existing Page rows contain crawl metadata, not the acquired page body.
+      // Do not seed demo pages or manufacture AEO analyses while reading a dashboard.
       const analyses = [];
       for (const pg of pages) {
-        let analysis = await repo.findAnalysisByPageId(tenantId, pg.id);
-        if (!analysis) {
-          // If no analysis exists, run one immediately to populate actual data
-          analysis = await service.executeAnalysis(tenantId, pg.id);
-        }
-        analyses.push(analysis);
+        const analysis = await repo.findAnalysisByPageId(tenantId, pg.id);
+        if (analysis) analyses.push(analysis);
       }
 
       // 3. Fetch FAQ Opportunities
