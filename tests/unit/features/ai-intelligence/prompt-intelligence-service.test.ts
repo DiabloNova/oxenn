@@ -217,6 +217,22 @@ describe("PromptIntelligenceService execution input guard", () => {
     expect(repository.saveExecution).toHaveBeenCalledTimes(3);
   });
 
+  it("passes the exact selected Gemini model to the provider adapter", async () => {
+    const discovery = vi.fn().mockResolvedValue([]);
+    const { service } = createCitationDiscoveryHarness(discovery, {
+      model: "gemini-1.5-pro",
+    });
+
+    await service.executePrompt(
+      "tenant-test",
+      "prompt-test",
+      { topic: "SEO" },
+      "gemini-1.5-pro",
+    );
+
+    expect(providerMocks.getProvider).toHaveBeenCalledWith("gemini", "gemini-1.5-pro");
+  });
+
   it("preserves a provider-declared simulated response and skips citation evidence", async () => {
     const discovery = vi.fn().mockResolvedValue([]);
     const { service, repository } = createCitationDiscoveryHarness(discovery);
@@ -236,7 +252,7 @@ describe("PromptIntelligenceService execution input guard", () => {
       "tenant-test", "prompt-test", { topic: "SEO" }, "gemini-1.5-flash",
     );
 
-    expect(providerMocks.getProvider).toHaveBeenCalledWith("gemini");
+    expect(providerMocks.getProvider).toHaveBeenCalledWith("gemini", "gemini-1.5-flash");
     expect(execution).toMatchObject({
       provider: "MockEngine",
       model: "sonar-medium",
