@@ -266,7 +266,7 @@ export default function GeoVisibilityAuditDashboard() {
                   <span>{isRtl ? "نمره رویت‌پذیری کلی" : "Composite Visibility"}</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  {isRtl ? "ترکیب نمره‌های برند مپ شده" : "Weighted multi-factorial discovery index"}
+                  {isRtl ? "شاخص مشاهده‌شده حضور برند" : "Observed brand visibility index"}
                 </CardDescription>
               </CardHeader>
               <CardContent className="py-6 flex flex-col items-center justify-center flex-grow space-y-4">
@@ -274,7 +274,7 @@ export default function GeoVisibilityAuditDashboard() {
                 <div className="relative w-36 h-36 flex items-center justify-center rounded-full border-4 border-[var(--border)]">
                   <div className="text-center">
                     <span className="text-4xl font-black text-[var(--text-primary)]">
-                      {activeAudit.overallScore}%
+                      {activeAudit.overallScore === null ? "—" : `${activeAudit.overallScore}%`}
                     </span>
                     <div className="text-[10px] uppercase font-bold tracking-wider text-[var(--text-muted)] mt-0.5">
                       {isRtl ? "نمره برند" : "Score"}
@@ -282,16 +282,21 @@ export default function GeoVisibilityAuditDashboard() {
                   </div>
                   {/* Grade Badge */}
                   <span className={`absolute -bottom-2 px-3 py-1 text-xs font-black rounded-full border border-[var(--border)] shadow-sm ${getGradeColor(activeAudit.overallScore)}`}>
-                    {isRtl ? "رتبه " : "Grade "}
-                    {getLetterGrade(activeAudit.overallScore)}
+                    {activeAudit.overallScore === null
+                      ? (isRtl ? "بدون امتیاز" : "Not scored")
+                      : `${isRtl ? "رتبه " : "Grade "}${getLetterGrade(activeAudit.overallScore)}`}
                   </span>
                 </div>
 
                 <div className="text-center max-w-xs px-2 pt-2">
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                    {isRtl
-                      ? "این نمره نشان‌دهنده درصد کلی دیده شدن و انطباق برند شما در مدل‌های پاسخ‌دهی بر اساس استنادها و موجودیت‌ها است."
-                      : "This metric indicates the overall visibility, recognition clarity, and index inclusion level resolved by conversational engine networks."}
+                    {activeAudit.overallScore === null
+                      ? (activeAudit.status === "FAILED"
+                        ? (isRtl ? "هیچ نمونه موفقی دریافت نشد؛ امتیاز صفر نیست و وضعیت آن نامشخص است." : "No prompt sample succeeded. The score is unknown, not zero.")
+                        : (isRtl ? "برای انتشار شاخص، دست‌کم ۴ نمونه موفق از ۷ پرسش لازم است. پوشش نمونه‌ها را در ادامه بررسی کنید." : "At least 4 of the 7 prompt samples must succeed before an aggregate index is shown. Review sample coverage below."))
+                      : (isRtl
+                        ? "این شاخص خلاصه‌ای از نمونه‌های موفق Gemini در این نوبت است؛ سهم بازار، رتبه‌بندی قطعی یا میزان دیده‌شدن در همه مدل‌ها را نشان نمی‌دهد."
+                        : "This index summarizes successful Gemini samples in this run; it is not market share, a guaranteed ranking, or visibility across all models.")}
                   </p>
                 </div>
               </CardContent>
