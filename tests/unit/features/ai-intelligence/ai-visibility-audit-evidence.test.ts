@@ -27,13 +27,13 @@ describe("AI visibility audit evidence semantics", () => {
     },
   };
 
-  const saveAudit = vi.fn(async (audit) => audit);
-  const savePrompt = vi.fn(async (prompt) => prompt);
+  const saveAudit = vi.fn(async (audit: unknown) => audit);
+  const savePrompt = vi.fn(async (prompt: unknown) => prompt);
 
   beforeEach(() => {
     vi.clearAllMocks();
-    saveAudit.mockImplementation(async (audit) => audit);
-    savePrompt.mockImplementation(async (prompt) => prompt);
+    saveAudit.mockImplementation(async (audit: unknown) => audit);
+    savePrompt.mockImplementation(async (prompt: unknown) => prompt);
     providerMocks.getProvider.mockReturnValue({
       executePrompt: vi.fn().mockResolvedValue({
         provider: "Google",
