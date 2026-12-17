@@ -54,12 +54,12 @@ Every position observation persists its exact matching quote as evidence, preser
 
 ## 6. Supported provider/model boundary (2026-12-17)
 
-- The customer-facing Prompt Intelligence execution path currently supports only the configured Google Gemini adapters: gemini-1.5-flash and gemini-1.5-pro.
+- The customer-facing Prompt Intelligence execution path currently supports only the configured Google Gemini adapters: gemini-3.8-flash (stable) and gemini-3.1-pro-preview (preview).
 - The exact selected model is passed to the Gemini adapter and the returned provider/model/version is persisted with the execution. A requested model must not be silently mapped to a different provider or simulator.
 - MockEngine and OpenAI catalog entries are inactive. Unsupported or inactive model names are rejected before execution persistence.
 - Provider credentials are resolved before a queued execution is written. Missing GOOGLE_AI_API_KEY fails the request without leaving a queued/running record.
 - A simulated provider response, if explicitly used in a non-production test/development context, must retain responseOrigin=simulated and must not trigger citation evidence discovery as if it were a live observation.
-- The current two-model comparison is a Gemini Flash-versus-Pro comparison. It is not a cross-provider comparison and must not be described as one.
+- The current two-model comparison is a Gemini 3.8 Flash stable versus Gemini 3.1 Pro preview comparison. It is not a cross-provider comparison and must not be described as one.
 ## 7. Citation discovery evidence boundary (2026-12-17)
 
 - Prompt execution text may contain hallucinated or malformed URLs. URL extraction from free-form text must not create citation sources or occurrences.
