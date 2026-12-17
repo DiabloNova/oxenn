@@ -387,11 +387,12 @@ export default function GeoVisibilityAuditDashboard() {
           </div>
 
           {/* Prompt Coverage and Partial Failures Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
             {[
               { label: isRtl ? "کل پرسش‌ها" : "Total Prompts", count: activeAudit.promptsCoverage.total, color: "text-[var(--text-primary)]" },
               { label: isRtl ? "اجرا شده" : "Executed count", count: activeAudit.promptsCoverage.executed, color: "text-[var(--sky-blue-500)]" },
-              { label: isRtl ? "آنالیز شده" : "Analyzed Successful", count: activeAudit.promptsCoverage.analyzed, color: "text-emerald-500", icon: <CheckCircle className="w-3.5 h-3.5 text-emerald-500 inline-block mr-1" /> },
+              { label: isRtl ? "تحلیل زنده" : "Live analyzed", count: activeAudit.promptsCoverage.analyzed, color: "text-emerald-500", icon: <CheckCircle className="w-3.5 h-3.5 text-emerald-500 inline-block mr-1" /> },
+              { label: isRtl ? "شبیه‌سازی‌شده" : "Simulated", count: activeAudit.promptsCoverage.simulated ?? 0, color: "text-amber-500" },
               { label: isRtl ? "شکست خورده" : "Failed count", count: activeAudit.promptsCoverage.failed, color: "text-red-500", icon: activeAudit.promptsCoverage.failed > 0 ? <AlertTriangle className="w-3.5 h-3.5 text-red-500 inline-block mr-1 animate-bounce" /> : null }
             ].map((stat, idx) => (
               <Card key={idx} className="border border-[var(--border)] bg-[var(--card)] p-4 rounded-xl text-center">
