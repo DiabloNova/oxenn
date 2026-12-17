@@ -533,3 +533,34 @@ A further structural question requires review: `tenant_subscriptions` has a non-
 |---|---|---|---|
 | C-13 | Current billing model is Workspace-plan-centric, while KNOW-25 requires independently selectable SEO/AEO/GEO services with separate server-enforced entitlements and quotas. | `PLANS` static generic feature flags; `tenant_subscriptions` and `tenant_quotas` are tenant-scoped; no Service SKU or Offer table in the inspected Drizzle schema index. | Owner resolves entitlement subject and cardinality first; then design the normalized commercial model before any migration or billing changes. |
 
+
+
+### 4.3 PR #208 current-head review validation
+
+PR #208 current head is `8e0e47b2741d592879f1567377baefc63deadf48`. The review-thread inventory contains 39 threads: 34 resolved and 5 unresolved. Of the five unresolved threads, two are current (not outdated) Cubic findings on this exact head; three are outdated HeyDeer findings.
+
+**Finding A — valid current reliability issue (Cubic P2, line 107):**
+- `assertNoOverlappingRecorderPullRequests` lists open PRs targeting main, then treats any head branch beginning with `automation/remediation-events-` as reserved.
+- It calls `isRecorderOwnedPullRequest` and throws when that predicate is false.
+- This check does not first require `pullRequest.head.repo.full_name === owner + "/" + repo`.
+- An external fork PR can therefore use the reserved branch prefix and block all remediation publication until that PR is closed or renamed.
+- No test for this external-fork case was found in the inspected test file.
+
+**Disposition:** valid P2 reliability/availability issue. Safest correction is to apply reserved-namespace collision checks only to same-repository heads, while retaining explicit ownership checks for same-repository automation branches. Add a regression test with a fork PR using the reserved prefix and prove it does not block a legitimate recorder run. Do not weaken ownership checks for same-repository branches.
+
+**Finding B — review/documentation inconsistency, not a reason to restore automatic PR closure (Cubic P2, line 1102):**
+- Current code warns that an unverified PR/branch is being left open for human review and withholds CI dispatch.
+- The inline review says a review reply still describes automatic closure.
+- `AGENTS.md` reserves PR closure for human review; the current leave-open behavior is the safer policy.
+
+**Disposition:** keep the current leave-open behavior. Correct the stale review reply/documentation and resolve the thread after confirming the policy. Do not reintroduce automated PR closure.
+
+**Earlier HeyDeer concerns rechecked against current code:**
+- Same-monthly-shard concurrent PR conflict: current code has a publication lock and `assertNoOverlappingRecorderPullRequests`; test `does not publish a second recorder PR while an open recorder PR changes the same evidence files` asserts the second publication is rejected. The older thread is outdated for the current implementation.
+- CI dispatch deduplication: current workflow passes `head_sha: expectedSha` to `listWorkflowRuns`; a unit test asserts this exact-SHA filter. The older finding is addressed.
+- Preserve human control over closing evidence PRs: current mismatch path leaves the PR open and withholds CI dispatch. The old thread is outdated.
+- Replay original event input: current `persistRecords` clones each `inputRecord` before deriving fields. The old finding is addressed in the inspected code.
+- Interrupted publication recovery: current code attempts branch recovery before current-main eligibility filters. The remaining edge cases still need tests, but the earlier comment is outdated.
+
+**PR #208 decision:** retain the PR and its branch. Do not merge while Finding A remains unresolved and while the repository owner has not explicitly approved the workflow's expanded `pull-requests: write` authority. The current leave-open behavior in Finding B should remain.
+
