@@ -818,8 +818,8 @@ export interface AIVisibilityAuditMetrics {
   answerVisibilityScore: number;
   brandMentionScore: number;
   entityRecognitionScore: number;
-  citationPresenceScore: number;
-  sourceAuthorityScore: number;
+  citationPresenceScore: number | null;
+  sourceAuthorityScore: number | null;
   answerInclusionScore: number;
 }
 
@@ -869,6 +869,8 @@ export interface AuditPromptAnalysis {
     confidence: number;
   };
   citationPresence: {
+    /** not_observed means the provider supplied no verifiable grounding metadata. */
+    status?: "observed" | "not_observed";
     present: boolean;
     count: number;
     citations: Array<{
@@ -892,6 +894,8 @@ export interface AuditPromptAnalysis {
   };
   scoreContribution: number;
   /** Provider provenance for the exact model response used by this observation. */
+  /** URLs emitted in free-form model text are not citations until provider-grounded. */
+  unverifiedReferences?: Array<{ url: string; domain: string }>;
   provenance?: {
     provider: string;
     model: string;
