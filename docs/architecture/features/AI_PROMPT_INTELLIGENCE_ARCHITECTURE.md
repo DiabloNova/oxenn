@@ -60,4 +60,9 @@ Every position observation persists its exact matching quote as evidence, preser
 - Provider credentials are resolved before a queued execution is written. Missing GOOGLE_AI_API_KEY fails the request without leaving a queued/running record.
 - A simulated provider response, if explicitly used in a non-production test/development context, must retain responseOrigin=simulated and must not trigger citation evidence discovery as if it were a live observation.
 - The current two-model comparison is a Gemini Flash-versus-Pro comparison. It is not a cross-provider comparison and must not be described as one.
+## 7. Citation discovery evidence boundary (2026-12-17)
+
+- Prompt execution text may contain hallucinated or malformed URLs. URL extraction from free-form text must not create citation sources or occurrences.
+- CitationIntelligenceService accepts only structured provider grounding sources supplied separately from the response text. If the provider supplies no grounding metadata, citation discovery returns an empty result and does not persist source occurrences.
+- The current Gemini text adapter does not expose grounding metadata. Therefore current Gemini Prompt Intelligence runs do not create citation occurrences, even when a response happens to contain a URL.
 
