@@ -181,7 +181,7 @@ describe("PromptIntelligenceService execution input guard", () => {
     expect(repository.saveExecution).toHaveBeenCalledTimes(3);
   });
 
-  it("records a Mock fallback for a requested live model and skips citation evidence", async () => {
+  it("preserves a provider-declared simulated response and skips citation evidence", async () => {
     const discovery = vi.fn().mockResolvedValue([]);
     const { service, repository } = createCitationDiscoveryHarness(discovery);
     providerMocks.getProvider.mockReturnValue({
@@ -248,7 +248,7 @@ describe("PromptIntelligenceService execution input guard", () => {
       simulated: true,
     });
 
-    // Requesting a Google model without a key falls back to the simulator.
+    // The test provider deliberately returns simulated data; the service must preserve that provenance.
     const execution = await service.executePrompt(
       "tenant-test",
       "prompt-test",
