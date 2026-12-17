@@ -266,7 +266,7 @@ export default function GeoVisibilityAuditDashboard() {
                   <span>{isRtl ? "شاخص حضور برند" : "Brand visibility index"}</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  {isRtl ? "شاخص مشاهده‌شده حضور برند" : "Observed brand visibility index"}
+                  {isRtl ? "شاخص مشاهده‌شده حضور برند" : "Experimental brand visibility index"}
                 </CardDescription>
               </CardHeader>
               <CardContent className="py-6 flex flex-col items-center justify-center flex-grow space-y-4">
@@ -295,8 +295,8 @@ export default function GeoVisibilityAuditDashboard() {
                         ? (isRtl ? "هیچ نمونه موفقی دریافت نشد؛ امتیاز صفر نیست و وضعیت آن نامشخص است." : "No prompt sample succeeded. The score is unknown, not zero.")
                         : (isRtl ? "برای انتشار شاخص، دست‌کم ۴ نمونه موفق از ۷ پرسش لازم است. پوشش نمونه‌ها را در ادامه بررسی کنید." : "At least 4 of the 7 prompt samples must succeed before an aggregate index is shown. Review sample coverage below."))
                       : (isRtl
-                        ? "این شاخص خلاصه‌ای از نمونه‌های موفق Gemini در این نوبت است؛ ابعاد فاقد داده استنادی از امتیاز کنار گذاشته می‌شوند. این شاخص سهم بازار یا رتبه‌بندی قطعی نیست."
-                        : "This index summarizes successful Gemini samples in this run. Dimensions without provider-grounded evidence are excluded and weights redistributed; it is not market share or a guaranteed ranking.")}
+                        ? "این یک شاخص تشخیصیِ آزمایشی و قاعده‌محور بر اساس نمونه‌های موفق Gemini است، نه احتمال آماریِ کالیبره‌شده. ابعاد فاقد داده استنادی از امتیاز کنار گذاشته می‌شوند؛ این شاخص سهم بازار یا رتبه‌بندی قطعی نیست."
+                        : "This is an experimental, rule-based diagnostic index over successful Gemini samples—not a calibrated probability. Dimensions without provider-grounded evidence are excluded and weights redistributed; it is not market share or a guaranteed ranking.")}
                   </p>
                 </div>
               </CardContent>
