@@ -564,3 +564,28 @@ PR #208 current head is `8e0e47b2741d592879f1567377baefc63deadf48`. The review-t
 
 **PR #208 decision:** retain the PR and its branch. Do not merge while Finding A remains unresolved and while the repository owner has not explicitly approved the workflow's expanded `pull-requests: write` authority. The current leave-open behavior in Finding B should remain.
 
+
+
+### 4.4 PR #213 current-head security findings
+
+PR #213 current head is `967e5f4da5f77dac3b6cf514777dd3d15decb358`. The review-thread inventory contains 40 threads: 38 resolved and 2 unresolved. Both unresolved threads are current (not outdated) and point to this exact head.
+
+**Finding A — valid P2 security issue (HeyDeer, `docs/security/kg-migration-auditor-and-backfill.md` and `scripts/database/aeo-persistence-preflight.ts`):**
+- The auditor inventory uses patterns `NOT LIKE 'pg_toast%'` and `NOT LIKE 'pg_temp_%'`.
+- In PostgreSQL LIKE patterns, underscore is a single-character wildcard, not a literal underscore.
+- These patterns can therefore exclude non-system application schema names such as `pgxtoast_archive` from the inventory.
+- The same broad exclusion appears in the preflight query for SECURITY DEFINER routines and unrelated schema privileges.
+- This can make the auditor readiness check undercount accessible routines or schemas.
+
+**Disposition:** valid security finding. Use literal-prefix checks or correctly escaped LIKE patterns for system-schema exclusions, apply the same helper/logic in the provisioning documentation and executable preflight, and add tests with near-match application schema names (for example, `pgxtoast_archive` and `pgXtemp_archive`). Do not broaden the auditor's access.
+
+**Finding B — valid P2 security hardening issue (Cubic, `docs/security/kg-migration-auditor-and-backfill.md`):**
+- The preflight inventories existing executable non-system SECURITY DEFINER routines.
+- PostgreSQL grants EXECUTE on newly created functions/procedures to PUBLIC by default unless default privileges are changed.
+- A later SECURITY DEFINER routine created by a role with the relevant schema privileges could therefore become executable by the auditor after the one-time inventory passed.
+- The current checklist describes revoking existing PUBLIC grants but does not define a default-privilege safeguard for future routine creation.
+
+**Disposition:** valid security hardening issue. For each role that can create routines in schemas where the auditor has USAGE, explicitly revoke default EXECUTE on future functions from PUBLIC, then grant only required functions to the appropriate application roles. Extend the preflight to verify the relevant default-privilege configuration and add a test/provisioning check proving a newly created SECURITY DEFINER function is not executable by the auditor. Apply changes through an authorized DBA provisioning/rehearsal path, not an unreviewed production migration.
+
+**PR #213 decision:** do not merge or apply migrations 0025–0027 until both current-head findings are addressed and independently reviewed, the auditor role's effective grants/default privileges are verified, the owner approves the BYPASSRLS/read-only auditor design, and the full migration chain is rehearsed against the intended database using dedicated least-privilege credentials. Passing unit/CI checks is insufficient for this security boundary.
+
