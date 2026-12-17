@@ -328,37 +328,37 @@ export class AIVisibilityAuditEngine {
   private generatePromptSet(brandName: string): Array<{ text: string; category: string; locale: string }> {
     return [
       {
-        text: \`What is \${brandName}, and what products or services does it offer?\`,
+        text: "What is " + brandName + ", and what products or services does it offer?",
         category: "brand discovery",
         locale: "en"
       },
       {
-        text: \`برند \${brandName} چه محصولات یا خدماتی ارائه می‌کند و برای چه مخاطبانی مناسب است؟\`,
+        text: "برند " + brandName + " چه محصولات یا خدماتی ارائه می‌کند و برای چه مخاطبانی مناسب است؟",
         category: "brand discovery",
         locale: "fa"
       },
       {
-        text: \`چه مسئله‌ای را می‌توان با محصولات یا خدمات \${brandName} حل کرد؟\`,
+        text: "چه مسئله‌ای را می‌توان با محصولات یا خدمات " + brandName + " حل کرد؟",
         category: "problem-solution discovery",
         locale: "fa"
       },
       {
-        text: \`What should buyers compare before choosing \${brandName}?\`,
+        text: "What should buyers compare before choosing " + brandName + "?",
         category: "comparison queries",
         locale: "en"
       },
       {
-        text: \`مزایا و محدودیت‌های انتخاب \${brandName} در مقایسه با گزینه‌های جایگزین چیست؟\`,
+        text: "مزایا و محدودیت‌های انتخاب " + brandName + " در مقایسه با گزینه‌های جایگزین چیست؟",
         category: "comparison queries",
         locale: "fa"
       },
       {
-        text: \`Which credible sources describe \${brandName}, its products, or its services?\`,
+        text: "Which credible sources describe " + brandName + ", its products, or its services?",
         category: "source discovery",
         locale: "en"
       },
       {
-        text: \`برای بررسی اعتبار و اطلاعات رسمی \${brandName} به چه منابعی می‌توان مراجعه کرد؟\`,
+        text: "برای بررسی اعتبار و اطلاعات رسمی " + brandName + " به چه منابعی می‌توان مراجعه کرد؟",
         category: "entity and source verification",
         locale: "fa"
       }
