@@ -891,6 +891,16 @@ export interface AuditPromptAnalysis {
     confidence: number;
   };
   scoreContribution: number;
+  /** Provider provenance for the exact model response used by this observation. */
+  provenance?: {
+    provider: string;
+    model: string;
+    version?: string;
+    responseOrigin: "live" | "simulated";
+    executedAt: string;
+    latencyMs?: number;
+    reproducibilityMetadata?: Record<string, unknown>;
+  };
 }
 
 export interface AuditPrompt {
