@@ -116,3 +116,26 @@ Stop the affected work and record a blocker if:
 ## 8. Verification and reporting
 
 Use the repository's TDD workflow. Tests must be written first for behavior changes and must fail for the intended reason before implementation. Report exact files, commands, results, negative-path coverage, git refs, and unresolved limitations. Status is COMPLETE only when all applicable acceptance and verification criteria are demonstrated; otherwise report INCOMPLETE or BLOCKED.
+
+## 9. Execution log — 2026-12-17
+
+### Completed branch-local changes (source-reviewed; not runtime-verified)
+- Created this branch from main at 8517bae5e5cd2a67ace3109a388b2204d64120c7. No main changes.
+- AEO: removed automatic demo Page seeding and read-time analysis side effects; removed the hardcoded demo brand/content fallback; require acquired page-body evidence with a matching page URL and valid acquisition timestamp; moved the analyzer/scoring contract to v2; suppress legacy v1 analyses, alerts, FAQ opportunities, and KG alignments from customer views; added honest UI empty states and disabled execution until the acquisition workflow can supply evidence.
+- GEO: removed implicit MockAIVisibilityProvider fallback; mock provider is explicit-only and forbidden in production; resolve the provider before creating audit rows; keep overall score UNKNOWN (null) when every sample fails; persist per-prompt provider/model/version/response-origin/timestamp/latency provenance; hide legacy v1 audits; added latest persisted audit loading and explicit Gemini-only coverage in the interface.
+- SEO: disabled the legacy technical endpoint that returned fixed scores and heuristic findings outside the canonical acquisition pipeline; it now returns an explicit 503 unavailable state with no score. Replaced the SEO root placeholder with a bilingual, evidence-aware service workspace.
+- Frontend: replaced the AEO and GEO placeholders with service workspaces; AEO exposes the owner-approved seven tabs; GEO groups the five owner-defined capability areas and hosts the live-observation workflow; the legacy AEO audit URL redirects to GEO.
+- Added Vitest coverage for AEO content evidence, read-only dashboard behavior, live provider selection, provider provenance, all-failed GEO samples, and the legacy SEO endpoint response.
+
+### Remaining blockers and next work
+- The canonical Page persistence model currently stores crawl metadata (title, meta description, content hash, word count), not the acquired page body. AEO therefore remains safely unavailable until a source-backed content acquisition/snapshot path is designed and implemented. No migration was added.
+- GEO currently supports Google Gemini only, and only when an approved GOOGLE_AI_API_KEY is configured. ChatGPT and Perplexity are explicitly not claimed as supported.
+- The SEO technical endpoint is fail-closed, not a completed crawler integration. The next engineering step is to connect it to the approved tenant-scoped acquisition pipeline and derive findings only from persisted observations.
+- Existing AEO scoring heuristics (semantic coverage, question matching, citation readiness, structured-answer checks) need a full evidence/methodology redesign before v2 results can be enabled for customers. The new evidence gate prevents current production execution until that work is complete.
+- Product/legal/provider decisions remain open where required by MVP-00; this branch does not set pricing, SKU rules, retention policy, launch market, or paid-provider terms.
+
+### Verification status
+- Source files and GitHub diff were inspected after edits.
+- Vitest, typecheck, lint, build, database/RLS verification, and browser visual checks have **not** been run. This execution environment has no pnpm installation and cannot resolve github.com for a local checkout; GitHub Actions cannot be dispatched through the available connection. Do not treat the added tests as passing.
+- No database schema, migration, secrets, deployment, production data, main branch, or merge operation was changed.
+
