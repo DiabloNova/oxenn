@@ -461,11 +461,25 @@ export default function GeoVisibilityAuditDashboard() {
 
                       {prompt.status === "COMPLETED" && (
                         <div className="space-y-4">
-                          {/* Generated Response Box */}
+                          {/* Provider provenance and observed response */}
+                          {prompt.analysis.provenance && (
+                            <div className="flex flex-wrap items-center gap-2 text-[10px] text-[var(--text-secondary)]">
+                              <span className="rounded-md border border-[var(--border)] px-2 py-1">
+                                {prompt.analysis.provenance.provider} · {prompt.analysis.provenance.model}
+                                {prompt.analysis.provenance.version ? ` · ${prompt.analysis.provenance.version}` : ""}
+                              </span>
+                              <span className={`rounded-md px-2 py-1 ${prompt.analysis.provenance.responseOrigin === "live" ? "bg-emerald-500/10 text-emerald-600" : "bg-amber-500/10 text-amber-600"}`}>
+                                {prompt.analysis.provenance.responseOrigin === "live"
+                                  ? (isRtl ? "پاسخ زنده" : "Live response")
+                                  : (isRtl ? "شبیه‌سازی‌شده" : "Simulated")}
+                              </span>
+                              <span>{prompt.analysis.provenance.executedAt}</span>
+                            </div>
+                          )}
                           <div className="space-y-1.5">
                             <span className="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                               <FileText size={14} className="text-[var(--sky-blue-500)]" />
-                              {isRtl ? "پاسخ شبیه‌سازی شده مدل" : "Conversational Model Response"}
+                              {isRtl ? "پاسخ مشاهده‌شده مدل" : "Observed model response"}
                             </span>
                             <div className="p-3 bg-[var(--card)] border border-[var(--border)] rounded-lg text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap select-all font-mono text-[11px]">
                               {prompt.responseText}
