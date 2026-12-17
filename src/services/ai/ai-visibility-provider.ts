@@ -160,7 +160,10 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
  * Factory class to resolve active provider based on environment state
  */
 export class AIVisibilityProviderRegistry {
-  public static getProvider(providerType?: "mock" | "gemini"): IAIVisibilityProvider {
+  public static getProvider(
+    providerType?: "mock" | "gemini",
+    modelName: "gemini-1.5-flash" | "gemini-1.5-pro" = "gemini-1.5-flash",
+  ): IAIVisibilityProvider {
     if (providerType === "mock") {
       if (process.env.NODE_ENV === "production") {
         throw new Error(
@@ -176,6 +179,6 @@ export class AIVisibilityProviderRegistry {
       );
     }
 
-    return new GeminiAIVisibilityProvider();
+    return new GeminiAIVisibilityProvider(modelName);
   }
 }
