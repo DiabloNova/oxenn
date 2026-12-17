@@ -507,3 +507,29 @@ A second comparison pass covered branches containing older database, authorizati
 
 Branches reported as fully behind current main have no unique diff in the compare result. They should not be cherry-picked or merged merely to "finish" them. Diverged branches retain unique work but also carry stale ancestry; any reuse must be file- and requirement-specific, not branch-level.
 
+
+
+### 3.6 Commercial model and service-entitlement gap
+
+The owner-approved KNOW-25 requires SEO, AEO, and GEO to be independently selectable and independently governed by server-enforced entitlements and quotas. It also requires the shared Workspace to remain separate from Offer, service SKU, plan/subscription, entitlement, quota/usage, optional bundle, and service-run concepts. KNOW-25 explicitly leaves the entitlement subject and accounting model (Workspace-wide, Offer-scoped, or a deliberate combination) as an owner/architecture decision before implementation.
+
+Current main evidence:
+- `database/schema/index.ts` contains 69 direct `pgTable` declarations. It imports `organizations` and `users`, and re-exports `user-profile`; 69 is therefore the declaration count in this file, not a total schema table count.
+- The commercial tables visible in this schema index are `tenant_subscriptions`, `tenant_quotas`, and `credit_transactions`. No Offer or Service SKU table is declared in this index.
+- `src/features/billing/domain/types.ts` defines generic tenant-plan feature flags such as `canRunPremiumAudit`, `canAddUsers`, `canUseCustomPrompts`, `canExportReports`, and `canAccessApi`.
+- `src/features/billing/domain/plans.ts` stores Free, Professional, Business, and Enterprise entitlements/quotas as static plan definitions.
+- `SubscriptionService.getEffectiveSubscription()` resolves one effective tenant subscription and falls back to the Free plan when no subscription exists. `checkEntitlement()` checks a generic plan feature, not an independent SEO/AEO/GEO service SKU entitlement.
+- `tenant_quotas` records Workspace/tenant-level counts and limits, including brands, prompts, observations, crawl jobs, tokens, and credits.
+
+**Confirmed design gap:** the current billing type/model is tenant-plan-centric and does not express the independent service-catalog and per-service entitlement model required by KNOW-25. This is not a claim that every endpoint currently lacks all authorization checks; a route-by-route entitlement enforcement audit remains necessary.
+
+**Safe resolution:** do not add a quick `service` flag to the existing plan enum or force standalone services into one bundle. First resolve the owner decision in KNOW-25. Then design the normalized service catalog, Service SKU, plan/subscription, entitlement, quota/usage ledger, optional bundle/bundle items, and service-run boundaries. Define how an Offer is distinct from an Oxenn Service SKU and whether entitlement attaches to Workspace, Offer, or both. Only after the decision should schema/migration and server-side enforcement be designed.
+
+A further structural question requires review: `tenant_subscriptions` has a non-unique tenant index in the inspected schema, while `getEffectiveSubscription()` reads one row with `limit(1)` and no explicit ordering. Do not add a uniqueness constraint until the owner has selected the subscription/entitlement cardinality; multiple independently purchased services may require more than one subscription or entitlement record.
+
+## 8A. Additional conflict — service catalog and commercial entitlement model
+
+| ID | Conflict / risk | Evidence | Recommended safe disposition |
+|---|---|---|---|
+| C-13 | Current billing model is Workspace-plan-centric, while KNOW-25 requires independently selectable SEO/AEO/GEO services with separate server-enforced entitlements and quotas. | `PLANS` static generic feature flags; `tenant_subscriptions` and `tenant_quotas` are tenant-scoped; no Service SKU or Offer table in the inspected Drizzle schema index. | Owner resolves entitlement subject and cardinality first; then design the normalized commercial model before any migration or billing changes. |
+
