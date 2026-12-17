@@ -176,8 +176,10 @@ export async function getLatestAuditForBrandAction(brandId: string) {
       `req-latest-geo-audit-${Date.now()}`,
       async () => {
         const repo = new AIVisibilityAuditRepository();
-        const audits = await repo.findByBrandId(tenantId, parsed.data, { limit: 1 });
-        return audits.data[0] ?? null;
+        const audits = await repo.findByBrandId(tenantId, parsed.data, { limit: 1000 });
+        // Do not surface historical v1 records created before live-provider
+        // selection and per-observation provenance were enforced.
+        return audits.data.find((audit) => audit.analyzerVersion === "2.0.0") ?? null;
       },
     );
     return { success: true, result };
