@@ -74,4 +74,10 @@ If citation authority is missing, it is stored strictly as `"unknown"` (separate
 - The current GEO dashboard restores the latest persisted v2 audit for the selected tenant-owned brand. It does not execute an audit as a page-read side effect.
 - The aggregate index is a summary of the controlled Gemini sample set, not market share, a guaranteed ranking, or proof of visibility across every generative engine. The UI must disclose sample coverage and provider scope.
 - Mock provider output is not allowed in production, including fallback behavior when credentials are missing. Missing credentials produce an explicit unavailable error before persistence.
+## 7. Citation and authority evidence boundary (2026-12-17)
+
+- A URL appearing in free-form model text is an **unverified model-emitted reference**, not a citation occurrence. It is retained separately for inspection and is not counted as a grounded citation.
+- Citation presence is observable only when the provider returns structured grounding-source metadata. The current Gemini text adapter does not return grounding metadata, so citation presence is NOT_OBSERVED for its current runs.
+- Publisher authority is a separate dimension and remains UNKNOWN until an independent, approved authority resolver is connected. A missing authority measurement is not a score of zero.
+- GEO aggregate scoring excludes citation/authority dimensions that were not observed and redistributes their weights across observed dimensions. The UI must disclose this behavior.
 
