@@ -221,12 +221,12 @@ export default function GeoVisibilityAuditDashboard() {
             <Compass size={24} />
           </div>
           <h3 className="text-sm font-black text-[var(--text-primary)]">
-            {isRtl ? "پایشی یافت نشد" : "No Audits Performed Yet"}
+            {isRtl ? "هنوز مشاهده معتبر GEO ثبت نشده است" : "No verified GEO observations are available yet"}
           </h3>
           <p className="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
             {isRtl
-              ? "هنوز نمونه مشاهده‌شده‌ای برای این برند ثبت نشده است. برای شروع، یک نمونه‌گیری کنترل‌شده از پاسخ‌های Gemini اجرا کنید."
-              : "Run a controlled Gemini sample to begin collecting observable brand representation and citation evidence."}
+              ? "هنوز مشاهده زنده و قابل ردیابی برای این برند در دسترس نیست. سوابق قدیمی مبتنی بر شبیه‌سازی در این نما نمایش داده نمی‌شوند. برای شروع، یک نمونه‌گیری کنترل‌شده از Gemini اجرا کنید."
+              : "No live, traceable observation is available for this brand yet. Legacy simulated records are hidden. Run a controlled Gemini sample to begin collecting brand representation and citation evidence."}
           </p>
           <button
             onClick={triggerNewAudit}
