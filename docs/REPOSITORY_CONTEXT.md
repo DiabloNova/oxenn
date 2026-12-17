@@ -346,5 +346,5 @@ The following notes describe source-level changes on the dedicated implementatio
 - These are branch-local UI changes; browser, responsive, accessibility, RTL/LTR, and light/dark visual verification remains pending.
 
 ### Verification caveat
-Vitest, typecheck, lint, build, database/RLS checks, and browser visual checks have not been run for this branch. Added tests are source artifacts, not passing test evidence. No schema, migration, production configuration, secrets, deployment, main branch, or merge operation was changed. Consult PLAN.md on the branch for the full execution plan, known blockers, and acceptance criteria.
+Vitest, typecheck, lint, application build, database/RLS checks, and browser visual checks have not been run for this branch. Added tests are source artifacts, not passing test evidence. No GitHub Actions run/check-run was produced. Vercel reported a deployment rate limit (retry in 24 hours), which is a platform quota failure rather than a code-test result. No schema, migration, production configuration, secrets, or main-branch change was made, and the branch has not been merged. Consult PLAN.md for the full execution plan, known blockers, and acceptance criteria.
 
