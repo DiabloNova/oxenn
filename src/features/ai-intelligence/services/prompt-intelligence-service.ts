@@ -38,15 +38,15 @@ export const SUPPORTED_MODELS: ModelDefinition[] = [
   {
     provider: "Google",
     model: "gemini-3.8-flash",
-    version: "1.5",
-    capabilities: ["RAG", "web_search", "large_context"],
+    version: "3.8",
+    capabilities: ["text_generation", "multilingual"],
     isActive: true
   },
   {
     provider: "Google",
     model: "gemini-3.1-pro-preview",
-    version: "1.5",
-    capabilities: ["RAG", "web_search", "large_context", "complex_reasoning"],
+    version: "3.1-preview",
+    capabilities: ["text_generation", "multilingual", "advanced_reasoning", "preview"],
     isActive: true
   },
   {
