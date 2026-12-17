@@ -51,3 +51,13 @@ The system extracts conversational positioning and layouts semantically without 
 - **`unknown`:** Mapped when analysis is aborted or cannot determine presence.
 
 Every position observation persists its exact matching quote as evidence, preserving full auditable tracebacks.
+
+## 6. Supported provider/model boundary (2026-12-17)
+
+- The customer-facing Prompt Intelligence execution path currently supports only the configured Google Gemini adapters: gemini-1.5-flash and gemini-1.5-pro.
+- The exact selected model is passed to the Gemini adapter and the returned provider/model/version is persisted with the execution. A requested model must not be silently mapped to a different provider or simulator.
+- MockEngine and OpenAI catalog entries are inactive. Unsupported or inactive model names are rejected before execution persistence.
+- Provider credentials are resolved before a queued execution is written. Missing GOOGLE_AI_API_KEY fails the request without leaving a queued/running record.
+- A simulated provider response, if explicitly used in a non-production test/development context, must retain responseOrigin=simulated and must not trigger citation evidence discovery as if it were a live observation.
+- The current two-model comparison is a Gemini Flash-versus-Pro comparison. It is not a cross-provider comparison and must not be described as one.
+
