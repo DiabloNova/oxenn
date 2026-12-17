@@ -10,7 +10,7 @@ import type {
   AIVisibilityAuditRepository,
   BrandRepository,
 } from "@/features/ai-intelligence/repositories";
-import type { Brand } from "@/features/ai-intelligence/domain/types";
+import type { AIVisibilityAudit, AuditPrompt, Brand } from "@/features/ai-intelligence/domain/types";
 
 describe("AI visibility audit evidence semantics", () => {
   const brand: Brand = {
@@ -27,13 +27,21 @@ describe("AI visibility audit evidence semantics", () => {
     },
   };
 
-  const saveAudit = vi.fn(async (audit: unknown) => audit);
-  const savePrompt = vi.fn(async (prompt: unknown) => prompt);
+  const savedPrompts = new Map<string, AuditPrompt>();
+  const saveAudit = vi.fn(async (audit: AIVisibilityAudit) => audit);
+  const savePrompt = vi.fn(async (prompt: AuditPrompt) => {
+    savedPrompts.set(prompt.id, { ...prompt });
+    return prompt;
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
-    saveAudit.mockImplementation(async (audit: unknown) => audit);
-    savePrompt.mockImplementation(async (prompt: unknown) => prompt);
+    savedPrompts.clear();
+    saveAudit.mockImplementation(async (audit: AIVisibilityAudit) => audit);
+    savePrompt.mockImplementation(async (prompt: AuditPrompt) => {
+      savedPrompts.set(prompt.id, { ...prompt });
+      return prompt;
+    });
     providerMocks.getProvider.mockReturnValue({
       executePrompt: vi.fn().mockResolvedValue({
         provider: "Google",
@@ -46,6 +54,51 @@ describe("AI visibility audit evidence semantics", () => {
         error: "provider unavailable",
       }),
     });
+  });
+
+  it("persists the live provider and model provenance with each successful observation", async () => {
+    providerMocks.getProvider.mockReturnValue({
+      executePrompt: vi.fn().mockResolvedValue({
+        provider: "Google",
+        model: "gemini-test",
+        version: "test-version",
+        responseOrigin: "live",
+        prompt: "Describe Example Brand",
+        response: "Example Brand provides software services. Visit https://example.test for details.",
+        executedAt: "2026-12-17T00:00:00.000Z",
+        latencyMs: 12,
+        status: "success",
+        reproducibilityMetadata: { temperature: 0.1 },
+      }),
+    });
+
+    const brandRepository = {
+      findById: vi.fn().mockResolvedValue(brand),
+    } as unknown as BrandRepository;
+    const auditRepository = {
+      save: saveAudit,
+      savePrompt,
+    } as unknown as AIVisibilityAuditRepository;
+
+    const audit = await new AIVisibilityAuditEngine(
+      brandRepository,
+      auditRepository,
+    ).executeAudit(brand.organizationId, brand.id, "test-user", "gemini");
+
+    expect(audit.status).toBe("COMPLETED");
+    expect(audit.analyzerVersion).toBe("2.0.0");
+    expect(savedPrompts.size).toBe(7);
+
+    const firstPrompt = Array.from(savedPrompts.values())[0];
+    expect(firstPrompt.analysis.provenance).toEqual(
+      expect.objectContaining({
+        provider: "Google",
+        model: "gemini-test",
+        version: "test-version",
+        responseOrigin: "live",
+        executedAt: "2026-12-17T00:00:00.000Z",
+      }),
+    );
   });
 
   it("keeps the score unknown when every provider prompt fails", async () => {
