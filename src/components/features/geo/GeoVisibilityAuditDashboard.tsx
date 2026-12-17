@@ -344,7 +344,6 @@ export default function GeoVisibilityAuditDashboard() {
                     score: activeAudit.metrics.sourceAuthorityScore ?? null,
                     weight: "15%",
                     desc: isRtl ? "تا اتصال ارزیاب مستقل اعتبار ناشر، این معیار نامشخص می‌ماند." : "Publisher authority remains unknown until an independent authority resolver is connected.",
-                    isAuthority: true
                   },
                   {
                     name: isRtl ? "انضمام برند در پاسخ نهایی (Answer Inclusion)" : "Answer Inclusion Score",
@@ -361,7 +360,7 @@ export default function GeoVisibilityAuditDashboard() {
                           {isRtl ? "وزن: " : "Weight: "}{factor.weight}
                         </span>
                         <span className="text-[var(--text-primary)] font-black">
-                          {factor.score === null || (factor.isAuthority && factor.score === 0) ? (
+                          {factor.score === null ? (
                             <span className="text-amber-500 bg-amber-50 dark:bg-amber-950/20 px-1.5 py-0.5 rounded text-[10px]">
                               {isRtl ? "مشاهده نشده" : "not observed"}
                             </span>
