@@ -115,9 +115,9 @@ export class MockAIVisibilityProvider implements IAIVisibilityProvider {
  */
 export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
   private client: GeminiLLMClient;
-  private modelName: "gemini-1.5-flash" | "gemini-1.5-pro";
+  private modelName: "gemini-3.8-flash" | "gemini-3.1-pro-preview";
 
-  constructor(modelName: "gemini-1.5-flash" | "gemini-1.5-pro" = "gemini-1.5-flash") {
+  constructor(modelName: "gemini-3.8-flash" | "gemini-3.1-pro-preview" = "gemini-3.8-flash") {
     this.client = new GeminiLLMClient();
     this.modelName = modelName;
   }
@@ -170,7 +170,7 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
 export class AIVisibilityProviderRegistry {
   public static getProvider(
     providerType?: "mock" | "gemini",
-    modelName: "gemini-1.5-flash" | "gemini-1.5-pro" = "gemini-1.5-flash",
+    modelName: "gemini-3.8-flash" | "gemini-3.1-pro-preview" = "gemini-3.8-flash",
   ): IAIVisibilityProvider {
     if (providerType === "mock") {
       if (process.env.NODE_ENV === "production") {
