@@ -101,6 +101,56 @@ describe("AI visibility audit evidence semantics", () => {
     );
   });
 
+  it("withholds the aggregate score when fewer than four of seven samples succeed", async () => {
+    let callCount = 0;
+    providerMocks.getProvider.mockReturnValue({
+      executePrompt: vi.fn().mockImplementation(async () => {
+        callCount += 1;
+        if (callCount <= 2) {
+          return {
+            provider: "Google",
+            model: "gemini-test",
+            version: "test-version",
+            responseOrigin: "live",
+            prompt: "Describe Example Brand",
+            response: "Example Brand provides software services. More details: https://example.test",
+            executedAt: "2026-12-17T00:00:00.000Z",
+            latencyMs: 12,
+            status: "success",
+          };
+        }
+        return {
+          provider: "Google",
+          model: "gemini-test",
+          responseOrigin: "live",
+          prompt: "Describe Example Brand",
+          response: "",
+          executedAt: "2026-12-17T00:00:00.000Z",
+          status: "failed",
+          error: "sample unavailable",
+        };
+      }),
+    });
+
+    const brandRepository = {
+      findById: vi.fn().mockResolvedValue(brand),
+    } as unknown as BrandRepository;
+    const auditRepository = {
+      save: saveAudit,
+      savePrompt,
+    } as unknown as AIVisibilityAuditRepository;
+
+    const audit = await new AIVisibilityAuditEngine(
+      brandRepository,
+      auditRepository,
+    ).executeAudit(brand.organizationId, brand.id, "test-user", "gemini");
+
+    expect(audit.status).toBe("COMPLETED");
+    expect(audit.promptsCoverage.analyzed).toBe(2);
+    expect(audit.promptsCoverage.failed).toBe(5);
+    expect(audit.overallScore).toBeNull();
+  });
+
   it("keeps the score unknown when every provider prompt fails", async () => {
     const brandRepository = {
       findById: vi.fn().mockResolvedValue(brand),
