@@ -135,7 +135,7 @@ Use the repository's TDD workflow. Tests must be written first for behavior chan
 - Product/legal/provider decisions remain open where required by MVP-00; this branch does not set pricing, SKU rules, retention policy, launch market, or paid-provider terms.
 
 ### Verification status
-- Source files and GitHub diff were inspected after edits.
-- Vitest, typecheck, lint, build, database/RLS verification, and browser visual checks have **not** been run. This execution environment has no pnpm installation and cannot resolve github.com for a local checkout; GitHub Actions cannot be dispatched through the available connection. Do not treat the added tests as passing.
+- Source files and the final GitHub diff were inspected after edits.
+- Vitest, typecheck, lint, application build, database/RLS verification, and browser visual checks have **not** been run. No GitHub Actions run or check-run was produced for this branch. The Vercel commit statuses report a deployment rate limit (retry in 24 hours); this is a platform quota failure, not a code-test result. Do not treat the added tests as passing.
 - No database schema, migration, secrets, deployment, production data, main branch, or merge operation was changed.
 
