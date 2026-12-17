@@ -607,3 +607,18 @@ These are concrete current-code constraints. They do not by themselves prove eve
 |---|---|---|---|
 | C-14 | The approved MVP includes social-commerce sellers and existing offers, but current onboarding/schema are Website-centered and enforce one Website per Workspace. | `websites.organization_id` unique index; `assertWorkspaceUser` requires `workspaceId` and directs incomplete users to Website onboarding; no explicit Offer/Social Profile/Marketplace Store table in inspected schema index. | Resolve the owner decision in DOC-262 first; define Workspace/Brand/Website/Social Profile/Marketplace Store/Offer relationships and onboarding paths before changing schema or auth guards. |
 
+
+
+### 7.7 Positive provider-boundary controls and remaining audit scope
+
+The acquisition crawler path is materially different from the legacy Technical SEO API fallback:
+- `ProviderRouter` retries and falls back only across the explicitly injected `CrawlProvider[]`; it reports a configuration error when no provider is configured.
+- `FirecrawlCrawlProvider` exposes `isConfigured` and throws a configuration error when `FIRECRAWL_API_KEY` is absent. Its inspected path does not silently synthesize a crawl result.
+- `HttpCrawlProvider` uses the internal safe-fetch/SSRF guard, crawl policy, byte budgets, and rate limiter; no mock result provider was found in the inspected production provider list.
+
+The admin feature contains `AdminMockDatabase` with seeded simulated tenants/providers and exports it from `src/features/admin/index.ts`. The inspected `ApplicationAdminCommandHandler` and `ApplicationAdminQueryHandler` instantiate PostgreSQL repositories through `PostgresClient`. The exact full-repository usage/caller inventory for `AdminMockDatabase` remains incomplete; do not assume it is the active production admin data path or delete it without a caller/test audit.
+
+`src/services/ai/llm-client.ts` fails closed in production when `GOOGLE_AI_API_KEY` is missing, and uses MockLLMClient only in test/development. This control does not protect the separate AI Visibility registry path described in 7.1, which currently defaults to its Mock provider because its Server Action omits providerType.
+
+The remaining mock/live audit must search all call sites and data persistence paths, not just files named `mock`. Classify each path by environment guard, caller, persistence, user-visible label, and whether synthetic values can enter customer assessments.
+
