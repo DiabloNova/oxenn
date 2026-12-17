@@ -33,7 +33,10 @@ export class GeminiLLMClient implements ILLMClient {
     if (modelName === 'gemini-3.1-pro-preview') {
       return googleProvider('gemini-3.1-pro-preview');
     }
-    return googleProvider('gemini-3.8-flash');
+    if (!modelName || modelName === 'gemini-3.8-flash') {
+      return googleProvider('gemini-3.8-flash');
+    }
+    throw new Error(`Unsupported Gemini model identifier: ${modelName}`);
   }
 
   async generateText(prompt: string, options?: GenerateOptions): Promise<string> {
