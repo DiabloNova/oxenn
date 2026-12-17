@@ -9,7 +9,7 @@ import {
   AuditMetadata
 } from "../domain/types";
 import { BrandRepository, AIVisibilityAuditRepository } from "../repositories";
-import { AIVisibilityProviderRegistry } from "../../../services/ai/ai-visibility-provider";
+import { AIVisibilityProviderRegistry, type AIVisibilityGroundingSource } from "../../../services/ai/ai-visibility-provider";
 import { normalizeSearchText } from "../domain/services/persian-text-normalizer";
 
 // The default GEO sample set contains seven prompts. A score is withheld unless
@@ -171,7 +171,7 @@ export class AIVisibilityAuditEngine {
 
         // Perform deep, production-grade analysis of the response text
         const responseText = result.response;
-        const analysis = this.analyzeResponse(responseText, brandName, aliases, brandDomain, prompt.category);
+        const analysis = this.analyzeResponse(responseText, brandName, aliases, brandDomain, prompt.category, result.groundingSources ?? []);
         const analysisWithProvenance: AuditPromptAnalysis = {
           ...analysis,
           provenance: {
@@ -364,7 +364,8 @@ export class AIVisibilityAuditEngine {
     brandName: string,
     aliases: string[],
     brandDomain: string,
-    category: string
+    category: string,
+    groundingSources: AIVisibilityGroundingSource[] = [],
   ): AuditPromptAnalysis {
     const lowerText = text.toLowerCase();
     const normalizedText = normalizeSearchText(text);
@@ -448,62 +449,52 @@ export class AIVisibilityAuditEngine {
       }
     }
 
-    // 4. Citation Presence & Link Extraction
+    // 4. Provider-grounded citations. URLs emitted in free-form response text
+    // are retained separately and are never promoted to verified citations.
+    const unverifiedReferences = new Map<string, { url: string; domain: string }>();
     const urlRegex = /https?:\/\/[^\s]+/g;
-    const urlMatches = text.match(urlRegex) || [];
-    const citations: AuditPromptAnalysis["citationPresence"]["citations"] = [];
-
-    let _brandDomainCited = false;
-
-    for (const matchedUrl of urlMatches) {
-      const sanitizedUrl = matchedUrl.replace(/[.,);]$/, ""); // remove tail punctuation
+    for (const match of text.matchAll(urlRegex)) {
+      const candidate = match[0].replace(/[.,);]$/, "");
       try {
-        const parsedUrl = new URL(sanitizedUrl);
-        const domain = parsedUrl.hostname.replace("www.", "");
-        const isTargetDomain = brandDomain ? domain === brandDomain : false;
-
-        if (isTargetDomain) {
-          _brandDomainCited = true;
+        const parsed = new URL(candidate);
+        const url = parsed.toString();
+        const domain = parsed.hostname.replace(/^www\./, "").toLowerCase();
+        if (!unverifiedReferences.has(url)) {
+          unverifiedReferences.set(url, { url, domain });
         }
+      } catch {
+        // Ignore malformed model-emitted URLs; they are not grounding evidence.
+      }
+    }
 
-        // Authority signal modeling: 0-100 score or "unknown"
-        let authority: string | number = "unknown";
-        if (domain.endsWith(".edu") || domain.endsWith(".gov")) {
-          authority = 95;
-        } else if (domain.endsWith(".org") || domain.includes("wikipedia.org")) {
-          authority = 88;
-        } else if (isTargetDomain) {
-          authority = 72; // brand domain baseline
-        } else if (domain.includes("external-competitor.com")) {
-          authority = 60;
-        }
-
+    const citations: AuditPromptAnalysis["citationPresence"]["citations"] = [];
+    const groundedUrls = new Set<string>();
+    for (const source of groundingSources) {
+      try {
+        const parsed = new URL(source.url);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") continue;
+        const url = parsed.toString();
+        if (groundedUrls.has(url)) continue;
+        groundedUrls.add(url);
+        const domain = parsed.hostname.replace(/^www\./, "").toLowerCase();
         citations.push({
-          url: sanitizedUrl,
+          url,
           domain,
-          title: `${domain.split(".")[0].toUpperCase()} reference link`,
-          isTargetDomain,
-          authority
+          title: source.title?.trim() || domain,
+          isTargetDomain: Boolean(brandDomain && domain === brandDomain),
+          authority: "unknown",
         });
       } catch {
-        // Skip malformed text URLs
+        // Provider-supplied malformed source metadata is discarded.
       }
     }
 
     const citationPresent = citations.length > 0;
 
-    // 5. Source Authority Status
-    let authorityStatus: AuditPromptAnalysis["sourceAuthority"]["status"] = "unknown";
-    let averageAuthority: number | undefined = undefined;
-
-    const resolvedAuthorities = citations
-      .map(c => c.authority)
-      .filter((a): a is number => typeof a === "number");
-
-    if (resolvedAuthorities.length > 0) {
-      authorityStatus = "resolved";
-      averageAuthority = Math.round(resolvedAuthorities.reduce((sum, val) => sum + val, 0) / resolvedAuthorities.length);
-    }
+    // Provider grounding confirms source presence, not the publisher's authority.
+    // Authority remains unknown until an independent, approved resolver exists.
+    const authorityStatus: AuditPromptAnalysis["sourceAuthority"]["status"] = "unknown";
+    const averageAuthority: number | undefined = undefined;
 
     // 6. Answer Inclusion
     let answerInclusion: AuditPromptAnalysis["answerInclusion"]["status"] = "absent";
@@ -582,48 +573,65 @@ export class AIVisibilityAuditEngine {
    * Deterministic scoring calculation for an individual prompt
    */
   private calculatePromptScore(analysis: AuditPromptAnalysis): number {
-    // 1. Answer Visibility: 20 points max
-    const visPoints = {
-      recommended_preferred: 20,
-      prominently_included: 16,
-      directly_mentioned: 12,
-      indirectly_referenced: 8,
-      not_mentioned: 0
-    }[analysis.answerVisibility.level];
+    const dimensions: Array<{ points: number; weight: number } | null> = [
+      {
+        points: {
+          recommended_preferred: 20,
+          prominently_included: 16,
+          directly_mentioned: 12,
+          indirectly_referenced: 8,
+          not_mentioned: 0,
+        }[analysis.answerVisibility.level],
+        weight: 20,
+      },
+      {
+        points: analysis.brandMentions.detected
+          ? Math.min(15, 8 + analysis.brandMentions.count * 2)
+          : 0,
+        weight: 15,
+      },
+      {
+        points: {
+          strongly_associated: 15,
+          correctly_recognized: 12,
+          ambiguously_recognized: 6,
+          not_recognized: 0,
+        }[analysis.entityRecognition.status],
+        weight: 15,
+      },
+      analysis.citationPresence.status === "not_observed"
+        ? null
+        : {
+            points: analysis.citationPresence.present
+              ? Math.min(15, 10 + analysis.citationPresence.count * 2)
+              : 0,
+            weight: 15,
+          },
+      analysis.sourceAuthority.status !== "resolved" || analysis.sourceAuthority.averageScore === undefined
+        ? null
+        : {
+            points: Math.round((analysis.sourceAuthority.averageScore / 100) * 15),
+            weight: 15,
+          },
+      {
+        points: {
+          recommended_preferred: 20,
+          prominently_included: 16,
+          included: 12,
+          mentioned_but_not_included: 6,
+          absent: 0,
+        }[analysis.answerInclusion.status],
+        weight: 20,
+      },
+    ];
 
-    // 2. Brand Mentions Strength: 15 points max
-    const mentionPoints = analysis.brandMentions.detected
-      ? Math.min(15, 8 + analysis.brandMentions.count * 2)
-      : 0;
-
-    // 3. Entity Recognition: 15 points max
-    const entPoints = {
-      strongly_associated: 15,
-      correctly_recognized: 12,
-      ambiguously_recognized: 6,
-      not_recognized: 0
-    }[analysis.entityRecognition.status];
-
-    // 4. Citation Presence: 15 points max
-    const citationPoints = analysis.citationPresence.present
-      ? Math.min(15, 10 + analysis.citationPresence.count * 2)
-      : 0;
-
-    // 5. Source Authority: 15 points max
-    const authPoints = analysis.sourceAuthority.status === "resolved" && analysis.sourceAuthority.averageScore
-      ? Math.round((analysis.sourceAuthority.averageScore / 100) * 15)
-      : 0;
-
-    // 6. Answer Inclusion: 20 points max
-    const inclPoints = {
-      recommended_preferred: 20,
-      prominently_included: 16,
-      included: 12,
-      mentioned_but_not_included: 6,
-      absent: 0
-    }[analysis.answerInclusion.status];
-
-    return visPoints + mentionPoints + entPoints + citationPoints + authPoints + inclPoints;
+    const observed = dimensions.filter(
+      (dimension): dimension is { points: number; weight: number } => dimension !== null,
+    );
+    const availableWeight = observed.reduce((sum, dimension) => sum + dimension.weight, 0);
+    if (availableWeight === 0) return 0;
+    const points = observed.reduce((sum, dimension) => sum + dimension.points, 0);
+    return Math.round((points / availableWeight) * 100);
   }
 
   /**
@@ -631,78 +639,63 @@ export class AIVisibilityAuditEngine {
    */
   private synthesizeOverallMetrics(analyses: AuditPromptAnalysis[]): AIVisibilityAuditMetrics {
     const count = analyses.length;
-    if (count === 0) {
-      return {
-        answerVisibilityScore: 0,
-        brandMentionScore: 0,
-        entityRecognitionScore: 0,
-        citationPresenceScore: 0,
-        sourceAuthorityScore: 0,
-        answerInclusionScore: 0
-      };
-    }
-
     let avgVis = 0;
     let avgMention = 0;
     let avgEntity = 0;
     let avgCitation = 0;
     let avgAuthority = 0;
     let avgInclusion = 0;
-
+    let citationObservedCount = 0;
     let authorityResolvedCount = 0;
 
     for (const item of analyses) {
-      // Map Answer Visibility Score
-      const visMap = {
+      avgVis += {
         recommended_preferred: 100,
         prominently_included: 85,
         directly_mentioned: 65,
         indirectly_referenced: 35,
-        not_mentioned: 0
+        not_mentioned: 0,
       }[item.answerVisibility.level];
-      avgVis += visMap;
 
-      // Map Brand Mention Score
-      const mentionMap = item.brandMentions.detected ? Math.min(100, 60 + item.brandMentions.count * 15) : 0;
-      avgMention += mentionMap;
+      avgMention += item.brandMentions.detected
+        ? Math.min(100, 60 + item.brandMentions.count * 15)
+        : 0;
 
-      // Map Entity Recognition Score
-      const entMap = {
+      avgEntity += {
         strongly_associated: 100,
         correctly_recognized: 85,
         ambiguously_recognized: 45,
-        not_recognized: 0
+        not_recognized: 0,
       }[item.entityRecognition.status];
-      avgEntity += entMap;
 
-      // Map Citation Presence Score
-      const citMap = item.citationPresence.present ? Math.min(100, 70 + item.citationPresence.count * 10) : 0;
-      avgCitation += citMap;
+      if (item.citationPresence.status !== "not_observed") {
+        avgCitation += item.citationPresence.present
+          ? Math.min(100, 70 + item.citationPresence.count * 10)
+          : 0;
+        citationObservedCount++;
+      }
 
-      // Map Source Authority Score
       if (item.sourceAuthority.status === "resolved" && item.sourceAuthority.averageScore !== undefined) {
         avgAuthority += item.sourceAuthority.averageScore;
         authorityResolvedCount++;
       }
 
-      // Map Answer Inclusion Score
-      const inclMap = {
+      avgInclusion += {
         recommended_preferred: 100,
         prominently_included: 85,
         included: 65,
         mentioned_but_not_included: 30,
-        absent: 0
+        absent: 0,
       }[item.answerInclusion.status];
-      avgInclusion += inclMap;
     }
 
     return {
-      answerVisibilityScore: Math.round(avgVis / count),
-      brandMentionScore: Math.round(avgMention / count),
-      entityRecognitionScore: Math.round(avgEntity / count),
-      citationPresenceScore: Math.round(avgCitation / count),
-      sourceAuthorityScore: authorityResolvedCount > 0 ? Math.round(avgAuthority / authorityResolvedCount) : 0, // 0 authority represents unknown
-      answerInclusionScore: Math.round(avgInclusion / count)
+      answerVisibilityScore: count ? Math.round(avgVis / count) : 0,
+      brandMentionScore: count ? Math.round(avgMention / count) : 0,
+      entityRecognitionScore: count ? Math.round(avgEntity / count) : 0,
+      citationPresenceScore: citationObservedCount ? Math.round(avgCitation / citationObservedCount) : null,
+      sourceAuthorityScore: authorityResolvedCount ? Math.round(avgAuthority / authorityResolvedCount) : null,
+      answerInclusionScore: count ? Math.round(avgInclusion / count) : 0,
     };
   }
 
@@ -717,28 +710,24 @@ export class AIVisibilityAuditEngine {
    * - Answer Inclusion: 20%
    */
   private computeOverallScore(metrics: AIVisibilityAuditMetrics): number {
-    const visWeight = 0.20;
-    const mentionWeight = 0.15;
-    const entityWeight = 0.15;
-    let citationWeight = 0.15;
-    let authorityWeight = 0.15;
-    const inclusionWeight = 0.20;
-
-    // Redribute Source Authority weight to Citation Presence if authority data is missing (Score is 0)
-    if (metrics.sourceAuthorityScore === 0) {
-      citationWeight += 0.15;
-      authorityWeight = 0.0;
-    }
-
-    const calculated = (
-      metrics.answerVisibilityScore * visWeight +
-      metrics.brandMentionScore * mentionWeight +
-      metrics.entityRecognitionScore * entityWeight +
-      metrics.citationPresenceScore * citationWeight +
-      metrics.sourceAuthorityScore * authorityWeight +
-      metrics.answerInclusionScore * inclusionWeight
+    const dimensions: Array<{ score: number | null; weight: number }> = [
+      { score: metrics.answerVisibilityScore, weight: 0.20 },
+      { score: metrics.brandMentionScore, weight: 0.15 },
+      { score: metrics.entityRecognitionScore, weight: 0.15 },
+      { score: metrics.citationPresenceScore, weight: 0.15 },
+      { score: metrics.sourceAuthorityScore, weight: 0.15 },
+      { score: metrics.answerInclusionScore, weight: 0.20 },
+    ];
+    const observed = dimensions.filter(
+      (dimension): dimension is { score: number; weight: number } => dimension.score !== null,
     );
+    const availableWeight = observed.reduce((sum, dimension) => sum + dimension.weight, 0);
+    if (availableWeight === 0) return 0;
 
-    return Math.min(Math.max(Math.round(calculated), 0), 100);
+    const weightedScore = observed.reduce(
+      (sum, dimension) => sum + dimension.score * dimension.weight,
+      0,
+    );
+    return Math.min(Math.max(Math.round(weightedScore / availableWeight), 0), 100);
   }
 }
