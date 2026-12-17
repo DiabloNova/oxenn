@@ -161,10 +161,21 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
  */
 export class AIVisibilityProviderRegistry {
   public static getProvider(providerType?: "mock" | "gemini"): IAIVisibilityProvider {
-    if (providerType === "gemini" && process.env.GOOGLE_AI_API_KEY) {
-      return new GeminiAIVisibilityProvider();
+    if (providerType === "mock") {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(
+          "AI_VISIBILITY_MOCK_FORBIDDEN: simulated provider output cannot be used for production customer audits."
+        );
+      }
+      return new MockAIVisibilityProvider("MockEngine", "sonar-medium");
     }
-    // Default fallback to high-fidelity mock provider to support local/CI execution and tests
-    return new MockAIVisibilityProvider("MockEngine", "sonar-medium");
+
+    if (!process.env.GOOGLE_AI_API_KEY) {
+      throw new Error(
+        "AI_VISIBILITY_PROVIDER_UNAVAILABLE: configure an approved live provider before running a customer visibility audit."
+      );
+    }
+
+    return new GeminiAIVisibilityProvider();
   }
 }
