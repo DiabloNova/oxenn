@@ -86,8 +86,8 @@ export class AIVisibilityAuditEngine {
         entityRecognition: [],
         answerInclusion: []
       },
-      scoringVersion: "1.0.0",
-      analyzerVersion: "1.0.0",
+      scoringVersion: "2.0.0",
+      analyzerVersion: "2.0.0",
       audit: auditMeta
     };
 
@@ -167,18 +167,30 @@ export class AIVisibilityAuditEngine {
         // Perform deep, production-grade analysis of the response text
         const responseText = result.response;
         const analysis = this.analyzeResponse(responseText, brandName, aliases, brandDomain, prompt.category);
+        const analysisWithProvenance: AuditPromptAnalysis = {
+          ...analysis,
+          provenance: {
+            provider: result.provider,
+            model: result.model,
+            version: result.version,
+            responseOrigin: result.responseOrigin,
+            executedAt: result.executedAt,
+            latencyMs,
+            reproducibilityMetadata: result.reproducibilityMetadata,
+          },
+        };
 
         prompt.status = "COMPLETED";
         prompt.executedAt = result.executedAt;
         prompt.latencyMs = latencyMs;
         prompt.responseText = responseText;
-        prompt.analysis = analysis;
+        prompt.analysis = analysisWithProvenance;
         prompt.audit.updatedAt = new Date().toISOString();
 
         await this.auditRepo.savePrompt(prompt);
 
         analyzedCount++;
-        successfulAnalyses.push(analysis);
+        successfulAnalyses.push(analysisWithProvenance);
 
         // Populate prompt-specific trace evidence summary items
         if (analysis.brandMentions.detected) {
