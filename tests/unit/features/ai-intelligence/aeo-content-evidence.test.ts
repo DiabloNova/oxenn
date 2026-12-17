@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { AeoContentIntelligenceService } from "@/features/ai-intelligence/services/aeo-content-intelligence-service";
 import type {
   AeoContentIntelligenceRepository,
-  IBrandRepository,
   PageRepository,
 } from "@/features/ai-intelligence/repositories";
+import type { IBrandRepository } from "@/features/ai-intelligence/repositories/interfaces";
 import type { Page } from "@/features/ai-intelligence/domain/types";
 
 const page: Page = {
