@@ -143,6 +143,8 @@ export class AIVisibilityAuditEngine {
     let executedCount = 0;
     let failedCount = 0;
     let analyzedCount = 0;
+    let liveAnalyzedCount = 0;
+    let simulatedCount = 0;
 
     const successfulAnalyses: AuditPromptAnalysis[] = [];
     const mentionsEvidence: Array<{ promptId: string; count: number; snippet: string; level: string }> = [];
@@ -171,7 +173,8 @@ export class AIVisibilityAuditEngine {
 
         // Perform deep, production-grade analysis of the response text
         const responseText = result.response;
-        const analysis = this.analyzeResponse(responseText, brandName, aliases, brandDomain, prompt.category, result.groundingSources ?? []);
+        const groundingSources = result.responseOrigin === "live" ? result.groundingSources ?? [] : [];
+        const analysis = this.analyzeResponse(responseText, brandName, aliases, brandDomain, prompt.category, groundingSources);
         const analysisWithProvenance: AuditPromptAnalysis = {
           ...analysis,
           provenance: {
@@ -195,38 +198,43 @@ export class AIVisibilityAuditEngine {
         await this.auditRepo.savePrompt(prompt);
 
         analyzedCount++;
-        successfulAnalyses.push(analysisWithProvenance);
+        if (result.responseOrigin === "live") {
+          liveAnalyzedCount++;
+          successfulAnalyses.push(analysisWithProvenance);
 
-        // Populate prompt-specific trace evidence summary items
-        if (analysis.brandMentions.detected) {
-          mentionsEvidence.push({
-            promptId: prompt.id,
-            count: analysis.brandMentions.count,
-            snippet: analysis.brandMentions.evidence,
-            level: analysis.answerVisibility.level
-          });
-        }
-
-        if (analysis.citationPresence.present) {
-          for (const cit of analysis.citationPresence.citations) {
-            citationsEvidence.push({
+          // Only live provider responses contribute to customer evidence summaries.
+          if (analysis.brandMentions.detected) {
+            mentionsEvidence.push({
               promptId: prompt.id,
-              url: cit.url,
-              domain: cit.domain,
-              authority: cit.authority
+              count: analysis.brandMentions.count,
+              snippet: analysis.brandMentions.evidence,
+              level: analysis.answerVisibility.level
             });
           }
+
+          if (analysis.citationPresence.present) {
+            for (const cit of analysis.citationPresence.citations) {
+              citationsEvidence.push({
+                promptId: prompt.id,
+                url: cit.url,
+                domain: cit.domain,
+                authority: cit.authority
+              });
+            }
+          }
+
+          entityRecEvidence.push({
+            promptId: prompt.id,
+            status: analysis.entityRecognition.status
+          });
+
+          answerInclEvidence.push({
+            promptId: prompt.id,
+            status: analysis.answerInclusion.status
+          });
+        } else {
+          simulatedCount++;
         }
-
-        entityRecEvidence.push({
-          promptId: prompt.id,
-          status: analysis.entityRecognition.status
-        });
-
-        answerInclEvidence.push({
-          promptId: prompt.id,
-          status: analysis.answerInclusion.status
-        });
 
       } catch (err: unknown) {
         failedCount++;
@@ -238,7 +246,8 @@ export class AIVisibilityAuditEngine {
     }
 
     // Update prompt coverage counts
-    audit.promptsCoverage.analyzed = analyzedCount;
+    audit.promptsCoverage.analyzed = liveAnalyzedCount;
+    audit.promptsCoverage.simulated = simulatedCount;
     audit.promptsCoverage.failed = failedCount;
 
     // 5. Final Synthesis and Scoring (Fail overall if all prompts failed completely)
@@ -251,9 +260,9 @@ export class AIVisibilityAuditEngine {
       return audit;
     }
 
-    if (analyzedCount < MINIMUM_SUCCESSFUL_SAMPLES) {
-      // The run completed, but fewer than four of seven samples are not enough
-      // to publish a representative aggregate score.
+    if (liveAnalyzedCount < MINIMUM_SUCCESSFUL_SAMPLES) {
+      // The run completed, but fewer than four live observations are not enough
+      // to publish a representative customer score. Simulated responses never count.
       audit.status = "COMPLETED";
       audit.overallScore = null;
       audit.evidenceSummary = {
