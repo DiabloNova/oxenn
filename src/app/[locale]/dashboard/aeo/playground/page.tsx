@@ -69,7 +69,7 @@ export default function AeoPlaygroundPage() {
   const [variableValues, setVariableValues] = useState<Record<string, string>>({});
 
   // Execution Comparison models selection
-  const [selectedModels, setSelectedModels] = useState<string[]>(["sonar-medium"]);
+  const [selectedModels, setSelectedModels] = useState<string[]>(["gemini-1.5-flash"]);
 
   // Scheduler Form
   const [showSchedulePanel, setShowSchedulePanel] = useState(false);
@@ -583,7 +583,7 @@ export default function AeoPlaygroundPage() {
                     <span className="text-xs font-bold text-[var(--text-secondary)]">
                       {isRtl ? "انتخاب مدل‌ها:" : "Select Models:"}
                     </span>
-                    {["sonar-medium", "gemini-1.5-flash", "gemini-1.5-pro"].map((m) => (
+                    {["gemini-1.5-flash", "gemini-1.5-pro"].map((m) => (
                       <button
                         key={m}
                         onClick={() => toggleModel(m)}
