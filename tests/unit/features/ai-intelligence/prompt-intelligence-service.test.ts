@@ -91,6 +91,42 @@ describe("PromptIntelligenceService execution input guard", () => {
     expect(findBrandById).not.toHaveBeenCalled();
     expect(saveExecution).not.toHaveBeenCalled();
   });
+  it("rejects inactive or unsupported models before creating an execution", async () => {
+    findBrandById.mockResolvedValue({
+      id: "brand-test",
+      organizationId: "tenant-test",
+      name: "Example Brand",
+      website: "https://example.test",
+      audit: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), createdBy: "test", updatedBy: "test", version: 1 },
+    });
+
+    await expect(
+      createService().executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "sonar-medium"),
+    ).rejects.toThrow("PROMPT_MODEL_UNAVAILABLE");
+
+    expect(saveExecution).not.toHaveBeenCalled();
+    expect(providerMocks.getProvider).not.toHaveBeenCalled();
+  });
+
+  it("resolves provider credentials before persisting a queued execution", async () => {
+    findBrandById.mockResolvedValue({
+      id: "brand-test",
+      organizationId: "tenant-test",
+      name: "Example Brand",
+      website: "https://example.test",
+      audit: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), createdBy: "test", updatedBy: "test", version: 1 },
+    });
+    providerMocks.getProvider.mockImplementation(() => {
+      throw new Error("AI_VISIBILITY_PROVIDER_UNAVAILABLE");
+    });
+
+    await expect(
+      createService().executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "gemini-3.8-flash"),
+    ).rejects.toThrow("AI_VISIBILITY_PROVIDER_UNAVAILABLE");
+
+    expect(saveExecution).not.toHaveBeenCalled();
+  });
+
   function createCitationDiscoveryHarness(
     discovery: ReturnType<typeof vi.fn>,
     providerResult: Record<string, unknown> = {},
@@ -137,8 +173,8 @@ describe("PromptIntelligenceService execution input guard", () => {
       executePrompt: vi.fn().mockResolvedValue({
         status: "success",
         provider: "Google",
-        model: "gemini-1.5-flash",
-        version: "1.5",
+        model: "gemini-3.8-flash",
+        version: "3.8",
         responseOrigin: "live",
         response: "No links here",
         latencyMs: 1,
@@ -161,19 +197,20 @@ describe("PromptIntelligenceService execution input guard", () => {
 
   it("runs citation discovery after successful execution persistence", async () => {
     const discovery = vi.fn().mockResolvedValue([]);
-    const { service, repository, citationService } = createCitationDiscoveryHarness(discovery);
+    const { service, repository, citationService } = createCitationDiscoveryHarness(discovery, { groundingSources: [{ url: "https://source.example/article", title: "Grounded source", excerpt: "Provider-grounded source excerpt." }] });
 
     const execution = await service.executePrompt(
       "tenant-test",
       "prompt-test",
       { topic: "SEO" },
-      "gemini-1.5-flash",
+      "gemini-3.8-flash",
     );
 
     expect(execution.status).toBe("succeeded");
     expect(citationService.discoverCitationsFromExecution).toHaveBeenCalledWith(
       "tenant-test",
       execution.id,
+      [{ url: "https://source.example/article", title: "Grounded source", excerpt: "Provider-grounded source excerpt." }],
     );
     // Without an enclosing tenant transaction, citation discovery runs directly;
     // it must not open a second transaction just to perform optional analysis.
@@ -181,7 +218,40 @@ describe("PromptIntelligenceService execution input guard", () => {
     expect(repository.saveExecution).toHaveBeenCalledTimes(3);
   });
 
-  it("records a Mock fallback for a requested live model and skips citation evidence", async () => {
+  it("does not create citation evidence from URLs in free-form model text", async () => {
+    const discovery = vi.fn().mockResolvedValue([]);
+    const { service, citationService } = createCitationDiscoveryHarness(discovery, {
+      response: "This answer mentions https://unverified.example/source but provides no grounding metadata.",
+    });
+
+    const execution = await service.executePrompt(
+      "tenant-test",
+      "prompt-test",
+      { topic: "SEO" },
+      "gemini-3.8-flash",
+    );
+
+    expect(execution.status).toBe("succeeded");
+    expect(citationService.discoverCitationsFromExecution).not.toHaveBeenCalled();
+  });
+
+  it("passes the exact selected Gemini model to the provider adapter", async () => {
+    const discovery = vi.fn().mockResolvedValue([]);
+    const { service } = createCitationDiscoveryHarness(discovery, {
+      model: "gemini-3.1-pro-preview",
+    });
+
+    await service.executePrompt(
+      "tenant-test",
+      "prompt-test",
+      { topic: "SEO" },
+      "gemini-3.1-pro-preview",
+    );
+
+    expect(providerMocks.getProvider).toHaveBeenCalledWith("gemini", "gemini-3.1-pro-preview");
+  });
+
+  it("preserves a provider-declared simulated response and skips citation evidence", async () => {
     const discovery = vi.fn().mockResolvedValue([]);
     const { service, repository } = createCitationDiscoveryHarness(discovery);
     providerMocks.getProvider.mockReturnValue({
@@ -197,10 +267,10 @@ describe("PromptIntelligenceService execution input guard", () => {
     });
 
     const execution = await service.executePrompt(
-      "tenant-test", "prompt-test", { topic: "SEO" }, "gemini-1.5-flash",
+      "tenant-test", "prompt-test", { topic: "SEO" }, "gemini-3.8-flash",
     );
 
-    expect(providerMocks.getProvider).toHaveBeenCalledWith("gemini");
+    expect(providerMocks.getProvider).toHaveBeenCalledWith("gemini", "gemini-3.8-flash");
     expect(execution).toMatchObject({
       provider: "MockEngine",
       model: "sonar-medium",
@@ -217,7 +287,7 @@ describe("PromptIntelligenceService execution input guard", () => {
 
   it("does not mark a successful execution failed when citation discovery fails", async () => {
     const discovery = vi.fn().mockRejectedValue(new Error("citation persistence unavailable"));
-    const { service, citationService } = createCitationDiscoveryHarness(discovery);
+    const { service, citationService } = createCitationDiscoveryHarness(discovery, { groundingSources: [{ url: "https://source.example/article", title: "Grounded source", excerpt: "Provider-grounded source excerpt." }] });
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     try {
@@ -225,7 +295,7 @@ describe("PromptIntelligenceService execution input guard", () => {
         "tenant-test",
         "prompt-test",
         { topic: "SEO" },
-        "gemini-1.5-flash",
+        "gemini-3.8-flash",
       );
 
       expect(execution.status).toBe("succeeded");
@@ -248,12 +318,12 @@ describe("PromptIntelligenceService execution input guard", () => {
       simulated: true,
     });
 
-    // Requesting a Google model without a key falls back to the simulator.
+    // The test provider deliberately returns simulated data; the service must preserve that provenance.
     const execution = await service.executePrompt(
       "tenant-test",
       "prompt-test",
       { topic: "SEO" },
-      "gemini-1.5-flash",
+      "gemini-3.8-flash",
     );
 
     expect(execution.status).toBe("succeeded");
@@ -287,8 +357,8 @@ describe("PromptIntelligenceService execution input guard", () => {
       const { context } = withActiveTransaction();
       try {
         const discovery = vi.fn().mockResolvedValue([]);
-        const { service } = createCitationDiscoveryHarness(discovery);
-        const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "sonar-medium");
+        const { service } = createCitationDiscoveryHarness(discovery, { groundingSources: [{ url: "https://source.example/article", title: "Grounded source", excerpt: "Provider-grounded source excerpt." }] });
+        const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "gemini-3.8-flash");
 
         expect(execution.status).toBe("succeeded");
         expect(discovery).toHaveBeenCalledOnce();
@@ -310,8 +380,8 @@ describe("PromptIntelligenceService execution input guard", () => {
       const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
       try {
         const discovery = vi.fn().mockRejectedValue(new Error("statement timeout"));
-        const { service } = createCitationDiscoveryHarness(discovery);
-        const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "sonar-medium");
+        const { service } = createCitationDiscoveryHarness(discovery, { groundingSources: [{ url: "https://source.example/article", title: "Grounded source", excerpt: "Provider-grounded source excerpt." }] });
+        const execution = await service.executePrompt("tenant-test", "prompt-test", { topic: "SEO" }, "gemini-3.8-flash");
 
         expect(execution.status).toBe("succeeded");
         expect(tenantContextMocks.runWithTenantContext).toHaveBeenCalledOnce();

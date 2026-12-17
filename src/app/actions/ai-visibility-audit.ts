@@ -146,3 +146,46 @@ export async function getBrandsAction() {
     return { success: false, error: err instanceof Error ? err.message : "Internal Server Error" };
   }
 }
+/**
+ * Retrieves the latest persisted GEO observation run for a tenant-owned brand.
+ * Reading the GEO dashboard never creates an audit or a synthetic observation.
+ */
+export async function getLatestAuditForBrandAction(brandId: string) {
+  const parsed = z.string().uuid("شناسه برند معتبر نیست").safeParse(brandId);
+  if (!parsed.success) {
+    return { success: false, error: "Validation failed" };
+  }
+
+  let session: Awaited<ReturnType<typeof requireWorkspaceSession>>;
+  try {
+    session = await requireWorkspaceSession();
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Unauthorized: Missing or invalid secure session.",
+    };
+  }
+
+  const tenantId = session.user.workspaceId;
+  const userId = session.user.id;
+
+  try {
+    const result = await TenantContextManager.runWithTenantContext(
+      tenantId,
+      userId,
+      `req-latest-geo-audit-${Date.now()}`,
+      async () => {
+        const repo = new AIVisibilityAuditRepository();
+        const audits = await repo.findByBrandId(tenantId, parsed.data, { limit: 1000 });
+        // Do not surface historical v1 records created before live-provider
+        // selection and per-observation provenance were enforced.
+        return audits.data.find((audit) => audit.analyzerVersion === "2.0.0") ?? null;
+      },
+    );
+    return { success: true, result };
+  } catch (err: unknown) {
+    console.error("[getLatestAuditForBrandAction Error]:", err);
+    return { success: false, error: err instanceof Error ? err.message : "Internal Server Error" };
+  }
+}
+

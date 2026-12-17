@@ -1,5 +1,11 @@
 import { getLLMClient, GeminiLLMClient } from "./llm-client";
 
+export interface AIVisibilityGroundingSource {
+  url: string;
+  title?: string;
+  excerpt?: string;
+}
+
 export interface AIVisibilityProviderResult {
   provider: string;
   model: string;
@@ -12,6 +18,8 @@ export interface AIVisibilityProviderResult {
   status: "success" | "failed";
   error?: string;
   reproducibilityMetadata?: Record<string, unknown>;
+  /** Sources explicitly grounded by the provider, not URLs merely emitted in free-form text. */
+  groundingSources?: AIVisibilityGroundingSource[];
   /** True when the response is canned simulator output rather than a real model answer. */
   simulated?: boolean;
 }
@@ -107,9 +115,9 @@ export class MockAIVisibilityProvider implements IAIVisibilityProvider {
  */
 export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
   private client: GeminiLLMClient;
-  private modelName: "gemini-1.5-flash" | "gemini-1.5-pro";
+  private modelName: "gemini-3.8-flash" | "gemini-3.1-pro-preview";
 
-  constructor(modelName: "gemini-1.5-flash" | "gemini-1.5-pro" = "gemini-1.5-flash") {
+  constructor(modelName: "gemini-3.8-flash" | "gemini-3.1-pro-preview" = "gemini-3.8-flash") {
     this.client = new GeminiLLMClient();
     this.modelName = modelName;
   }
@@ -120,7 +128,7 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
       const response = await this.client.generateText(prompt, {
         model: this.modelName,
         temperature: 0.1,
-        systemPrompt: "You are a helpful conversational AI assistant. Be direct, authoritative, and provide high-quality links and citations where appropriate."
+        systemPrompt: "Answer clearly and cautiously using only information you can support. Do not invent URLs, citations, source titles, rankings, current facts, or claims of web browsing. If reliable evidence is unavailable, say so explicitly. Distinguish known facts from uncertainty."
       });
 
       const latencyMs = Date.now() - startTime;
@@ -128,7 +136,7 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
       return {
         provider: "Google",
         model: this.modelName,
-        version: "1.5",
+        version: this.modelName === "gemini-3.1-pro-preview" ? "3.1-preview" : "3.8",
         responseOrigin: "live",
         prompt,
         response,
@@ -160,11 +168,25 @@ export class GeminiAIVisibilityProvider implements IAIVisibilityProvider {
  * Factory class to resolve active provider based on environment state
  */
 export class AIVisibilityProviderRegistry {
-  public static getProvider(providerType?: "mock" | "gemini"): IAIVisibilityProvider {
-    if (providerType === "gemini" && process.env.GOOGLE_AI_API_KEY) {
-      return new GeminiAIVisibilityProvider();
+  public static getProvider(
+    providerType?: "mock" | "gemini",
+    modelName: "gemini-3.8-flash" | "gemini-3.1-pro-preview" = "gemini-3.8-flash",
+  ): IAIVisibilityProvider {
+    if (providerType === "mock") {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(
+          "AI_VISIBILITY_MOCK_FORBIDDEN: simulated provider output cannot be used for production customer audits."
+        );
+      }
+      return new MockAIVisibilityProvider("MockEngine", "sonar-medium");
     }
-    // Default fallback to high-fidelity mock provider to support local/CI execution and tests
-    return new MockAIVisibilityProvider("MockEngine", "sonar-medium");
+
+    if (!process.env.GOOGLE_AI_API_KEY) {
+      throw new Error(
+        "AI_VISIBILITY_PROVIDER_UNAVAILABLE: configure an approved live provider before running a customer visibility audit."
+      );
+    }
+
+    return new GeminiAIVisibilityProvider(modelName);
   }
 }

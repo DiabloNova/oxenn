@@ -33,20 +33,20 @@ export const SUPPORTED_MODELS: ModelDefinition[] = [
     model: "sonar-medium",
     version: "1.0.0",
     capabilities: ["RAG", "citations", "web_search"],
+    isActive: false // Internal simulator; never offered as a customer model
+  },
+  {
+    provider: "Google",
+    model: "gemini-3.8-flash",
+    version: "3.8",
+    capabilities: ["text_generation", "multilingual"],
     isActive: true
   },
   {
     provider: "Google",
-    model: "gemini-1.5-flash",
-    version: "1.5",
-    capabilities: ["RAG", "web_search", "large_context"],
-    isActive: true
-  },
-  {
-    provider: "Google",
-    model: "gemini-1.5-pro",
-    version: "1.5",
-    capabilities: ["RAG", "web_search", "large_context", "complex_reasoning"],
+    model: "gemini-3.1-pro-preview",
+    version: "3.1-preview",
+    capabilities: ["text_generation", "multilingual", "advanced_reasoning", "preview"],
     isActive: true
   },
   {
@@ -291,8 +291,26 @@ export class PromptIntelligenceService {
     const resolvedPromptText = this.resolvePromptText(definition.promptTemplate, definition.variables, validatedValues);
 
     // 2. Create Execution in 'queued' state
+    const modelDef = SUPPORTED_MODELS.find((model) => model.model === modelName && model.isActive);
+    if (!modelDef) {
+      throw new Error(
+        `PROMPT_MODEL_UNAVAILABLE: model "${modelName}" is not an active, supported customer model.`
+      );
+    }
+    if (modelDef.provider !== "Google") {
+      throw new Error(
+        `PROMPT_PROVIDER_UNAVAILABLE: provider "${modelDef.provider}" has no production adapter configured.`
+      );
+    }
+    if (modelDef.model !== "gemini-3.8-flash" && modelDef.model !== "gemini-3.1-pro-preview") {
+      throw new Error(
+        `PROMPT_MODEL_UNAVAILABLE: model "${modelDef.model}" has no matching production adapter.`
+      );
+    }
+
+    // Resolve the exact requested model and credentials before persisting a queued/running execution.
+    const provider = AIVisibilityProviderRegistry.getProvider("gemini", modelDef.model);
     const executionId = crypto.randomUUID();
-    const modelDef = SUPPORTED_MODELS.find(m => m.model === modelName) || SUPPORTED_MODELS[0];
 
     const execution: PromptExecution = {
       id: executionId,
@@ -317,10 +335,6 @@ export class PromptIntelligenceService {
 
     // 3. Transition to 'running'
     persisted = await this.transitionExecutionStatus(organizationId, executionId, "running");
-
-    const provider = AIVisibilityProviderRegistry.getProvider(
-      modelDef.provider.toLowerCase() === "google" ? "gemini" : "mock"
-    );
 
     const startTime = Date.now();
     try {
@@ -350,7 +364,7 @@ export class PromptIntelligenceService {
       // 4. Perform position analysis, then persist citations against this completed execution.
       await this.analyzeExecutionPositions(organizationId, persisted, brand, definition.competitors);
 
-      if (persisted.responseOrigin === "live") {
+      if (persisted.responseOrigin === "live" && result.groundingSources && result.groundingSources.length > 0) {
         try {
           const citationService =
             this.citationService ||
@@ -367,7 +381,8 @@ export class PromptIntelligenceService {
             () =>
               citationService.discoverCitationsFromExecution(
                 organizationId,
-                persisted.id
+                persisted.id,
+                result.groundingSources ?? [],
               )
           );
         } catch (citationError: unknown) {

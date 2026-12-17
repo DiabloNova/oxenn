@@ -3,7 +3,7 @@ import { generateText, LanguageModel } from 'ai';
 import { AI_CONFIG } from '@/config/ai';
 
 export interface GenerateOptions {
-  model?: 'gemini-1.5-flash' | 'gemini-1.5-pro';
+  model?: 'gemini-3.8-flash' | 'gemini-3.1-pro-preview';
   temperature?: number;
   maxTokens?: number;
   systemPrompt?: string;
@@ -20,8 +20,8 @@ export const googleProvider = googleApiKey
   ? createGoogleGenerativeAI({ apiKey: googleApiKey })
   : null;
 
-export const geminiFlashModel = googleProvider ? googleProvider('gemini-1.5-flash') : null;
-export const geminiProModel = googleProvider ? googleProvider('gemini-1.5-pro') : null;
+export const geminiFlashModel = googleProvider ? googleProvider('gemini-3.8-flash') : null;
+export const geminiProModel = googleProvider ? googleProvider('gemini-3.1-pro-preview') : null;
 
 export class GeminiLLMClient implements ILLMClient {
   private getModel(modelName?: string): LanguageModel {
@@ -30,10 +30,13 @@ export class GeminiLLMClient implements ILLMClient {
         'Gemini API key is not configured. Please set GOOGLE_AI_API_KEY in your environment.'
       );
     }
-    if (modelName === 'gemini-1.5-pro') {
-      return googleProvider('gemini-1.5-pro');
+    if (modelName === 'gemini-3.1-pro-preview') {
+      return googleProvider('gemini-3.1-pro-preview');
     }
-    return googleProvider('gemini-1.5-flash');
+    if (!modelName || modelName === 'gemini-3.8-flash') {
+      return googleProvider('gemini-3.8-flash');
+    }
+    throw new Error(`Unsupported Gemini model identifier: ${modelName}`);
   }
 
   async generateText(prompt: string, options?: GenerateOptions): Promise<string> {

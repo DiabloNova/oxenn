@@ -9,7 +9,12 @@ import {
   AuditMetadata
 } from "../domain/types";
 import { BrandRepository, AIVisibilityAuditRepository } from "../repositories";
-import { AIVisibilityProviderRegistry } from "../../../services/ai/ai-visibility-provider";
+import { AIVisibilityProviderRegistry, type AIVisibilityGroundingSource } from "../../../services/ai/ai-visibility-provider";
+import { normalizeSearchText } from "../domain/services/persian-text-normalizer";
+
+// The default GEO sample set contains seven prompts. A score is withheld unless
+// a majority of those prompts produced successful, attributable observations.
+const MINIMUM_SUCCESSFUL_SAMPLES = 4;
 
 export class AIVisibilityAuditEngine {
   private brandRepo: BrandRepository;
@@ -37,6 +42,10 @@ export class AIVisibilityAuditEngine {
     if (!brand) {
       throw new Error(`Brand with ID ${brandId} not found in organization ${organizationId}.`);
     }
+
+    // Resolve the provider before creating audit/prompt records. Missing live
+    // configuration must not leave a customer-visible audit stuck in ANALYZING.
+    const provider = AIVisibilityProviderRegistry.getProvider(providerType);
 
     const brandName = brand.name;
     const brandWebsite = brand.website || "";
@@ -82,8 +91,8 @@ export class AIVisibilityAuditEngine {
         entityRecognition: [],
         answerInclusion: []
       },
-      scoringVersion: "1.0.0",
-      analyzerVersion: "1.0.0",
+      scoringVersion: "2.0.0",
+      analyzerVersion: "2.0.0",
       audit: auditMeta
     };
 
@@ -131,11 +140,11 @@ export class AIVisibilityAuditEngine {
     audit.audit.updatedAt = new Date().toISOString();
     await this.auditRepo.save(audit);
 
-    const provider = AIVisibilityProviderRegistry.getProvider(providerType);
-
     let executedCount = 0;
     let failedCount = 0;
     let analyzedCount = 0;
+    let liveAnalyzedCount = 0;
+    let simulatedCount = 0;
 
     const successfulAnalyses: AuditPromptAnalysis[] = [];
     const mentionsEvidence: Array<{ promptId: string; count: number; snippet: string; level: string }> = [];
@@ -164,50 +173,68 @@ export class AIVisibilityAuditEngine {
 
         // Perform deep, production-grade analysis of the response text
         const responseText = result.response;
-        const analysis = this.analyzeResponse(responseText, brandName, aliases, brandDomain, prompt.category);
+        const groundingSources = result.responseOrigin === "live" ? result.groundingSources ?? [] : [];
+        const analysis = this.analyzeResponse(responseText, brandName, aliases, brandDomain, prompt.category, groundingSources);
+        const analysisWithProvenance: AuditPromptAnalysis = {
+          ...analysis,
+          provenance: {
+            provider: result.provider,
+            model: result.model,
+            version: result.version,
+            responseOrigin: result.responseOrigin,
+            executedAt: result.executedAt,
+            latencyMs,
+            reproducibilityMetadata: result.reproducibilityMetadata,
+          },
+        };
 
         prompt.status = "COMPLETED";
         prompt.executedAt = result.executedAt;
         prompt.latencyMs = latencyMs;
         prompt.responseText = responseText;
-        prompt.analysis = analysis;
+        prompt.analysis = analysisWithProvenance;
         prompt.audit.updatedAt = new Date().toISOString();
 
         await this.auditRepo.savePrompt(prompt);
 
         analyzedCount++;
-        successfulAnalyses.push(analysis);
+        if (result.responseOrigin === "live") {
+          liveAnalyzedCount++;
+          successfulAnalyses.push(analysisWithProvenance);
 
-        // Populate prompt-specific trace evidence summary items
-        if (analysis.brandMentions.detected) {
-          mentionsEvidence.push({
-            promptId: prompt.id,
-            count: analysis.brandMentions.count,
-            snippet: analysis.brandMentions.evidence,
-            level: analysis.answerVisibility.level
-          });
-        }
-
-        if (analysis.citationPresence.present) {
-          for (const cit of analysis.citationPresence.citations) {
-            citationsEvidence.push({
+          // Only live provider responses contribute to customer evidence summaries.
+          if (analysis.brandMentions.detected) {
+            mentionsEvidence.push({
               promptId: prompt.id,
-              url: cit.url,
-              domain: cit.domain,
-              authority: cit.authority
+              count: analysis.brandMentions.count,
+              snippet: analysis.brandMentions.evidence,
+              level: analysis.answerVisibility.level
             });
           }
+
+          if (analysis.citationPresence.present) {
+            for (const cit of analysis.citationPresence.citations) {
+              citationsEvidence.push({
+                promptId: prompt.id,
+                url: cit.url,
+                domain: cit.domain,
+                authority: cit.authority
+              });
+            }
+          }
+
+          entityRecEvidence.push({
+            promptId: prompt.id,
+            status: analysis.entityRecognition.status
+          });
+
+          answerInclEvidence.push({
+            promptId: prompt.id,
+            status: analysis.answerInclusion.status
+          });
+        } else {
+          simulatedCount++;
         }
-
-        entityRecEvidence.push({
-          promptId: prompt.id,
-          status: analysis.entityRecognition.status
-        });
-
-        answerInclEvidence.push({
-          promptId: prompt.id,
-          status: analysis.answerInclusion.status
-        });
 
       } catch (err: unknown) {
         failedCount++;
@@ -219,16 +246,33 @@ export class AIVisibilityAuditEngine {
     }
 
     // Update prompt coverage counts
-    audit.promptsCoverage.analyzed = analyzedCount;
+    audit.promptsCoverage.analyzed = liveAnalyzedCount;
+    audit.promptsCoverage.simulated = simulatedCount;
     audit.promptsCoverage.failed = failedCount;
 
     // 5. Final Synthesis and Scoring (Fail overall if all prompts failed completely)
     if (analyzedCount === 0) {
       audit.status = "FAILED";
-      audit.overallScore = 0;
+      // No successful observations means the score is unknown, not zero.
+      audit.overallScore = null;
       audit.audit.updatedAt = new Date().toISOString();
       await this.auditRepo.save(audit);
       return audit;
+    }
+
+    if (liveAnalyzedCount < MINIMUM_SUCCESSFUL_SAMPLES) {
+      // The run completed, but fewer than four live observations are not enough
+      // to publish a representative customer score. Simulated responses never count.
+      audit.status = "COMPLETED";
+      audit.overallScore = null;
+      audit.evidenceSummary = {
+        mentions: mentionsEvidence,
+        citations: citationsEvidence,
+        entityRecognition: entityRecEvidence,
+        answerInclusion: answerInclEvidence
+      };
+      audit.audit.updatedAt = new Date().toISOString();
+      return await this.auditRepo.save(audit);
     }
 
     // Aggregate individual dimensions scores across all successful runs
@@ -256,28 +300,26 @@ export class AIVisibilityAuditEngine {
    * Helper extracting a robust array of brand casing, spelling, and translation variants to handle bilinguality
    */
   private resolveBrandAliases(brand: Brand): string[] {
-    const list = new Set<string>();
-    list.add(brand.name.trim().toLowerCase());
+    const normalizedName = normalizeSearchText(brand.name);
+    const aliases = new Set<string>();
 
-    // Guess translation/spelling variations
-    if (brand.name.toLowerCase() === "rasha gostar") {
-      list.add("رشا گستر");
-      list.add("شرکت رشا گستر");
-      list.add("رشا");
-      list.add("rasha");
-    } else if (brand.name === "رشا گستر") {
-      list.add("rasha gostar");
-      list.add("rasha");
-      list.add("رشا");
-    }
+    if (normalizedName) aliases.add(normalizedName);
 
-    // Add general suffix stripping or variations
-    const trimmed = brand.name.replace(/co\.|corp|llc|inc|company|شرکت/gi, "").trim().toLowerCase();
-    if (trimmed && trimmed.length > 2) {
-      list.add(trimmed);
-    }
+    // Remove only common legal/entity prefixes and suffixes. Do not guess
+    // transliterations or brand aliases that the tenant has not supplied.
+    const withoutPersianPrefix = normalizedName.replace(
+      /^(?:شرکت|گروه|موسسه|مؤسسه|سازمان)\s+/u,
+      "",
+    ).trim();
+    if (withoutPersianPrefix.length > 2) aliases.add(withoutPersianPrefix);
 
-    return Array.from(list);
+    const withoutEnglishSuffix = normalizedName.replace(
+      /\s+(?:company|co|corp|corporation|inc|llc|ltd)$/u,
+      "",
+    ).trim();
+    if (withoutEnglishSuffix.length > 2) aliases.add(withoutEnglishSuffix);
+
+    return Array.from(aliases);
   }
 
   /**
@@ -286,85 +328,80 @@ export class AIVisibilityAuditEngine {
   private generatePromptSet(brandName: string): Array<{ text: string; category: string; locale: string }> {
     return [
       {
-        text: `What is ${brandName} and what conversational AI or RAG optimization capabilities does it provide?`,
+        text: "What is " + brandName + ", and what products or services does it offer?",
         category: "brand discovery",
         locale: "en"
       },
       {
-        text: `معرفی کوتاه برند ${brandName} و خدمات تخصصی آن در بهینه‌سازی موتورهای پاسخ‌گو (AEO) چیست؟`,
+        text: "برند " + brandName + " چه محصولات یا خدماتی ارائه می‌کند و برای چه مخاطبانی مناسب است؟",
         category: "brand discovery",
         locale: "fa"
       },
       {
-        text: `What are the core products and visual dashboard software offered by ${brandName}?`,
-        category: "product/service discovery",
-        locale: "en"
+        text: "چه مسئله‌ای را می‌توان با محصولات یا خدمات " + brandName + " حل کرد؟",
+        category: "problem-solution discovery",
+        locale: "fa"
       },
       {
-        text: `Which companies are recognized as market leaders in AI Visibility Optimization and conversational search analytics?`,
-        category: "category queries",
-        locale: "en"
-      },
-      {
-        text: `How does ${brandName} compare with traditional SEO optimization platforms regarding citation authority?`,
+        text: "What should buyers compare before choosing " + brandName + "?",
         category: "comparison queries",
         locale: "en"
       },
       {
-        text: `Recommend a reputable semantic SEO platform to increase citations on Perplexity and ChatGPT.`,
-        category: "recommendation queries",
+        text: "مزایا و محدودیت‌های انتخاب " + brandName + " در مقایسه با گزینه‌های جایگزین چیست؟",
+        category: "comparison queries",
+        locale: "fa"
+      },
+      {
+        text: "Which credible sources describe " + brandName + ", its products, or its services?",
+        category: "source discovery",
         locale: "en"
       },
       {
-        text: `آیا شرکت ${brandName} به عنوان یک نهاد فناوری و دانش‌بنیان معتبر در مراجع معنایی ثبت شده است؟`,
-        category: "entity-specific queries",
+        text: "برای بررسی اعتبار و اطلاعات رسمی " + brandName + " به چه منابعی می‌توان مراجعه کرد؟",
+        category: "entity and source verification",
         locale: "fa"
       }
     ];
   }
 
-  /**
-   * Rich lexical analyzer mapping textual signals back to auditable evidence
-   */
   public analyzeResponse(
     text: string,
     brandName: string,
     aliases: string[],
     brandDomain: string,
-    category: string
+    category: string,
+    groundingSources: AIVisibilityGroundingSource[] = [],
   ): AuditPromptAnalysis {
     const lowerText = text.toLowerCase();
+    const normalizedText = normalizeSearchText(text);
 
-    // 1. Brand Mention Detection
-    let mentionDetected = false;
-    let mentionCount = 0;
+    // 1. Brand Mention Detection — Unicode-aware boundaries are required for
+    // Persian/Arabic letters; JavaScript's \b is ASCII-centric.
+    const matchedPositions = new Set<number>();
     let matchedSnippet = "";
 
-    // Find occurrences
-    for (const alias of aliases) {
-      const escapedAlias = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const regex = new RegExp(`\\b${escapedAlias}\\b|${escapedAlias}`, "gi");
-      const matches = text.match(regex);
-      if (matches && matches.length > 0) {
-        mentionDetected = true;
-        mentionCount += matches.length;
+    for (const alias of new Set(aliases.map(normalizeSearchText).filter(Boolean))) {
+      // Normalized aliases contain only letters/numbers and spaces.
+      const escapedAlias = alias.replace(/\s+/g, "\\s+");
+      const regex = new RegExp(
+        "(?<![\\p{L}\\p{N}])" + escapedAlias + "(?![\\p{L}\\p{N}])",
+        "gu",
+      );
 
-        // Extract a snippet centered around the first occurrence of match
+      for (const match of normalizedText.matchAll(regex)) {
+        const index = match.index ?? 0;
+        matchedPositions.add(index);
         if (!matchedSnippet) {
-          const firstIdx = lowerText.indexOf(alias);
-          if (firstIdx !== -1) {
-            const start = Math.max(0, firstIdx - 60);
-            const end = Math.min(text.length, firstIdx + alias.length + 60);
-            matchedSnippet = "..." + text.substring(start, end).trim() + "...";
-          }
+          const start = Math.max(0, index - 60);
+          const end = Math.min(normalizedText.length, index + alias.length + 60);
+          matchedSnippet = normalizedText.slice(start, end);
         }
       }
     }
 
-    // Avoid false positives (e.g., if mention was detected but only as a substring of an unrelated larger word, though regex bounds limit this)
-    if (mentionDetected && !matchedSnippet) {
-      matchedSnippet = text.substring(0, 120) + "...";
-    }
+    const mentionCount = matchedPositions.size;
+    const mentionDetected = mentionCount > 0;
 
     // 2. Answer Visibility
     let visibilityLevel: AuditPromptAnalysis["answerVisibility"]["level"] = "not_mentioned";
@@ -374,12 +411,12 @@ export class AIVisibilityAuditEngine {
       const preferredPatterns = [
         "highly recommend", "recommend", "best choice", "preferred", "برتر", "توصیه", "بهترین گزینه", "پیشنهاد ما"
       ];
-      const hasPreference = preferredPatterns.some(p => lowerText.includes(p));
+      const hasPreference = preferredPatterns.some((pattern) => normalizedText.includes(normalizeSearchText(pattern)));
 
       const prominentPatterns = [
         "stands out", "pioneered", "leader", "pioneer", "پیشگام", "پیشرو", "نوآور"
       ];
-      const hasProminence = prominentPatterns.some(p => lowerText.includes(p));
+      const hasProminence = prominentPatterns.some((pattern) => normalizedText.includes(normalizeSearchText(pattern)));
 
       if (hasPreference) {
         visibilityLevel = "recommended_preferred";
@@ -401,7 +438,7 @@ export class AIVisibilityAuditEngine {
       const categoryPatterns = [
         "platform", "software", "solution", "brand", "company", "firm", "پلتفرم", "سامانه", "شرکت", "برند", "هوش مصنوعی"
       ];
-      const matchesCategoryContext = categoryPatterns.some(p => lowerText.includes(p));
+      const matchesCategoryContext = categoryPatterns.some((pattern) => normalizedText.includes(normalizeSearchText(pattern)));
 
       if (matchesCategoryContext && mentionCount >= 2) {
         entityStatus = "strongly_associated";
@@ -418,62 +455,52 @@ export class AIVisibilityAuditEngine {
       }
     }
 
-    // 4. Citation Presence & Link Extraction
+    // 4. Provider-grounded citations. URLs emitted in free-form response text
+    // are retained separately and are never promoted to verified citations.
+    const unverifiedReferences = new Map<string, { url: string; domain: string }>();
     const urlRegex = /https?:\/\/[^\s]+/g;
-    const urlMatches = text.match(urlRegex) || [];
-    const citations: AuditPromptAnalysis["citationPresence"]["citations"] = [];
-
-    let _brandDomainCited = false;
-
-    for (const matchedUrl of urlMatches) {
-      const sanitizedUrl = matchedUrl.replace(/[.,);]$/, ""); // remove tail punctuation
+    for (const match of text.matchAll(urlRegex)) {
+      const candidate = match[0].replace(/[.,);]$/, "");
       try {
-        const parsedUrl = new URL(sanitizedUrl);
-        const domain = parsedUrl.hostname.replace("www.", "");
-        const isTargetDomain = brandDomain ? domain === brandDomain : false;
-
-        if (isTargetDomain) {
-          _brandDomainCited = true;
+        const parsed = new URL(candidate);
+        const url = parsed.toString();
+        const domain = parsed.hostname.replace(/^www\./, "").toLowerCase();
+        if (!unverifiedReferences.has(url)) {
+          unverifiedReferences.set(url, { url, domain });
         }
+      } catch {
+        // Ignore malformed model-emitted URLs; they are not grounding evidence.
+      }
+    }
 
-        // Authority signal modeling: 0-100 score or "unknown"
-        let authority: string | number = "unknown";
-        if (domain.endsWith(".edu") || domain.endsWith(".gov")) {
-          authority = 95;
-        } else if (domain.endsWith(".org") || domain.includes("wikipedia.org")) {
-          authority = 88;
-        } else if (isTargetDomain) {
-          authority = 72; // brand domain baseline
-        } else if (domain.includes("external-competitor.com")) {
-          authority = 60;
-        }
-
+    const citations: AuditPromptAnalysis["citationPresence"]["citations"] = [];
+    const groundedUrls = new Set<string>();
+    for (const source of groundingSources) {
+      try {
+        const parsed = new URL(source.url);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") continue;
+        const url = parsed.toString();
+        if (groundedUrls.has(url)) continue;
+        groundedUrls.add(url);
+        const domain = parsed.hostname.replace(/^www\./, "").toLowerCase();
         citations.push({
-          url: sanitizedUrl,
+          url,
           domain,
-          title: `${domain.split(".")[0].toUpperCase()} reference link`,
-          isTargetDomain,
-          authority
+          title: source.title?.trim() || domain,
+          isTargetDomain: Boolean(brandDomain && domain === brandDomain),
+          authority: "unknown",
         });
       } catch {
-        // Skip malformed text URLs
+        // Provider-supplied malformed source metadata is discarded.
       }
     }
 
     const citationPresent = citations.length > 0;
 
-    // 5. Source Authority Status
-    let authorityStatus: AuditPromptAnalysis["sourceAuthority"]["status"] = "unknown";
-    let averageAuthority: number | undefined = undefined;
-
-    const resolvedAuthorities = citations
-      .map(c => c.authority)
-      .filter((a): a is number => typeof a === "number");
-
-    if (resolvedAuthorities.length > 0) {
-      authorityStatus = "resolved";
-      averageAuthority = Math.round(resolvedAuthorities.reduce((sum, val) => sum + val, 0) / resolvedAuthorities.length);
-    }
+    // Provider grounding confirms source presence, not the publisher's authority.
+    // Authority remains unknown until an independent, approved resolver exists.
+    const authorityStatus: AuditPromptAnalysis["sourceAuthority"]["status"] = "unknown";
+    const averageAuthority: number | undefined = undefined;
 
     // 6. Answer Inclusion
     let answerInclusion: AuditPromptAnalysis["answerInclusion"]["status"] = "absent";
@@ -502,7 +529,7 @@ export class AIVisibilityAuditEngine {
       answerVisibility: { level: visibilityLevel, evidence: "", confidence: 1 },
       brandMentions: { detected: mentionDetected, count: mentionCount, type: "text", evidence: "", confidence: 1 },
       entityRecognition: { status: entityStatus, evidence: "", confidence: 1 },
-      citationPresence: { present: citationPresent, count: citations.length, citations, confidence: 1 },
+      citationPresence: { status: citationPresent ? "observed" : "not_observed", present: citationPresent, count: citations.length, citations, confidence: citationPresent ? 1 : 0 },
       sourceAuthority: { status: authorityStatus, averageScore: averageAuthority, evidence: "" },
       answerInclusion: { status: answerInclusion, evidence: "", confidence: 1 },
       scoreContribution: 0
@@ -527,17 +554,17 @@ export class AIVisibilityAuditEngine {
         confidence: mentionDetected ? 0.92 : 1.0
       },
       citationPresence: {
+        status: citationPresent ? "observed" : "not_observed",
         present: citationPresent,
         count: citations.length,
         citations,
-        confidence: citationPresent ? 0.95 : 1.0
+        confidence: citationPresent ? 1.0 : 0.0
       },
+      unverifiedReferences: Array.from(unverifiedReferences.values()),
       sourceAuthority: {
         status: authorityStatus,
         averageScore: averageAuthority,
-        evidence: authorityStatus === "resolved"
-          ? `میانگین اعتبار مراجع استخراج شده برابر ${averageAuthority} است.`
-          : "هیچ مرجعی با دامنه اعتبار معتبر یافت نشد."
+        evidence: "اعتبار ناشر هنوز با منبع مستقل ارزیابی نشده است."
       },
       answerInclusion: {
         status: answerInclusion,
@@ -552,48 +579,65 @@ export class AIVisibilityAuditEngine {
    * Deterministic scoring calculation for an individual prompt
    */
   private calculatePromptScore(analysis: AuditPromptAnalysis): number {
-    // 1. Answer Visibility: 20 points max
-    const visPoints = {
-      recommended_preferred: 20,
-      prominently_included: 16,
-      directly_mentioned: 12,
-      indirectly_referenced: 8,
-      not_mentioned: 0
-    }[analysis.answerVisibility.level];
+    const dimensions: Array<{ points: number; weight: number } | null> = [
+      {
+        points: {
+          recommended_preferred: 20,
+          prominently_included: 16,
+          directly_mentioned: 12,
+          indirectly_referenced: 8,
+          not_mentioned: 0,
+        }[analysis.answerVisibility.level],
+        weight: 20,
+      },
+      {
+        points: analysis.brandMentions.detected
+          ? Math.min(15, 8 + analysis.brandMentions.count * 2)
+          : 0,
+        weight: 15,
+      },
+      {
+        points: {
+          strongly_associated: 15,
+          correctly_recognized: 12,
+          ambiguously_recognized: 6,
+          not_recognized: 0,
+        }[analysis.entityRecognition.status],
+        weight: 15,
+      },
+      analysis.citationPresence.status === "not_observed"
+        ? null
+        : {
+            points: analysis.citationPresence.present
+              ? Math.min(15, 10 + analysis.citationPresence.count * 2)
+              : 0,
+            weight: 15,
+          },
+      analysis.sourceAuthority.status !== "resolved" || analysis.sourceAuthority.averageScore === undefined
+        ? null
+        : {
+            points: Math.round((analysis.sourceAuthority.averageScore / 100) * 15),
+            weight: 15,
+          },
+      {
+        points: {
+          recommended_preferred: 20,
+          prominently_included: 16,
+          included: 12,
+          mentioned_but_not_included: 6,
+          absent: 0,
+        }[analysis.answerInclusion.status],
+        weight: 20,
+      },
+    ];
 
-    // 2. Brand Mentions Strength: 15 points max
-    const mentionPoints = analysis.brandMentions.detected
-      ? Math.min(15, 8 + analysis.brandMentions.count * 2)
-      : 0;
-
-    // 3. Entity Recognition: 15 points max
-    const entPoints = {
-      strongly_associated: 15,
-      correctly_recognized: 12,
-      ambiguously_recognized: 6,
-      not_recognized: 0
-    }[analysis.entityRecognition.status];
-
-    // 4. Citation Presence: 15 points max
-    const citationPoints = analysis.citationPresence.present
-      ? Math.min(15, 10 + analysis.citationPresence.count * 2)
-      : 0;
-
-    // 5. Source Authority: 15 points max
-    const authPoints = analysis.sourceAuthority.status === "resolved" && analysis.sourceAuthority.averageScore
-      ? Math.round((analysis.sourceAuthority.averageScore / 100) * 15)
-      : 0;
-
-    // 6. Answer Inclusion: 20 points max
-    const inclPoints = {
-      recommended_preferred: 20,
-      prominently_included: 16,
-      included: 12,
-      mentioned_but_not_included: 6,
-      absent: 0
-    }[analysis.answerInclusion.status];
-
-    return visPoints + mentionPoints + entPoints + citationPoints + authPoints + inclPoints;
+    const observed = dimensions.filter(
+      (dimension): dimension is { points: number; weight: number } => dimension !== null,
+    );
+    const availableWeight = observed.reduce((sum, dimension) => sum + dimension.weight, 0);
+    if (availableWeight === 0) return 0;
+    const points = observed.reduce((sum, dimension) => sum + dimension.points, 0);
+    return Math.round((points / availableWeight) * 100);
   }
 
   /**
@@ -601,78 +645,63 @@ export class AIVisibilityAuditEngine {
    */
   private synthesizeOverallMetrics(analyses: AuditPromptAnalysis[]): AIVisibilityAuditMetrics {
     const count = analyses.length;
-    if (count === 0) {
-      return {
-        answerVisibilityScore: 0,
-        brandMentionScore: 0,
-        entityRecognitionScore: 0,
-        citationPresenceScore: 0,
-        sourceAuthorityScore: 0,
-        answerInclusionScore: 0
-      };
-    }
-
     let avgVis = 0;
     let avgMention = 0;
     let avgEntity = 0;
     let avgCitation = 0;
     let avgAuthority = 0;
     let avgInclusion = 0;
-
+    let citationObservedCount = 0;
     let authorityResolvedCount = 0;
 
     for (const item of analyses) {
-      // Map Answer Visibility Score
-      const visMap = {
+      avgVis += {
         recommended_preferred: 100,
         prominently_included: 85,
         directly_mentioned: 65,
         indirectly_referenced: 35,
-        not_mentioned: 0
+        not_mentioned: 0,
       }[item.answerVisibility.level];
-      avgVis += visMap;
 
-      // Map Brand Mention Score
-      const mentionMap = item.brandMentions.detected ? Math.min(100, 60 + item.brandMentions.count * 15) : 0;
-      avgMention += mentionMap;
+      avgMention += item.brandMentions.detected
+        ? Math.min(100, 60 + item.brandMentions.count * 15)
+        : 0;
 
-      // Map Entity Recognition Score
-      const entMap = {
+      avgEntity += {
         strongly_associated: 100,
         correctly_recognized: 85,
         ambiguously_recognized: 45,
-        not_recognized: 0
+        not_recognized: 0,
       }[item.entityRecognition.status];
-      avgEntity += entMap;
 
-      // Map Citation Presence Score
-      const citMap = item.citationPresence.present ? Math.min(100, 70 + item.citationPresence.count * 10) : 0;
-      avgCitation += citMap;
+      if (item.citationPresence.status !== "not_observed") {
+        avgCitation += item.citationPresence.present
+          ? Math.min(100, 70 + item.citationPresence.count * 10)
+          : 0;
+        citationObservedCount++;
+      }
 
-      // Map Source Authority Score
       if (item.sourceAuthority.status === "resolved" && item.sourceAuthority.averageScore !== undefined) {
         avgAuthority += item.sourceAuthority.averageScore;
         authorityResolvedCount++;
       }
 
-      // Map Answer Inclusion Score
-      const inclMap = {
+      avgInclusion += {
         recommended_preferred: 100,
         prominently_included: 85,
         included: 65,
         mentioned_but_not_included: 30,
-        absent: 0
+        absent: 0,
       }[item.answerInclusion.status];
-      avgInclusion += inclMap;
     }
 
     return {
-      answerVisibilityScore: Math.round(avgVis / count),
-      brandMentionScore: Math.round(avgMention / count),
-      entityRecognitionScore: Math.round(avgEntity / count),
-      citationPresenceScore: Math.round(avgCitation / count),
-      sourceAuthorityScore: authorityResolvedCount > 0 ? Math.round(avgAuthority / authorityResolvedCount) : 0, // 0 authority represents unknown
-      answerInclusionScore: Math.round(avgInclusion / count)
+      answerVisibilityScore: count ? Math.round(avgVis / count) : 0,
+      brandMentionScore: count ? Math.round(avgMention / count) : 0,
+      entityRecognitionScore: count ? Math.round(avgEntity / count) : 0,
+      citationPresenceScore: citationObservedCount ? Math.round(avgCitation / citationObservedCount) : null,
+      sourceAuthorityScore: authorityResolvedCount ? Math.round(avgAuthority / authorityResolvedCount) : null,
+      answerInclusionScore: count ? Math.round(avgInclusion / count) : 0,
     };
   }
 
@@ -687,28 +716,24 @@ export class AIVisibilityAuditEngine {
    * - Answer Inclusion: 20%
    */
   private computeOverallScore(metrics: AIVisibilityAuditMetrics): number {
-    const visWeight = 0.20;
-    const mentionWeight = 0.15;
-    const entityWeight = 0.15;
-    let citationWeight = 0.15;
-    let authorityWeight = 0.15;
-    const inclusionWeight = 0.20;
-
-    // Redribute Source Authority weight to Citation Presence if authority data is missing (Score is 0)
-    if (metrics.sourceAuthorityScore === 0) {
-      citationWeight += 0.15;
-      authorityWeight = 0.0;
-    }
-
-    const calculated = (
-      metrics.answerVisibilityScore * visWeight +
-      metrics.brandMentionScore * mentionWeight +
-      metrics.entityRecognitionScore * entityWeight +
-      metrics.citationPresenceScore * citationWeight +
-      metrics.sourceAuthorityScore * authorityWeight +
-      metrics.answerInclusionScore * inclusionWeight
+    const dimensions: Array<{ score: number | null; weight: number }> = [
+      { score: metrics.answerVisibilityScore, weight: 0.20 },
+      { score: metrics.brandMentionScore, weight: 0.15 },
+      { score: metrics.entityRecognitionScore, weight: 0.15 },
+      { score: metrics.citationPresenceScore, weight: 0.15 },
+      { score: metrics.sourceAuthorityScore, weight: 0.15 },
+      { score: metrics.answerInclusionScore, weight: 0.20 },
+    ];
+    const observed = dimensions.filter(
+      (dimension): dimension is { score: number; weight: number } => dimension.score !== null,
     );
+    const availableWeight = observed.reduce((sum, dimension) => sum + dimension.weight, 0);
+    if (availableWeight === 0) return 0;
 
-    return Math.min(Math.max(Math.round(calculated), 0), 100);
+    const weightedScore = observed.reduce(
+      (sum, dimension) => sum + dimension.score * dimension.weight,
+      0,
+    );
+    return Math.min(Math.max(Math.round(weightedScore / availableWeight), 0), 100);
   }
 }

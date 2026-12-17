@@ -34,8 +34,8 @@ The domain models are defined in `src/features/ai-intelligence/domain/types/inde
 ## 3. Provider Abstraction
 
 The domain layer depends on the `IAIVisibilityProvider` interface rather than a direct concrete SDK:
-- **`MockAIVisibilityProvider`:** Implements high-fidelity, deterministic lexical and citation simulation in both Persian and English.
-- **`GeminiAIVisibilityProvider`:** Integrates with the existing Google Gemini LLM client.
+- **`MockAIVisibilityProvider`:** Deterministic test/development simulator only. It must be selected explicitly and is rejected when NODE_ENV=production. It is never a customer evidence source.
+- **`GeminiAIVisibilityProvider`:** Integrates with the existing Google Gemini LLM client. The current customer-facing GEO path requires GOOGLE_AI_API_KEY and supports Gemini 3.8 Flash (stable) and Gemini 3.1 Pro (preview) through explicit model selection. No ChatGPT or Perplexity adapter is currently available.
 
 ---
 
@@ -64,4 +64,20 @@ If citation authority is missing, it is stored strictly as `"unknown"` (separate
 [PENDING] -> [RUNNING] -> [ANALYZING] -> [COMPLETED] / [FAILED]
 ```
 
-- **Partial Failure Support:** One failed prompt does not destroy the entire audit. If some prompts fail, their errors are persisted, while the successful prompts are scored, providing a partial audit score.
+- **Partial Failure Support:** Failed prompt errors and successful observations are persisted independently. The aggregate score is withheld (null/unknown) unless at least four of the seven controlled prompts succeed. Zero successful prompts produces FAILED; one to three successful prompts complete collection but remain insufficient for an aggregate score. A missing score is never represented as zero.
+
+## 6. Production execution and provenance contract (2026-12-17)
+
+- Provider resolution and credential checks happen before audit/prompt rows are created. An unavailable live provider must not leave a customer audit stuck in PENDING, RUNNING, or ANALYZING.
+- Each successful AuditPrompt stores provider, model, provider version, response origin (live/simulated), execution timestamp, latency, and provider reproducibility metadata inside its analysis JSON.
+- The audit and analyzer versions are 2.0.0 for this contract. Legacy v1 audits are not shown as verified customer observations.
+- The current GEO dashboard restores the latest persisted v2 audit for the selected tenant-owned brand. It does not execute an audit as a page-read side effect.
+- The aggregate index is a summary of the controlled Gemini sample set, not market share, a guaranteed ranking, or proof of visibility across every generative engine. The UI must disclose sample coverage and provider scope.
+- Mock provider output is not allowed in production, including fallback behavior when credentials are missing. Missing credentials produce an explicit unavailable error before persistence.
+## 7. Citation and authority evidence boundary (2026-12-17)
+
+- A URL appearing in free-form model text is an **unverified model-emitted reference**, not a citation occurrence. It is retained separately for inspection and is not counted as a grounded citation.
+- Citation presence is observable only when the provider returns structured grounding-source metadata. The current Gemini text adapter does not return grounding metadata, so citation presence is NOT_OBSERVED for its current runs.
+- Publisher authority is a separate dimension and remains UNKNOWN until an independent, approved authority resolver is connected. A missing authority measurement is not a score of zero.
+- GEO aggregate scoring excludes citation/authority dimensions that were not observed and redistributes their weights across observed dimensions. The UI must disclose this behavior.
+

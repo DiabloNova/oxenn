@@ -69,7 +69,7 @@ export default function AeoPlaygroundPage() {
   const [variableValues, setVariableValues] = useState<Record<string, string>>({});
 
   // Execution Comparison models selection
-  const [selectedModels, setSelectedModels] = useState<string[]>(["sonar-medium"]);
+  const [selectedModels, setSelectedModels] = useState<string[]>(["gemini-3.8-flash"]);
 
   // Scheduler Form
   const [showSchedulePanel, setShowSchedulePanel] = useState(false);
@@ -583,13 +583,13 @@ export default function AeoPlaygroundPage() {
                     <span className="text-xs font-bold text-[var(--text-secondary)]">
                       {isRtl ? "انتخاب مدل‌ها:" : "Select Models:"}
                     </span>
-                    {["sonar-medium", "gemini-1.5-flash", "gemini-1.5-pro"].map((m) => (
+                    {["gemini-3.8-flash", "gemini-3.1-pro-preview"].map((m) => (
                       <button
                         key={m}
                         onClick={() => toggleModel(m)}
                         className={`px-3 py-1.5 text-[10px] font-black rounded-lg border transition-all cursor-pointer ${selectedModels.includes(m) ? "bg-[var(--sky-blue-500)]/10 text-[var(--sky-blue-500)] border-[var(--sky-blue-500)]" : "bg-[var(--card)] text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--text-muted)]"}`}
                       >
-                        {m}
+                        {m === "gemini-3.8-flash" ? (isRtl ? "Gemini 3.8 Flash · پایدار" : "Gemini 3.8 Flash · Stable") : (isRtl ? "Gemini 3.1 Pro · پیش‌نمایش" : "Gemini 3.1 Pro · Preview")}
                       </button>
                     ))}
                   </div>

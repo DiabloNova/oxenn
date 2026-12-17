@@ -118,6 +118,22 @@ export async function runAeoContentIntelligenceTests() {
       pageEntities.set(testPage.id, [testEntity]);
     });
 
+    // 0.1 Production analysis must not invent a page body from metadata or demo copy.
+    await TenantContextManager.runWithTenantContext(tenantA, "usr-test-1", "ctx-no-source", async () => {
+      let failure: Error | null = null;
+      try {
+        await service.executeAnalysis(tenantA, testPage.id);
+      } catch (error: unknown) {
+        failure = error instanceof Error ? error : new Error(String(error));
+      }
+      assert.notStrictEqual(failure, null, "AEO must reject a page without acquired content evidence.");
+      assert.strictEqual(
+        failure!.message.includes("AEO_CONTENT_UNAVAILABLE"),
+        true,
+        "AEO must report the missing content evidence explicitly."
+      );
+    });
+
     // 1. Answerability Analysis
     console.log("▶ TEST: Conversational Answerability evaluation...");
     await TenantContextManager.runWithTenantContext(tenantA, "usr-test-1", "ctx-answerability", async () => {

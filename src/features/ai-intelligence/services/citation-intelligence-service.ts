@@ -16,6 +16,7 @@ import {
   AIVisibilityAuditRepository,
   PromptIntelligenceRepository
 } from "../repositories";
+import type { AIVisibilityGroundingSource } from "../../../services/ai/ai-visibility-provider";
 
 export class CitationIntelligenceService {
   private repo: CitationIntelligenceRepository;
@@ -82,7 +83,7 @@ export class CitationIntelligenceService {
   }
 
   /** Discovers citations from a persisted successful prompt execution. */
-  public async discoverCitationsFromExecution(organizationId: string, executionId: string): Promise<CitationOccurrence[]> {
+  public async discoverCitationsFromExecution(organizationId: string, executionId: string, groundingSources: AIVisibilityGroundingSource[] = []): Promise<CitationOccurrence[]> {
     const execution: PromptExecution | null = await this.executionRepo.findExecutionById(organizationId, executionId);
     if (!execution) throw new Error("Citation discovery requires an execution belonging to the current workspace.");
     if (execution.organizationId !== organizationId) throw new Error("Citation discovery cannot use an execution owned by another workspace.");
@@ -96,8 +97,9 @@ export class CitationIntelligenceService {
       throw new Error("Citation discovery requires resolved prompt text and engine identity from the execution.");
     }
 
-    const matches = Array.from(execution.responseText.matchAll(/https?:\/\/[^\s]+/g));
-    if (matches.length === 0) return [];
+    // Free-form model output may contain invented URLs. Only explicit provider
+    // grounding metadata can create citation occurrences.
+    if (groundingSources.length === 0) return [];
     const brandsRes = await this.brandRepo.findByOrganizationId(organizationId);
     const onlyBrand = brandsRes.data.length === 1 ? brandsRes.data[0] : null;
     const profileValue = onlyBrand?.properties?.brandProfile;
@@ -122,9 +124,9 @@ export class CitationIntelligenceService {
     const occurredAt = new Date(execution.executedAt);
     if (Number.isNaN(occurredAt.getTime())) throw new Error("Prompt execution has an invalid executedAt timestamp.");
 
-    for (let matchIndex = 0; matchIndex < matches.length; matchIndex += 1) {
-      const match = matches[matchIndex];
-      const sanitizedUrl = match[0].replace(/[.,);]$/, "");
+    for (let matchIndex = 0; matchIndex < groundingSources.length; matchIndex += 1) {
+      const groundedSource = groundingSources[matchIndex];
+      const sanitizedUrl = groundedSource.url;
       const normalizedUrl = this.normalizeUrl(sanitizedUrl);
       if (!normalizedUrl) continue;
       let domain: string;
@@ -146,11 +148,7 @@ export class CitationIntelligenceService {
       source.classification = classification;
       source = await this.repo.saveSource(source);
 
-      const matchPosition = match.index;
-      const excerptText = matchPosition === undefined ? undefined : execution.responseText.slice(
-        Math.max(0, matchPosition - 50),
-        Math.min(execution.responseText.length, matchPosition + sanitizedUrl.length + 50),
-      ).trim();
+      const excerptText = groundedSource.excerpt?.trim() || groundedSource.title?.trim() || undefined;
       const occurrence: CitationOccurrence = {
         id: crypto.randomUUID(), organizationId, sourceId: source.id, executionId: execution.id,
         engineId: `${execution.provider}:${execution.model}`, promptText: execution.resolvedPromptText,
