@@ -22,7 +22,8 @@ import {
 import {
   createAndRunAuditAction,
   getAuditDetailsAction,
-  getBrandsAction
+  getBrandsAction,
+  getLatestAuditForBrandAction
 } from "@/app/actions/ai-visibility-audit";
 import { Brand, AIVisibilityAudit, AuditPrompt } from "@/features/ai-intelligence/domain/types";
 
@@ -50,8 +51,20 @@ export default function GeoVisibilityAuditDashboard() {
         setBrands(res.result);
         setSelectedBrandId(res.result[0].id);
 
+        const latestAuditRes = await getLatestAuditForBrandAction(res.result[0].id);
+        if (latestAuditRes.success && latestAuditRes.result) {
+          setActiveAudit(latestAuditRes.result);
+          const detailsRes = await getAuditDetailsAction({ auditId: latestAuditRes.result.id });
+          if (detailsRes.success && detailsRes.result) {
+            setPrompts(detailsRes.result.prompts);
+          }
+        } else if (!latestAuditRes.success) {
+          setErrorMsg(latestAuditRes.error || (isRtl ? "خطا در دریافت آخرین پایش" : "Failed to load the latest GEO observation"));
+        }
       } else if (!res.success) {
         setErrorMsg(isRtl ? "خطا در بارگذاری برندهای متصل" : "Failed to load tenant brands");
+      } else {
+        setErrorMsg(isRtl ? "برای شروع پایش، ابتدا پروفایل برند را تکمیل کنید." : "Configure a brand profile before starting GEO observations.");
       }
       setIsLoading(false);
     }
@@ -64,6 +77,24 @@ export default function GeoVisibilityAuditDashboard() {
     setActiveAudit(null);
     setPrompts([]);
     setErrorMsg(null);
+    setIsLoading(true);
+
+    try {
+      const latestAuditRes = await getLatestAuditForBrandAction(brandId);
+      if (latestAuditRes.success && latestAuditRes.result) {
+        setActiveAudit(latestAuditRes.result);
+        const detailsRes = await getAuditDetailsAction({ auditId: latestAuditRes.result.id });
+        if (detailsRes.success && detailsRes.result) {
+          setPrompts(detailsRes.result.prompts);
+        }
+      } else if (!latestAuditRes.success) {
+        setErrorMsg(latestAuditRes.error || (isRtl ? "خطا در دریافت آخرین پایش" : "Failed to load the latest GEO observation"));
+      }
+    } catch {
+      setErrorMsg(isRtl ? "بارگذاری آخرین پایش ناموفق بود." : "Could not load the latest GEO observation.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const triggerNewAudit = () => {
