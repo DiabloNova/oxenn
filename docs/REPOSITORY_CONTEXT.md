@@ -319,7 +319,7 @@ When evidence is missing, use **unknown** rather than converting an intention, d
 
 ## 13. Search Intelligence execution branch — 2026-12-17
 
-The following notes describe source-level changes on the dedicated branch feat/search-intelligence-platform-2026-12-17 at commit a1a4059d0331c9c7bffd01d3d8046f8399adba2f. They do **not** update or replace the historical main snapshot metadata above, and they do not establish runtime, production, or CI verification.
+The following notes describe source-level changes on the dedicated implementation branch feat/search-intelligence-platform, based on main at commit 8517bae5e5cd2a67ace3109a388b2204d64120c7. They do **not** update or replace the historical main snapshot metadata above, and they do not establish runtime, production, or CI verification.
 
 ### AEO content evidence boundary
 - The current canonical Page domain/persistence path stores URL/path, title, meta description, HTTP/indexability metadata, content hash, word count, and crawl timestamps. It does not persist the acquired page body.
