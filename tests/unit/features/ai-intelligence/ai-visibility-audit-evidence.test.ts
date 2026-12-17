@@ -176,6 +176,40 @@ describe("AI visibility audit evidence semantics", () => {
     expect(audit.overallScore).toBeNull();
   });
 
+  it("never scores simulated responses as customer observations", async () => {
+    providerMocks.getProvider.mockReturnValue({
+      executePrompt: vi.fn().mockResolvedValue({
+        provider: "MockEngine",
+        model: "simulator",
+        responseOrigin: "simulated",
+        prompt: "Describe Example Brand",
+        response: "Example Brand provides software services.",
+        executedAt: "2026-12-17T00:00:00.000Z",
+        status: "success",
+        simulated: true,
+      }),
+    });
+
+    const brandRepository = {
+      findById: vi.fn().mockResolvedValue(brand),
+    } as unknown as BrandRepository;
+    const auditRepository = {
+      save: saveAudit,
+      savePrompt,
+    } as unknown as AIVisibilityAuditRepository;
+
+    const audit = await new AIVisibilityAuditEngine(
+      brandRepository,
+      auditRepository,
+    ).executeAudit(brand.organizationId, brand.id, "test-user", "mock");
+
+    expect(audit.status).toBe("COMPLETED");
+    expect(audit.overallScore).toBeNull();
+    expect(audit.promptsCoverage.analyzed).toBe(0);
+    expect(audit.promptsCoverage.simulated).toBe(7);
+    expect(audit.evidenceSummary.mentions).toEqual([]);
+  });
+
   it("keeps the score unknown when every provider prompt fails", async () => {
     const brandRepository = {
       findById: vi.fn().mockResolvedValue(brand),
