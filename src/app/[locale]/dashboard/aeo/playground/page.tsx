@@ -589,7 +589,7 @@ export default function AeoPlaygroundPage() {
                         onClick={() => toggleModel(m)}
                         className={`px-3 py-1.5 text-[10px] font-black rounded-lg border transition-all cursor-pointer ${selectedModels.includes(m) ? "bg-[var(--sky-blue-500)]/10 text-[var(--sky-blue-500)] border-[var(--sky-blue-500)]" : "bg-[var(--card)] text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--text-muted)]"}`}
                       >
-                        {m}
+                        {m === "gemini-3.8-flash" ? (isRtl ? "Gemini 3.8 Flash · پایدار" : "Gemini 3.8 Flash · Stable") : (isRtl ? "Gemini 3.1 Pro · پیش‌نمایش" : "Gemini 3.1 Pro · Preview")}
                       </button>
                     ))}
                   </div>
