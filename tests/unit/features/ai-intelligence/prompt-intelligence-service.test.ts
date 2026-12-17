@@ -174,7 +174,7 @@ describe("PromptIntelligenceService execution input guard", () => {
         status: "success",
         provider: "Google",
         model: "gemini-3.8-flash",
-        version: "1.5",
+        version: "3.8",
         responseOrigin: "live",
         response: "No links here",
         latencyMs: 1,
