@@ -263,7 +263,7 @@ export default function GeoVisibilityAuditDashboard() {
               <CardHeader className="border-b border-[var(--border)]/50 pb-4">
                 <CardTitle className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
                   <Award size={16} className="text-[var(--sky-blue-500)]" />
-                  <span>{isRtl ? "نمره رویت‌پذیری کلی" : "Composite Visibility"}</span>
+                  <span>{isRtl ? "شاخص حضور برند" : "Brand visibility index"}</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
                   {isRtl ? "شاخص مشاهده‌شده حضور برند" : "Observed brand visibility index"}
