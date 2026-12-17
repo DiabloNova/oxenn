@@ -33,7 +33,7 @@ export const SUPPORTED_MODELS: ModelDefinition[] = [
     model: "sonar-medium",
     version: "1.0.0",
     capabilities: ["RAG", "citations", "web_search"],
-    isActive: true
+    isActive: false // Internal simulator; never offered as a customer model
   },
   {
     provider: "Google",
@@ -291,8 +291,21 @@ export class PromptIntelligenceService {
     const resolvedPromptText = this.resolvePromptText(definition.promptTemplate, definition.variables, validatedValues);
 
     // 2. Create Execution in 'queued' state
+    const modelDef = SUPPORTED_MODELS.find((model) => model.model === modelName && model.isActive);
+    if (!modelDef) {
+      throw new Error(
+        `PROMPT_MODEL_UNAVAILABLE: model "${modelName}" is not an active, supported customer model.`
+      );
+    }
+    if (modelDef.provider !== "Google") {
+      throw new Error(
+        `PROMPT_PROVIDER_UNAVAILABLE: provider "${modelDef.provider}" has no production adapter configured.`
+      );
+    }
+
+    // Resolve credentials before persisting a queued/running execution.
+    const provider = AIVisibilityProviderRegistry.getProvider("gemini");
     const executionId = crypto.randomUUID();
-    const modelDef = SUPPORTED_MODELS.find(m => m.model === modelName) || SUPPORTED_MODELS[0];
 
     const execution: PromptExecution = {
       id: executionId,
@@ -317,10 +330,6 @@ export class PromptIntelligenceService {
 
     // 3. Transition to 'running'
     persisted = await this.transitionExecutionStatus(organizationId, executionId, "running");
-
-    const provider = AIVisibilityProviderRegistry.getProvider(
-      modelDef.provider.toLowerCase() === "google" ? "gemini" : "mock"
-    );
 
     const startTime = Date.now();
     try {
