@@ -834,6 +834,7 @@ export interface AIVisibilityAudit {
     total: number;
     executed: number;
     analyzed: number;
+    simulated?: number;
     failed: number;
     skipped: number;
   };
