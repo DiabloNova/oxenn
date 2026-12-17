@@ -6,7 +6,6 @@ import GeoVisibilityAuditDashboard from "@/components/features/geo/GeoVisibility
 import {
   BookOpen,
   BrainCircuit,
-  FileText,
   Map,
   Network,
   Wrench,
