@@ -332,7 +332,7 @@ The following notes describe source-level changes on the dedicated branch feat/s
 - The GEO audit engine resolves the provider before creating audit/prompt records, so missing provider configuration should not leave a new audit stuck in an intermediate state.
 - Successful prompt observations persist provider, model, version, response origin, execution timestamp, latency, and reproducibility metadata in the prompt analysis JSON.
 - If every prompt sample fails, or fewer than four of the seven controlled samples succeed, the audit score is null (unknown), not zero. Successful prompt records persist provider/model/version/response-origin/timestamp/latency provenance. The new GEO view filters out historical v1 audits and shows the latest v2 observation only.
-- The current customer-facing GEO observation UI supports Google Gemini only. ChatGPT and Perplexity are not implemented by this provider registry and must not be advertised as supported. Prompt Intelligence also rejects inactive/unsupported models before creating an execution and passes the exact selected Gemini model to the adapter; the prompt playground no longer offers the simulator as a customer model.
+- The current customer-facing GEO observation UI supports Google Gemini only. ChatGPT and Perplexity are not implemented by this provider registry and must not be advertised as supported. Prompt Intelligence also rejects inactive/unsupported models before creating an execution and passes the exact selected Gemini model to the adapter; the prompt playground no longer offers the simulator as a customer model. URLs emitted in free-form model text are unverified references, not citations. Citation occurrences are admitted only from structured provider grounding metadata; the current Gemini text adapter provides none, so citation presence and publisher authority remain UNKNOWN.
 
 ### SEO legacy endpoint
 - The legacy /api/v1/optimization/technical endpoint no longer returns fixed technical scores or heuristic findings and no longer invokes the external crawler outside the canonical acquisition path. It returns an explicit 503 unavailable response until connected to tenant-scoped acquisition and persisted page evidence.
@@ -342,6 +342,7 @@ The following notes describe source-level changes on the dedicated branch feat/s
 - The AEO root page now presents the seven owner-approved AEO sections; the content-readiness panel uses the extracted AEO content dashboard component.
 - The GEO root page now owns the five GEO capability areas and the brand-observation workflow. The old /dashboard/aeo/audits route redirects to /dashboard/geo.
 - The SEO root page now presents the six owner-approved SEO sections and links to the technical SEO workspace.
+- A deterministic Persian/Arabic search normalizer now maps Arabic Yeh/Kaf, both Arabic digit sets, diacritics, tatweel, and common half-space/spacing variants for GEO brand matching. It is lexical normalization, not transliteration or semantic matching.
 - These are branch-local UI changes; browser, responsive, accessibility, RTL/LTR, and light/dark visual verification remains pending.
 
 ### Verification caveat
