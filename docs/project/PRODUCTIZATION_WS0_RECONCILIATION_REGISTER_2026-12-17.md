@@ -1,0 +1,482 @@
+# Oxenn Productization — WS0 Reconciliation and Conflict Register
+
+**Status:** Evidence-backed reconciliation register — WS0 remains IN PROGRESS.  
+**As of:** 2026-12-17  
+**Execution authority:** Stele `DOC-262` — *Oxenn Productization Master Plan — Iran-First, Evidence-to-Outcome v1.0*  
+**Tracking task:** Stele `TASK-263`  
+**Repository:** `DiabloNova/oxenn`  
+**Branch:** `productization/phase-1-ws0-baseline-2026-12-17`  
+**Main baseline:** `8517bae5e5cd2a67ace3109a388b2204d64120c7`
+
+## 1. Purpose and decision rules
+
+This register expands the initial WS0 snapshot with source-of-truth reconciliation, branch/PR/task inventory, deployment and migration evidence, and code-level trust-boundary observations.
+
+DOC-262 is the sole productization execution authority. Existing product decisions and architecture remain constraints, not independent authorization to continue old implementation sequences.
+
+Disposition vocabulary:
+
+- **Retain and map:** preserve the artifact and link it to a current DOC-262 workstream.
+- **Completed with evidence:** only when current, relevant acceptance evidence exists.
+- **Revalidate:** inspect against the current main/code/runtime before deciding.
+- **Redesign:** current behavior or architecture conflicts with an approved product/trust invariant.
+- **Defer:** keep as future work, not part of current execution.
+- **Hold:** preserve the artifact and its status; do not continue until mapped and explicitly authorized.
+- **Retire after owner approval:** never delete or close historical state automatically.
+
+No historical task, branch, PR, migration, or deployment is modified by this register.
+
+## 2. Source-of-truth register
+
+| Source | Authority and current use | Limitation |
+|---|---|---|
+| Stele `DOC-262` | Sole execution sequence, workstream definitions, supersession rules, and exit gates. | Does not itself authorize code, DB, PR, provider, or deployment changes. |
+| Stele `KNOW-66` | Owner-approved MVP audience: physical-product sellers, digital-product sellers, service providers, and social-commerce sellers; existing offers only; Oxenn assesses, plans, tracks, and manages execution but does not autonomously perform external actions. | Product approval is not proof of implementation. |
+| Stele `DOC-18` | Strategic product model: Digital Product Assessment and Product Value & Competitiveness Assessment, connected by shared planning, approval, and outcome measurement. | Strategic context, not an implementation baseline. |
+| Stele `DOC-243` / `DOC-220` | Integrated platform, independently selectable SEO/AEO/GEO services, optional bundles, Iran-first validation, then staged expansion. | Roadmap stages are strategic sequence, not completed milestones or dated commitments. |
+| Stele `KNOW-25` | SEO, AEO, and GEO must be independently selectable/usable; shared Workspace with separate entitlements and quotas. | Explicitly does not claim routes, checkout, billing, or entitlements are already enforcing this. |
+| Stele `KNOW-64` | Registration and server-authenticated session required for every service, including free access. | Existing evidence is route-specific and dated; not platform-wide runtime proof. |
+| `docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md` | Owner-approved product scope, version 1.0, effective 2026-11-12. | Explicitly separates product scope from implementation/release status. |
+| `docs/architecture/OXENN_PRODUCT_ARCHITECTURE.md` | Nine-domain target architecture and technical/product boundaries. | Revision 2026-11-07; target architecture, not proof of implementation. |
+| `docs/project/MVP_ENGINEERING_BASELINE.md` | Historical engineering mapping and gap vocabulary. | Code observations are tied to older baselines, including `main@7bd17ac5d6ff1621fdc00ca2882a12268fbc9bf4`; not a current full audit. |
+| `docs/REPOSITORY_CONTEXT.md` | Repository orientation and engineering constraints. | Snapshot is 2026-11-02 at `1517034c5820fb2215567ad3dff2bf04da30c800`; revalidate all current claims. |
+| `AGENTS.md` | Mandatory repository safety, evidence, minimality, verification, and stop rules. | Must be followed alongside DOC-262; it does not supersede product decisions. |
+
+### Reconciliation conclusions
+
+1. The approved product is broader than a collection of SEO/AEO/GEO dashboards. It connects product understanding, evidence, assessment, market/competitor intelligence, recommendations, approved planning, execution tracking, and outcome measurement.
+2. The four customer groups in KNOW-66 are in scope from the outset. Social commerce is a seller/channel dimension, not a fourth Offer type.
+3. SEO, AEO, and GEO remain independently selectable. Product integration must not become mandatory bundling.
+4. A product page, route, schema, seeded record, mock provider, or deterministic score does not prove a real end-to-end capability.
+5. Evidence must distinguish observed facts, customer-provided data, third-party claims, inference, estimates, hypotheses, and simulation. Provenance, freshness, confidence, and permission are part of the product contract.
+6. External actions and provider egress require the appropriate user authorization and approval. A recommendation or draft must not be represented as an executed action.
+
+## 3. Repository and branch inventory
+
+### 3.1 Repository baseline
+
+- Current `main`: `8517bae5e5cd2a67ace3109a388b2204d64120c7`, dated 2026-12-14.
+- Recursive repository tree: 1,722 entries; GitHub reported `truncated=false`.
+- Branch inventory: 75 branches.
+- Open PR inventory: 7.
+- The dedicated WS0 branch was created from the exact main SHA and has the initial baseline snapshot commit `27a0fd29425572218dcbfa5bbfb56827a57ac960`.
+
+### 3.2 Branch inventory by naming family
+
+| Family | Count | Default disposition |
+|---|---:|---|
+| Dependabot | 11 | Retain; review through normal dependency/CI gates. |
+| Audit | 5 | Historical evidence; revalidate only if a current risk maps to DOC-262. |
+| Docs | 14 | Retain as source/history; compare with current source of truth before reuse. |
+| Feature | 8 | Hold/revalidate; no automatic merge or continuation. |
+| Fix | 11 | Hold/revalidate against current main and DOC-262. |
+| Review | 8 | Historical review evidence; retain. |
+| Agent foundation | 1 | Hold/revalidate if it is needed for the current operating model. |
+| Chore | 1 | Repository governance; preserve and revalidate. |
+| Infrastructure | 1 | High-risk database workflow; preserve and hold. |
+| Investigation | 1 | Historical security evidence; retain. |
+| HeyDeer | 2 | Review/remediation artifacts; preserve and map findings before reuse. |
+| Test | 1 | Revalidate test scope and freshness. |
+| Wave 0 | 1 | Historical baseline evidence; not a current baseline. |
+| Redesign | 1 | Historical frontend inventory; revalidate before reuse. |
+| v0 | 2 | Historical design prototypes; not release evidence. |
+| Other/root | 7 | Individually preserve; includes main and the WS0 branch. |
+
+The inventory is a preservation and classification pass, not a branch-cleanup authorization. GitHub reported `protected=true` for the listed refs; the effective branch-protection/ruleset policy has not been independently audited here.
+
+### 3.3 Full branch-name inventory
+
+**Dependabot (11):**
+- `dependabot/github_actions/actions/github-script-9`
+- `dependabot/github_actions/actions/upload-artifact-7`
+- `dependabot/npm_and_yarn/development-minor-patch-22afab3487`
+- `dependabot/npm_and_yarn/development-minor-patch-73eb1f208d`
+- `dependabot/npm_and_yarn/development-minor-patch-97ec578b5a`
+- `dependabot/npm_and_yarn/production-minor-patch-1730678407`
+- `dependabot/npm_and_yarn/production-minor-patch-a99105dab1`
+- `dependabot/npm_and_yarn/production-minor-patch-dce6621273`
+- `dependabot/npm_and_yarn/types/node-26.6.11`
+- `dependabot/npm_and_yarn/types/node-26.6.12`
+- `dependabot/npm_and_yarn/xyflow/react-13.1.0`
+
+**Audit (5):**
+- `audit/post-merge-stage3-stage4-2026-12-06`
+- `audit/wave0-remediation-lock-2026-11-11`
+- `audit/048-src-002-privileged-db-path-registry`
+- `audit/064-src-018-email-verification-2026-11-14`
+- `audit/075-tst-003-validation-2026-11-13`
+
+**Docs (14):**
+- `docs/ai-evolution-architecture-assessment`
+- `docs/architecture-issue-matrix-2026-11`
+- `docs/brand-color-palette-rationale`
+- `docs/business-preseed-phase-0`
+- `docs/database-workspace-table-count-71-2026-11-19`
+- `docs/documentation-registry-contract-2026-11-15`
+- `docs/new-excec-plan-2026-11-29`
+- `docs/oxenn-brand-personality`
+- `docs/product-roadmap-baseline-2026-11`
+- `docs/public-documentation-fa-en`
+- `docs/repository-baseline-audit-2026-11`
+- `docs/shared-brand-product-context-contract-2026-11-21`
+- `docs/wave-0-revalidation-report-2026-11-08`
+- `docs/workspace-single-website-contract-2026-12-01`
+
+**Feature (8):**
+- `feat/architecture-driven-dashboard`
+- `feat/brand-user-identity-form-2026-11-22`
+- `feat/claimtrace-technical-rfc`
+- `feat/dashboard-integration-and-production-readiness`
+- `feat/my-brand-page-ux-2026-11-30`
+- `feat/search-intelligence-platform`
+- `feat/search-intelligence-platform-2026-12-17`
+- `feat/workspace-ownership-lifecycle-2026-11-30`
+
+**Fix (11):**
+- `fix/aeo-backend-stage-a-recovery-2026-11-15`
+- `fix/auth-recovery-timing-outbox-2026-11-14`
+- `fix/doc-144-stage3-gates-2026-12-06`
+- `fix/kg-migration-rls-safe-auditor-backfill-2026-11-27`
+- `fix/pr-200-reviewed-remediations`
+- `fix/registration-validation-verification-2026-11-15`
+- `fix/rehearsal-git-identity-2026-11-28`
+- `fix/stage3-workspace-website-gate-2026-11-30`
+- `fix/stage-3-website-page-ownership-2026-11-29`
+- `fix/task-160-aeo-persistence-2026-12-12`
+- `fix/website-identity-immutability-2026-12-16`
+
+**Review (8):**
+- `review/stage-3-entity-integrity-2026-11-25`
+- `review/tmp-src-017-rebase-20261113`
+- `review/005-rf-005-2026-11-13`
+- `review/074-tst-002-validation-2026-11-13-1718`
+- `review/074-tst-002-2026-11-13`
+- `review/083-ver-002-2026-11-13`
+- `review/085-ver-004-verification-2026-11-13`
+- `review/085-ver-004`
+
+**Other named families:**
+- `agents/oxenn-dev-agent-foundation-20261116`
+- `chore/repository-change-control-pr-workflow-2026-12-10`
+- `infra/production-database-migrations-2026-11-19`
+- `investigation/048-src-002-2026-11-10`
+- `heydeer/types-node-22-baseline`
+- `heydeer/website-restore-and-domain-guard`
+- `test/langgraph-ai-visibility-baseline`
+- `wave0/revalidate-current-main-20261113`
+- `redesign/frontend-inventory-2026-11-16`
+- `v0/oxenn-homepage`
+- `v0/oxenn-homepage-redesign`
+
+**Root/other (7):**
+- `Doc/readme_changes`
+- `MVP_00`
+- `PR_agent`
+- `first_docs`
+- `main`
+- `product-development-status-matrix`
+- `productization/phase-1-ws0-baseline-2026-12-17`
+
+### 3.4 High-priority branch comparisons
+
+Comparisons below are against current `main`; commit counts are Git ancestry, not a measure of feature completeness.
+
+| Branch | Ahead | Behind | Changed files | Changes | Disposition |
+|---|---:|---:|---:|---:|---|
+| `feat/search-intelligence-platform-2026-12-17` | 107 | 0 | 36 | 5,238 | Hold; separate owner/review decision required. |
+| `feat/search-intelligence-platform` | 7 | 0 | 36 | 5,245 | Hold; separate owner/review decision required. |
+| `fix/task-160-aeo-persistence-2026-12-12` | 52 | 19 | 29 | 42,151 | Hold; former TASK-160 sequence is superseded. |
+| `fix/website-identity-immutability-2026-12-16` | 55 | 19 | 34 | 55,074 | Hold; depends on PR #213 migration chain. |
+| `audit/post-merge-stage3-stage4-2026-12-06` | 1 | 78 | 1 | 256 | Historical evidence; not current main baseline. |
+| `docs/new-excec-plan-2026-11-29` | 1 | 494 | 1 | 765 | Superseded execution plan; retain as history only. |
+| `feat/workspace-ownership-lifecycle-2026-11-30` | 1 | 477 | 2 | 303 | Revalidate against current product/domain contracts. |
+| `infra/production-database-migrations-2026-11-19` | 5 | 575 | 1 | 384 | High-risk; preserve and hold. |
+| `chore/repository-change-control-pr-workflow-2026-12-10` | 27 | 14 | 10 | 1,551 | Governance change; revalidate review findings before any merge. |
+| `product-development-status-matrix` | 0 | 1,049 | 0 | 0 | Stale pointer; do not use as current baseline. |
+| `fix/pr-200-reviewed-remediations` | 0 | 31 | 0 | 0 | Already contained in current main ancestry; preserve. |
+| `docs/repository-baseline-audit-2026-11` | 2 | 1,317 | 2 | 2 | Historical documentation only. |
+
+The two Search Intelligence branches are divergent from each other: comparing `feat/search-intelligence-platform` to `feat/search-intelligence-platform-2026-12-17` reports 107 commits ahead and 7 behind. Both compare as 36 changed files against main. Do not assume one is a safe replacement for the other; inspect their exact tree/content differences and intended ownership before any consolidation.
+
+The PR #213 and #218 branches are substantially behind main and contain a shared migration sequence. Do not merge either branch directly into main or rebase it as an incidental cleanup.
+
+## 4. Open pull-request inventory
+
+GitHub returned seven open PRs:
+
+| PR | Purpose | Head → base | State and disposition |
+|---|---|---|---|
+| #218 | Website identity immutability; migration 0028 | `fix/website-identity-immutability-2026-12-16` → PR #213 branch | Open; preserve; migration dependency and rehearsal gates unresolved. |
+| #217 | Dependabot: `@xyflow/react` | Dependabot → `main` | Open; normal dependency review. |
+| #216 | Dependabot: `@types/node` | Dependabot → `main` | Open; normal dependency review. |
+| #215 | Dependabot: `jsdom` | Dependabot → `main` | Open; normal dependency review. |
+| #214 | Production dependency updates | Dependabot → `main` | Open; normal dependency review. |
+| #213 | AEO persistence and former TASK-160 implementation | `fix/task-160-aeo-persistence-2026-12-12` → `main` | Open; preserve; do not resume under old authority. |
+| #208 | Remediation recorder PR boundary | `chore/repository-change-control-pr-workflow-2026-12-10` → `main` | Open; preserve; governance review findings need current-head revalidation. |
+
+### PR #213 / #218 migration dependency
+
+- PR #213 changes 29 files and its head is `967e5f4da5f77dac3b6cf514777dd3d15decb358`.
+- PR #213 adds migrations 0025–0027 and associated Drizzle snapshots, schema changes, AEO persistence/preflight code, tests, and workflow changes.
+- PR #218 changes 7 files of its own and is based on PR #213's branch. It adds migration 0028 and an immutable Website identity trigger.
+- Comparing PR #218's head against main includes both PRs' combined change set (34 files), not just PR #218's own seven files.
+- PR #218's description explicitly says it depends on PR #213 because migrations 0025–0027 precede migration 0028.
+- PR #213 CI, database performance smoke, and database lifecycle audit runs returned success on the PR head. PR #218's corresponding CI, database performance smoke, and database lifecycle audit runs also returned success on its PR head.
+- These checks do not authorize production migration or prove the live production schema matches the branch.
+- PR review history contains multiple automated review cycles; some earlier reviews explicitly say their findings refer to an earlier diff. Use only reviews tied to the exact current head when making a merge decision. PR #218's latest available automated summaries reported no code findings, but the migration/rehearsal and dependency gates remain.
+- Both branches are 19 commits behind current main and have diverged histories. This increases integration risk and makes a controlled revalidation/rebase plan necessary before any merge decision.
+
+### PR #208
+
+PR #208 changes 10 files and is 27 commits ahead / 14 behind main. Its review history contains repeated Cubic and HeyDeer cycles, including later findings about preserving human control over PR closure, dispatch deduplication, overlapping publication, and reserved branch namespace handling. The comments are not all tied to the same diff. Treat the PR as a repository-governance change that requires a single review against its exact current head. Do not auto-close or mutate it as part of WS0.
+
+## 5. Stele task and objective inventory
+
+The current Stele task listing returned 93 records: 6 `in_progress`, 17 `open`, 66 `done`, and 4 `cancelled`. These are lifecycle states, not proof of current authorization or acceptance.
+
+### 5.1 In-progress records
+
+| ID | Current title (shortened) | DOC-262 disposition |
+|---|---|---|
+| TASK-263 | Execute DOC-262 Phase 1 — WS0 | **Active current task.** |
+| TASK-229 | Financial model / investor funding inputs | Hold outside productization until mapped; DOC-262 says it does not independently define productization priorities. |
+| TASK-160 | AEO persistence and knowledge alignment | **Superseded execution authority.** Preserve history; revalidate any reusable work. |
+| TASK-106 | Former DOC-99 Stage 3 domain foundation | **Superseded execution authority.** Preserve history; do not continue by status. |
+| TASK-108 | Former DOC-99 Stage 4 onboarding/subscription recommendation | **Superseded execution authority.** Preserve history; do not continue by status. |
+| TASK-143 | Documentation-index regeneration | Hold; DOC-262 says it does not independently define productization priorities. |
+
+### 5.2 Open records
+
+| ID | Current title (shortened) | DOC-262 disposition |
+|---|---|---|
+| TASK-189 | Track PR #200 review remediations | Hold and revalidate current security/reliability relevance. |
+| TASK-207 | Expert simulator | Retain outside current productization until explicitly mapped. |
+| TASK-204 | Opportunity hunter | Retain outside current productization until explicitly mapped. |
+| TASK-203 | Learning accelerator | Retain outside current productization until explicitly mapped. |
+| TASK-202 | Systems builder | Retain outside current productization until explicitly mapped. |
+| TASK-201 | Knowledge extractor | Retain outside current productization until explicitly mapped. |
+| OBJ-188 | PR #200 consolidated issue register | Hold; revalidate relevant findings. |
+| TASK-170 | Post-merge PR #200 migration/documentation integrity | Hold; revalidate against current main and DOC-262. |
+| TASK-152 | Remove hidden fallback / PostgreSQL behavior | Hold; revalidate against current provider and persistence architecture. |
+| TASK-156 | Remove dual PostgreSQL/Map repository sources | Hold; revalidate against current repository implementation. |
+| TASK-163 | Competitor schema and finding alignment | Hold; map to current evidence/assessment requirements if still relevant. |
+| TASK-162 | Brand relationships and recommendation evidence | Hold; map to PIP/evidence graph if still relevant. |
+| TASK-161 | AI visibility audit and prompt persistence | Hold; map to Digital Product Assessment if still relevant. |
+| TASK-157 | Memory-only repositories and defaults | Hold; revalidate before any architecture change. |
+| TASK-20 | Older repository-wide audit/baseline plan | Historical baseline; superseded as the current WS0 audit authority. |
+| OBJ-136 | Dashboard tools/functions/KPI audit | Hold; map only if needed by DOC-262. |
+| EPIC-130 | Seven repository reliability/AI visibility improvements | Hold; map each child item independently before resuming. |
+
+No task status was changed. In particular, TASK-106, TASK-108, TASK-160, TASK-143, and TASK-229 remain in their recorded lifecycle states; DOC-262 changes their execution authority, not their historical status.
+
+## 6. CI, Vercel deployment, and operational evidence
+
+### 6.1 GitHub status for current main
+
+The combined status for `main@8517bae5e5cd2a67ace3109a388b2204d64120c7` contains four Vercel contexts:
+
+| Context | Status | Deployment evidence |
+|---|---|---|
+| Vercel — oxenn | success | Production deployment `dpl_Gx1TP9tVDB592ivAebEFkLKGkgQR` is READY. |
+| Vercel — oxenn-7338 | failure | Production deployment `dpl_bGFmVnwZS7Xxh1ZjauXckAQU3frM` is ERROR. |
+| Vercel — oxenn-q9bo | failure | Production deployment `dpl_8sVfTf27NAxdQq4ViFkbzCyb1pZB` is ERROR. |
+| Vercel — oxenn-5987 | failure | Production deployment `dpl_Eu4Sgvno4vUkCCdLVNsk3p3v9zKV` is ERROR. |
+
+This explains why the aggregate GitHub commit status is `failure` while the `oxenn` project's latest Production deployment on the same main SHA is READY.
+
+### 6.2 Vercel project inventory
+
+Four Vercel projects are linked to the same Git repository:
+
+- `oxenn` — has custom domains `oxenn.ir`, `www.oxenn.ir`, and Vercel aliases. It is the apparent primary project, but the owner must confirm its intended role.
+- `oxenn-7338`
+- `oxenn-q9bo`
+- `oxenn-5987`
+
+The project metadata currently reports `live=false` for all four. Do not infer active public traffic or a fully operational production service from a READY deployment alone. The `oxenn` project has the newest READY production deployment on main; a later docs-only WS0 branch commit also generated a READY non-production deployment. That preview does not prove product capability readiness.
+
+### 6.3 Verified Vercel build failures
+
+- `oxenn-7338` build log: missing `DATABASE_URL`, `SESSION_SECRET`, `DOMAIN_VERIFICATION_SECRET`, and `MAILEROO_API_KEY`; `EMAIL_FROM_ADDRESS` also fails the verified-sending-domain format validation.
+- `oxenn-q9bo` build log: the same missing variables and invalid `EMAIL_FROM_ADDRESS`.
+- `oxenn` has an earlier failed Production deployment on the same main SHA due to missing `DOMAIN_VERIFICATION_SECRET`, followed by a newer READY Production deployment.
+- The specific build cause for the latest `oxenn-5987` error was not inspected in this pass.
+
+These are environment/configuration failures, not evidence that application code is defective. The safe next step is to confirm which project owns production domains, then compare required environment-variable names and formats across environments without reading, copying, or exposing secret values. Do not copy secrets across projects blindly.
+
+### 6.4 Production migration workflow
+
+Workflow run `49732715692` on current main failed in the step **Audit global Website-domain collisions before Workspace migrations**.
+
+The job log shows:
+- `OXENN_WORKSPACE_DOMAIN_AUDIT_DATABASE_URL` was empty.
+- `WORKSPACE_MIGRATION_URL` was present but redacted.
+- The preflight stopped because it requires both the dedicated read-only auditor and migrator connection URLs.
+- The subsequent **Apply Workspace migrations** step was skipped.
+- The workflow's partial-failure warning was recorded.
+
+Therefore this run did **not** apply Workspace migrations. It also did not prove that duplicate Website domains exist; the collision query did not run. The exact blocker is missing preflight connection configuration, not a confirmed domain collision.
+
+### 6.5 Database boundary
+
+- Current main's Drizzle journal contains 25 entries, indices 0–24, ending at migration `0024_domain_verification_challenges`.
+- PR #213 adds migrations 0025–0027; PR #218 adds 0028 on top of PR #213.
+- The repository contains schema declarations, RLS policies, migration scripts, tenant context code, isolation tests, and database verification workflows.
+- No production database, staging database, secret, or live provider account was accessed for this WS0 pass.
+- The actual deployed schema, applied migration set, data quality, effective RLS, and current domain-collision state remain **NOT VERIFIED**.
+
+## 7. Provider and mock/live boundary register
+
+### 7.1 Google Gemini / AI Visibility
+
+**Files inspected:** `src/services/ai/ai-visibility-provider.ts`, `src/features/ai-intelligence/services/ai-visibility-audit-engine.ts`, `src/app/actions/ai-visibility-audit.ts`, and the AEO audit dashboard page.
+
+**Confirmed behavior:**
+- `AIVisibilityProviderRegistry.getProvider()` returns the Mock provider unless the caller explicitly passes `"gemini"` and `GOOGLE_AI_API_KEY` is configured.
+- The customer-facing `createAndRunAuditAction` calls `engine.executeAudit(...)` without a provider type.
+- The dashboard page invokes this action.
+- Consequently this action path selects the Mock provider by default, even if a Gemini key exists.
+- The Mock provider returns `responseOrigin: "simulated"` and `simulated: true`; the engine records successful prompt responses and analyses.
+
+**Disposition:** confirmed product-trust defect in the current execution path. The route's authentication and tenant context are separate positive controls; they do not make simulated evidence real.
+
+**Recommended remediation design (not implemented in WS0):**
+1. Make provider mode explicit and policy-controlled. Production customer execution must select an enabled real provider or return a clear unavailable/configuration error.
+2. Permit Mock only through an explicit test/development dependency injection path; fail closed in production.
+3. Persist and expose response origin, provider/model, prompt, timestamp, latency, and source evidence through the entire result contract.
+4. Ensure UI, exports, reports, and APIs cannot present simulated responses as measured AI visibility.
+5. Add tests proving the production action cannot reach Mock, including when a provider key is present but the mode is omitted.
+
+### 7.2 Firecrawl / Technical SEO API
+
+**Files inspected:** `src/app/api/v1/optimization/technical/route.ts`, `src/app/actions/technical-seo.ts`, `src/app/[locale]/dashboard/seo/technical/page.tsx`, and `src/services/technical-seo-analyzer.ts`.
+
+**Confirmed behavior:**
+- The API route is authenticated and executes inside tenant context.
+- If `FIRECRAWL_API_KEY` is missing or placeholder-like, the route enters Mock mode.
+- If scraping fails, it logs a warning and continues with simulation heuristics.
+- The route uses fixed component scores and creates performance metrics with `Math.random()`, then returns the result. It attempts persistence but continues returning the response if persistence fails.
+- The current Technical SEO dashboard page inspected uses `getTechnicalSeoDashboardAction`, which deliberately returns `unavailable` until real-crawl evidence exists. It does not call the legacy API route in the inspected page.
+
+**Disposition:** confirmed legacy API trust-boundary risk; current dashboard action is the safer behavior. A complete caller inventory for the API route is still required before any deprecation or removal.
+
+**Recommended remediation design (not implemented in WS0):**
+1. Unify the dashboard and API on one real-crawl evidence contract.
+2. If no real crawl evidence exists, return `unavailable` with a reason; do not synthesize performance metrics.
+3. Remove random and hard-coded customer-facing metrics from production paths.
+4. If simulation remains useful for demos/tests, mark it explicitly as simulation and isolate it from customer evidence and persistence.
+5. Do not silently downgrade a failed real crawl to synthetic results.
+6. Add contract tests for missing key, provider failure, partial crawl, database failure, and real measured values.
+
+### 7.3 AEO Content Intelligence
+
+**Files inspected:** `src/app/actions/aeo-content-intelligence.ts`, `src/features/ai-intelligence/services/aeo-content-intelligence-service.ts`, and the AEO Content dashboard page.
+
+**Confirmed behavior:**
+- The dashboard invokes `getAeoContentDashboardDataAction`.
+- When a Workspace has no stored Pages, the action creates sample homepage and pricing Page records with fixed Rasha Gostar identity/content.
+- The action then runs analysis and persists records as part of the dashboard data-loading action.
+- The analysis service appends fixed sample text to page title/description, computes deterministic scores from this mixed text, and labels provenance `Google Gemini via Mock` with a fixed latency.
+- This can create customer-tenant records from fabricated sample content when the action is invoked.
+
+**Disposition:** confirmed synthetic-data and read-path side-effect risk. This code inspection does not prove that any existing production tenant has been polluted; production data was not accessed.
+
+**Recommended remediation design (not implemented in WS0):**
+1. Make dashboard reads read-only: no Page seeding, analysis execution, or persistence on page load.
+2. Only persist Page records from an authorized, provenance-bearing real crawl or explicit customer input.
+3. Make analysis execution an explicit command with authorization, status, retry/idempotency, and evidence lineage.
+4. Remove fixed sample identity/text from production execution paths.
+5. Separate test fixtures and demo datasets from customer workspaces at storage and API boundaries.
+6. Display unavailable/insufficient-evidence states rather than invented scores.
+
+### 7.4 AEO Insight API
+
+**File inspected:** `src/app/api/v1/audit/aeo-insight/route.ts`.
+
+**Confirmed behavior:**
+- The route authorizes the API request and runs under tenant context.
+- On database query errors it falls back to fixed baseline metrics (65/50/82).
+- On LLM errors it returns canned recommendations.
+- The response does not visibly include a source-origin or simulation-state field in the inspected return shape.
+
+**Disposition:** confirmed silent fallback risk in a separate API path. Its current UI callers and usage frequency remain to be inventoried.
+
+**Recommended remediation design (not implemented in WS0):**
+- Return explicit partial/unavailable status with per-metric provenance; do not convert database/provider failures into plausible customer metrics.
+- Label any demo-only canned recommendations as simulated and keep them out of persisted customer assessments.
+- Audit all callers before changing response contracts.
+
+### 7.5 Other provider observations
+
+- `src/services/ai/llm-client.ts` uses Google Gemini when configured; in production it throws if `GOOGLE_AI_API_KEY` is absent. Its Mock client is available for tests/development.
+- `src/lib/firecrawl.ts` constructs Firecrawl using `FIRECRAWL_API_KEY` or an empty string.
+- `src/services/email/adapters.ts` supports Maileroo or Resend in production and requires the corresponding API key and sender address. Development/test email senders are separate.
+- `src/features/acquisition/application/provider-router.ts` implements retries and eligible provider fallback across configured crawl providers. This is an infrastructure capability, not proof that a real provider is configured or enabled in production.
+- Installed dependencies and environment-variable names do not prove provider credentials, account access, live reachability, consent, or successful customer use.
+
+### 7.6 Randomness and scoring interpretation
+
+- `src/app/api/v1/optimization/technical/route.ts` uses `Math.random()` to produce customer-facing performance metrics.
+- `src/features/ai-intelligence/services/visibility-service.ts` uses `Math.random()` for a generated score-record ID, not for the calculated score itself.
+- `src/features/ai-intelligence/domain/services/aeo-score-engine.ts` and the inspected AI visibility aggregate score logic are deterministic formulas.
+- Deterministic calculation does not establish that the underlying observations are real, complete, authorized, or sufficiently fresh.
+- A repository-wide search for every possible random/synthetic path is not complete; no global claim is made.
+
+## 8. Conflict register and decisions required
+
+| ID | Conflict / risk | Evidence | Recommended safe disposition |
+|---|---|---|---|
+| C-01 | Multiple Search Intelligence branches diverged from each other and are not represented by an open PR. | 107-ahead/7-behind comparison; same 36-file footprint against main. | Hold both; compare exact trees and map requirements/tests before selecting any candidate. |
+| C-02 | PR #213 and #218 carry a diverged migration chain based on superseded TASK-160. | 19 commits behind main; PR #218 base is PR #213; migrations 0025–0028. | Preserve; perform a new migration/schema/tenant-safety review against current main before any merge authorization. |
+| C-03 | Current main exposes mock/synthetic AI Visibility results through its customer action path. | Server Action omits providerType; registry defaults to Mock. | Redesign provider selection and provenance; production must fail closed or use a configured real provider. |
+| C-04 | Technical SEO legacy API can return fixed/random synthetic values. | API route uses Mock fallback, fixed scores, random performance metrics. | Keep current dashboard's unavailable behavior; audit callers and align API to real-evidence contract before deprecation/fix. |
+| C-05 | AEO Content dashboard data loading can persist seeded sample pages and synthetic analysis. | Server action seeds fixed Rasha Gostar content and invokes analysis when pages are empty. | Separate read from command; remove customer-tenant seeding; require real crawl/customer input provenance. |
+| C-06 | AEO Insight API converts DB/LLM failures into plausible default values/recommendations. | Fixed fallback metrics and canned recommendations. | Explicit partial/unavailable result contract with provenance. |
+| C-07 | Vercel projects linked to the same repository have inconsistent environment configuration. | Four linked projects; three failed main production deployment contexts, one successful primary project; logs show missing variables. | Owner confirms canonical project/domains; compare variable names/formats without copying secret values; no cleanup until approved. |
+| C-08 | Production migration workflow cannot run domain preflight. | Missing `OXENN_WORKSPACE_DOMAIN_AUDIT_DATABASE_URL`; apply step skipped. | Provision and verify a dedicated least-privilege read-only auditor URL securely; rerun only through approved workflow after review. |
+| C-09 | Existing Stele task statuses imply old execution remains active. | TASK-106/108/160 remain In Progress; DOC-262 explicitly supersedes their authority. | Preserve lifecycle status; add explicit hold/mapping records; do not silently complete/cancel. |
+| C-10 | Repository baseline and architecture documents are older than current main. | Document snapshots from Nov 2/7/12. | Update only after fresh code inspection; distinguish approved target from implementation proof. |
+| C-11 | PR #208 governance branch has review findings from multiple historical diffs. | 27 ahead/14 behind; review cycles differ. | One current-head review before merge; preserve human control over PR closure. |
+| C-12 | Current production database/runtime state is not established by repository/CI artifacts. | No live DB/runtime access in WS0. | Keep unknown; request a separately scoped read-only verification when authorized. |
+
+## 9. Required source-to-implementation traceability
+
+The following requirements need explicit implementation and acceptance links before WS0 can exit:
+
+| Requirement | Required evidence |
+|---|---|
+| Independent SEO/AEO/GEO access | Server-side entitlement tests for each standalone SKU and no cross-service blocking. |
+| Shared Workspace and Offer model | Canonical domain contracts, migrations, tenant isolation tests, and real journey evidence. |
+| Product Intelligence Profile | Versioned schema, provenance/confidence/freshness, user review/correction, and persistence tests. |
+| Digital Performance Baseline | Real permitted evidence, source/method/time/scope, reproducible measurement, and unavailable state. |
+| Digital Presence Benchmark | Contextual benchmark population, sample sufficiency, methodology, and confidence. |
+| Product Value & Competitiveness Assessment | Evidence sources, geography, product attributes, competitor alternatives, uncertainty, and permission. |
+| Recommendation and Growth Execution Plan | Traceable findings, impact/effort/risk, dependencies, customer approval, and outcome measures. |
+| External execution boundary | Server-enforced approval, audit trail, idempotency, and no unapproved side effects. |
+| Iran-first delivery | Persian/RTL/local data and source validation, local operational/payment constraints, and pilot evidence. |
+| Provider truthfulness | Explicit provider mode, no silent mock fallback, provenance, freshness, error and insufficient-evidence handling. |
+
+No acceptance claim is made for any row without current evidence.
+
+## 10. WS0 work remaining
+
+1. Complete a current-head diff and purpose review for the remaining non-Dependabot branches most likely to contain reusable product/security work.
+2. Reconcile every open/in-progress task to a DOC-262 workstream or explicit hold; preserve lifecycle statuses.
+3. Complete the open-PR review register against exact current heads, including current review-thread resolution and CI evidence.
+4. Inventory all runtime callers of the legacy Technical SEO and AEO Insight API routes.
+5. Inspect the complete provider/crawler registry, provider configuration and consent/egress boundaries without reading secret values.
+6. Complete a repository-wide audit of synthetic/mock/sample paths and label each by environment, call path, persistence behavior, and customer visibility.
+7. Reconcile database schema/migration declarations and test coverage against current main. Live production state remains a separate authorized read-only task.
+8. Confirm the canonical Vercel project and deployment roles with the owner; do not delete or mutate duplicate projects.
+9. Create the final source-of-truth matrix, conflict register, decision log, and requirement-to-acceptance traceability.
+10. Stop at the WS0 exit gate for owner review.
+
+**WS0 status: IN PROGRESS.** The repository, branch, PR, task, deployment, and several code-level trust boundaries have been inventoried. The final owner-reviewed baseline, complete active-work mapping, full mock/live inventory, and runtime/database evidence gates are not yet complete.
+
+## 11. Change and safety record
+
+- Work performed only on `productization/phase-1-ws0-baseline-2026-12-17`.
+- No application code, schema, migration, secrets, provider configuration, production database, PR, pre-existing branch, or deployment was modified.
+- No historical task was completed, cancelled, archived, or resumed.
+- No migration or production workflow was dispatched by this WS0 pass.
+- The only repository changes are WS0 documentation artifacts on the dedicated branch.
