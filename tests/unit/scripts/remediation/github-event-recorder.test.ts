@@ -305,7 +305,7 @@ describe("GitHub remediation event recorder", () => {
     expect(second.content).toBe(first.content);
   });
 
-  function makeFakeGitHub(options: { progress?: string; finding?: string; findingDirectory?: Array<{ type: string; name: string; path: string }>; event?: string; updateRef?: (call: number, ref: string) => Promise<void>; getContentFailure?: number; raceBranchAfterPrCreate?: boolean; failBranchRefAfterPrCreate?: boolean; publicationLockExists?: boolean } = {}) {
+  function makeFakeGitHub(options: { progress?: string; finding?: string; findingDirectory?: Array<{ type: string; name: string; path: string }>; event?: string; updateRef?: (call: number, ref: string) => Promise<void>; getContentFailure?: number; raceBranchAfterPrCreate?: boolean; failBranchRefAfterPrCreate?: boolean; publicationLockExists?: boolean; openPullRequests?: Array<{ number: number; state: string; merged: boolean; html_url: string; user: { login: string }; head: { ref: string; sha: string; repo: { full_name: string } }; base: { ref: string }; files?: string[] }> } = {}) {
     const progress = options.progress ?? "| [DOC-001](./findings/015-DOC-001.md) | Wave 1 | **Integrated — verification pending** | — | [Prior](https://example.test/prior) |\n";
     const finding = options.finding ?? "# DOC-001\n\n## Source\n- Finding ID: DOC-001\n- Status: **Integrated — verification pending**.\n- Verification approval: **Approved**\n\n## Verification criteria\n- [x] The remediation-specific acceptance test passes.\n";
     let event = options.event;
@@ -314,7 +314,7 @@ describe("GitHub remediation event recorder", () => {
     const forceFlags: boolean[] = [];
     const createdRefs: string[] = [];
     const updatedRefs: string[] = [];
-    const pullRequests: Array<{ number: number; state: string; merged: boolean; html_url: string; user: { login: string }; head: { ref: string; sha: string; repo: { full_name: string } }; base: { ref: string }; title?: string; body?: string; files?: string[] }> = [];
+    const pullRequests: Array<{ number: number; state: string; merged: boolean; html_url: string; user: { login: string }; head: { ref: string; sha: string; repo: { full_name: string } }; base: { ref: string }; title?: string; body?: string; files?: string[] }> = options.openPullRequests ? [...options.openPullRequests] : [];
     const baseTreeContent = "unchanged base content\n";
     const baseTreeBlobSha = integrity.gitBlobSha(baseTreeContent);
     const blobContents = new Map<string, string>([[baseTreeBlobSha, baseTreeContent]]);
@@ -809,6 +809,49 @@ describe("GitHub remediation event recorder", () => {
       .rejects.toThrow("overlaps");
     expect(fake.pullRequests).toHaveLength(1);
     expect(fake.createdRefs).toHaveLength(1);
+  });
+
+  it("ignores a reserved-prefix pull request from an external fork when checking recorder publication conflicts", async () => {
+    const fake = makeFakeGitHub({ openPullRequests: [{
+      number: 777,
+      state: "open",
+      merged: false,
+      html_url: "https://github.com/contributor/oxenn/pull/777",
+      user: { login: "contributor" },
+      head: {
+        ref: "automation/remediation-events-external",
+        sha: "fork-head",
+        repo: { full_name: "contributor/oxenn" },
+      },
+      base: { ref: "main" },
+      files: ["README.md"],
+    }] });
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .resolves.toEqual({ ciRef: "automation/remediation-ci-commit-new", ciSha: "commit-new" });
+    expect(fake.pullRequests).toHaveLength(2);
+    expect(fake.pullRequests[0].number).toBe(777);
+    expect(fake.pullRequests[1].user.login).toBe("github-actions[bot]");
+  });
+
+  it("still fails closed for an unowned reserved-prefix pull request from the same repository", async () => {
+    const fake = makeFakeGitHub({ openPullRequests: [{
+      number: 778,
+      state: "open",
+      merged: false,
+      html_url: "https://github.com/DiabloNova/oxenn/pull/778",
+      user: { login: "contributor" },
+      head: {
+        ref: "automation/remediation-events-internal",
+        sha: "internal-head",
+        repo: { full_name: "DiabloNova/oxenn" },
+      },
+      base: { ref: "main" },
+      files: ["README.md"],
+    }] });
+    await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [{ ...mergedRecord }], { info: () => {}, warning: () => {} }))
+      .rejects.toThrow("not owned by this recorder");
+    expect(fake.pullRequests).toHaveLength(1);
+    expect(fake.createdRefs).toHaveLength(0);
   });
 
   it("scopes trusted CI dispatch deduplication to the exact SHA and retries unsuccessful runs", () => {
