@@ -101,6 +101,10 @@ async function assertNoOverlappingRecorderPullRequests(github, owner, repo, bran
 
   const expected = new Set(expectedPaths);
   for (const pullRequest of openPullRequests) {
+    const headRepo = pullRequest && pullRequest.head && pullRequest.head.repo && pullRequest.head.repo.full_name;
+    // Only branches hosted by this repository can reserve its automation namespace.
+    // Forks (including forks whose repository was deleted) must not block publication.
+    if (headRepo !== owner + "/" + repo) continue;
     const headRef = pullRequest && pullRequest.head && pullRequest.head.ref;
     if (typeof headRef !== "string" || !headRef.startsWith(RECORDER_BRANCH_PREFIX) || headRef === branch) continue;
     if (!isRecorderOwnedPullRequest(pullRequest, owner, repo)) {
