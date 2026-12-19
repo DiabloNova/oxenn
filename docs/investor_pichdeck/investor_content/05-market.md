@@ -79,5 +79,5 @@
 - [گزارش تجارت الکترونیکی ایران ۱۴۰۳](https://ecommerce.gov.ir/fa/pages/325/show)
 - [نسخه کامل گزارش تجارت الکترونیکی ایران ۱۴۰۳](https://ecomotive.ir/wp-content/uploads/2025/10/ec_report1403.pdf)
 - [گزارش تجارت الکترونیک انجمن تجارت الکترونیکی تهران](https://etchamber.ir/1403-2)
-- [DataReportal — Digital 2027: Iran](https://datareportal.com/reports/digital-2027-iran)
-- [TechRasa — Iran MarTech 2024](https://techrasa.com/fa/wp-content/uploads/2025/03/Iran-MarTech-2024-TechRasa-Insight-English-Version-Final-Compressed.pdf)
+- [دیتاریپورتال — وضعیت دیجیتال ایران ۲۰۲۷ (Digital 2027: Iran)](https://datareportal.com/reports/digital-2027-iran)
+- [تکراسا — چشم‌انداز فناوری بازاریابی ایران (Iran MarTech 2024)](https://techrasa.com/fa/wp-content/uploads/2025/03/Iran-MarTech-2024-TechRasa-Insight-English-Version-Final-Compressed.pdf)
