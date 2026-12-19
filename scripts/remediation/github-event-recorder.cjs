@@ -511,15 +511,23 @@ async function listChangedFiles(github, owner, repo, pullRequest) {
   };
 }
 
-async function fetchPullRequestRecord(github, owner, repo, number, run) {
+async function fetchPullRequestRecord(github, owner, repo, number, run, eventSnapshot = null) {
   const response = await github.rest.pulls.get({ owner, repo, pull_number: number });
-  const pr = response.data;
+  const apiPr = response.data;
+  const pr = eventSnapshot && Number(eventSnapshot.number) === Number(apiPr.number)
+    ? { ...apiPr, ...eventSnapshot }
+    : apiPr;
   if (!pr.base || pr.base.ref !== "main") return null;
   const fileResult = await listChangedFiles(github, owner, repo, pr);
-  const firstCommitResponse = await github.rest.pulls.listCommits({ owner, repo, pull_number: pr.number, per_page: 1, page: 1 });
-  const baseSha = firstCommitResponse.data[0] && firstCommitResponse.data[0].parents && firstCommitResponse.data[0].parents[0]
-    ? firstCommitResponse.data[0].parents[0].sha
-    : pr.base.sha;
+  const firstCommitResponse = pr.base && pr.base.sha
+    ? null
+    : await github.rest.pulls.listCommits({ owner, repo, pull_number: pr.number, per_page: 1, page: 1 });
+  const baseSha = pr.base && pr.base.sha
+    ? pr.base.sha
+    : firstCommitResponse && firstCommitResponse.data[0] && firstCommitResponse.data[0].parents && firstCommitResponse.data[0].parents[0]
+      ? firstCommitResponse.data[0].parents[0].sha
+      : null;
+  if (!baseSha) throw new Error("Cannot establish the event-time base commit for remediation pull request #" + pr.number + ".");
   const files = fileResult.files.map((file) => ({
     path: file.filename,
     status: file.status,
@@ -754,6 +762,77 @@ function selectMonthlyEventShard(month, state, eventContents, record) {
   return path;
 }
 
+async function loadPersistedEventSnapshots(github, owner, repo, ref, records) {
+  const expectedById = new Map(records.map((record) => [String(record.event_id || ""), record]));
+  const months = new Set();
+  for (const record of records) {
+    const month = String(record.occurred_at || "").slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      throw new Error("Cannot restore an event-time snapshot without a stable event month.");
+    }
+    months.add(month);
+  }
+
+  const snapshots = new Map();
+  for (const month of months) {
+    const eventContents = new Map();
+    await loadMonthlyEventState(github, owner, repo, ref, month, eventContents);
+    for (const content of eventContents.values()) {
+      for (const line of String(content).split(/\r?\n/).filter(Boolean)) {
+        let stored;
+        try { stored = JSON.parse(line); } catch { continue; }
+        const eventId = String(stored && stored.event_id || "");
+        if (!expectedById.has(eventId)) continue;
+        if (snapshots.has(eventId)) {
+          throw new Error("The existing remediation branch contains duplicate records for event " + eventId + ".");
+        }
+        const current = expectedById.get(eventId);
+        const currentPrNumber = current.pull_request && current.pull_request.number || null;
+        const storedPrNumber = stored.pull_request && stored.pull_request.number || null;
+        const currentRunId = current.workflow_run && current.workflow_run.id || null;
+        const storedRunId = stored.workflow_run && stored.workflow_run.id || null;
+        if (stored.schema_version !== 1 || stored.repository !== owner + "/" + repo ||
+            stored.event_type !== current.event_type || stored.occurred_at !== current.occurred_at ||
+            currentPrNumber !== storedPrNumber || currentRunId !== storedRunId ||
+            !Array.isArray(stored.finding_ids) || !Array.isArray(stored.candidate_finding_ids) ||
+            !Array.isArray(stored.explicit_finding_ids) || !Array.isArray(stored.file_finding_ids) ||
+            !Array.isArray(stored.changed_files)) {
+          throw new Error("The existing remediation event snapshot does not match the immutable event identity; refusing to reuse it.");
+        }
+        snapshots.set(eventId, stored);
+      }
+    }
+  }
+  if (snapshots.size > 0 && snapshots.size !== records.length) {
+    throw new Error("The existing remediation branch contains only a partial event snapshot set; refusing mixed-input recovery.");
+  }
+  return snapshots;
+}
+
+async function assertNoOverlappingMainChanges(github, owner, repo, baseSha, mainSha, expectedPaths) {
+  if (baseSha === mainSha) return;
+  if (!github.rest.repos.compareCommits) {
+    throw new Error("Cannot safely reuse a stale remediation branch without comparing main's changed paths.");
+  }
+  const response = await github.rest.repos.compareCommits({
+    owner, repo, base: baseSha, head: mainSha, per_page: 100, page: 1,
+  });
+  const files = response.data && response.data.files;
+  if (!Array.isArray(files)) {
+    throw new Error("Cannot enumerate changes merged to main since the remediation branch base; refusing stale publication.");
+  }
+  if (files.length >= 300) {
+    throw new Error("The main-branch comparison reached GitHub's 300-file response limit; refusing incomplete overlap verification.");
+  }
+  const expected = new Set(expectedPaths);
+  const overlaps = Array.from(new Set(files
+    .filter((file) => file && typeof file.filename === "string" && expected.has(file.filename))
+    .map((file) => file.filename))).sort();
+  if (overlaps.length > 0) {
+    throw new Error("main has advanced with changes to this remediation event's evidence files (" + overlaps.join(", ") + "); refusing to reuse or publish a conflicting stale branch. Reconcile the existing evidence PR and rerun only after human review.");
+  }
+}
+
 async function persistRecords(github, owner, repo, records, core, recordedBaseSha = null) {
   const refResponse = await github.rest.git.getRef({ owner, repo, ref: "heads/main" });
   const currentMainSha = refResponse.data.object.sha;
@@ -779,6 +858,14 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
       if (error.status !== 404) throw error;
       if (existingPullRequest && !(existingPullRequest.merged === true || Boolean(existingPullRequest.merged_at))) {
         throw new Error("An existing unmerged remediation pull request has no corresponding branch; refusing to recreate or replace it.");
+      }
+    }
+
+    if (branchSha && branchSha !== baseSha) {
+      const snapshots = await loadPersistedEventSnapshots(github, owner, repo, branchSha, records);
+      if (snapshots.size === records.length && records.length > 0) {
+        records = records.map((record) => snapshots.get(String(record.event_id)));
+        core.info("Restored the original event-time inputs from the existing verified remediation branch for an idempotent retry.");
       }
     }
 
@@ -991,6 +1078,7 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
       throw new Error("main advanced while the remediation event was being prepared; refusing a stale-base publication. Re-run the workflow.");
     }
     await assertNoOverlappingRecorderPullRequests(github, owner, repo, branch, Array.from(changed.keys()));
+    await assertNoOverlappingMainChanges(github, owner, repo, baseSha, latestMainSha, Array.from(changed.keys()));
 
   if (!branchSha) {
     try {
@@ -1123,7 +1211,7 @@ async function recordGitHubEvent({ github, context, core }) {
       core.info("Ignoring the recorder's own pull request lifecycle event to prevent recursive event pull requests.");
       return;
     }
-    const record = await fetchPullRequestRecord(github, owner, repo, pr.number, null);
+    const record = await fetchPullRequestRecord(github, owner, repo, pr.number, null, pr);
     if (record) {
       record.event_id = eventIdFor(record.event_type, {
         number: record.pull_request.number,
@@ -1139,7 +1227,8 @@ async function recordGitHubEvent({ github, context, core }) {
     const numbers = await resolvePullRequestsForRun(github, owner, repo, run);
     let hasRecorderOwnedAssociation = false;
     for (const number of numbers) {
-      const record = await fetchPullRequestRecord(github, owner, repo, number, run);
+      const eventSnapshot = (run.pull_requests || []).find((item) => Number(item.number) === Number(number)) || null;
+      const record = await fetchPullRequestRecord(github, owner, repo, number, run, eventSnapshot);
       if (record && record.pull_request && record.pull_request.recorder_owned === true) { hasRecorderOwnedAssociation = true; continue; }
       if (!record) continue;
       record.event_id = eventIdFor(record.event_type, record.pull_request, run);

@@ -17,7 +17,15 @@ permissions:
 
 jobs:
   record-remediation-event:
-    if: github.event_name == 'pull_request_target' || github.event.workflow_run.name == 'CI'
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.name == 'CI' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -29,14 +37,14 @@ jobs:
     steps:
       # Always use the trusted default-branch version. Never check out or execute PR code here.
       - name: Check out trusted main branch
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
 
       - name: Create reviewable pull request for lifecycle and CI evidence
         id: record
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const recorder = require('./scripts/remediation/github-event-recorder.cjs');
@@ -57,7 +65,7 @@ jobs:
       contents: read
     steps:
       - name: Dispatch trusted CI for the immutable verified commit
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           CI_REF: ${{ needs.record-remediation-event.outputs.ci_ref }}
           CI_SHA: ${{ needs.record-remediation-event.outputs.ci_sha }}
