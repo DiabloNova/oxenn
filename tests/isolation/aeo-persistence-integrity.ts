@@ -28,6 +28,55 @@ function postgresErrorCode(error: unknown): string | null {
 }
 
 
+
+/**
+ * PostgreSQL LIKE treats underscores as single-character wildcards. These
+ * lookalike application schemas must therefore remain visible to the auditor.
+ */
+async function verifyNonSystemSchemaPrefixInventoryAgainstPostgres(client: PoolClient): Promise<number> {
+  const suffix = randomUUID().replaceAll("-", "");
+  const auditorRole = `aeo_prefix_auditor_${suffix}`;
+  const probeSchemas = [`pgxtoast_probe_${suffix}`, `pgxtemp_probe_${suffix}`];
+  let assertions = 0;
+
+  await client.query("BEGIN");
+  try {
+    await client.query("RESET ROLE");
+    await client.query(`CREATE ROLE "${auditorRole}" NOLOGIN BYPASSRLS`);
+    for (const schema of probeSchemas) {
+      await client.query(`CREATE SCHEMA "${schema}"`);
+      await client.query(`CREATE TABLE "${schema}".probe (id integer PRIMARY KEY)`);
+      await client.query(`GRANT USAGE ON SCHEMA "${schema}" TO "${auditorRole}"`);
+      await client.query(`GRANT INSERT ON TABLE "${schema}".probe TO "${auditorRole}"`);
+    }
+
+    const writeGrants = await readExistingRelationWriteInventory(client, auditorRole);
+    if (writeGrants < probeSchemas.length) {
+      throw new Error(
+        "AEO relation inventory incorrectly excluded lookalike non-system schemas whose names contain wildcard-matching underscores.",
+      );
+    }
+    assertions++;
+  } finally {
+    await client.query("ROLLBACK");
+  }
+
+  const remainingRole = await client.query(
+    "SELECT COUNT(*)::text AS remaining FROM pg_roles WHERE rolname = $1",
+    [auditorRole],
+  );
+  const remainingSchemas = await client.query(
+    "SELECT COUNT(*)::text AS remaining FROM pg_namespace WHERE nspname = ANY($1::text[])",
+    [probeSchemas],
+  );
+  if (Number(remainingRole.rows[0]?.remaining ?? Number.NaN) !== 0 ||
+      Number(remainingSchemas.rows[0]?.remaining ?? Number.NaN) !== 0) {
+    throw new Error("AEO schema-prefix probe left temporary roles or schemas behind after rollback.");
+  }
+  assertions++;
+  return assertions;
+}
+
 async function readDefaultAclInventory(
   client: PoolClient,
   migratorRole: string,
@@ -491,6 +540,7 @@ export async function verifyAeoPersistenceIntegrity(
 
   try {
     await fixtureClient.query("RESET ROLE");
+    assertions += await verifyNonSystemSchemaPrefixInventoryAgainstPostgres(fixtureClient);
     assertions += await verifyDefaultAclInventoryAgainstPostgres(fixtureClient);
     await fixtureClient.query(
       `INSERT INTO organizations (id, name, slug)

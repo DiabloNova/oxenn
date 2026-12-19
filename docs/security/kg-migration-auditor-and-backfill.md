@@ -143,8 +143,8 @@ SELECT
 FROM pg_proc AS routine
 JOIN pg_namespace AS namespace ON namespace.oid = routine.pronamespace
 WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
-  AND namespace.nspname NOT LIKE 'pg_toast%'
-  AND namespace.nspname NOT LIKE 'pg_temp_%'
+  AND NOT starts_with(namespace.nspname, 'pg_toast')
+  AND NOT starts_with(namespace.nspname, 'pg_temp_')
   AND has_schema_privilege(
     'oxenn_workspace_aeo_auditor',
     namespace.oid,
