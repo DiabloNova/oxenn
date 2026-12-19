@@ -326,4 +326,35 @@ describe("AEO persistence migration auditor", () => {
     expect(sql).toContain("'public'::regnamespace");
   });
 
+
+  it("uses literal PostgreSQL prefixes in every application-schema privilege inventory", async () => {
+    const { client, query } = createClient();
+
+    await expect(
+      runAeoPersistencePreflight({
+        env: {
+          OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL: auditUrl,
+          OXENN_WORKSPACE_MIGRATION_DATABASE_URL: migrationUrl,
+        },
+        clientFactory: () => client,
+      }),
+    ).resolves.toBeUndefined();
+
+    const inventoryAliases = [
+      "AS unexpected_write_grants",
+      "AS unrelated_read_grants",
+      "AS executable_security_definers",
+      "AS unrelated_schema_privileges",
+    ];
+    for (const alias of inventoryAliases) {
+      const inventoryQuery = query.mock.calls.find(([sql]) => String(sql).includes(alias));
+      expect(inventoryQuery, alias).toBeDefined();
+      const sql = String(inventoryQuery?.[0] ?? "");
+      expect(sql).toContain("starts_with(namespace.nspname, 'pg_toast')");
+      expect(sql).toContain("starts_with(namespace.nspname, 'pg_temp_')");
+      expect(sql).not.toContain("NOT LIKE 'pg_toast%'");
+      expect(sql).not.toContain("NOT LIKE 'pg_temp_%'");
+    }
+  });
+
 });
