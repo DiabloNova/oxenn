@@ -16,6 +16,7 @@
 ۱۰. [پیشرفت‌ها و دستاوردها](10-progress.md)  
 ۱۱. [تیم](11-team.md)  
 ۱۲. [مالی و درخواست سرمایه](12-financials-funding.md)
+۱۳. [محاسبه تفصیلی مبلغ درخواست سرمایه](13-funding-request-calculation.md)
 
 ## مبانی تدوین
 
