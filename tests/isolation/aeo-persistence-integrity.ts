@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import {
   DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL,
+  DEFAULT_ROUTINE_EXECUTE_PRIVILEGE_INVENTORY_SQL,
   EXISTING_RELATION_WRITE_PRIVILEGE_INVENTORY_SQL,
 } from "../../scripts/database/aeo-persistence-preflight";
 import { TenantContextManager } from "../../src/core/database/tenant-context";
@@ -81,16 +82,18 @@ async function readDefaultAclInventory(
   client: PoolClient,
   migratorRole: string,
   auditorRole: string,
-): Promise<{ table: number; sequence: number }> {
+): Promise<{ table: number; sequence: number; routine: number }> {
   await client.query(`SET ROLE "${auditorRole}"`);
   // Do not issue RESET ROLE after a failed catalog query: PostgreSQL marks
   // the transaction aborted, so RESET would mask the original permission or
   // catalog error. The caller owns this transaction and always rolls it back.
   const result = await client.query(DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL, [migratorRole]);
+  const routineResult = await client.query(DEFAULT_ROUTINE_EXECUTE_PRIVILEGE_INVENTORY_SQL);
   await client.query("RESET ROLE");
   return {
     table: Number(result.rows[0]?.unexpected_default_table_privileges ?? Number.NaN),
     sequence: Number(result.rows[0]?.unexpected_default_sequence_privileges ?? Number.NaN),
+    routine: Number(routineResult.rows[0]?.unexpected_default_routine_execute_privileges ?? Number.NaN),
   };
 }
 
@@ -116,6 +119,7 @@ async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Pro
   const inheritedRole = `aeo_acl_member_${suffix}`;
   const unrelatedRole = `aeo_acl_unrelated_${suffix}`;
   const probeRelation = `aeo_acl_probe_${suffix}`;
+  const probeSchema = `aeo_acl_schema_${suffix}`;
   const serverVersion = Number((await client.query("SHOW server_version_num")).rows[0]?.server_version_num ?? 0);
   let assertions = 0;
 
@@ -127,10 +131,126 @@ async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Pro
     await client.query(`CREATE ROLE "${inheritedRole}" NOLOGIN`);
     await client.query(`CREATE ROLE "${unrelatedRole}" NOLOGIN`);
 
+    // Isolate this probe to one schema visible to the auditor. PostgreSQL's
+    // default function ACL grants EXECUTE to PUBLIC even when pg_default_acl
+    // has no function row for a creator role.
+    await client.query("REVOKE USAGE ON SCHEMA public FROM PUBLIC");
+    await client.query(`CREATE SCHEMA "${probeSchema}"`);
+    await client.query(`GRANT USAGE ON SCHEMA "${probeSchema}" TO "${auditorRole}"`);
+    await client.query(`GRANT USAGE, CREATE ON SCHEMA "${probeSchema}" TO "${migratorRole}"`);
+
     let inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
     if (inventory.table !== 0 || inventory.sequence !== 0) {
-      throw new Error("AEO default ACL inventory reported grants before the disposable probe created any.");
+      throw new Error("AEO default ACL inventory reported table or sequence grants before the disposable probe created any.");
     }
+    if (inventory.routine < 1) {
+      throw new Error("AEO routine default inventory missed PostgreSQL's built-in PUBLIC EXECUTE default.");
+    }
+    const migratorFunctionDefaultRows = await client.query(
+      "SELECT COUNT(*)::text AS count FROM pg_default_acl WHERE defaclrole = (SELECT oid FROM pg_roles WHERE rolname = $1) AND defaclobjtype = 'f' AND (defaclnamespace = 0 OR defaclnamespace = to_regnamespace($2))",
+      [migratorRole, probeSchema],
+    );
+    if (Number(migratorFunctionDefaultRows.rows[0]?.count ?? Number.NaN) !== 0) {
+      throw new Error("The new migrator role unexpectedly had a function default ACL row before the missing-row fallback test.");
+    }
+    const builtInRoutineDefaultCount = inventory.routine;
+    assertions++;
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+    if (inventory.routine !== builtInRoutineDefaultCount - 1) {
+      throw new Error("AEO routine default inventory missed the PUBLIC default or failed to account for a global revoke.");
+    }
+    const afterGlobalRevokeCount = inventory.routine;
+    assertions++;
+
+    await client.query(`SET ROLE "${migratorRole}"`);
+    await client.query(`CREATE FUNCTION "${probeSchema}".safe_definer_probe() RETURNS integer LANGUAGE sql SECURITY DEFINER AS 'SELECT 1'`);
+    await client.query("RESET ROLE");
+    const safeFunctionPrivilege = await client.query(
+      "SELECT has_function_privilege($1, $2::regprocedure, 'EXECUTE') AS can_execute",
+      [auditorRole, `${probeSchema}.safe_definer_probe()`],
+    );
+    if (safeFunctionPrivilege.rows[0]?.can_execute === true || safeFunctionPrivilege.rows[0]?.can_execute === "t") {
+      throw new Error("A newly created SECURITY DEFINER function remained executable by the auditor after the global PUBLIC default was revoked.");
+    }
+    assertions++;
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA "${probeSchema}" GRANT EXECUTE ON FUNCTIONS TO PUBLIC`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+    if (inventory.routine !== afterGlobalRevokeCount + 1) {
+      throw new Error("AEO routine default inventory missed a schema-specific PUBLIC EXECUTE grant.");
+    }
+    await client.query(`SET ROLE "${migratorRole}"`);
+    await client.query(`CREATE FUNCTION "${probeSchema}".unsafe_definer_probe() RETURNS integer LANGUAGE sql SECURITY DEFINER AS 'SELECT 1'`);
+    await client.query("RESET ROLE");
+    const unsafeFunctionPrivilege = await client.query(
+      "SELECT has_function_privilege($1, $2::regprocedure, 'EXECUTE') AS can_execute",
+      [auditorRole, `${probeSchema}.unsafe_definer_probe()`],
+    );
+    if (unsafeFunctionPrivilege.rows[0]?.can_execute !== true && unsafeFunctionPrivilege.rows[0]?.can_execute !== "t") {
+      throw new Error("A newly created SECURITY DEFINER function did not inherit the unsafe schema-specific PUBLIC EXECUTE default.");
+    }
+    assertions++;
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA "${probeSchema}" REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`,
+    );
+    await client.query(`REVOKE EXECUTE ON FUNCTION "${probeSchema}".unsafe_definer_probe() FROM PUBLIC`);
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+    if (inventory.routine !== afterGlobalRevokeCount) {
+      throw new Error("AEO routine default inventory did not clear the schema-specific PUBLIC EXECUTE grant.");
+    }
+    assertions++;
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA "${probeSchema}" GRANT EXECUTE ON FUNCTIONS TO "${auditorRole}"`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+    if (inventory.routine !== afterGlobalRevokeCount + 1) {
+      throw new Error("AEO routine default inventory missed a direct schema-specific EXECUTE grant to the auditor.");
+    }
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA "${probeSchema}" REVOKE EXECUTE ON FUNCTIONS FROM "${auditorRole}"`,
+    );
+    assertions++;
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" GRANT EXECUTE ON FUNCTIONS TO PUBLIC`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+    if (inventory.routine !== afterGlobalRevokeCount + 1) {
+      throw new Error("AEO routine default inventory missed a global PUBLIC EXECUTE grant.");
+    }
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+    if (inventory.routine !== afterGlobalRevokeCount) {
+      throw new Error("AEO routine default inventory did not return to the safe baseline after global ACL cleanup.");
+    }
+    assertions++;
+
+    if (serverVersion >= 160000) {
+      await client.query(`GRANT "${inheritedRole}" TO "${auditorRole}" WITH INHERIT FALSE, SET TRUE`);
+    } else {
+      await client.query(`GRANT "${inheritedRole}" TO "${auditorRole}"`);
+    }
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA "${probeSchema}" GRANT EXECUTE ON FUNCTIONS TO "${inheritedRole}"`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+    if (inventory.routine !== afterGlobalRevokeCount + 1) {
+      throw new Error("AEO routine default inventory missed EXECUTE granted to a role exercisable by the auditor.");
+    }
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA "${probeSchema}" REVOKE EXECUTE ON FUNCTIONS FROM "${inheritedRole}"`,
+    );
+    await client.query(`REVOKE "${inheritedRole}" FROM "${auditorRole}"`);
     assertions++;
 
     await client.query(
@@ -283,8 +403,11 @@ async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Pro
     [[migratorRole, auditorRole, inheritedRole, unrelatedRole]],
   );
   const remainingRelation = await client.query("SELECT to_regclass($1) AS relation", [`public.${probeRelation}`]);
-  if (Number(remainingRoles.rows[0]?.remaining ?? Number.NaN) !== 0 || (remainingRelation.rows[0]?.relation !== null && remainingRelation.rows[0]?.relation !== undefined)) {
-    throw new Error("AEO disposable PostgreSQL ACL probe left temporary roles or relations behind after rollback.");
+  const remainingSchema = await client.query("SELECT to_regnamespace($1) AS schema", [probeSchema]);
+  if (Number(remainingRoles.rows[0]?.remaining ?? Number.NaN) !== 0 ||
+      (remainingRelation.rows[0]?.relation !== null && remainingRelation.rows[0]?.relation !== undefined) ||
+      (remainingSchema.rows[0]?.schema !== null && remainingSchema.rows[0]?.schema !== undefined)) {
+    throw new Error("AEO disposable PostgreSQL ACL probe left temporary roles, relations, or schemas behind after rollback.");
   }
   assertions++;
   return assertions;
