@@ -134,16 +134,16 @@ async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Pro
     // Isolate this probe to one schema visible to the auditor. PostgreSQL's
     // default function ACL grants EXECUTE to PUBLIC even when pg_default_acl
     // has no function row for a creator role.
-    await client.query(
-      "DO $aeo_probe$ DECLARE schema_name text; BEGIN " +
-      "FOR schema_name IN SELECT nspname FROM pg_namespace " +
+    const existingSchemas = await client.query(
+      "SELECT nspname FROM pg_namespace " +
       "WHERE nspname NOT IN ('pg_catalog', 'information_schema') " +
       "AND NOT starts_with(nspname, 'pg_toast') " +
-      "AND NOT starts_with(nspname, 'pg_temp_') " +
-      "AND nspname <> '" + probeSchema + "' LOOP " +
-      "EXECUTE format('REVOKE USAGE ON SCHEMA %I FROM PUBLIC', schema_name); " +
-      "END LOOP; END $aeo_probe$",
+      "AND NOT starts_with(nspname, 'pg_temp_')",
     );
+    for (const row of existingSchemas.rows) {
+      const schemaIdentifier = String(row.nspname).replaceAll('"', '""');
+      await client.query(`REVOKE USAGE ON SCHEMA "${schemaIdentifier}" FROM PUBLIC`);
+    }
     await client.query(`CREATE SCHEMA "${probeSchema}"`);
     await client.query(`GRANT USAGE ON SCHEMA "${probeSchema}" TO "${auditorRole}"`);
     await client.query(`GRANT USAGE, CREATE ON SCHEMA "${probeSchema}" TO "${migratorRole}"`);
