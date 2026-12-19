@@ -818,8 +818,9 @@ async function assertNoOverlappingMainChanges(github, owner, repo, baseSha, main
     owner, repo, base: baseSha, head: mainSha, per_page: 100, page: 1,
   });
   const files = response.data && response.data.files;
-  if (!Array.isArray(files)) {
-    throw new Error("Cannot enumerate changes merged to main since the remediation branch base; refusing stale publication.");
+  if (!Array.isArray(files) || response.data.status !== "ahead" ||
+      !response.data.merge_base_commit || response.data.merge_base_commit.sha !== baseSha) {
+    throw new Error("Cannot verify a complete, linear main-branch comparison since the remediation branch base; refusing stale publication.");
   }
   if (files.length >= 300) {
     throw new Error("The main-branch comparison reached GitHub's 300-file response limit; refusing incomplete overlap verification.");

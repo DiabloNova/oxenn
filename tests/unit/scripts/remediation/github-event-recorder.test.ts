@@ -474,6 +474,8 @@ describe("GitHub remediation event recorder", () => {
     occurred_at: "2026-11-09T15:00:00Z",
     repository_url: "https://github.com/DiabloNova/oxenn",
     finding_ids: ["DOC-001"],
+    candidate_finding_ids: [],
+    explicit_finding_ids: [],
     mapping_complete: true,
     is_post_merge_main_ci: true,
     pull_request: { number: 125, url: "https://github.com/DiabloNova/oxenn/pull/125", merged: true, merge_commit_sha: "abcdef1234567890" },
@@ -1075,7 +1077,7 @@ describe("GitHub remediation event recorder", () => {
       ],
     };
     await expect(recorder.persistRecords(fake.github, "DiabloNova", "oxenn", [changedLiveMetadata], { info: () => {}, warning: () => {} }))
-      .resolves.toBeUndefined();
+      .resolves.toMatchObject({ ciRef: "automation/remediation-ci-commit-new", ciSha: "commit-new" });
     expect(fake.updateCalls).toBe(firstUpdateCount);
     expect(fake.pullRequests).toHaveLength(1);
     expect(getPersistedEvent(fake.blobs, String(original.event_id))?.finding_ids).toEqual(["DOC-001"]);
