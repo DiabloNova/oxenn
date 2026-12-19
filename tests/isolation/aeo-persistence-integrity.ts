@@ -166,6 +166,15 @@ async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Pro
     assertions++;
 
     await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" IN SCHEMA "${probeSchema}" REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+    if (inventory.routine !== builtInRoutineDefaultCount) {
+      throw new Error("A schema-specific REVOKE must not cancel the global default PUBLIC EXECUTE privilege.");
+    }
+    assertions++;
+
+    await client.query(
       `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`,
     );
     inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);

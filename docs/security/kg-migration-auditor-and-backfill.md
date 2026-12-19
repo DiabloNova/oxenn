@@ -180,7 +180,11 @@ superuser or a role allowed to alter defaults for that creator. Quote
 identifiers safely when substituting role and schema names. The preflight
 checks `PUBLIC`, the AEO auditor, and roles the auditor can exercise through
 INHERIT/SET membership. Existing executable `SECURITY DEFINER` routines are
-checked separately; do not blanket-revoke `EXECUTE` on existing functions.
+checked separately; do not blanket-revoke `EXECUTE` on existing functions. If a
+new routine must be callable by the application, add an explicit
+`GRANT EXECUTE ON FUNCTION` for its exact identity signature to the smallest
+required application role as part of that routine's migration; do not restore
+a broad default grant.
 
 Before considering the role ready, inventory every non-system SECURITY DEFINER
 function that the auditor can execute. This uses the same effective privilege
