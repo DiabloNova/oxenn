@@ -16,6 +16,13 @@ function isRecorderOwnedPullRequest(pullRequest, owner, repo) {
     pullRequest.head.repo && pullRequest.head.repo.full_name === owner + "/" + repo);
 }
 
+function changedFilePaths(file) {
+  const paths = [];
+  if (file && typeof file.filename === "string") paths.push(file.filename);
+  if (file && typeof file.previous_filename === "string") paths.push(file.previous_filename);
+  return paths;
+}
+
 async function listPullRequestsForBranch(github, owner, repo, branch) {
   const pullRequests = [];
   for (let page = 1; page <= 100; page += 1) {
@@ -121,7 +128,7 @@ async function assertNoOverlappingRecorderPullRequests(github, owner, repo, bran
       }
       for (const file of response.data) {
         if (!file || typeof file.filename !== "string") throw new Error("A remediation pull request returned an invalid changed-file entry.");
-        changedPaths.push(file.filename);
+        changedPaths.push(...changedFilePaths(file));
       }
       if (response.data.length < 100) break;
       if (page === 100) throw new Error("Changed-file history for remediation pull request #" + pullRequest.number + " exceeded the safe pagination limit.");
@@ -762,6 +769,38 @@ function selectMonthlyEventShard(month, state, eventContents, record) {
   return path;
 }
 
+const EVENT_SNAPSHOT_SOURCE_FIELDS = [
+  "schema_version",
+  "event_id",
+  "event_type",
+  "occurred_at",
+  "repository",
+  "repository_url",
+  "finding_ids",
+  "candidate_finding_ids",
+  "explicit_finding_ids",
+  "file_finding_ids",
+  "changed_files",
+  "mapping_complete",
+  "pull_request",
+  "workflow_run",
+  "is_post_merge_main_ci",
+];
+
+function canonicalizeSnapshotValue(value) {
+  if (Array.isArray(value)) return value.map(canonicalizeSnapshotValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalizeSnapshotValue(value[key])]));
+  }
+  return value;
+}
+
+function eventSnapshotSource(record) {
+  const source = {};
+  for (const field of EVENT_SNAPSHOT_SOURCE_FIELDS) source[field] = record && record[field] === undefined ? null : record[field];
+  return JSON.stringify(canonicalizeSnapshotValue(source));
+}
+
 async function loadPersistedEventSnapshots(github, owner, repo, ref, records) {
   const expectedById = new Map(records.map((record) => [String(record.event_id || ""), record]));
   const months = new Set();
@@ -799,6 +838,9 @@ async function loadPersistedEventSnapshots(github, owner, repo, ref, records) {
             !Array.isArray(stored.changed_files)) {
           throw new Error("The existing remediation event snapshot does not match the immutable event identity; refusing to reuse it.");
         }
+        if (eventSnapshotSource(stored) !== eventSnapshotSource(current)) {
+          throw new Error("The existing remediation event snapshot does not match independently fetched GitHub event data; refusing to trust candidate evidence.");
+        }
         snapshots.set(eventId, stored);
       }
     }
@@ -827,8 +869,8 @@ async function assertNoOverlappingMainChanges(github, owner, repo, baseSha, main
   }
   const expected = new Set(expectedPaths);
   const overlaps = Array.from(new Set(files
-    .filter((file) => file && typeof file.filename === "string" && expected.has(file.filename))
-    .map((file) => file.filename))).sort();
+    .flatMap((file) => changedFilePaths(file))
+    .filter((path) => expected.has(path)))).sort();
   if (overlaps.length > 0) {
     throw new Error("main has advanced with changes to this remediation event's evidence files (" + overlaps.join(", ") + "); refusing to reuse or publish a conflicting stale branch. Reconcile the existing evidence PR and rerun only after human review.");
   }
@@ -865,8 +907,9 @@ async function persistRecords(github, owner, repo, records, core, recordedBaseSh
     if (branchSha && branchSha !== baseSha) {
       const snapshots = await loadPersistedEventSnapshots(github, owner, repo, branchSha, records);
       if (snapshots.size === records.length && records.length > 0) {
-        records = records.map((record) => snapshots.get(String(record.event_id)));
-        core.info("Restored the original event-time inputs from the existing verified remediation branch for an idempotent retry.");
+        // A persisted branch is candidate evidence, never the source of truth. Keep the
+        // independently reconstructed records from the GitHub event/API response.
+        core.info("Verified the persisted event snapshots against independently fetched GitHub event data; retaining the trusted current records.");
       }
     }
 
