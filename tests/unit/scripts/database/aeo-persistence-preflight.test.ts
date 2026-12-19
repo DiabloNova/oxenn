@@ -56,6 +56,7 @@ function createClient(options: {
   unrelatedReadGrants?: string;
   unexpectedDefaultTablePrivileges?: string;
   unexpectedDefaultSequencePrivileges?: string;
+  unexpectedDefaultRoutineExecutePrivileges?: string;
   unexpectedWriteGrants?: string;
   faqTenantMismatches?: Array<Record<string, unknown>>;
   kgTenantMismatches?: Array<Record<string, unknown>>;
@@ -72,6 +73,7 @@ function createClient(options: {
       unexpected_default_table_privileges: options.unexpectedDefaultTablePrivileges ?? '0',
       unexpected_default_sequence_privileges: options.unexpectedDefaultSequencePrivileges ?? '0',
     }] };
+    if (sql.includes("AS unexpected_default_routine_execute_privileges")) return { rows: [{ unexpected_default_routine_execute_privileges: options.unexpectedDefaultRoutineExecutePrivileges ?? "0" }] };
     if (sql.includes('AS unexpected_write_grants')) return { rows: [{ unexpected_write_grants: options.unexpectedWriteGrants ?? '0' }] };
     if (sql.includes('sequence_privilege_count')) return { rows: [{ sequence_privilege_count: '0' }] };
     if (sql.includes('AS unrelated_read_grants')) return { rows: [{ unrelated_read_grants: options.unrelatedReadGrants ?? '0' }] };
@@ -288,6 +290,39 @@ describe("AEO persistence migration auditor", () => {
   it("rejects a missing required column-level SELECT grant", async () => {
     const { client } = createClient({ missingColumnGrant: "faq_opportunities.question_text" });
     await expect(runAeoPersistencePreflight({ env: { OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL: auditUrl, OXENN_WORKSPACE_MIGRATION_DATABASE_URL: migrationUrl }, clientFactory: () => client })).rejects.toThrow(/missing an explicitly required column-level SELECT grant/i);
+    expect(client.query).toHaveBeenCalledWith("ROLLBACK");
+  });
+
+
+  it("rejects default routine EXECUTE grants to PUBLIC or the auditor before AEO tables exist", async () => {
+    const { client, query } = createClient({
+      tableState: { hasAnalyses: false, hasFaqOpportunities: false, hasKgAlignments: false },
+      unexpectedDefaultRoutineExecutePrivileges: "1",
+    });
+
+    await expect(
+      runAeoPersistencePreflight({
+        env: {
+          OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL: auditUrl,
+          OXENN_WORKSPACE_MIGRATION_DATABASE_URL: migrationUrl,
+        },
+        clientFactory: () => client,
+      }),
+    ).rejects.toThrow(/default routine EXECUTE privilege/i);
+
+    const routineAclQuery = query.mock.calls.find(([sql]) =>
+      String(sql).includes("AS unexpected_default_routine_execute_privileges"),
+    );
+    expect(routineAclQuery).toBeDefined();
+    const sql = String(routineAclQuery?.[0] ?? "");
+    expect(sql).toContain("acldefault('f'::\\"char\\", creator.oid)");
+    expect(sql).toContain("LEFT JOIN pg_default_acl AS global_defaults");
+    expect(sql).toContain("LEFT JOIN pg_default_acl AS schema_defaults");
+    expect(sql).toContain("has_schema_privilege(creator.oid, namespace.oid, 'CREATE')");
+    expect(sql).toContain("has_schema_privilege(current_user, namespace.oid, 'USAGE')");
+    expect(sql).toContain("acl.privilege_type = 'EXECUTE'");
+    expect(sql).toContain("acl.grantee = 0");
+    expect(sql).toContain("acl.grantee = auditor_role.oid");
     expect(client.query).toHaveBeenCalledWith("ROLLBACK");
   });
 
