@@ -45,6 +45,50 @@ export const DEFAULT_ACL_PRIVILEGE_INVENTORY_SQL = [
   "  END",
 ].join("\n");
 
+
+/**
+ * Inspect effective default EXECUTE grants for routines created by every
+ * role that can CREATE in a non-system schema visible to the auditor.
+ *
+ * A missing pg_default_acl row is meaningful: acldefault('f', owner) still
+ * grants EXECUTE to PUBLIC. Schema-specific defaults are additive to global
+ * defaults, so both catalogs must be expanded independently.
+ */
+export const DEFAULT_ROUTINE_EXECUTE_PRIVILEGE_INVENTORY_SQL = [
+  "SELECT COUNT(*)::text AS unexpected_default_routine_execute_privileges",
+  "FROM pg_roles AS creator",
+  "JOIN pg_roles AS auditor_role ON auditor_role.rolname = current_user",
+  "CROSS JOIN pg_namespace AS namespace",
+  "LEFT JOIN pg_default_acl AS global_defaults",
+  "  ON global_defaults.defaclrole = creator.oid",
+  "  AND global_defaults.defaclnamespace = 0",
+  "  AND global_defaults.defaclobjtype = 'f'",
+  "LEFT JOIN pg_default_acl AS schema_defaults",
+  "  ON schema_defaults.defaclrole = creator.oid",
+  "  AND schema_defaults.defaclnamespace = namespace.oid",
+  "  AND schema_defaults.defaclobjtype = 'f'",
+  "CROSS JOIN LATERAL (",
+  "  SELECT acl.grantee, acl.privilege_type",
+  "  FROM aclexplode(COALESCE(global_defaults.defaclacl, acldefault('f'::\"char\", creator.oid))) AS acl",
+  "  UNION ALL",
+  "  SELECT acl.grantee, acl.privilege_type",
+  "  FROM aclexplode(schema_defaults.defaclacl) AS acl",
+  ") AS acl",
+  "WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')",
+  "  AND NOT starts_with(namespace.nspname, 'pg_toast')",
+  "  AND NOT starts_with(namespace.nspname, 'pg_temp_')",
+  "  AND has_schema_privilege(current_user, namespace.oid, 'USAGE')",
+  "  AND has_schema_privilege(creator.oid, namespace.oid, 'CREATE')",
+  "  AND acl.privilege_type = 'EXECUTE'",
+  "  AND CASE",
+  "    WHEN acl.grantee = 0 THEN true",
+  "    WHEN acl.grantee = auditor_role.oid THEN true",
+  "    WHEN current_setting('server_version_num')::integer >= 160000 THEN (pg_has_role(auditor_role.oid, acl.grantee, 'USAGE') OR pg_has_role(auditor_role.oid, acl.grantee, 'SET'))",
+  "    ELSE pg_has_role(auditor_role.oid, acl.grantee, 'MEMBER')",
+  "  END",
+].join("\n");
+
+
 /** Effective write/maintenance access on already-created application relations. */
 export const EXISTING_RELATION_WRITE_PRIVILEGE_INVENTORY_SQL = [
   "SELECT COUNT(*)::text AS unexpected_write_grants",
@@ -208,6 +252,19 @@ async function verifyAeoAuditorPrivileges(client: DatabaseClient, verifyAeoTable
   if (defaultSequencePrivileges !== 0) {
     throw new Error(
       "AEO auditor or PUBLIC has an unexpected default sequence privilege from the Workspace migrator.",
+    );
+  }
+
+  const defaultRoutineExecutePrivileges = asCount(
+    firstRow(
+      await client.query(DEFAULT_ROUTINE_EXECUTE_PRIVILEGE_INVENTORY_SQL),
+      "AEO auditor default routine EXECUTE privilege inventory",
+    ).unexpected_default_routine_execute_privileges,
+    "AEO auditor default routine EXECUTE privilege inventory",
+  );
+  if (defaultRoutineExecutePrivileges !== 0) {
+    throw new Error(
+      "AEO auditor, PUBLIC, or an exercisable role has an unexpected default routine EXECUTE privilege in a schema accessible to the auditor.",
     );
   }
 

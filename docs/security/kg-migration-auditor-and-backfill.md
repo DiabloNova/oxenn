@@ -94,7 +94,7 @@ The auditor may read only these columns:
 - `public.faq_opportunities`: `id`, `tenant_id`, `aeo_analysis_id`, `question_text`.
 - `public.kg_alignments`: `id`, `tenant_id`, `aeo_analysis_id`.
 
-Do not grant table-wide `SELECT`, access to `analysis_details`, suggested answers, evidence, KG values, or any other columns. The preflight uses `question_text` only to group duplicate FAQ natural keys; it never prints question text or answer content. It verifies the auditor identity, forced RLS state, exact column grants, absence of write/sequence/unrelated privileges, and then checks for duplicate FAQ keys and orphaned or cross-tenant child-to-analysis references. It performs no writes and never deletes or repairs data. Any conflict blocks the migration until an operator resolves it without automatically deleting user data.
+Do not grant table-wide `SELECT`, access to `analysis_details`, suggested answers, evidence, KG values, or any other columns. The preflight uses `question_text` only to group duplicate FAQ natural keys; it never prints question text or answer content. It verifies the auditor identity, forced RLS state, exact column grants, absence of write/sequence/unrelated privileges, and safe default routine EXECUTE ACLs for every role able to create routines in a schema visible to the auditor. It then checks for duplicate FAQ keys and orphaned or cross-tenant child-to-analysis references. It performs no writes and never deletes or repairs data. Any conflict blocks the migration until an operator resolves it without automatically deleting user data.
 
 For a database where the role does not exist, the database owner can use this provisioning checklist. Set the password only through the approved Neon/secret-management interface; never place it in SQL or source control:
 
@@ -131,6 +131,56 @@ GRANT SELECT (id, tenant_id, aeo_analysis_id, question_text)
 GRANT SELECT (id, tenant_id, aeo_analysis_id)
   ON TABLE public.kg_alignments TO oxenn_workspace_aeo_auditor;
 ```
+
+### Default privileges for future routines
+
+PostgreSQL grants `EXECUTE` on newly created functions to `PUBLIC` by default,
+including when there is no corresponding row in `pg_default_acl`. Global
+default ACLs and schema-specific ACLs are separate: schema-specific grants
+are added to the global defaults, and a schema-specific revoke cannot remove
+the built-in/global `PUBLIC` grant.
+
+Identify every role that can create routines in a non-system schema visible
+to the AEO auditor. Run this as a database owner, using the explicit auditor
+role name rather than the owner session's `current_user`:
+
+```sql
+SELECT creator.rolname AS creator_role, namespace.nspname AS schema_name
+FROM pg_roles AS creator
+CROSS JOIN pg_namespace AS namespace
+WHERE namespace.nspname NOT IN ('pg_catalog', 'information_schema')
+  AND NOT starts_with(namespace.nspname, 'pg_toast')
+  AND NOT starts_with(namespace.nspname, 'pg_temp_')
+  AND has_schema_privilege('oxenn_workspace_aeo_auditor', namespace.oid, 'USAGE')
+  AND has_schema_privilege(creator.oid, namespace.oid, 'CREATE')
+ORDER BY namespace.nspname, creator.rolname;
+```
+
+For every creator role returned, remove default function `EXECUTE` for both
+`PUBLIC` and the AEO auditor. Repeat the schema-specific statements for each
+schema returned. The migrator is a known creator because the provisioning
+above grants it `CREATE` on `public`:
+
+```sql
+ALTER DEFAULT PRIVILEGES FOR ROLE oxenn_workspace_migrator
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE oxenn_workspace_migrator
+  REVOKE EXECUTE ON FUNCTIONS FROM oxenn_workspace_aeo_auditor;
+ALTER DEFAULT PRIVILEGES FOR ROLE oxenn_workspace_migrator IN SCHEMA public
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE oxenn_workspace_migrator IN SCHEMA public
+  REVOKE EXECUTE ON FUNCTIONS FROM oxenn_workspace_aeo_auditor;
+```
+
+The global revokes remove PostgreSQL's built-in `PUBLIC` default and any
+global direct grant to the auditor. The schema-specific revokes remove
+additional grants recorded for that schema. Apply the same four statements
+for every creator role/schema pair returned by the discovery query, as a
+superuser or a role allowed to alter defaults for that creator. Quote
+identifiers safely when substituting role and schema names. The preflight
+checks `PUBLIC`, the AEO auditor, and roles the auditor can exercise through
+INHERIT/SET membership. Existing executable `SECURITY DEFINER` routines are
+checked separately; do not blanket-revoke `EXECUTE` on existing functions.
 
 Before considering the role ready, inventory every non-system SECURITY DEFINER
 function that the auditor can execute. This uses the same effective privilege

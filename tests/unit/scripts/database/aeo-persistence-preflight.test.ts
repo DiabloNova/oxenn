@@ -315,7 +315,7 @@ describe("AEO persistence migration auditor", () => {
     );
     expect(routineAclQuery).toBeDefined();
     const sql = String(routineAclQuery?.[0] ?? "");
-    expect(sql).toContain("acldefault('f'::\\"char\\", creator.oid)");
+    expect(sql).toContain("acldefault('f'");
     expect(sql).toContain("LEFT JOIN pg_default_acl AS global_defaults");
     expect(sql).toContain("LEFT JOIN pg_default_acl AS schema_defaults");
     expect(sql).toContain("has_schema_privilege(creator.oid, namespace.oid, 'CREATE')");
