@@ -138,7 +138,9 @@ async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Pro
       "SELECT nspname FROM pg_namespace " +
       "WHERE nspname NOT IN ('pg_catalog', 'information_schema') " +
       "AND NOT starts_with(nspname, 'pg_toast') " +
-      "AND NOT starts_with(nspname, 'pg_temp_')",
+      "AND NOT starts_with(nspname, 'pg_temp_') " +
+      "AND has_schema_privilege($1, oid, 'USAGE')",
+      [auditorRole],
     );
     for (const row of existingSchemas.rows) {
       const schemaIdentifier = String(row.nspname).replaceAll('"', '""');
@@ -250,6 +252,22 @@ async function verifyDefaultAclInventoryAgainstPostgres(client: PoolClient): Pro
     inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
     if (inventory.routine !== afterGlobalRevokeCount) {
       throw new Error("AEO routine default inventory did not return to the safe baseline after global ACL cleanup.");
+    }
+    assertions++;
+
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" GRANT EXECUTE ON FUNCTIONS TO "${auditorRole}"`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+    if (inventory.routine !== afterGlobalRevokeCount + 1) {
+      throw new Error("AEO routine default inventory missed a global direct EXECUTE grant to the auditor.");
+    }
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE "${migratorRole}" REVOKE EXECUTE ON FUNCTIONS FROM "${auditorRole}"`,
+    );
+    inventory = await readDefaultAclInventory(client, migratorRole, auditorRole);
+    if (inventory.routine !== afterGlobalRevokeCount) {
+      throw new Error("AEO routine default inventory did not clear the global direct auditor grant.");
     }
     assertions++;
 

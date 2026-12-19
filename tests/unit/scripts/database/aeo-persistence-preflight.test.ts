@@ -323,6 +323,9 @@ describe("AEO persistence migration auditor", () => {
     expect(sql).toContain("acl.privilege_type = 'EXECUTE'");
     expect(sql).toContain("acl.grantee = 0");
     expect(sql).toContain("acl.grantee = auditor_role.oid");
+    expect(sql).toContain("pg_has_role(auditor_role.oid, acl.grantee, 'USAGE')");
+    expect(sql).toContain("pg_has_role(auditor_role.oid, acl.grantee, 'SET')");
+    expect(sql).toContain("pg_has_role(auditor_role.oid, acl.grantee, 'MEMBER')");
     expect(client.query).toHaveBeenCalledWith("ROLLBACK");
   });
 
