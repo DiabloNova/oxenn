@@ -172,10 +172,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE oxenn_workspace_migrator IN SCHEMA public
   REVOKE EXECUTE ON FUNCTIONS FROM oxenn_workspace_aeo_auditor;
 ```
 
-The global revokes remove PostgreSQL's built-in `PUBLIC` default and any
-global direct grant to the auditor. The schema-specific revokes remove
-additional grants recorded for that schema. Apply the same four statements
-for every creator role/schema pair returned by the discovery query, as a
+The two global revokes remove PostgreSQL's built-in `PUBLIC` default and any
+global direct grant to the auditor; run them once for each creator role. The
+two schema-specific revokes remove additional grants recorded for that schema;
+run them for each creator-role/schema pair. Apply these statements as a
 superuser or a role allowed to alter defaults for that creator. Quote
 identifiers safely when substituting role and schema names. The preflight
 checks `PUBLIC`, the AEO auditor, and roles the auditor can exercise through
