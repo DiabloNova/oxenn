@@ -356,6 +356,13 @@ jobs:
           OXENN_WORKSPACE_AUDIT_DATABASE_URL: ${{ secrets.OXENN_WORKSPACE_AUDIT_DATABASE_URL }}
         run: pnpm db:kg-integrity audit
 
+      - name: Preflight AEO persistence migration invariants
+        if: ${{ inputs.migration_scope == 'workspace' || inputs.migration_scope == 'both' }}
+        env:
+          OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL: ${{ secrets.OXENN_WORKSPACE_AEO_AUDIT_DATABASE_URL }}
+          OXENN_WORKSPACE_MIGRATION_DATABASE_URL: ${{ secrets.OXENN_WORKSPACE_MIGRATION_DATABASE_URL }}
+        run: pnpm db:aeo-persistence-preflight
+
       - name: Audit global Website-domain collisions before Workspace migrations
         if: ${{ inputs.migration_scope == 'workspace' || inputs.migration_scope == 'both' }}
         env:

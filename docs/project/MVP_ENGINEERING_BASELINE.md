@@ -56,7 +56,7 @@ Use these terms consistently:
 
 ### 2.3 Machine-checked repository database inventory
 
-The following static inventory is tied to repository snapshot commit `ebd1544db413de2ab270c5cf0c484ee3dc0aecad` (the PR #147 head at the time this inventory was recalculated). The document's product/code observations above retain their separately stated preparation and inspection baselines. These values describe checked-in schema, snapshot, migration and RLS declarations only; they do not establish that migrations were applied to, or that RLS is effective in, any live database. CI recomputes each value from the repository and fails if this table becomes stale.
+The following static inventory is tied to repository snapshot commit `f19fb87a9ffe86df619adcce6a57f4b20f68a7f2` (PR #213 head; recalculated on 2026-12-12). This is the branch snapshot used for the current AEO persistence changes, not a claim that the same commit is already on `main`. The document's product/code observations above retain their separately stated preparation and inspection baselines. These values describe checked-in schema, snapshot, migration and RLS declarations only; they do not establish that migrations were applied to, or that RLS is effective in, any live database. CI recomputes each value from the repository and fails if this table becomes stale.
 
 | Inventory metric | Recorded value |
 |---|---:|
@@ -64,7 +64,7 @@ The following static inventory is tied to repository snapshot commit `ebd1544db4
 | Additional modular schema declarations | 4 |
 | Effective schema table declarations | 73 |
 | Latest Drizzle snapshot tables | 73 |
-| Ordered migration journal entries | 25 |
+| Ordered migration journal entries | 28 |
 | Unique migration-created tables | 73 |
 | Policy-bearing tables in latest snapshot | 57 |
 | Generated runtime tenant-table entries | 57 |

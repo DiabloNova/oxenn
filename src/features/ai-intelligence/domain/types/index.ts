@@ -666,7 +666,8 @@ export type KgAlignmentStatus =
   | "unresolved_entity"
   | "ambiguous_entity"
   | "potential_contradiction"
-  | "conflicting_evidence";
+  | "conflicting_evidence"
+  | "unmapped";
 
 export interface AnswerabilityAnalysis {
   level: AnswerabilityLevel;
@@ -744,6 +745,7 @@ export interface StructuredAnswerQualityAnalysis {
 export interface KgAlignmentItem {
   alignmentType: "kg_to_content" | "content_to_kg";
   entityName: string;
+  entityType: string;
   propertyName?: string;
   expectedValue?: string;
   actualValue?: string;
@@ -758,11 +760,22 @@ export interface KgAlignmentAnalysis {
   items: KgAlignmentItem[];
 }
 
-export interface AeoAnalysis {
+export interface AeoAnalysisBase {
   id: string;
   organizationId: string;
-  pageId: string;
+  pageId: string | null;
+  url: string;
+  targetKeyword: string | null;
   overallScore: number;
+  analysisDetails: Record<string, unknown>;
+  scoringVersion: string | null;
+  analyzerVersion: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AeoAnalysisWithPage extends AeoAnalysisBase {
+  pageId: string;
   answerability: AnswerabilityAnalysis;
   entityCoverage: EntityCoverageItem[];
   semanticCoverage: SemanticCoverageAnalysis;
@@ -770,6 +783,14 @@ export interface AeoAnalysis {
   citationReadiness: CitationReadinessAnalysis;
   structuredAnswerQuality: StructuredAnswerQualityAnalysis;
   kgAlignment: KgAlignmentAnalysis;
+  componentScores: {
+    answerability: number;
+    entityCoverage: number;
+    semanticCoverage: number;
+    questionCoverage: number;
+    citationReadiness: number;
+    structuredAnswerQuality: number;
+  };
   scoringVersion: string;
   analyzerVersion: string;
   provenance: {
@@ -779,32 +800,53 @@ export interface AeoAnalysis {
     timestamp: string;
     latencyMs?: number;
   };
-  createdAt: string;
-  updatedAt: string;
 }
+
+/** Historical rows are retained even when they predate stable Page linkage. */
+export interface LegacyAeoAnalysis extends AeoAnalysisBase {
+  pageId: null;
+  answerability?: AnswerabilityAnalysis;
+  entityCoverage?: EntityCoverageItem[];
+  semanticCoverage?: SemanticCoverageAnalysis;
+  questionCoverage?: QuestionCoverageAnalysis;
+  citationReadiness?: CitationReadinessAnalysis;
+  structuredAnswerQuality?: StructuredAnswerQualityAnalysis;
+  kgAlignment?: KgAlignmentAnalysis;
+  componentScores?: AeoAnalysisWithPage["componentScores"];
+  provenance?: AeoAnalysisWithPage["provenance"];
+}
+
+export type AeoAnalysis = AeoAnalysisWithPage | LegacyAeoAnalysis;
 
 export interface FaqOpportunity {
   id: string;
   organizationId: string;
-  pageId: string;
+  analysisId: string;
+  pageId: string | null;
   question: string;
-  sourceType: string; // e.g. "ai_visibility_prompt" or "unanswered_question"
-  evidenceSourceId?: string; // links to prompt or other source
-  priority: PriorityLevel;
-  impactScore: number; // 0-100
-  status: "active" | "implemented" | "ignored";
+  sourceType: string | null;
+  evidenceSourceId?: string | null;
+  priority: PriorityLevel | null;
+  impactScore: number;
+  status: "active" | "implemented" | "ignored" | null;
+  userIntent: string | null;
+  suggestedAnswer: string | null;
   createdAt: string;
 }
 
 export interface KgAlignment {
   id: string;
   organizationId: string;
-  pageId: string;
-  alignmentType: "kg_to_content" | "content_to_kg";
+  analysisId: string;
+  pageId: string | null;
+  alignmentType: "kg_to_content" | "content_to_kg" | null;
   entityName: string;
-  propertyName?: string;
-  expectedValue?: string;
-  actualValue?: string;
+  entityType: string;
+  wikidataId: string | null;
+  confidence: number | null;
+  propertyName?: string | null;
+  expectedValue?: string | null;
+  actualValue?: string | null;
   status: KgAlignmentStatus;
   createdAt: string;
 }
