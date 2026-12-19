@@ -665,7 +665,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "Automated Remediation Recorder Pull Request Boundary",
     category: "tasks_reports",
     categoryFa: "tasks_reports",
-    snippet: `# Automated Remediation Recorder Pull Request Boundary  ## Status  Corrective implementation is committed on \`chore/repository-change-control-pr-workflow-2026-12-10\`. The latest validated head at the time of this report is \`a2d34bfc98c5c2275e21f0145c77773df7b78741\`; PR #208 remains open and has not been merged.  ## Baseline  - Repository: \`DiabloNova/oxenn\` - Base branch: \`main\` - Recorded base commit: \`c294863761fd5d1c49e3783728f88df2a9a24f3b\` - Related PR #200: inspected and left unchanged. - `
+    snippet: `# Automated Remediation Recorder Pull Request Boundary  ## Status  Corrective implementation is committed on chore/repository-change-control-pr-workflow-2026-12-10. The latest fully validated executable-code head is 44aa58b3cd377e55655a6cf3246643d1101c2362; PR #208 is open, mergeable, and has not been merged. The PR branch was synchronized with current main using a two-parent merge commit and a fast-forward branch update; no force-push or merge into main occurred.  ## Baseline  - Repository: \`Di`
   },
   {
     slug: "phase-3-repository-configuration-hygiene",
