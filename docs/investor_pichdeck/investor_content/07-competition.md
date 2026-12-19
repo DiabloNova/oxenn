@@ -10,7 +10,7 @@
 
 ### ابزارهای جامع بهینه‌سازی برای موتورهای جست‌وجو
 
-نمونه‌ها: سمراش (Semrush)، اَرفز (Ahrefs)، اِس‌ای رنکینگ (SE Ranking) و جت‌سئو (JetSEO).
+نمونه‌ها: سمراش (Semrush)، اَرفز (Ahrefs)، اِس‌ای رنکینگ (SE Ranking) و جت‌سئو (JetSEO). این ابزارها در حوزه بهینه‌سازی برای موتورهای جست‌وجو (SEO)، بهینه‌سازی برای موتورهای پاسخ‌گو (AEO) و بهینه‌سازی برای موتورهای مولد (GEO) و تحلیل‌های مرتبط فعالیت می‌کنند.
 
 این ابزارها در حوزه‌هایی مانند تحقیق کلمات کلیدی، پایش رتبه، بررسی فنی وب‌سایت، تحلیل پیوندها و مقایسه رقبا فعالیت می‌کنند. اوژن در کنار این نیازها، ارزیابی ارزش و رقابت‌پذیری محصول و پیوند یافته‌ها به برنامه بهبود را نیز در دامنه محصول قرار می‌دهد.
 
@@ -88,4 +88,4 @@ SEO، AEO و GEO در کنار ارزیابی ارزش و رقابت‌پذیر�
 - [بسته آژانسی اِس‌ای رنکینگ](https://seranking.com/agency-pack.html)
 - [قیمت‌گذاری آژانس آنالیتیکس](https://agencyanalytics.com/pricing)
 - [قیمت‌گذاری پرافاند](https://www.tryprofound.com/pricing)
-- [گزارش TechRasa Iran MarTech 2024](https://techrasa.com/fa/wp-content/uploads/2025/03/Iran-MarTech-2024-TechRasa-Insight-English-Version-Final-Compressed.pdf)
+- [گزارش چشم‌انداز فناوری بازاریابی ایران، تکراسا (Iran MarTech 2024)](https://techrasa.com/fa/wp-content/uploads/2025/03/Iran-MarTech-2024-TechRasa-Insight-English-Version-Final-Compressed.pdf)
