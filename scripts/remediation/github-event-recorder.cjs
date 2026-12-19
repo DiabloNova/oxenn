@@ -3,6 +3,171 @@ const FINDINGS_DIR = "ai_tasks/problem-register/findings";
 const EVENTS_DIR = "ai_tasks/problem-register/events";
 const MAX_EVENT_SHARD_BYTES = 900 * 1024;
 const MAX_GIT_BLOB_BYTES = 100 * 1000 * 1000;
+/* eslint-disable @typescript-eslint/no-require-imports -- This file is intentionally CommonJS and must load its Node and local modules with require(). */
+const crypto = require("node:crypto");
+const { verifyCommitIntegrity } = require("../git/github-commit-integrity.cjs");
+const RECORDER_BRANCH_PREFIX = "automation/remediation-events-";
+const RECORDER_BOT_LOGIN = "github-actions[bot]";
+const RECORDER_PUBLICATION_LOCK_REF = "tags/automation/remediation-recorder-publication-lock";
+
+function isRecorderOwnedPullRequest(pullRequest, owner, repo) {
+  return Boolean(pullRequest && pullRequest.user && pullRequest.user.login === RECORDER_BOT_LOGIN &&
+    pullRequest.head && typeof pullRequest.head.ref === "string" && pullRequest.head.ref.startsWith(RECORDER_BRANCH_PREFIX) &&
+    pullRequest.head.repo && pullRequest.head.repo.full_name === owner + "/" + repo);
+}
+
+function changedFilePaths(file) {
+  const paths = [];
+  if (file && typeof file.filename === "string") paths.push(file.filename);
+  if (file && typeof file.previous_filename === "string") paths.push(file.previous_filename);
+  return paths;
+}
+
+async function listPullRequestsForBranch(github, owner, repo, branch) {
+  const pullRequests = [];
+  for (let page = 1; page <= 100; page += 1) {
+    const response = await github.rest.pulls.list({ owner, repo, state: "all", head: owner + ":" + branch, per_page: 100, page });
+    if (!response || !Array.isArray(response.data)) {
+      throw new Error("Cannot establish the complete pull request history for remediation branch " + branch + ".");
+    }
+    pullRequests.push(...response.data);
+    if (response.data.length < 100) {
+      return pullRequests.filter((pullRequest) => pullRequest && pullRequest.head && pullRequest.head.ref === branch);
+    }
+  }
+  throw new Error("The remediation branch pull request history exceeded the safe pagination limit; refusing ambiguous reuse.");
+}
+
+function validateExistingRecorderPullRequest(pullRequests, owner, repo, branch) {
+  if (pullRequests.length > 1) throw new Error("Multiple pull requests exist for remediation branch " + branch + "; refusing ambiguous reuse.");
+  if (pullRequests.length === 0) return null;
+  const pullRequest = pullRequests[0];
+  if (!isRecorderOwnedPullRequest(pullRequest, owner, repo)) {
+    throw new Error("The existing remediation branch pull request is not owned by this repository recorder; refusing reuse.");
+  }
+  if (!pullRequest.base || pullRequest.base.ref !== "main") {
+    throw new Error("The existing remediation branch pull request does not target main; refusing reuse.");
+  }
+  return pullRequest;
+}
+
+async function acquireRecorderPublicationLock(github, owner, repo, baseSha) {
+  try {
+    await github.rest.git.createRef({ owner, repo, ref: "refs/" + RECORDER_PUBLICATION_LOCK_REF, sha: baseSha });
+  } catch (error) {
+    if (error.status === 422) {
+      throw new Error("A remediation recorder publication lock already exists; another publication may be running or a previous run was interrupted. Inspect the lock ref before retrying.");
+    }
+    throw error;
+  }
+  let released = false;
+  return async function releaseRecorderPublicationLock() {
+    if (released) return;
+    try {
+      await github.rest.git.deleteRef({ owner, repo, ref: RECORDER_PUBLICATION_LOCK_REF });
+      released = true;
+    } catch (error) {
+      if (error.status === 404) { released = true; return; }
+      throw new Error("Could not release the remediation recorder publication lock: " + String(error && error.message || error));
+    }
+  };
+}
+
+async function withRecorderPublicationLock(github, owner, repo, baseSha, core, operation) {
+  const release = await acquireRecorderPublicationLock(github, owner, repo, baseSha);
+  let operationError = null;
+  try {
+    return await operation();
+  } catch (error) {
+    operationError = error;
+    throw error;
+  } finally {
+    try {
+      await release();
+    } catch (releaseError) {
+      if (operationError) {
+        core.warning("The recorder publication failed and its temporary lock could not be released: " + String(releaseError && releaseError.message || releaseError));
+      } else {
+        throw releaseError;
+      }
+    }
+  }
+}
+
+async function assertNoOverlappingRecorderPullRequests(github, owner, repo, branch, expectedPaths) {
+  const openPullRequests = [];
+  for (let page = 1; page <= 100; page += 1) {
+    const response = await github.rest.pulls.list({ owner, repo, state: "open", base: "main", per_page: 100, page });
+    if (!response || !Array.isArray(response.data)) {
+      throw new Error("Cannot enumerate open pull requests to verify remediation evidence path conflicts.");
+    }
+    openPullRequests.push(...response.data);
+    if (response.data.length < 100) break;
+    if (page === 100) throw new Error("Open pull request history exceeded the safe pagination limit; refusing remediation publication.");
+  }
+
+  const expected = new Set(expectedPaths);
+  for (const pullRequest of openPullRequests) {
+    const headRepo = pullRequest && pullRequest.head && pullRequest.head.repo && pullRequest.head.repo.full_name;
+    // Only branches hosted by this repository can reserve its automation namespace.
+    // Forks (including forks whose repository was deleted) must not block publication.
+    if (headRepo !== owner + "/" + repo) continue;
+    const headRef = pullRequest && pullRequest.head && pullRequest.head.ref;
+    if (typeof headRef !== "string" || !headRef.startsWith(RECORDER_BRANCH_PREFIX) || headRef === branch) continue;
+    if (!isRecorderOwnedPullRequest(pullRequest, owner, repo)) {
+      throw new Error("An open pull request uses the reserved remediation branch namespace but is not owned by this recorder; refusing publication for human review.");
+    }
+    if (typeof github.rest.pulls.listFiles !== "function") {
+      throw new Error("Cannot inspect changed paths for an open remediation pull request; refusing potentially conflicting publication.");
+    }
+    const changedPaths = [];
+    for (let page = 1; page <= 100; page += 1) {
+      const response = await github.rest.pulls.listFiles({ owner, repo, pull_number: pullRequest.number, per_page: 100, page });
+      if (!response || !Array.isArray(response.data)) {
+        throw new Error("Cannot enumerate changed paths for remediation pull request #" + pullRequest.number + ".");
+      }
+      for (const file of response.data) {
+        if (!file || typeof file.filename !== "string") throw new Error("A remediation pull request returned an invalid changed-file entry.");
+        changedPaths.push(...changedFilePaths(file));
+      }
+      if (response.data.length < 100) break;
+      if (page === 100) throw new Error("Changed-file history for remediation pull request #" + pullRequest.number + " exceeded the safe pagination limit.");
+    }
+    const overlap = Array.from(new Set(changedPaths.filter((path) => expected.has(path)))).sort();
+    if (overlap.length > 0) {
+      throw new Error("Open remediation pull request #" + pullRequest.number + " overlaps this event's evidence files (" + overlap.join(", ") + "). Re-run this workflow after that pull request is merged or closed.");
+    }
+  }
+}
+
+async function isCommitAncestor(github, owner, repo, ancestorSha, descendantSha) {
+  if (ancestorSha === descendantSha) return true;
+  if (!github.rest.repos.compareCommits) throw new Error("Cannot safely reuse a remediation branch without GitHub commit ancestry verification.");
+  const response = await github.rest.repos.compareCommits({ owner, repo, base: ancestorSha, head: descendantSha });
+  return Boolean(response.data && response.data.status === "ahead" && response.data.merge_base_commit && response.data.merge_base_commit.sha === ancestorSha);
+}
+
+async function ensureCiDispatchTag(github, owner, repo, commitSha) {
+  const ciRef = "automation/remediation-ci-" + commitSha;
+  const ref = "tags/" + ciRef;
+  let tagResponse;
+  try {
+    tagResponse = await github.rest.git.getRef({ owner, repo, ref });
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    try {
+      await github.rest.git.createRef({ owner, repo, ref: "refs/" + ref, sha: commitSha });
+    } catch (createError) {
+      if (createError.status !== 422) throw createError;
+    }
+    tagResponse = await github.rest.git.getRef({ owner, repo, ref });
+  }
+  if (!tagResponse || !tagResponse.data || !tagResponse.data.object ||
+      tagResponse.data.object.type !== "commit" || tagResponse.data.object.sha !== commitSha) {
+    throw new Error("The immutable remediation CI tag does not point to the integrity-verified commit.");
+  }
+  return { ciRef, ciSha: commitSha };
+}
 
 function extractIdTokens(value) {
   const ids = [];
@@ -353,15 +518,23 @@ async function listChangedFiles(github, owner, repo, pullRequest) {
   };
 }
 
-async function fetchPullRequestRecord(github, owner, repo, number, run) {
+async function fetchPullRequestRecord(github, owner, repo, number, run, eventSnapshot = null) {
   const response = await github.rest.pulls.get({ owner, repo, pull_number: number });
-  const pr = response.data;
+  const apiPr = response.data;
+  const pr = eventSnapshot && Number(eventSnapshot.number) === Number(apiPr.number)
+    ? { ...apiPr, ...eventSnapshot }
+    : apiPr;
   if (!pr.base || pr.base.ref !== "main") return null;
   const fileResult = await listChangedFiles(github, owner, repo, pr);
-  const firstCommitResponse = await github.rest.pulls.listCommits({ owner, repo, pull_number: pr.number, per_page: 1, page: 1 });
-  const baseSha = firstCommitResponse.data[0] && firstCommitResponse.data[0].parents && firstCommitResponse.data[0].parents[0]
-    ? firstCommitResponse.data[0].parents[0].sha
-    : pr.base.sha;
+  const firstCommitResponse = pr.base && pr.base.sha
+    ? null
+    : await github.rest.pulls.listCommits({ owner, repo, pull_number: pr.number, per_page: 1, page: 1 });
+  const baseSha = pr.base && pr.base.sha
+    ? pr.base.sha
+    : firstCommitResponse && firstCommitResponse.data[0] && firstCommitResponse.data[0].parents && firstCommitResponse.data[0].parents[0]
+      ? firstCommitResponse.data[0].parents[0].sha
+      : null;
+  if (!baseSha) throw new Error("Cannot establish the event-time base commit for remediation pull request #" + pr.number + ".");
   const files = fileResult.files.map((file) => ({
     path: file.filename,
     status: file.status,
@@ -409,6 +582,7 @@ async function fetchPullRequestRecord(github, owner, repo, number, run) {
       base_sha: baseSha,
       head_branch: pr.head.ref,
       head_sha: pr.head.sha,
+      recorder_owned: isRecorderOwnedPullRequest(pr, owner, repo),
       merge_commit_sha: pr.merge_commit_sha || null,
     },
     workflow_run: run ? {
@@ -595,175 +769,395 @@ function selectMonthlyEventShard(month, state, eventContents, record) {
   return path;
 }
 
-async function persistRecords(github, owner, repo, records, core) {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const refResponse = await github.rest.git.getRef({ owner, repo, ref: "heads/main" });
-    const baseSha = refResponse.data.object.sha;
-    const baseCommit = await github.rest.git.getCommit({ owner, repo, commit_sha: baseSha });
-    const progressFile = await readFile(github, owner, repo, PROGRESS_PATH, baseSha);
-    if (!progressFile) throw new Error("The remediation progress ledger is missing from main.");
+const EVENT_SNAPSHOT_SOURCE_FIELDS = [
+  "schema_version",
+  "event_id",
+  "event_type",
+  "occurred_at",
+  "repository",
+  "repository_url",
+  "finding_ids",
+  "candidate_finding_ids",
+  "explicit_finding_ids",
+  "file_finding_ids",
+  "changed_files",
+  "mapping_complete",
+  "pull_request",
+  "workflow_run",
+  "is_post_merge_main_ci",
+];
 
-    let progress = progressFile.content;
+function canonicalizeSnapshotValue(value) {
+  if (Array.isArray(value)) return value.map(canonicalizeSnapshotValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalizeSnapshotValue(value[key])]));
+  }
+  return value;
+}
+
+function eventSnapshotSource(record) {
+  const source = {};
+  for (const field of EVENT_SNAPSHOT_SOURCE_FIELDS) source[field] = record && record[field] === undefined ? null : record[field];
+  return JSON.stringify(canonicalizeSnapshotValue(source));
+}
+
+async function loadPersistedEventSnapshots(github, owner, repo, ref, records) {
+  const expectedById = new Map(records.map((record) => [String(record.event_id || ""), record]));
+  const months = new Set();
+  for (const record of records) {
+    const month = String(record.occurred_at || "").slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      throw new Error("Cannot restore an event-time snapshot without a stable event month.");
+    }
+    months.add(month);
+  }
+
+  const snapshots = new Map();
+  for (const month of months) {
     const eventContents = new Map();
-    const eventStates = new Map();
-    const changed = new Map();
-    const pendingRecords = [];
-
-    for (const record of records) {
-      // Pre-merge CI is intentionally not persisted to main: it is not a remediation disposition.
-      if (record.event_type === "workflow_run.completed" && !record.is_post_merge_main_ci) continue;
-      if (record.event_type === "workflow_run.completed" &&
-          (!record.finding_ids || record.finding_ids.length === 0) &&
-          (!record.candidate_finding_ids || record.candidate_finding_ids.length === 0)) continue;
-      if (record.event_type === "pull_request.closed" &&
-          (!record.finding_ids || record.finding_ids.length === 0) &&
-          (!record.candidate_finding_ids || record.candidate_finding_ids.length === 0)) continue;
-
-      const month = String(record.occurred_at || new Date().toISOString()).slice(0, 7);
-      if (!eventStates.has(month)) {
-        eventStates.set(month, await loadMonthlyEventState(github, owner, repo, baseSha, month, eventContents));
-      }
-      const eventState = eventStates.get(month);
-      if (eventState.knownIds.has(record.event_id)) continue;
-      const eventPath = selectMonthlyEventShard(month, eventState, eventContents, record);
-      record.event_file = eventPath;
-      const existingText = eventContents.get(eventPath) || "";
-
-      let status = null;
-      let paths = {};
-      let stagedProgress = progress;
-      const stagedFindingChanges = [];
-      delete record.transition_rejected;
-      delete record.verification_rejected;
-      record.resulting_statuses = {};
-      const findingIds = record.finding_ids || [];
-      const candidateIds = record.candidate_finding_ids || [];
-      const lookupIds = record.event_type === "pull_request.closed" || record.is_post_merge_main_ci
-        ? Array.from(new Set([...findingIds, ...candidateIds]))
-        : findingIds;
-      if (lookupIds.length > 0) {
-        const resolvedPaths = await findFindingPaths(github, owner, repo, baseSha, lookupIds);
-        const resolvedIds = Object.keys(resolvedPaths);
-        const hasResolvedCandidate = candidateIds.some((id) => Boolean(resolvedPaths[id]));
-        const mergedClosure = record.event_type === "pull_request.closed" && Boolean(record.pull_request && record.pull_request.merged);
-        const unmergedClosure = record.event_type === "pull_request.closed" && !mergedClosure;
-        const postMergeCi = record.event_type === "workflow_run.completed" && record.is_post_merge_main_ci === true;
-        const authoritativeAuditEvent = findingIds.length > 0 && (mergedClosure || postMergeCi);
-        // Mapping failures remain auditable for authoritative merged/post-merge events; candidate-only hints must resolve uniquely.
-        if (unmergedClosure && resolvedIds.length === 0) continue;
-        if (findingIds.length === 0 && !hasResolvedCandidate) continue;
-        if (resolvedIds.length === 0 && !authoritativeAuditEvent) continue;
-        for (const findingId of findingIds) {
-          if (resolvedPaths[findingId]) paths[findingId] = resolvedPaths[findingId];
+    await loadMonthlyEventState(github, owner, repo, ref, month, eventContents);
+    for (const content of eventContents.values()) {
+      for (const line of String(content).split(/\r?\n/).filter(Boolean)) {
+        let stored;
+        try { stored = JSON.parse(line); } catch { continue; }
+        const eventId = String(stored && stored.event_id || "");
+        if (!expectedById.has(eventId)) continue;
+        if (snapshots.has(eventId)) {
+          throw new Error("The existing remediation branch contains duplicate records for event " + eventId + ".");
         }
-        record.recognized_candidate_finding_ids = candidateIds.filter((id) => Boolean(resolvedPaths[id]));
-        record.canonical_finding_paths = paths;
-        record.canonical_mapping_complete = findingIds.length > 0 && findingIds.every((id) =>
-          Boolean(paths[id]) &&
-          ledgerHasFinding(progress, id) &&
-          (record.file_finding_ids || []).filter((file) => file && file.finding_id === id && file.path === paths[id]).length === 1
-        );
-        if (record.canonical_mapping_complete && record.mapping_complete === true) {
-          if (record.event_type === "workflow_run.completed" && record.workflow_run && record.workflow_run.conclusion === "success") {
-            let complete = findingIds.length > 0;
-            const verificationRef = record.pull_request && record.pull_request.merge_commit_sha
-              ? record.pull_request.merge_commit_sha
-              : baseSha;
-            if (complete) {
-              for (const findingId of findingIds) {
-                const findingFile = await readFile(github, owner, repo, paths[findingId], verificationRef);
-                if (!findingFile || !hasFindingVerificationApproval(findingFile.content) ||
-                    !hasCompleteAcceptanceCriteria(findingFile.content)) { complete = false; break; }
-              }
-            }
-            record.acceptance_criteria_complete = complete;
-            if (!complete) record.verification_rejected = true;
-          }
-          status = statusForRecord(record);
+        const current = expectedById.get(eventId);
+        const currentPrNumber = current.pull_request && current.pull_request.number || null;
+        const storedPrNumber = stored.pull_request && stored.pull_request.number || null;
+        const currentRunId = current.workflow_run && current.workflow_run.id || null;
+        const storedRunId = stored.workflow_run && stored.workflow_run.id || null;
+        if (stored.schema_version !== 1 || stored.repository !== owner + "/" + repo ||
+            stored.event_type !== current.event_type || stored.occurred_at !== current.occurred_at ||
+            currentPrNumber !== storedPrNumber || currentRunId !== storedRunId ||
+            !Array.isArray(stored.finding_ids) || !Array.isArray(stored.candidate_finding_ids) ||
+            !Array.isArray(stored.explicit_finding_ids) || !Array.isArray(stored.file_finding_ids) ||
+            !Array.isArray(stored.changed_files)) {
+          throw new Error("The existing remediation event snapshot does not match the immutable event identity; refusing to reuse it.");
         }
-      } else {
-        record.canonical_finding_paths = {};
-        record.canonical_mapping_complete = false;
-        if (record.event_type === "pull_request.closed" && !(record.pull_request && record.pull_request.merged)) continue;
-        if (record.event_type === "workflow_run.completed" && !record.is_post_merge_main_ci) continue;
+        if (eventSnapshotSource(stored) !== eventSnapshotSource(current)) {
+          throw new Error("The existing remediation event snapshot does not match independently fetched GitHub event data; refusing to trust candidate evidence.");
+        }
+        snapshots.set(eventId, stored);
       }
+    }
+  }
+  if (snapshots.size > 0 && snapshots.size !== records.length) {
+    throw new Error("The existing remediation branch contains only a partial event snapshot set; refusing mixed-input recovery.");
+  }
+  return snapshots;
+}
 
-      // An unmerged PR is retained as event evidence only, and only when an ID resolves to a real finding file.
-      const mayChangeDisposition = Boolean(
-        status && status !== "Closed without merge" &&
-        ((record.event_type === "pull_request.closed" && record.pull_request && record.pull_request.merged) || record.is_post_merge_main_ci)
+async function assertNoOverlappingMainChanges(github, owner, repo, baseSha, mainSha, expectedPaths) {
+  if (baseSha === mainSha) return;
+  if (!github.rest.repos.compareCommits) {
+    throw new Error("Cannot safely reuse a stale remediation branch without comparing main's changed paths.");
+  }
+  const response = await github.rest.repos.compareCommits({
+    owner, repo, base: baseSha, head: mainSha, per_page: 100, page: 1,
+  });
+  const files = response.data && response.data.files;
+  if (!Array.isArray(files) || response.data.status !== "ahead" ||
+      !response.data.merge_base_commit || response.data.merge_base_commit.sha !== baseSha) {
+    throw new Error("Cannot verify a complete, linear main-branch comparison since the remediation branch base; refusing stale publication.");
+  }
+  if (files.length >= 300) {
+    throw new Error("The main-branch comparison reached GitHub's 300-file response limit; refusing incomplete overlap verification.");
+  }
+  const expected = new Set(expectedPaths);
+  const overlaps = Array.from(new Set(files
+    .flatMap((file) => changedFilePaths(file))
+    .filter((path) => expected.has(path)))).sort();
+  if (overlaps.length > 0) {
+    throw new Error("main has advanced with changes to this remediation event's evidence files (" + overlaps.join(", ") + "); refusing to reuse or publish a conflicting stale branch. Reconcile the existing evidence PR and rerun only after human review.");
+  }
+}
+
+async function persistRecords(github, owner, repo, records, core, recordedBaseSha = null) {
+  const refResponse = await github.rest.git.getRef({ owner, repo, ref: "heads/main" });
+  const currentMainSha = refResponse.data.object.sha;
+  const baseSha = recordedBaseSha || currentMainSha;
+  if (recordedBaseSha && !(await isCommitAncestor(github, owner, repo, recordedBaseSha, currentMainSha))) {
+    throw new Error("The remediation commit's original base is no longer an ancestor of main; refusing automatic reuse.");
+  }
+
+  const eventIds = Array.from(new Set(records.map((record) => String(record && record.event_id || "")).filter(Boolean))).sort();
+  const branchSuffix = eventIds.length
+    ? crypto.createHash("sha256").update(eventIds.join("\n"), "utf8").digest("hex").slice(0, 16)
+    : null;
+  const branch = branchSuffix ? RECORDER_BRANCH_PREFIX + branchSuffix : null;
+  let existingPullRequest = null;
+  let branchSha = null;
+  if (branch) {
+    const branchPullRequests = await listPullRequestsForBranch(github, owner, repo, branch);
+    existingPullRequest = validateExistingRecorderPullRequest(branchPullRequests, owner, repo, branch);
+    try {
+      const branchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
+      branchSha = branchRef.data.object.sha;
+    } catch (error) {
+      if (error.status !== 404) throw error;
+      if (existingPullRequest && !(existingPullRequest.merged === true || Boolean(existingPullRequest.merged_at))) {
+        throw new Error("An existing unmerged remediation pull request has no corresponding branch; refusing to recreate or replace it.");
+      }
+    }
+
+    if (branchSha && branchSha !== baseSha) {
+      const snapshots = await loadPersistedEventSnapshots(github, owner, repo, branchSha, records);
+      if (snapshots.size === records.length && records.length > 0) {
+        // A persisted branch is candidate evidence, never the source of truth. Keep the
+        // independently reconstructed records from the GitHub event/API response.
+        core.info("Verified the persisted event snapshots against independently fetched GitHub event data; retaining the trusted current records.");
+      }
+    }
+
+    // Recover an interrupted publication before current-main eligibility filters can discard its event.
+    if (branchSha && !recordedBaseSha && branchSha !== currentMainSha &&
+        !(existingPullRequest && (existingPullRequest.merged === true || Boolean(existingPullRequest.merged_at)))) {
+      if (!existingPullRequest && await isCommitAncestor(github, owner, repo, branchSha, currentMainSha)) {
+        core.info("Recovering an event branch left at its original base " + branchSha + ".");
+        return persistRecords(github, owner, repo, records, core, branchSha);
+      }
+      const branchCommit = await github.rest.git.getCommit({ owner, repo, commit_sha: branchSha });
+      const parents = Array.isArray(branchCommit.data && branchCommit.data.parents) ? branchCommit.data.parents.map((parent) => parent.sha) : [];
+      if (parents.length !== 1 || !parents[0]) {
+        throw new Error("An existing remediation branch has an ambiguous or non-single-parent state; refusing automatic recovery.");
+      }
+      if (parents[0] !== currentMainSha) {
+        if (!(await isCommitAncestor(github, owner, repo, parents[0], currentMainSha))) {
+          throw new Error("The existing remediation commit's original base is not an ancestor of main; refusing automatic reuse.");
+        }
+        core.info("Replaying the original event input against its verified original base " + parents[0] + ".");
+        return persistRecords(github, owner, repo, records, core, parents[0]);
+      }
+    }
+  }
+
+  const baseCommit = await github.rest.git.getCommit({ owner, repo, commit_sha: baseSha });
+  const progressFile = await readFile(github, owner, repo, PROGRESS_PATH, baseSha);
+  if (!progressFile) throw new Error("The remediation progress ledger is missing from main.");
+
+  let progress = progressFile.content;
+  const eventContents = new Map();
+  const eventStates = new Map();
+  const changed = new Map();
+  const pendingRecords = [];
+
+  for (const inputRecord of records) {
+    // Each replay starts from untouched event input; derived fields belong only to this pass.
+    const record = { ...inputRecord };
+    // Pre-merge CI is intentionally not persisted to main: it is not a remediation disposition.
+    if (record.event_type === "workflow_run.completed" && !record.is_post_merge_main_ci) continue;
+    if (record.event_type === "workflow_run.completed" &&
+        (!record.finding_ids || record.finding_ids.length === 0) &&
+        (!record.candidate_finding_ids || record.candidate_finding_ids.length === 0)) continue;
+    if (record.event_type === "pull_request.closed" &&
+        (!record.finding_ids || record.finding_ids.length === 0) &&
+        (!record.candidate_finding_ids || record.candidate_finding_ids.length === 0)) continue;
+
+    const month = String(record.occurred_at || new Date().toISOString()).slice(0, 7);
+    if (!eventStates.has(month)) {
+      eventStates.set(month, await loadMonthlyEventState(github, owner, repo, baseSha, month, eventContents));
+    }
+    const eventState = eventStates.get(month);
+    if (eventState.knownIds.has(record.event_id)) continue;
+    const eventPath = selectMonthlyEventShard(month, eventState, eventContents, record);
+    record.event_file = eventPath;
+    const existingText = eventContents.get(eventPath) || "";
+
+    let status = null;
+    let paths = {};
+    let stagedProgress = progress;
+    const stagedFindingChanges = [];
+    delete record.transition_rejected;
+    delete record.verification_rejected;
+    record.resulting_statuses = {};
+    const findingIds = record.finding_ids || [];
+    const candidateIds = record.candidate_finding_ids || [];
+    const lookupIds = record.event_type === "pull_request.closed" || record.is_post_merge_main_ci
+      ? Array.from(new Set([...findingIds, ...candidateIds]))
+      : findingIds;
+    if (lookupIds.length > 0) {
+      const resolvedPaths = await findFindingPaths(github, owner, repo, baseSha, lookupIds);
+      const resolvedIds = Object.keys(resolvedPaths);
+      const hasResolvedCandidate = candidateIds.some((id) => Boolean(resolvedPaths[id]));
+      const mergedClosure = record.event_type === "pull_request.closed" && Boolean(record.pull_request && record.pull_request.merged);
+      const unmergedClosure = record.event_type === "pull_request.closed" && !mergedClosure;
+      const postMergeCi = record.event_type === "workflow_run.completed" && record.is_post_merge_main_ci === true;
+      const authoritativeAuditEvent = findingIds.length > 0 && (mergedClosure || postMergeCi);
+      // Mapping failures remain auditable for authoritative merged/post-merge events; candidate-only hints must resolve uniquely.
+      if (unmergedClosure && resolvedIds.length === 0) continue;
+      if (findingIds.length === 0 && !hasResolvedCandidate) continue;
+      if (resolvedIds.length === 0 && !authoritativeAuditEvent) continue;
+      for (const findingId of findingIds) {
+        if (resolvedPaths[findingId]) paths[findingId] = resolvedPaths[findingId];
+      }
+      record.recognized_candidate_finding_ids = candidateIds.filter((id) => Boolean(resolvedPaths[id]));
+      record.canonical_finding_paths = paths;
+      record.canonical_mapping_complete = findingIds.length > 0 && findingIds.every((id) =>
+        Boolean(paths[id]) &&
+        ledgerHasFinding(progress, id) &&
+        (record.file_finding_ids || []).filter((file) => file && file.finding_id === id && file.path === paths[id]).length === 1
       );
-      if (mayChangeDisposition) {
-        const evidence = evidenceFor(record);
-        const mergeSha = record.pull_request && record.pull_request.merge_commit_sha;
-        const commitLink = status === "Verified complete" && mergeSha && record.workflow_run && record.workflow_run.head_sha === mergeSha
-          ? "[" + mergeSha.slice(0, 8) + "](https://github.com/" + owner + "/" + repo + "/commit/" + mergeSha + ")"
-          : null;
-        const findingFiles = {};
-        let allFindingRecordsValid = true;
-        for (const findingId of record.finding_ids) {
-          const path = paths[findingId];
-          const file = await readFile(github, owner, repo, path, baseSha);
-          if (!file) { allFindingRecordsValid = false; break; }
-          const statusLines = file.content.split(/\r?\n/).filter(isCanonicalStatusLine);
-          if (statusLines.length !== 1) { allFindingRecordsValid = false; break; }
-          if (isMainVerifiedStatus(statusLines[0]) && status !== "Verified complete") { allFindingRecordsValid = false; break; }
-          findingFiles[findingId] = { path, content: file.content };
-        }
-        for (const findingId of record.finding_ids) {
-          const ledgerRow = updateLedgerRow(stagedProgress, findingId, status, evidence, commitLink);
-          if (ledgerRow.previousStatus == null || ledgerRow.resultingStatus !== status ||
-              (isMainVerifiedStatus(ledgerRow.previousStatus) && status !== "Verified complete")) {
-            allFindingRecordsValid = false;
-            break;
+      if (record.canonical_mapping_complete && record.mapping_complete === true) {
+        if (record.event_type === "workflow_run.completed" && record.workflow_run && record.workflow_run.conclusion === "success") {
+          let complete = findingIds.length > 0;
+          const verificationRef = record.pull_request && record.pull_request.merge_commit_sha
+            ? record.pull_request.merge_commit_sha
+            : baseSha;
+          if (complete) {
+            for (const findingId of findingIds) {
+              const findingFile = await readFile(github, owner, repo, paths[findingId], verificationRef);
+              if (!findingFile || !hasFindingVerificationApproval(findingFile.content) ||
+                  !hasCompleteAcceptanceCriteria(findingFile.content)) { complete = false; break; }
+            }
           }
-          stagedProgress = ledgerRow.content;
+          record.acceptance_criteria_complete = complete;
+          if (!complete) record.verification_rejected = true;
         }
-        if (allFindingRecordsValid) {
-          for (const findingId of record.finding_ids) {
-            const item = findingFiles[findingId];
-            const updated = updateFindingStatus(item.content, status, statusDetailsForFinding(status, record));
-            if (!updated.valid || (updated.protected && status !== "Verified complete")) { allFindingRecordsValid = false; break; }
-            if (updated.changed) stagedFindingChanges.push([item.path, updated.content]);
-          }
+        status = statusForRecord(record);
+      }
+    } else {
+      record.canonical_finding_paths = {};
+      record.canonical_mapping_complete = false;
+      if (record.event_type === "pull_request.closed" && !(record.pull_request && record.pull_request.merged)) continue;
+      if (record.event_type === "workflow_run.completed" && !record.is_post_merge_main_ci) continue;
+    }
+
+    // An unmerged PR is retained as event evidence only, and only when an ID resolves to a real finding file.
+    const mayChangeDisposition = Boolean(
+      status && status !== "Closed without merge" &&
+      ((record.event_type === "pull_request.closed" && record.pull_request && record.pull_request.merged) || record.is_post_merge_main_ci)
+    );
+    if (mayChangeDisposition) {
+      const evidence = evidenceFor(record);
+      const mergeSha = record.pull_request && record.pull_request.merge_commit_sha;
+      const commitLink = status === "Verified complete" && mergeSha && record.workflow_run && record.workflow_run.head_sha === mergeSha
+        ? "[" + mergeSha.slice(0, 8) + "](https://github.com/" + owner + "/" + repo + "/commit/" + mergeSha + ")"
+        : null;
+      const findingFiles = {};
+      let allFindingRecordsValid = true;
+      for (const findingId of record.finding_ids) {
+        const path = paths[findingId];
+        const file = await readFile(github, owner, repo, path, baseSha);
+        if (!file) { allFindingRecordsValid = false; break; }
+        const statusLines = file.content.split(/\r?\n/).filter(isCanonicalStatusLine);
+        if (statusLines.length !== 1) { allFindingRecordsValid = false; break; }
+        if (isMainVerifiedStatus(statusLines[0]) && status !== "Verified complete") { allFindingRecordsValid = false; break; }
+        findingFiles[findingId] = { path, content: file.content };
+      }
+      for (const findingId of record.finding_ids) {
+        const ledgerRow = updateLedgerRow(stagedProgress, findingId, status, evidence, commitLink);
+        if (ledgerRow.previousStatus == null || ledgerRow.resultingStatus !== status ||
+            (isMainVerifiedStatus(ledgerRow.previousStatus) && status !== "Verified complete")) {
+          allFindingRecordsValid = false;
+          break;
         }
-        if (allFindingRecordsValid) {
-          progress = stagedProgress;
-          for (const [path, content] of stagedFindingChanges) changed.set(path, content);
-          for (const findingId of record.finding_ids) record.resulting_statuses[findingId] = status;
-          progress = appendExecutionLog(progress, record, status, eventPath);
-        } else {
-          record.transition_rejected = true;
-          record.resulting_statuses = {};
-          core.warning("Refusing all finding transitions for this event: at least one finding record or ledger association is missing or invalid.");
+        stagedProgress = ledgerRow.content;
+      }
+      if (allFindingRecordsValid) {
+        for (const findingId of record.finding_ids) {
+          const item = findingFiles[findingId];
+          const updated = updateFindingStatus(item.content, status, statusDetailsForFinding(status, record));
+          if (!updated.valid || (updated.protected && status !== "Verified complete")) { allFindingRecordsValid = false; break; }
+          if (updated.changed) stagedFindingChanges.push([item.path, updated.content]);
         }
       }
-
-      const append = appendEventIfNew(existingText, record);
-      if (append.appended) {
-        eventContents.set(eventPath, append.content);
-        eventState.knownIds.add(record.event_id);
-        changed.set(eventPath, append.content);
-        pendingRecords.push(record);
+      if (allFindingRecordsValid) {
+        progress = stagedProgress;
+        for (const [path, content] of stagedFindingChanges) changed.set(path, content);
+        for (const findingId of record.finding_ids) record.resulting_statuses[findingId] = status;
+        progress = appendExecutionLog(progress, record, status, eventPath);
+      } else {
+        record.transition_rejected = true;
+        record.resulting_statuses = {};
+        core.warning("Refusing all finding transitions for this event: at least one finding record or ledger association is missing or invalid.");
       }
     }
 
-    if (pendingRecords.length === 0) {
-      core.info("No relevant remediation event requires persistence; no commit required.");
-      return;
+    const append = appendEventIfNew(existingText, record);
+    if (append.appended) {
+      eventContents.set(eventPath, append.content);
+      eventState.knownIds.add(record.event_id);
+      changed.set(eventPath, append.content);
+      pendingRecords.push(record);
     }
+  }
 
-    if (progress !== progressFile.content) changed.set(PROGRESS_PATH, progress);
-    if (changed.size === 0) return;
+  if (pendingRecords.length === 0) {
+    core.info("No relevant remediation event requires persistence; no commit required.");
+    return;
+  }
 
+  if (existingPullRequest && existingPullRequest.state !== "open") {
+    throw new Error("A prior remediation event pull request for this exact event set is closed; refusing to reopen or replace it automatically.");
+  }
+
+  if (progress !== progressFile.content) changed.set(PROGRESS_PATH, progress);
+  if (changed.size === 0) return;
+
+  if (!branch) throw new Error("Cannot create a remediation pull request without stable event IDs.");
+  if (branchSha && branchSha !== baseSha) {
+    const existingCommitResponse = await github.rest.git.getCommit({ owner, repo, commit_sha: branchSha });
+    const existingParents = existingCommitResponse.data && Array.isArray(existingCommitResponse.data.parents)
+      ? existingCommitResponse.data.parents.map((parent) => parent.sha) : [];
+    if (existingParents.length !== 1 || !existingParents[0]) throw new Error("An existing remediation branch does not contain exactly one verifiable original base parent.");
+    const originalBaseSha = existingParents[0];
+    if (originalBaseSha !== baseSha) {
+      if (recordedBaseSha) throw new Error("The existing remediation commit does not match its recorded original base.");
+      if (!(await isCommitAncestor(github, owner, repo, originalBaseSha, currentMainSha))) {
+        throw new Error("The existing remediation commit's original base is not an ancestor of main; refusing automatic reuse.");
+      }
+      core.info("Retrying remediation persistence against the original verified base " + originalBaseSha + " rather than the advanced main head.");
+      return persistRecords(github, owner, repo, records, core, originalBaseSha);
+    }
+  }
+
+  return withRecorderPublicationLock(github, owner, repo, baseSha, core, async () => {
+    const latestMainRef = await github.rest.git.getRef({ owner, repo, ref: "heads/main" });
+    const latestMainSha = latestMainRef && latestMainRef.data && latestMainRef.data.object && latestMainRef.data.object.sha;
+    if (!recordedBaseSha && latestMainSha !== currentMainSha) {
+      throw new Error("main advanced while the remediation event was being prepared; refusing a stale-base publication. Re-run the workflow.");
+    }
+    await assertNoOverlappingRecorderPullRequests(github, owner, repo, branch, Array.from(changed.keys()));
+    await assertNoOverlappingMainChanges(github, owner, repo, baseSha, latestMainSha, Array.from(changed.keys()));
+
+  if (!branchSha) {
+    try {
+      await github.rest.git.createRef({ owner, repo, ref: "refs/heads/" + branch, sha: baseSha });
+      branchSha = baseSha;
+    } catch (createError) {
+      if (createError.status !== 422) throw createError;
+      const racedRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
+      branchSha = racedRef.data.object.sha;
+    }
+  }
+
+  let commitSha = branchSha;
+  const expectedFiles = Object.fromEntries(changed.entries());
+  if (branchSha !== baseSha) {
+    const existingCommitResponse = await github.rest.git.getCommit({ owner, repo, commit_sha: branchSha });
+    const existingParents = existingCommitResponse.data && Array.isArray(existingCommitResponse.data.parents)
+      ? existingCommitResponse.data.parents.map((parent) => parent.sha) : [];
+    if (existingParents.length !== 1 || !existingParents[0]) throw new Error("An existing remediation branch does not contain exactly one verifiable original base parent.");
+    const originalBaseSha = existingParents[0];
+    if (originalBaseSha !== baseSha) throw new Error("The existing remediation commit does not match its recorded original base.");
+    await verifyCommitIntegrity({ github, owner, repo, commitSha: branchSha, expectedParentSha: originalBaseSha, expectedFiles });
+    core.info("Reusing an already-created, integrity-verified remediation commit on " + branch + ".");
+  }
+  if (existingPullRequest) {
+    if (existingPullRequest.state === "open" && branchSha !== baseSha && existingPullRequest.head && existingPullRequest.head.sha === branchSha) {
+      core.info("Remediation event pull request already exists and its head is integrity-verified: " + existingPullRequest.html_url);
+      return ensureCiDispatchTag(github, owner, repo, branchSha);
+    }
+    throw new Error("A prior remediation event pull request for this exact event set is closed or does not match the verified branch head; refusing to create a duplicate or reopen it automatically.");
+  }
+  if (branchSha === baseSha) {
     const treeEntries = [];
     for (const [path, content] of changed.entries()) {
-      const blob = await github.rest.git.createBlob({
-        owner,
-        repo,
-        content,
-        encoding: "utf-8",
-      });
+      const blob = await github.rest.git.createBlob({ owner, repo, content, encoding: "utf-8" });
       treeEntries.push({ path, mode: "100644", type: "blob", sha: blob.data.sha });
     }
     const tree = await github.rest.git.createTree({
@@ -772,7 +1166,7 @@ async function persistRecords(github, owner, repo, records, core) {
       base_tree: baseCommit.data.tree.sha,
       tree: treeEntries,
     });
-    const ids = Array.from(new Set(pendingRecords.flatMap((record) => record.finding_ids || [])));
+    const ids = Array.from(new Set(pendingRecords.flatMap((record) => record.finding_ids || []))).sort();
     const commit = await github.rest.git.createCommit({
       owner,
       repo,
@@ -780,23 +1174,73 @@ async function persistRecords(github, owner, repo, records, core) {
       tree: tree.data.sha,
       parents: [baseSha],
     });
-    try {
-      await github.rest.git.updateRef({
-        owner,
-        repo,
-        ref: "heads/main",
-        sha: commit.data.sha,
-        force: false,
-      });
-      core.info("Recorded " + pendingRecords.length + " GitHub event(s) in " + commit.data.sha + ".");
-      return;
-    } catch (error) {
-      const retryableConflict = error.status === 409 || (error.status === 422 && /fast.?forward/i.test(String(error.message || "")));
-      if (!retryableConflict) throw error;
-      core.warning("main advanced during event recording; retrying against the new tip (attempt " + (attempt + 1) + ").");
-    }
+    commitSha = commit.data.sha;
+    await github.rest.git.updateRef({
+      owner,
+      repo,
+      ref: "heads/" + branch,
+      sha: commitSha,
+      force: false,
+    });
+    await verifyCommitIntegrity({ github, owner, repo, commitSha, expectedParentSha: baseSha, expectedFiles });
+    const updatedBranchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
+    if (updatedBranchRef.data.object.sha !== commitSha) throw new Error("The automation branch does not point to the integrity-verified commit.");
   }
-  throw new Error("Could not safely update main after five non-fast-forward retries; no force update was attempted.");
+
+  const ids = Array.from(new Set(pendingRecords.flatMap((record) => record.finding_ids || []))).sort();
+  let pullRequest;
+  try {
+    pullRequest = await github.rest.pulls.create({
+      owner,
+      repo,
+      title: "chore(remediation): record GitHub lifecycle evidence",
+      head: branch,
+      base: "main",
+      body: [
+        "This automated pull request records verified GitHub lifecycle and CI evidence.",
+        "",
+        "- Event records: " + pendingRecords.length,
+        "- Finding IDs: " + (ids.length ? ids.join(", ") : "none"),
+        "- Verified commit: " + commitSha,
+        "- Source branch: `" + branch + "`",
+        "- The recorder does not write to `main` and never merges automatically.",
+        "- Normal CI, review, and branch-protection requirements apply.",
+      ].join("\n"),
+    });
+  } catch (error) {
+    if (error.status === 422) {
+      const racedPullRequests = await listPullRequestsForBranch(github, owner, repo, branch);
+      const racedPullRequest = validateExistingRecorderPullRequest(racedPullRequests, owner, repo, branch);
+      if (racedPullRequest && racedPullRequest.state === "open" && racedPullRequest.head && racedPullRequest.head.sha === commitSha) {
+        const latestBranchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
+        if (latestBranchRef.data.object.sha !== commitSha) {
+          core.warning("The concurrently created remediation pull request branch no longer points to the integrity-verified commit; leaving the pull request open for human review.");
+          throw new Error("The concurrently created remediation pull request branch no longer points to the integrity-verified commit.");
+        }
+        core.info("Remediation event pull request was created concurrently for the verified commit: " + racedPullRequest.html_url);
+        return ensureCiDispatchTag(github, owner, repo, commitSha);
+      }
+      if (racedPullRequest && racedPullRequest.head && racedPullRequest.head.sha !== commitSha) {
+        core.warning("A concurrently created remediation pull request has an unverified head; leaving it open for human review.");
+        throw new Error("A concurrently created remediation pull request has an unverified head.");
+      }
+    }
+    throw error;
+  }
+
+  const createdPullRequest = pullRequest && pullRequest.data;
+  let latestBranchSha = null;
+  const latestBranchRef = await github.rest.git.getRef({ owner, repo, ref: "heads/" + branch });
+  latestBranchSha = latestBranchRef && latestBranchRef.data && latestBranchRef.data.object && latestBranchRef.data.object.sha;
+  if (!createdPullRequest || !createdPullRequest.head || createdPullRequest.head.ref !== branch ||
+      createdPullRequest.head.sha !== commitSha || latestBranchSha !== commitSha ||
+      !createdPullRequest.base || createdPullRequest.base.ref !== "main") {
+    core.warning("The created remediation pull request or its branch ref does not point to the integrity-verified commit; leaving the pull request open for human review and withholding CI dispatch.");
+    throw new Error("The created remediation pull request or its branch ref does not point to the integrity-verified commit.");
+  }
+  core.info("Opened remediation event pull request " + createdPullRequest.html_url + " from verified commit " + commitSha + ".");
+  return ensureCiDispatchTag(github, owner, repo, commitSha);
+  });
 }
 
 async function recordGitHubEvent({ github, context, core }) {
@@ -807,7 +1251,11 @@ async function recordGitHubEvent({ github, context, core }) {
   if (context.eventName === "pull_request_target") {
     const pr = context.payload.pull_request;
     if (!pr || !pr.number) return;
-    const record = await fetchPullRequestRecord(github, owner, repo, pr.number, null);
+    if (isRecorderOwnedPullRequest(pr, owner, repo)) {
+      core.info("Ignoring the recorder's own pull request lifecycle event to prevent recursive event pull requests.");
+      return;
+    }
+    const record = await fetchPullRequestRecord(github, owner, repo, pr.number, null, pr);
     if (record) {
       record.event_id = eventIdFor(record.event_type, {
         number: record.pull_request.number,
@@ -821,13 +1269,16 @@ async function recordGitHubEvent({ github, context, core }) {
     const run = context.payload.workflow_run;
     if (!run || run.name !== "CI" || run.status !== "completed") return;
     const numbers = await resolvePullRequestsForRun(github, owner, repo, run);
+    let hasRecorderOwnedAssociation = false;
     for (const number of numbers) {
-      const record = await fetchPullRequestRecord(github, owner, repo, number, run);
+      const eventSnapshot = (run.pull_requests || []).find((item) => Number(item.number) === Number(number)) || null;
+      const record = await fetchPullRequestRecord(github, owner, repo, number, run, eventSnapshot);
+      if (record && record.pull_request && record.pull_request.recorder_owned === true) { hasRecorderOwnedAssociation = true; continue; }
       if (!record) continue;
       record.event_id = eventIdFor(record.event_type, record.pull_request, run);
       records.push(record);
     }
-    if (records.length === 0) {
+    if (records.length === 0 && !hasRecorderOwnedAssociation) {
       const record = await buildUnassociatedRunRecord(github, owner, repo, run);
       record.event_id = eventIdFor(record.event_type, null, run);
       records.push(record);
@@ -841,7 +1292,7 @@ async function recordGitHubEvent({ github, context, core }) {
     core.info("No applicable GitHub event was found.");
     return;
   }
-  await persistRecords(github, owner, repo, records, core);
+  return await persistRecords(github, owner, repo, records, core);
 }
 
 module.exports = {
@@ -849,6 +1300,7 @@ module.exports = {
   applyEventCorrections,
   buildFindingAssociation,
   hasFindingVerificationApproval,
+  isRecorderOwnedPullRequest,
   hasCompleteAcceptanceCriteria,
   isCanonicalStatusLine,
   directFindingId,
