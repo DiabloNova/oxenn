@@ -388,16 +388,16 @@ describe("AEO persistence migration auditor", () => {
       const inventoryQuery = query.mock.calls.find(([sql]) => String(sql).includes(alias));
       expect(inventoryQuery, alias).toBeDefined();
       const sql = String(inventoryQuery?.[0] ?? "");
-      expect(sql).toContain("starts_with(namespace.nspname, 'pg_toast')");
-      expect(sql).toContain("starts_with(namespace.nspname, 'pg_temp_')");
+      expect(sql.split("starts_with(namespace.nspname, 'pg_toast')").length - 1).toBe(expectedOccurrences);
+      expect(sql.split("starts_with(namespace.nspname, 'pg_temp_')").length - 1).toBe(expectedOccurrences);
       expect(sql).not.toContain("NOT LIKE 'pg_toast%'");
       expect(sql).not.toContain("NOT LIKE 'pg_temp_%'");
     }
 
     // The AEO preflight reuses the KG auditor's shared sequence and ownership inventories.
-    for (const [label, marker] of [
-      ["shared sequence inventory", "sequence_privilege_count"],
-      ["shared auditor ownership inventory", "owns_any_application_relation"],
+    for (const [label, marker, expectedOccurrences] of [
+      ["shared sequence inventory", "sequence_privilege_count", 1],
+      ["shared auditor ownership inventory", "owns_any_application_relation", 2],
     ] as const) {
       const inventoryQuery = query.mock.calls.find(([sql]) => String(sql).includes(marker));
       expect(inventoryQuery, label).toBeDefined();
