@@ -424,7 +424,6 @@ export const DOCS_INDEX: DocMeta[] = [
     categoryFa: "Database",
     snippet: `# Canonical Table Ownership Registry  **Status:** SCR-001 Stage 2   **Workspace source:** database/schema/index.ts and its canonical modular schema sources, including database/schema/users.ts, database/schema/organization-table.ts, database/schema/api-keys.ts, and database/schema/user-profile.ts. The canonical barrel re-exports every table; Drizzle configuration consumes the barrel only.   **Platform Admin source:** database/platform-admin/schema/index.ts  ## Purpose and authority  scripts/database/table-ownership-registry.ts`
   },
-
   {
     slug: "OXENN_MVP_PRODUCT_SPECIFICATION",
     path: "product/OXENN_MVP_PRODUCT_SPECIFICATION.md",
