@@ -424,15 +424,7 @@ export const DOCS_INDEX: DocMeta[] = [
     categoryFa: "Database",
     snippet: `# Canonical Table Ownership Registry  **Status:** SCR-001 Stage 2   **Workspace source:** database/schema/index.ts and its canonical modular schema sources, including database/schema/users.ts, database/schema/organization-table.ts, database/schema/api-keys.ts, and database/schema/user-profile.ts. The canonical barrel re-exports every table; Drizzle configuration consumes the barrel only.   **Platform Admin source:** database/platform-admin/schema/index.ts  ## Purpose and authority  scripts/database/table-ownership-registry.ts`
   },
-  {
-    slug: "13-funding-request-calculation",
-    path: "investor_pichdeck/investor_content/13-funding-request-calculation.md",
-    titleEn: "اوژن — محاسبه تفصیلی مبلغ درخواست سرمایه ۱۸ماهه",
-    titleFa: "اوژن — محاسبه تفصیلی مبلغ درخواست سرمایه ۱۸ماهه",
-    category: "investor_pichdeck",
-    categoryFa: "investor_pichdeck",
-    snippet: `# اوژن — محاسبه تفصیلی مبلغ درخواست سرمایه ۱۸ماهه  **تاریخ مبنا:** ۱۹ دسامبر ۲۰۲۶   **نرخ تبدیل مبنا:** هر ۱ دلار آمریکا = ۳۰۰٬۰۰۰ تومان   **واحد پایه جدول‌ها:** میلیون تومان   **افق بودجه:** ۱۸ ماه   **وضعیت:** محاسبه بر مبنای ارقام ثبت‌شده در اسناد مالی موجود؛ تفکیک ریزاقلام سخت‌افزار و برنامه تمدید جزئی ابزارهای AI در اسناد بازیابی‌شده موجود نیست.  ## ۱. نتیجه محاسبه  با استفاده از بودجه نقدی ۱۸ماهه ثبت‌شده در مدل مالی و مانده نقدی اعلام‌شده ۶۸۰ میلیون تومان:  \`۴٬۹۴۷ + ۱۱۴ - ۶۸۰ = ۴٬۳۸۱\` میلی`
-  },
+
   {
     slug: "OXENN_MVP_PRODUCT_SPECIFICATION",
     path: "product/OXENN_MVP_PRODUCT_SPECIFICATION.md",
