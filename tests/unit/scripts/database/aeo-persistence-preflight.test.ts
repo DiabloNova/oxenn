@@ -393,6 +393,20 @@ describe("AEO persistence migration auditor", () => {
       expect(sql).not.toContain("NOT LIKE 'pg_toast%'");
       expect(sql).not.toContain("NOT LIKE 'pg_temp_%'");
     }
+
+    // The AEO preflight reuses the KG auditor's shared sequence and ownership inventories.
+    for (const [label, marker] of [
+      ["shared sequence inventory", "sequence_privilege_count"],
+      ["shared auditor ownership inventory", "owns_any_application_relation"],
+    ] as const) {
+      const inventoryQuery = query.mock.calls.find(([sql]) => String(sql).includes(marker));
+      expect(inventoryQuery, label).toBeDefined();
+      const sql = String(inventoryQuery?.[0] ?? "");
+      expect(sql).toContain("starts_with(namespace.nspname, 'pg_toast')");
+      expect(sql).toContain("starts_with(namespace.nspname, 'pg_temp_')");
+      expect(sql).not.toContain("NOT LIKE 'pg_toast%'");
+      expect(sql).not.toContain("NOT LIKE 'pg_temp_%'");
+    }
   });
 
 });
