@@ -388,8 +388,8 @@ describe("AEO persistence migration auditor", () => {
       const inventoryQuery = query.mock.calls.find(([sql]) => String(sql).includes(alias));
       expect(inventoryQuery, alias).toBeDefined();
       const sql = String(inventoryQuery?.[0] ?? "");
-      expect(sql.split("starts_with(namespace.nspname, 'pg_toast')").length - 1).toBe(expectedOccurrences);
-      expect(sql.split("starts_with(namespace.nspname, 'pg_temp_')").length - 1).toBe(expectedOccurrences);
+      expect(sql).toContain("starts_with(namespace.nspname, 'pg_toast')");
+      expect(sql).toContain("starts_with(namespace.nspname, 'pg_temp_')");
       expect(sql).not.toContain("NOT LIKE 'pg_toast%'");
       expect(sql).not.toContain("NOT LIKE 'pg_temp_%'");
     }
@@ -402,8 +402,8 @@ describe("AEO persistence migration auditor", () => {
       const inventoryQuery = query.mock.calls.find(([sql]) => String(sql).includes(marker));
       expect(inventoryQuery, label).toBeDefined();
       const sql = String(inventoryQuery?.[0] ?? "");
-      expect(sql).toContain("starts_with(namespace.nspname, 'pg_toast')");
-      expect(sql).toContain("starts_with(namespace.nspname, 'pg_temp_')");
+      expect(sql.split("starts_with(namespace.nspname, 'pg_toast')").length - 1).toBe(expectedOccurrences);
+      expect(sql.split("starts_with(namespace.nspname, 'pg_temp_')").length - 1).toBe(expectedOccurrences);
       expect(sql).not.toContain("NOT LIKE 'pg_toast%'");
       expect(sql).not.toContain("NOT LIKE 'pg_temp_%'");
     }
