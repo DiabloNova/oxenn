@@ -13,26 +13,89 @@ on:
       - completed
 
 permissions:
-  actions: read
-  contents: write
-  pull-requests: read
+  contents: read
 
 jobs:
   record-remediation-event:
-    if: github.event_name == 'pull_request_target' || github.event.workflow_run.name == 'CI'
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.name == 'CI' &&
+        (
+          github.event.workflow_run.event == 'push' ||
+          github.event.workflow_run.event == 'workflow_dispatch'
+        ) &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      ci_ref: ${{ steps.record.outputs.ci_ref }}
+      ci_sha: ${{ steps.record.outputs.ci_sha }}
     steps:
       # Always use the trusted default-branch version. Never check out or execute PR code here.
       - name: Check out trusted main branch
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
 
-      - name: Record lifecycle and CI evidence
-        uses: actions/github-script@v9
+      - name: Create reviewable pull request for lifecycle and CI evidence
+        id: record
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const recorder = require('./scripts/remediation/github-event-recorder.cjs');
-            await recorder.recordGitHubEvent({ github, context, core });
+            const result = await recorder.recordGitHubEvent({ github, context, core });
+            core.setOutput('ci_ref', result?.ciRef || '');
+            core.setOutput('ci_sha', result?.ciSha || '');
+
+  dispatch-trusted-ci:
+    needs: record-remediation-event
+    if: needs.record-remediation-event.outputs.ci_ref != ''
+    concurrency:
+      group: remediation-trusted-ci-${{ needs.record-remediation-event.outputs.ci_sha }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch trusted CI for the immutable verified commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CI_REF: ${{ needs.record-remediation-event.outputs.ci_ref }}
+          CI_SHA: ${{ needs.record-remediation-event.outputs.ci_sha }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const ciRef = process.env.CI_REF;
+            const expectedSha = process.env.CI_SHA;
+            const tag = await github.rest.git.getRef({ owner, repo, ref: 'tags/' + ciRef });
+            if (!tag.data.object || tag.data.object.type !== 'commit' || tag.data.object.sha !== expectedSha) {
+              throw new Error('The immutable CI tag no longer points to the verified remediation commit.');
+            }
+            let hasSuccessfulOrActiveRun = false;
+            for (let page = 1; page <= 100; page += 1) {
+              const response = await github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: 'ci.yml', event: 'workflow_dispatch', head_sha: expectedSha, per_page: 100, page,
+              });
+              const runs = response.data && response.data.workflow_runs;
+              if (!Array.isArray(runs)) throw new Error('Cannot verify existing CI runs for the remediation commit.');
+              hasSuccessfulOrActiveRun = runs.some((run) => run && run.head_sha === expectedSha && run.event === 'workflow_dispatch' &&
+                (run.status !== 'completed' || run.conclusion === 'success'));
+              if (hasSuccessfulOrActiveRun || runs.length < 100) break;
+              if (page === 100) throw new Error('CI run history for the verified remediation commit exceeded the safe pagination limit.');
+            }
+            if (!hasSuccessfulOrActiveRun) {
+              await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: 'ci.yml', ref: ciRef });
+              core.info('Dispatched trusted CI for verified commit ' + expectedSha + '.');
+            } else {
+              core.info('A successful or active trusted CI run already exists for verified commit ' + expectedSha + '.');
+            }

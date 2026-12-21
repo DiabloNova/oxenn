@@ -396,3 +396,19 @@ Do not resolve contradictions by:
 - choosing whichever interpretation makes a command pass;
 - trusting the newest-looking file without checking authority;
 - trusting a generated artifact over source without justification;
+
+
+## 11. Automated GitHub Commit and Pull Request Boundary
+
+When an authorized task uses GitHub API operations to publish repository changes:
+
+1. Record the exact base branch SHA and an explicit changed-file allowlist.
+2. Create a deterministic, task-scoped branch from that base SHA; never target `main` with a write operation.
+3. Create one commit whose sole parent is the recorded base SHA.
+4. Re-fetch the actual published commit, parent, complete recursive base and candidate trees, and every changed blob.
+5. Require the actual changed-path set to equal the allowlist exactly; verify each blob's Git SHA and exact bytes. Fail closed on truncated trees or any mismatch.
+6. Open or reuse a pull request for the verified branch. Never merge automatically.
+7. If a prior pull request is closed or the branch state is ambiguous, stop for human review rather than force-updating or creating a duplicate.
+8. Exclude the recorder's own automation branches from its event ingestion to prevent recursive pull-request creation.
+
+A successful GitHub API response is not a substitute for post-write verification. Run CI against the exact published commit and report the exact SHA and observed results. Do not claim tests passed when they were not run.

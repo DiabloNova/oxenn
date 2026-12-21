@@ -1143,10 +1143,10 @@ Uncertainty MUST be surfaced, not concealed by confident language.
 
 This repository may contain additional control documents, including:
 
-    BLUEPRINT.md
-    SPEC.md
-    PLAN.md
-    SKILL.md
+- `BLUEPRINT.md`
+- `SPEC.md`
+- `PLAN.md`
+- `SKILL.md`
 
 Their purposes are distinct:
 
@@ -1252,7 +1252,8 @@ When uncertainty remains material to correctness, security, database integrity, 
     STOP.
 
 Do not hide uncertainty behind implementation.
-```0
+
+---
 
 ## 44. Application Role Model
 The database operates under a strict role separation model:
@@ -1275,14 +1276,35 @@ Any new system-context database access path MUST:
 
 Adding a new privileged path is a sensitive operation that requires explicit justification. Any unregistered string passed as a purpose tag to `runWithSystemContext` will be rejected at runtime.
 
-## 15. Authorization and `super_admin` Policies
+## 46. Authorization and `super_admin` Policies
+
 - The `organization_members.role` column is the sole authoritative source of truth for authorization decisions. Agents must never use `session.user.role` (which represents a stale snapshot) to authorize access.
 - The `super_admin` role is strictly operator-only and must never be assigned or minted by normal application flows (e.g., registration, API). Assignment is exclusively managed via the dedicated CLI tool `scripts/auth/grant-super-admin.ts`.
 
+---
+## 47. Automated GitHub Write Boundary
+
+Automated repository recorders MUST NOT create commits directly on `main` or another protected/default branch.
+
+Every automated repository-content mutation MUST use this sequence:
+
+1. Read and record the current base-branch commit SHA.
+2. Derive a deterministic, task-scoped automation branch name from the immutable event identifiers.
+3. Create that branch at the recorded base SHA; never force-update it.
+4. Create the intended blobs, tree, and commit with exactly one parent: the recorded base SHA.
+5. Before opening a pull request, independently re-fetch the commit, its parent, the complete base and candidate trees, and every changed blob.
+6. Reject truncated trees, unexpected changed paths, missing files, non-regular file modes, parent mismatches, blob-SHA mismatches, or byte-level content mismatches.
+7. Open or reuse the pull request for that exact branch. Do not merge automatically.
+8. Treat an already-open pull request as an idempotent success; treat a closed prior pull request or any ambiguous branch state as a stop condition requiring human review.
+
+The approved file set is an explicit allowlist. The complete set of changed paths in the published commit MUST equal that allowlist exactly. A successful API response, commit SHA, or branch update is not proof of content integrity.
+
+The recorder job MUST grant only the `contents: write` and `pull-requests: write` permissions needed to publish the verified branch commit and open its pull request; it MUST NOT receive `actions: write`. A separate CI-dispatch job MUST receive `actions: write` and `contents: read` solely to verify the commit-specific immutable tag and dispatch the trusted `CI` workflow through `workflow_dispatch`. The dispatch job MUST reject any tag that does not resolve to the exact verified commit SHA. This separate dispatch is necessary because the default `GITHUB_TOKEN` suppresses the resulting `pull_request` event. The workflow MUST NOT check out or execute untrusted pull-request code in a `pull_request_target` workflow. Automated recorder pull requests MUST be excluded only from the recorder's own lifecycle and CI event ingestion; normal required CI checks MUST still run.
+
+Normal CI, review, branch protection, and human merge approval remain mandatory. No automation in this path may merge, close, or bypass a pull request.
 
 ---
-
-## 46. Native Language and Translation Rules (Oxenn and oxenn_components)
+## 48. Native Language and Translation Rules (Oxenn and oxenn_components)
 
 The following instructions are mandatory for every AI agent working in either the `DiabloNova/oxenn` or `DiabloNova/oxenn_components` repository:
 

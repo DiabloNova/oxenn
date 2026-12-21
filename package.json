@@ -27,6 +27,7 @@
     "docs": "pnpm run docs:matrix",
     "db:verify-rls-migrations": "pnpm exec tsx scripts/database/verify-rls-migrations.ts",
     "db:kg-integrity": "pnpm exec tsx scripts/database/kg-migration-integrity.ts",
+    "db:aeo-persistence-preflight": "pnpm exec tsx scripts/database/aeo-persistence-preflight.ts",
     "db:lifecycle-audit": "pnpm exec tsx scripts/database/data-lifecycle-audit.ts",
     "audit:gate": "node scripts/audit-gate.mjs",
     "test:audit-gate": "node --test scripts/audit-gate.test.mjs",
@@ -39,7 +40,7 @@
     "@base-ui/react": "^1.9.0",
     "@mendable/firecrawl-js": "^4.58.0",
     "@vercel/analytics": "2.0.1",
-    "@xyflow/react": "^12.11.2",
+    "@xyflow/react": "^13.1.0",
     "ai": "^7.1.1",
     "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
@@ -67,7 +68,7 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
     "@types/html-to-text": "^9.0.4",
-    "@types/node": "^22",
+    "@types/node": "^26",
     "@types/pg": "^8.20.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -80,6 +81,7 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",
+    "vite": "8.3.7",
     "vitest": "^5.1.2"
   },
   "pnpm": {
