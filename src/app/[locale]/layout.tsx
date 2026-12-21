@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
     : "Assess existing products and services across digital presence and competitive context, distinguish evidence from hypotheses, and shape reviewable improvement plans.";
 
   return {
-    metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL?.trim() || siteConfig.url),
+    metadataBase: new URL(siteConfig.url),
     title: { default: title, template: "%s | OXENN" },
     description,
     applicationName: "OXENN",
