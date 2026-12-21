@@ -14,6 +14,8 @@
 - پرامپت تولید Pitch Deck: 06-oxenn-pitch-deck-generation-prompt.fa.md
 
 ## اسناد تکمیلی این مرحله
+- 14-brand-search-rankings-seo.fa.md — معرفی تفصیلی ابزار رتبه برند در موتورهای جست‌وجو (SEO)، همراه با تفکیک قابلیت‌های پیاده‌سازی‌شده و توسعه‌نیافته و ارجاع به فایل‌های فنی مخزن
+
 - 07-one-page-teaser.fa.md — معرفی یک‌صفحه‌ای
 - 08-financial-model-and-funding-plan.fa.md — چارچوب مدل مالی و مصرف سرمایه
 - 09-iran-market-and-competitive-analysis.fa.md — تحقیق میزکار و تحلیل رقابتی
