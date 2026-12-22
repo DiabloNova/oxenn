@@ -16,14 +16,14 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
 
   const isFa = locale === "fa";
   const title = isFa
-    ? "هوشمندی ارزیابی و بهبود محصول و بازار"
-    : "Product & Market Improvement Intelligence";
+    ? "اوژن | پلتفرم یکپارچه هوشمند برای کسب‌وکارها"
+    : "OXENN | Integrated AI-Powered Business Platform";
   const description = isFa
-    ? "محصول یا خدمت موجود خود را در زمینه بازار، حضور دیجیتال و رقابت ارزیابی کنید و فرصت‌های بهبود را به برنامه‌ای قابل بررسی تبدیل کنید."
-    : "Assess existing products and services across digital presence and competitive context, distinguish evidence from hypotheses, and shape reviewable improvement plans.";
+    ? "پلتفرم یکپارچه و چندمستأجره اوژن با زیرساخت هوش مصنوعی، ابزارهای SEO، AEO و GEO را برای کمک به کسب‌وکارهای ایرانی در شناخت بازار هدف و بهبود دیده‌شدن برند فراهم می‌کند."
+    : "OXENN brings AI-powered SEO, AEO, and GEO services into one multi-tenant platform, helping Iranian businesses understand target markets and improve brand discoverability.";
 
   return {
-    metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL?.trim() || siteConfig.url),
+    metadataBase: new URL(siteConfig.url),
     title: { default: title, template: "%s | OXENN" },
     description,
     applicationName: "OXENN",
