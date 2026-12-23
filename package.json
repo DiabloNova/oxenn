@@ -111,7 +111,8 @@
       "systeminformation": "5.33.16",
       "follow-redirects": ">=1.16.2 <2",
       "cross-spawn@>=7.0.0 <7.1.1": "7.1.2",
-      "minimatch@11": "11.0.10"
+      "minimatch@11": "11.0.10",
+      "html-to-text>htmlparser2": "12.0.0"
     }
   }
 }
