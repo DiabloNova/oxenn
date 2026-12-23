@@ -68,7 +68,7 @@ describe("SEO domain verification actions", () => {
     state.findWebsite.mockResolvedValue(website);
     state.client.query.mockImplementation(async (sql: string) => {
       if (sql.includes("LEFT JOIN LATERAL")) {
-        return { rows: [{ domain: "example.com", status: "unverified", method: null, verifiedAt: null, verifiedBy: null }] };
+        return { rows: [{ domain: "example.com", status: "unverified", method: null, verifiedAt: null }] };
       }
       if (sql.includes("WITH active_website")) {
         return { rows: [{ domain: "example.com", status: "verified", method: "dns_txt", verifiedAt: new Date("2026-12-23T00:00:00.000Z") }] };
@@ -85,7 +85,7 @@ describe("SEO domain verification actions", () => {
 
     expect(result).toEqual({
       success: true,
-      result: { domain: "example.com", status: "unverified", method: null, verifiedAt: null, verifiedBy: null },
+      result: { domain: "example.com", status: "unverified", method: null, verifiedAt: null },
     });
     expect(state.runWithTenantContext).toHaveBeenCalledWith(
       "workspace-1",

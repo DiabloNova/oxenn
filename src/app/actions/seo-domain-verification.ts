@@ -53,8 +53,7 @@ export async function getSeoDomainVerificationStatusAction() {
         `SELECT website.domain,
                 CASE WHEN proof.consumed_at IS NULL THEN 'unverified' ELSE 'verified' END AS status,
                 CASE WHEN proof.consumed_at IS NULL THEN NULL ELSE 'dns_txt' END AS method,
-                proof.consumed_at AS "verifiedAt",
-                proof.user_id AS "verifiedBy"
+                proof.consumed_at AS "verifiedAt"
          FROM websites AS website
          LEFT JOIN LATERAL (
            SELECT challenge.user_id, challenge.consumed_at
@@ -198,8 +197,7 @@ export async function confirmSeoDomainVerificationAction(input: unknown) {
          SELECT active_website.domain,
                 'verified'::text AS status,
                 'dns_txt'::text AS method,
-                consumed_challenge.consumed_at AS "verifiedAt",
-                consumed_challenge.user_id AS "verifiedBy"
+                consumed_challenge.consumed_at AS "verifiedAt"
          FROM active_website
          INNER JOIN consumed_challenge
            ON consumed_challenge.domain = active_website.domain`,
