@@ -4886,6 +4886,10 @@ packages:
   character-entities@2.0.2:
     resolution: {integrity: sha512-shx7oQ0Awen/BRIdkjkvz54PnEEI/EjwXDSIZp86/KKdbafHh1Df/RYGBhn4hbe2+uKC9FnT5UCEdyPz3ai9hQ==}
 
+  lru-cache@11.6.6:
+    resolution: {integrity: sha512-Heyr7jU6mBSH7OHibrSrq9YqnGbWmIoYpJgGwhht+5bKBRHK1yPNf/OFk+1MnWTewID1IoALBqctcte5zvu/Kw==}
+    engines: {node: 20 || >=22}
+
 snapshots:
 
   '@adobe/css-tools@4.5.0': {}
@@ -9587,3 +9591,5 @@ snapshots:
       use-sync-external-store: 1.7.0(react@19.3.1)
 
   character-entities@2.0.2: {}
+
+  lru-cache@11.6.6: {}
