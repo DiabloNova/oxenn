@@ -4883,6 +4883,9 @@ packages:
       use-sync-external-store:
         optional: true
 
+  character-entities@2.0.2:
+    resolution: {integrity: sha512-shx7oQ0Awen/BRIdkjkvz54PnEEI/EjwXDSIZp86/KKdbafHh1Df/RYGBhn4hbe2+uKC9FnT5UCEdyPz3ai9hQ==}
+
 snapshots:
 
   '@adobe/css-tools@4.5.0': {}
@@ -9582,3 +9585,5 @@ snapshots:
       immer: 11.2.10
       react: 19.3.1
       use-sync-external-store: 1.7.0(react@19.3.1)
+
+  character-entities@2.0.2: {}
