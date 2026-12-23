@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { loadHtml } from "@/lib/html/dom";
 import { convert } from "html-to-text";
 import { CrawlError } from "../../domain/errors";
 import type {
@@ -59,7 +59,7 @@ function robotsDisallows(robots: string, path: string): boolean {
 }
 
 function linksFromHtml(html: string, baseUrl: string, allowedOrigin: string, stripTrackingParams: boolean): string[] {
-  const $ = cheerio.load(html);
+  const $ = loadHtml(html);
   const links = new Set<string>();
   $("a[href]").each((_, element) => {
     const href = $(element).attr("href");
@@ -109,7 +109,7 @@ function documentFromResponse(
     html,
     links: linksFromHtml(html, finalUrl, allowedOrigin, stripTrackingParams),
     metadata: {
-      title: cheerio.load(html)("title").first().text() || undefined
+      title: loadHtml(html)("title").first().text() || undefined
     },
     fetchedAt: new Date().toISOString(),
     bytes: response.body.byteLength,
