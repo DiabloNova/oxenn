@@ -31,6 +31,21 @@ describe("shared HTML/XML DOM parser", () => {
     expect($("script").length).toBe(0);
   });
 
+  it("preserves Cheerio textContent semantics for inline line breaks", () => {
+    const $ = loadHtml("<body><h1>Example<br>Product</h1><p>First<br>Second</p></body>");
+    expect($("h1").text()).toBe("ExampleProduct");
+    expect($("p").text()).toBe("FirstSecond");
+    expect($("body").text()).toBe("ExampleProductFirstSecond");
+  });
+
+  it("does not inflate the word count at the 300-word threshold because of br elements", () => {
+    const words = Array.from({ length: 298 }, () => "word").join(" ");
+    const $ = loadHtml("<body>" + words + " left<br>right</body>");
+    const bodyText = $("body").text();
+    const wordCount = bodyText.trim().replace(/\s+/g, " ").split(" ").filter(Boolean).length;
+
+    expect(wordCount).toBe(299);
+  });
   it("parses sitemap XML without HTML document normalization", () => {
     const $ = loadXml('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/صفحه</loc><lastmod>2026-12-01</lastmod></url></urlset>');
     expect($("html").length).toBe(0);

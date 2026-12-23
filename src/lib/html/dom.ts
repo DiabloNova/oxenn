@@ -1,6 +1,6 @@
 import { selectAll } from "css-select";
 import type { AnyNode, Document, Element } from "domhandler";
-import { getAttributeValue, getInnerHTML, getText, removeElement } from "domutils";
+import { getAttributeValue, getInnerHTML, removeElement, textContent } from "domutils";
 import { parseDocument as parseXmlDocument } from "htmlparser2";
 import { parse as parseHtmlDocument } from "parse5";
 import { adapter as parse5DomAdapter } from "parse5-htmlparser2-tree-adapter";
@@ -17,7 +17,7 @@ export class DomQuery {
     const element = this.elements[0];
     return element ? getAttributeValue(element, name) : undefined;
   }
-  public text(): string { return this.elements.map(element => getText(element)).join(""); }
+  public text(): string { return this.elements.map(element => textContent(element)).join(""); }
   public html(): string | null {
     const element = this.elements[0];
     return element ? getInnerHTML(element, { encodeEntities: "utf8" }) : null;
