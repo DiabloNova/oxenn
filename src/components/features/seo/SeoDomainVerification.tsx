@@ -210,8 +210,8 @@ export function SeoDomainVerification() {
       {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm text-emerald-700">{notice}</p>}
       <p className="text-xs leading-6 text-[var(--text-muted)]">
         {isFa
-          ? "تأیید دامنه به‌تنهایی اشتراک SEO را فعال نمی‌کند و جایگزین مجوزها یا دسترسی‌های سرویس‌های دیگر نیست."
-          : "Domain verification alone does not activate an SEO subscription or grant access to any other service."}
+          ? "این نتیجه، کنترل دامنه را در زمان بررسی ثبت می‌کند و پایش مداوم DNS یا مالکیت را انجام نمی‌دهد. تأیید دامنه به‌تنهایی اشتراک SEO را فعال نمی‌کند."
+          : "This records domain control at the time of verification; it does not continuously monitor DNS or ownership. Verification alone does not activate an SEO subscription."}
       </p>
     </div>
   );

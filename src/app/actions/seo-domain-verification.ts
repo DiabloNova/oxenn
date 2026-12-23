@@ -137,7 +137,7 @@ export async function startSeoDomainVerificationAction() {
   }
 }
 
-/** Verify the TXT record and atomically persist proof against the Website's immutable, globally unique canonical domain. */
+/** Verify the TXT record and retain point-in-time proof against the active Website's globally unique canonical domain. */
 export async function confirmSeoDomainVerificationAction(input: unknown) {
   try {
     const parsed = verificationInputSchema.safeParse(input);
