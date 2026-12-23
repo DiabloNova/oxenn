@@ -376,3 +376,6 @@ The paid-onboarding contract controls payment timing and provisioning lifecycle.
 - Added disposable-PostgreSQL isolation assertions proving that another Workspace cannot claim a domain held by either an active or soft-deleted Website.
 - This migration protects permanent claims only. It does not claim to implement order-bound reservations, payment reconciliation, or reservation-to-Website claim conversion. Those require the durable order/payment model and a shared arbitration design described above.
 - The migration was generated and validated in the repository branch; it has not been applied to any production or operational database.
+
+
+> Domain ownership verification is an SEO-only capability after Workspace provisioning. See [SEO Domain Verification Handoff](./SEO_DOMAIN_VERIFICATION_HANDOFF.md) for the authoritative relocation decision and security boundary.

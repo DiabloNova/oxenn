@@ -134,3 +134,6 @@ Do not claim that a technical crawl proves search rankings or business outcomes.
 - [Product Strategy v2 — DOC-18](https://app.stele-ai.dev/p/oxenn-59hxc/nodes/DOC-18)
 - [Independent service access — KNOW-25](https://app.stele-ai.dev/p/oxenn-59hxc/nodes/KNOW-25)
 - [Authenticated service access — KNOW-64](https://app.stele-ai.dev/p/oxenn-59hxc/nodes/KNOW-64)
+
+
+Implementation handoff: [SEO Domain Verification Handoff](../../../../docs/architecture/features/SEO_DOMAIN_VERIFICATION_HANDOFF.md) defines the current owner-approved DNS verification boundary and its evidence limitations.
