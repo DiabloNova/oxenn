@@ -192,6 +192,25 @@ export async function confirmSeoDomainVerificationAction(input: unknown) {
              AND challenge.expires_at = $8
              AND challenge.expires_at > NOW()
              AND challenge.consumed_at IS NULL
+             AND EXISTS (
+               SELECT 1
+               FROM sessions AS active_session
+               WHERE active_session.user_id = challenge.user_id
+                 AND active_session.token_hash = challenge.session_token_hash
+                 AND active_session.workspace_id = $2
+                 AND active_session.revoked_at IS NULL
+                 AND active_session.expires_at > NOW()
+             )
+             AND EXISTS (
+               SELECT 1
+               FROM organization_members AS membership
+               JOIN organizations AS organization
+                 ON organization.id = membership.organization_id
+               WHERE membership.user_id = challenge.user_id
+                 AND membership.organization_id = $2
+                 AND membership.role IN ('workspace_admin', 'super_admin')
+                 AND organization.deleted_at IS NULL
+             )
            RETURNING challenge.domain, challenge.user_id, challenge.consumed_at
          )
          SELECT active_website.domain,

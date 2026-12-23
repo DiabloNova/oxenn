@@ -38,7 +38,7 @@ The current implementation uses DNS TXT verification:
 2. Create a short-lived signed challenge bound to the authenticated user, session-token hash, and exact canonical domain.
 3. Return the TXT record name/value to the administrator; never persist the raw token or nonce.
 4. Resolve the TXT record on the server and require an exact value match.
-5. In one conditional SQL statement, lock and confirm the active tenant-owned Website and consume the matching, unexpired, unused challenge.
+5. In one conditional SQL statement, lock and confirm the active tenant-owned Website, recheck that the session is still unrevoked/unexpired and bound to the same Workspace, recheck that the actor still has an administrator membership, and consume the matching, unexpired, unused challenge.
 6. Retain the successful consumed challenge as durable evidence. Its domain links it to the Website because canonical Website domains are globally unique. The record retains the actor (`user_id`), method (DNS TXT by construction), and verification timestamp (`consumed_at`).
 7. Derive verification status by joining successful consumed evidence to the active Website's current canonical domain.
 

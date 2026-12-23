@@ -133,6 +133,8 @@ describe("SEO domain verification actions", () => {
     const confirmation = state.client.query.mock.calls.find(([sql]) => String(sql).includes("WITH active_website"));
     expect(String(confirmation?.[0])).toContain("consumed_at = NOW()");
     expect(String(confirmation?.[0])).toContain("UPDATE domain_verification_challenges");
+    expect(String(confirmation?.[0])).toContain("active_session.token_hash = challenge.session_token_hash");
+    expect(String(confirmation?.[0])).toContain("membership.role IN");
     expect(String(confirmation?.[0])).not.toContain("UPDATE websites");
     expect(confirmation?.[1]).toEqual([
       "website-1",
