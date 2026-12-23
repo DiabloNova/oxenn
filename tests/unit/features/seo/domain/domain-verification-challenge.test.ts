@@ -5,7 +5,7 @@ import {
   DOMAIN_VERIFICATION_TTL_MS,
   hashDomainVerificationSessionToken,
   verifyDomainVerificationToken,
-} from "@/services/auth/domain-verification-challenge";
+} from "@/features/seo/domain/domain-verification-challenge";
 
 const DOMAIN_SECRET = randomBytes(32).toString("hex");
 
