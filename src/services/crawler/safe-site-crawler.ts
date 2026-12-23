@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { loadHtml } from "@/lib/html/dom";
 import { convert } from "html-to-text";
 import { MAX_REDIRECT_CHAIN_DURATION_MS } from "@/core/network/crawler-redirect-policy";
 import {
@@ -86,7 +86,7 @@ export async function crawlPublicSite(
 
       const html = await response.text();
       totalBytes += Buffer.byteLength(html, "utf8");
-      const $ = cheerio.load(html);
+      const $ = loadHtml(html);
       const title = $("title").first().text().trim() || undefined;
       const description = $("meta[name='description']").attr("content")?.trim() ||
         $("meta[property='og:description']").attr("content")?.trim() || undefined;

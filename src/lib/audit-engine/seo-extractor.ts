@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { loadHtml, loadXml, type DomQueryFactory } from "@/lib/html/dom";
 import { CrawlResult } from "@/types/audit";
 import {
   SeoSignals,
@@ -70,8 +70,8 @@ async function fetchAndParseSitemap(pageUrl: string): Promise<SitemapSignals> {
     const text = await res.text();
     result.discovered = true;
 
-    // Use Cheerio to parse XML structure
-    const $ = cheerio.load(text, { xmlMode: true });
+    // Parse sitemap XML without HTML document normalization
+    const $ = loadXml(text);
 
     const isSitemapIndex = $("sitemapindex").length > 0;
     result.isIndex = isSitemapIndex;
@@ -121,9 +121,9 @@ async function fetchAndParseSitemap(pageUrl: string): Promise<SitemapSignals> {
 }
 
 /**
- * Extracts and parses microdata from Cheerio context.
+ * Extracts and parses microdata from the shared DOM query context.
  */
-function extractMicrodata($: cheerio.CheerioAPI): MicrodataBlock[] {
+function extractMicrodata($: DomQueryFactory): MicrodataBlock[] {
   const blocks: MicrodataBlock[] = [];
 
   $("[itemscope]").each((_, el) => {
@@ -155,7 +155,7 @@ export async function extractSeoSignals(
   crawl: CrawlResult,
   performanceData?: { responseTimeMs?: number; downloadDurationMs?: number }
 ): Promise<SeoSignals> {
-  const $ = cheerio.load(crawl.rawHtml);
+  const $ = loadHtml(crawl.rawHtml);
 
   // ----------------------------------------------------
   // 1. Page Identity Signals
@@ -316,7 +316,7 @@ export async function extractSeoSignals(
   const h6s: HeadingItem[] = [];
 
   let headingGlobalIndex = 0;
-  $(":header").each((_, el) => {
+  $("h1, h2, h3, h4, h5, h6").each((_, el) => {
     const text = $(el).text().trim();
     const tagName = el.name.toLowerCase();
     const level = parseInt(tagName.replace("h", ""), 10);
@@ -654,7 +654,7 @@ export async function extractSeoSignals(
   // 12. Content Structure Signals
   // ----------------------------------------------------
   // Helper to count words
-  const clone$ = cheerio.load(crawl.rawHtml);
+  const clone$ = loadHtml(crawl.rawHtml);
   clone$("script, style, nav, footer, iframe, noscript, header").remove();
   const bodyText = clone$("body").text() || "";
   const words = bodyText.trim().replace(/\s+/g, " ").split(" ").filter(w => w.length > 0);
