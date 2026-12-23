@@ -156,13 +156,17 @@ jobs:
           skip-errors: true
 
   isolation-suite:
-    name: Isolation Suite
+    name: Isolation Suite (${{ matrix.postgres_version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres_version: [16, 17]
     runs-on: ubuntu-latest
     env:
       OXENN_ISOLATION_ADMIN_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        image: pgvector/pgvector:pg${{ matrix.postgres_version }}
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: postgres
@@ -203,3 +207,21 @@ jobs:
 
       - name: Run isolation suite
         run: pnpm run test:isolation
+
+  # Stable required check for branch protection. The matrix remains independently
+  # visible, while this gate succeeds only when every PostgreSQL version succeeds.
+  isolation-suite-gate:
+    name: Isolation Suite
+    needs:
+      - isolation-suite
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all PostgreSQL isolation matrix jobs succeeded
+        env:
+          ISOLATION_MATRIX_RESULT: ${{ needs.isolation-suite.result }}
+        run: |
+          if [ "$ISOLATION_MATRIX_RESULT" != "success" ]; then
+            echo "::error::PostgreSQL isolation matrix did not succeed (result: $ISOLATION_MATRIX_RESULT)."
+            exit 1
+          fi

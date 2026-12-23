@@ -1,11 +1,11 @@
-// Application metadata configuration
+// Canonical public identity used for metadata and discovery endpoints.
 export const siteConfig = {
-  name: "seorchable.ir",
-  description: "Next-generation software for measuring, tracking, and optimizing brand visibility across generative search engines, answer engines, and LLMs.",
-  url: "https://seorchable.ir",
-  ogImage: "https://seorchable.ir/og.png",
+  name: "OXENN",
+  description:
+    "OXENN is an integrated, multi-tenant AI-powered platform helping Iranian businesses understand target markets and improve brand discoverability through SEO, AEO, and GEO services.",
+  url: "https://oxenn.ir",
   links: {
-    github: "https://github.com/seorchable",
+    github: "https://github.com/DiabloNova/oxenn",
   },
 };
 

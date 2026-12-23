@@ -18,7 +18,7 @@
 
 ## 2. One-line description
 
-OXENN is developing a Product & Market Improvement Intelligence Platform to help businesses assess an existing product or service, identify evidence-backed gaps and opportunities, and manage reviewable, trackable improvement recommendations.
+OXENN is an integrated, multi-tenant platform powered by AI infrastructure. It helps Iranian businesses understand the target markets for their products and services and introduce their brands to relevant audiences with less time and cost. OXENN brings SEO, AEO, and GEO tools together in one centralized dashboard, with access through monthly integrated subscriptions or independently selected services.
 
 ## 3. Operating focus
 

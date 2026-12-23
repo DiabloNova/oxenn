@@ -1,4 +1,5 @@
 import { Pool, PoolClient } from "pg";
+import { PostgresClient } from "../../src/features/admin/infrastructure/persistence/postgres";
 import { runMigrations } from "../../src/core/database/migrator";
 import { TENANT_SCOPED_TABLES } from "../../src/core/database/tenant-tables.generated";
 import { canChangeWorkspaceMember } from "../../src/services/auth/workspace-admin-invariant";
@@ -13,6 +14,7 @@ import {
 import { verifyWorkspaceWebsiteIntegrity } from "./workspace-website-integrity";
 import { verifyCitationOccurrenceIntegrity } from "./citation-occurrence-integrity";
 import { verifyPromptExecutionSavepointIntegrity } from "./prompt-execution-savepoint-integrity";
+import { verifyAeoPersistenceIntegrity } from "./aeo-persistence-integrity";
 
 const GLOBAL_TABLES = [
   "users",
@@ -612,9 +614,11 @@ async function runTest() {
     console.log(`Citation occurrence integrity checks passed (${citationIntegrityAssertions} assertions).`);
     const promptSavepointAssertions = await verifyPromptExecutionSavepointIntegrity(client);
     console.log(`Prompt execution savepoint checks passed (${promptSavepointAssertions} assertions).`);
+    const aeoPersistenceAssertions = await verifyAeoPersistenceIntegrity(client);
+    console.log(`AEO persistence integrity checks passed (${aeoPersistenceAssertions} assertions).`);
 
     let success = true;
-    let assertionsCount = websiteIntegrityAssertions + citationIntegrityAssertions + promptSavepointAssertions;
+    let assertionsCount = websiteIntegrityAssertions + citationIntegrityAssertions + promptSavepointAssertions + aeoPersistenceAssertions;
 
     for (const tableName of REGULAR_TENANT_TABLES) {
       await client.query("SET ROLE app_runtime");
@@ -1050,7 +1054,13 @@ async function runTest() {
 
   } finally {
     client.release();
-    await pool.end();
+    try {
+      await pool.end();
+    } finally {
+      // The application singleton pool is shared by all repository-level suites;
+      // close it only after every integration scenario has finished.
+      await PostgresClient.getInstance().closePools();
+    }
   }
 }
 

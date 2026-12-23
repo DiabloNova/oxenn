@@ -1,80 +1,105 @@
-# Oxenn
+# اوژن (OXENN)
 
-**Oxenn** (اوژن) is a bilingual (fa/en) AI visibility and AEO (Artificial Intelligence Engine Optimization) platform. This project is designed to monitor, analyze, and improve brand visibility in the era of modern AI-driven search engines and Large Language Models.
+**اوژن یک پلتفرم یکپارچه، چندمستأجره و مبتنی بر زیرساخت هوش مصنوعی است که به کسب‌وکارهای ایرانی کمک می‌کند بازار هدف محصولات و خدمات خود را هوشمندانه‌تر بشناسند و با صرف زمان و هزینه کمتر، برند خود را به مخاطبان مناسب معرفی کنند.**
 
-## Project Status
+[نسخه انگلیسی](./README.en.md) · [وب‌سایت رسمی](https://oxenn.ir) · [مخزن GitHub](https://github.com/DiabloNova/oxenn)
 
-[![CI](https://github.com/DiabloNova/oxenn/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DiabloNova/oxenn/actions/workflows/ci.yml)
-[![Maintainability](https://qlty.sh/gh/DiabloNova/projects/oxenn/maintainability.svg)](https://qlty.sh/gh/DiabloNova/projects/oxenn)
-[![Code Coverage](https://qlty.sh/gh/DiabloNova/projects/oxenn/coverage.svg)](https://qlty.sh/gh/DiabloNova/projects/oxenn)
-[![Codacy Grade](https://app.codacy.com/project/badge/Grade/bd3e1e94dcc64c7ab35d2bc12285d4ce)](https://app.codacy.com/gh/DiabloNova/oxenn/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=gh_badge)
+## معرفی اوژن
 
-These badges report separate signals from their respective providers. The CI badge tracks the workflow on `main`; maintainability, coverage, and code-quality metrics are provider-reported and should not be interpreted as a single overall compatibility score. Dependency-specific compatibility scores belong on the relevant pull requests.
+اوژن با گردآوری ابزارهای موردنیاز کسب‌وکارها در یک داشبورد متمرکز، فرایند شناخت بازار، تحلیل حضور دیجیتال و بهبود دیده‌شدن برند را ساده‌تر و منسجم‌تر می‌کند. این پلتفرم خدمات و ابزارهای مرتبط با سه حوزه اصلی را پوشش می‌دهد:
 
-## 1. Product Overview
+- **SEO — بهینه‌سازی برای موتورهای جست‌وجو:** تحلیل و بهبود قابلیت کشف وب‌سایت و محتوای برند در جست‌وجوی سنتی.
+- **AEO — بهینه‌سازی برای موتورهای پاسخ‌گو:** آماده‌سازی ساختار و محتوای برند برای پاسخ‌گویی دقیق‌تر به پرسش‌های کاربران.
+- **GEO — بهینه‌سازی برای موتورهای مولد:** تحلیل و بهبود نحوه بازنمایی، اشاره و استناد به برند در محیط‌های جست‌وجو و پاسخ‌گویی مبتنی بر هوش مصنوعی مولد.
 
-The core audience includes SEO specialists, marketing managers, and technical teams who need deep insights into how their brand and content are perceived and processed by AI platforms. Oxenn provides a robust multi-tenant architecture, AI analysis features, web crawling, and comprehensive reporting.
+کسب‌وکارها می‌توانند متناسب با نیاز خود، خدمات اوژن را در قالب اشتراک ماهانه و بسته‌های یکپارچه دریافت کنند یا هر یک از خدمات SEO، AEO و GEO را به‌صورت مستقل انتخاب کنند. استفاده از یک خدمت مستقل، به خرید کل مجموعه وابسته نیست.
 
-## 2. Tech Stack
+## ERA؛ عامل هوشمند داخلی اوژن
+
+**ERA** عامل هوشمند داخلی اوژن است که بر پایه معماری **SRCS** طراحی شده است. ERA با هدف هماهنگ‌سازی فرایندهای هوشمند در بستر اوژن، ارائه تجربه‌ای مقرون‌به‌صرفه‌تر و کمک به انجام کارها با کارایی بهتر توسعه داده می‌شود؛ به‌ویژه برای نیازها و شرایط کسب‌وکارهای ایرانی.
+
+ERA بخشی از زیرساخت هوشمند اوژن است و جایگزین کنترل‌های دسترسی، اعتبارسنجی، قواعد قطعی کسب‌وکار یا تأیید انسانی در اقدامات حساس نمی‌شود.
+
+## ارزش پیشنهادی
+
+- **یک داشبورد متمرکز:** دسترسی یکپارچه به ابزارها و گزارش‌های مرتبط با SEO، AEO و GEO.
+- **معماری چندمستأجره:** فراهم‌کردن بستر استفاده سازمان‌ها و کسب‌وکارهای مختلف با جداسازی فضای کاری و داده‌ها.
+- **انتخاب منعطف خدمات:** امکان استفاده از بسته‌های ترکیبی یا تهیه مستقل هر خدمت.
+- **زیرساخت مبتنی بر هوش مصنوعی:** استفاده از تحلیل و عامل هوشمند داخلی برای کمک به شناخت بهتر بازار و تصمیم‌گیری.
+- **تمرکز بر بازار ایران:** توجه به زبان فارسی، زمینه بازار و نیازهای کسب‌وکارهای ایرانی.
+
+## مدل ارائه خدمات
+
+اوژن از دو شیوه مکمل برای ارائه خدمات پشتیبانی می‌کند:
+
+1. **اشتراک ماهانه و یکپارچه:** دسترسی به مجموعه‌ای از خدمات و ابزارها بر اساس سطح اشتراک و امکانات همان طرح.
+2. **انتخاب مستقل خدمت:** تهیه و استفاده از یک یا چند خدمت مشخص، بدون الزام به خرید کل مجموعه.
+
+جزئیات قیمت‌گذاری، سقف مصرف و دسترسی هر قابلیت تابع طرح‌ها و شرایط تجاری اعلام‌شده اوژن است.
+
+## فناوری‌ها
+
+بر اساس پیکربندی فعلی مخزن:
 
 - **Framework:** Next.js 16 (App Router)
-- **UI:** React 19, Tailwind CSS
-- **Language:** TypeScript (Strict Mode)
-- **Package Manager:** pnpm
-- **Runtime Requirement:** Node ≥ 22
-- **Database Engine:** Drizzle ORM + PostgreSQL + pgvector
+- **UI:** React 19 و Tailwind CSS
+- **Language:** TypeScript با Strict Mode
+- **Package manager:** pnpm
+- **Runtime:** Node.js 22 یا بالاتر
+- **Database:** PostgreSQL، Drizzle ORM و pgvector
 
-## 3. Setup & Installation
+## راه‌اندازی محیط توسعه
 
-To set up the development environment, follow these steps:
+پیش‌نیازها: Node.js نسخه 22 یا بالاتر و Corepack.
 
-1. Enable Corepack and install dependencies:
-   ```bash
-   corepack enable pnpm
-   pnpm install
-   ```
+```bash
+corepack enable pnpm
+pnpm install
+cp .env.example .env
+pnpm env:check dev
+pnpm dev
+```
 
-2. Configure environment variables:
-   Copy the example environment file and fill in your credentials.
-   ```bash
-   cp .env.example .env
-   ```
+مقادیر لازم در فایل `.env` باید متناسب با محیط توسعه تنظیم شوند. هرگز اطلاعات محرمانه یا کلیدهای دسترسی را در مخزن ثبت نکنید.
 
-3. Validate the environment configuration:
-   ```bash
-   pnpm env:check dev
-   ```
+## فرمان‌های اصلی
 
-## 4. Scripts Overview
+| فرمان | کاربرد |
+| --- | --- |
+| `pnpm dev` | اجرای سرور توسعه |
+| `pnpm build` | تولید داده‌های مستندات و ساخت نسخه Production |
+| `pnpm lint` | اجرای ESLint |
+| `pnpm typecheck` | بررسی TypeScript |
+| `pnpm test` | اجرای آزمون‌ها |
+| `pnpm test:acquisition` | اجرای آزمون‌های ماژول‌های دریافت داده |
+| `pnpm db:generate` | تولید migrationهای Drizzle |
+| `pnpm db:migrate` | اجرای migrationهای پایگاه داده |
 
-| Command | Description |
-| :--- | :--- |
-| `pnpm dev` | Starts the Next.js development server. |
-| `pnpm build` | Generates documentation data and compiles the Next.js production build. |
-| `pnpm lint` | Runs ESLint to check for code quality and formatting issues. |
-| `pnpm typecheck` | Executes TypeScript compiler in strict mode (`tsc --noEmit`). |
-| `pnpm test:acquisition` | Runs the test suite for the data acquisition modules. |
-| `pnpm db:generate` | Generates Drizzle database migrations based on schema changes. |
-| `pnpm db:migrate` | Runs environment checks (`env:check migrate`) and executes database migrations via `src/core/database/migrator.ts`. Requires `vector` extension (see `database/bootstrap.sql`). |
-| `pnpm db:push` | Pushes schema changes directly to the database (guarded by `scripts/database/db-push-guard.ts` for safety). |
+برای دستورالعمل‌های مهندسی و الزامات نگهداری مخزن، فایل [AGENTS.md](./AGENTS.md) را مطالعه کنید.
 
-## 5. Migration Doctrine
+## ساختار کلی مخزن
 
-Under our single-runner doctrine, database migrations exist exclusively in `database/drizzle/` via `drizzle-kit generate` with schema changes originating in `database/schema/index.ts` and applied solely via `pnpm db:migrate`. For complete operational guidelines, refer to **[AGENTS.md](./AGENTS.md)**.
+- `src/app/`: مسیرها، صفحات و endpointهای برنامه
+- `src/components/`: مؤلفه‌های رابط کاربری
+- `src/features/`: قابلیت‌ها و حوزه‌های محصول
+- `src/services/`: منطق خدمات و یکپارچه‌سازی‌ها
+- `database/`: طرح‌واره و migrationهای پایگاه داده
+- `tests/`: آزمون‌های خودکار
+- `docs/`: مستندات محصول، معماری و مهندسی
 
-## 6. Project Structure Overview
+## مستندات
 
-- `src/app/`: Next.js App Router endpoints and pages (Bilingual support via `[locale]`).
-- `src/components/`: Reusable React components and layouts.
-- `src/lib/`: Core utilities, engine logic (e.g., `audit-engine`), and external service integrations.
-- `src/services/`: Business logic layer handling intelligence, web crawling, analytics, caching, and AI integrations.
-- `database/`: Database configuration, schemas, and Drizzle migrations.
-- `tests/`: Automated test suites covering core logic and features.
-- `docs/`: Extensive project documentation and historical artifacts.
+برای آشنایی عمیق‌تر با طراحی و محدوده محصول، مستندات زیر نقطه شروع مناسبی هستند:
 
-## 7. Documentation Portal
+- [معماری محصول اوژن](./docs/architecture/OXENN_PRODUCT_ARCHITECTURE.md)
+- [مشخصات محصول MVP](./docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md)
+- [جایگاه‌یابی و روایت تجاری](./docs/business/strategy/01-positioning-and-narrative.fa.md)
+- [درگاه مستندات](./docs/)
 
-Access all internal architecture specs, task executions, and historical reports in the **[Docs Portal](./docs/)**.
+## وضعیت و دامنه ادعاها
+
+این مخزن شامل پیاده‌سازی برنامه، مستندات معماری و مسیرهای در حال توسعه است. وجود یک قابلیت در مستندات یا رابط کاربری به‌تنهایی به معنای تکمیل، فعال‌بودن در محیط Production یا دسترس‌پذیری عمومی آن نیست. وضعیت عملیاتی هر قابلیت باید بر اساس پیاده‌سازی و آزمون‌های مربوط به همان قابلیت ارزیابی شود.
 
 ---
-**Deployment Status:** Configuration via Vercel — see docs. (Note: Ensure manual deployment protocol and validation until CI pipeline passes in external environments).
+
+© OXENN — اوژن
