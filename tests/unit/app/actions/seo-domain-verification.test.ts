@@ -164,6 +164,30 @@ describe("SEO domain verification actions", () => {
     expect(confirmation?.[1]?.[5]).toBe(hashDomainVerificationSessionToken("different-seo-session-token"));
   });
 
+  it("rejects replay after the first successful challenge consumption", async () => {
+    let consumed = false;
+    state.client.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("LEFT JOIN LATERAL")) {
+        return { rows: [{ domain: "example.com", status: "unverified", method: null, verifiedAt: null }] };
+      }
+      if (sql.includes("WITH active_website")) {
+        if (consumed) return { rows: [] };
+        consumed = true;
+        return { rows: [{ domain: "example.com", status: "verified", method: "dns_txt", verifiedAt: new Date("2026-12-23T00:00:00.000Z") }] };
+      }
+      return { rows: [] };
+    });
+    const started = await startSeoDomainVerificationAction();
+    if (!started.success || !("verification" in started.result)) throw new Error("Expected a DNS challenge.");
+    state.resolveTxt.mockResolvedValue([[started.result.verification.recordValue]]);
+
+    const first = await confirmSeoDomainVerificationAction({ token: started.result.verification.token });
+    const replay = await confirmSeoDomainVerificationAction({ token: started.result.verification.token });
+
+    expect(first.success).toBe(true);
+    expect(replay).toEqual({ success: false, error: "VERIFICATION_CHALLENGE_INVALID" });
+  });
+
   it("does not consume or persist a challenge while the DNS TXT record is absent", async () => {
     const started = await startSeoDomainVerificationAction();
     if (!started.success || !("verification" in started.result)) throw new Error("Expected a DNS challenge.");
