@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { loadHtml } from "@/lib/html/dom";
 import { RawWebsiteSignals, TechnicalSignals, ContentSignals, EntitySignals, StructuredDataSignals, CrawlResult } from "@/types/audit";
 import { isSafeUrl } from "./url-validator";
 import { AuditLogger } from "./logger";
@@ -48,7 +48,7 @@ function getWordCount(text: string): number {
 export async function extractSignals(crawl: CrawlResult, responseTimeMs: number, logger: AuditLogger): Promise<RawWebsiteSignals> {
   logger.info("Extracting raw signals from crawl payload", { url: crawl.url });
 
-  const $ = cheerio.load(crawl.rawHtml);
+  const $ = loadHtml(crawl.rawHtml);
 
   // 1. Technical Signals
   const canonicalUrl = $('link[rel="canonical"]').attr("href")?.trim();
@@ -92,7 +92,7 @@ export async function extractSignals(crawl: CrawlResult, responseTimeMs: number,
 
   // 3. Content Signals
   // Strip out script, style, nav, footer, etc. from word count to extract real core text content
-  const clone$ = cheerio.load(crawl.rawHtml);
+  const clone$ = loadHtml(crawl.rawHtml);
   clone$("script, style, nav, footer, iframe, noscript, header").remove();
   const bodyText = clone$("body").text() || "";
   const wordCount = getWordCount(bodyText);

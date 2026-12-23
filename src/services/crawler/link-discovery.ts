@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { loadHtml } from "@/lib/html/dom";
 import { fetchPublicUrl, type SafeHttpFetchOptions } from "./safe-http-fetch";
 
 /**
@@ -42,7 +42,7 @@ export async function extractSeedLinks(
     }
 
     const html = await response.text();
-    const $ = cheerio.load(html);
+    const $ = loadHtml(html);
     const discoveredUrlsSet = new Set<string>();
 
     $("a[href]").each((_, element) => {
