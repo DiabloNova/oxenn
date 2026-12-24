@@ -21,12 +21,14 @@ test('classifies high-risk and supporting change paths', () => {
 test('extracts exported route methods without inventing methods', () => {
   const source = `export async function GET() {}\nexport const POST = async () => {};\nconst PATCH = () => {};`;
   assert.deepEqual(parseRouteMethods(source), ['GET', 'POST']);
+  assert.deepEqual(parseRouteMethods('export const PUT: RequestHandler = async () => {};'), ['PUT']);
 });
 
 test('extracts only module-level server actions', () => {
   const valid = `'use server';\nexport async function saveAudit() {}\nexport const deleteAudit = async (id) => id;`;
   const invalid = `import x from 'x';\nexport async function notAnAction() {}`;
   assert.deepEqual(parseServerActions(valid), ['deleteAudit', 'saveAudit']);
+  assert.deepEqual(parseServerActions('\'use server\';\\nexport const updateProfile: Action = async (input) => input;'), ['updateProfile']);
   assert.deepEqual(parseServerActions(invalid), []);
 });
 
