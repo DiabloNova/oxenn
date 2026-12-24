@@ -10,7 +10,7 @@ import { getSafeLocalizedReturnTo } from "@/lib/auth/route-policy";
 import { Input } from "@/components/Input";
 import { Button } from "@/components/Button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/Card";
-import { SeorchableLogo } from "@/components/marketing/SeorchableLogo";
+import { OxennBrandMark } from "@/components/marketing/OxennBrandMark";
 import { AlertCircle, ArrowLeft, ArrowRight, LogIn, Mail, ShieldAlert } from "lucide-react";
 
 export default function LoginPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -34,7 +34,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
 
   // Strings translations
   const strings = {
-    title: isFa ? "ورود به سیستم هوشمند" : "Sign In to Seorchable",
+    title: isFa ? "ورود به سیستم هوشمند" : "Sign In to OXENN",
     desc: isFa ? "برای دسترسی به پیشخوان تحلیل دیده‌شدن برند خود وارد شوید." : "Access your B2B enterprise AI visibility dashboard.",
     emailLabel: isFa ? "آدرس ایمیل سازمانی" : "Enterprise Email Address",
     emailPlaceholder: isFa ? "name@company.com" : "name@company.com",
@@ -133,11 +133,8 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
       <div className="w-full max-w-[460px] space-y-6">
         {/* Brand Logo & Heading */}
         <div className="flex flex-col items-center text-center space-y-3">
-          <Link href={`/${locale}`} className="flex items-center gap-2 group cursor-pointer">
-            <SeorchableLogo className="w-10 h-10 group-hover:scale-105 transition-transform duration-300" glow={true} />
-            <span className="font-display font-black text-xl bg-gradient-to-r from-[var(--sky-blue-500)] to-[var(--orange-500)] bg-clip-text text-transparent">
-              {isFa ? "سئورچبل" : "seorchable.ir"}
-            </span>
+          <Link href={`/${locale}`} className="inline-flex items-center justify-center group cursor-pointer">
+            <OxennBrandMark className="h-10 w-10 transition-transform duration-300 group-hover:scale-105" />
           </Link>
         </div>
 
