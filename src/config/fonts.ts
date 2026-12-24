@@ -15,12 +15,3 @@ export const persianPrimary = localFont({
 
 // Legacy import compatibility; this is the exact same Yekan Bakh font, not a second family.
 export const persianDisplay = persianPrimary;
-/** Variable display typeface used only by the Persian homepage hero heading. */
-export const diabloNova = localFont({
-  src: "../../public/fonts/DiabIoNova.ttf",
-  weight: "100 900",
-  variable: "--font-diabionova",
-  display: "swap",
-  fallback: ["sans-serif"],
-  adjustFontFallback: false,
-});
