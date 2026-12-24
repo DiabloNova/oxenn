@@ -28,12 +28,12 @@ export default function AboutPage({ params }: { params: Promise<{ locale: string
               <span>{isFa ? "درباره‌ی ما" : "About Us"}</span>
             </span>
             <h1 className="font-display font-black text-4xl sm:text-5xl text-gradient-brand">
-              {isFa ? "آینده بهینه‌سازی موتورهای پاسخگو" : "The Future of AI Optimization"}
+              {isFa ? "هر کسب‌وکار، جهانی از فرصت‌هاست؛ اوژن، شناخت و مدیریت این فرصت‌هاست." : "Understand what you offer. Make clearer improvement decisions."}
             </h1>
             <p className="text-lg text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
               {isFa
-                ? "سئورچبل (seorchable.ir) اولین و برترین پلتفرم بهینه‌سازی موتورهای پاسخگوی هوش مصنوعی (AEO) و پایش دیده‌شدن برند شما در عصر مدل‌های زبانی بزرگ است."
-                : "seorchable.ir is the leading platform for Generative Engine Optimization (GEO) and Answer Engine Optimization (AEO), tracking and maximizing brand citations in LLM responses."}
+                ? "اوژن پلتفرمی یکپارچه و مبتنی بر هوش مصنوعی است که خدمات بهینه‌سازی برای موتورهای جست‌وجو (SEO)، موتورهای پاسخ‌گو (AEO) و موتورهای مولد (GEO) را در کنار یک عامل هوش مصنوعی داخلی، در اختیار کسب‌وکارها و آژانس‌ها قرار می‌دهد."
+                : "oxenn is an integrated, multi-tenant platform powered by AI infrastructure. It helps Iranian businesses understand their target markets and improve brand discoverability through SEO, AEO, and GEO services."}
             </p>
           </div>
 
@@ -46,8 +46,8 @@ export default function AboutPage({ params }: { params: Promise<{ locale: string
               <h3 className="text-lg font-bold font-display">{isFa ? "ماموریت ما" : "Our Mission"}</h3>
               <p className="text-xs text-[var(--text-muted)] leading-relaxed font-medium">
                 {isFa
-                  ? "ما به برندها کمک می‌کنیم تا ساختارهای متاداده و محتواهای خود را به گونه‌ای ارتقا دهند که هوش مصنوعی بتواند آن‌ها را به راحتی درک کرده و بدون بروز توهم استناد دهد."
-                  : "We empower enterprise brands to refine their entity schemas, enabling models to index and recommend them accurately without hallucinating."}
+                  ? "اوژن با گردآوری ابزارهای موردنیاز کسب‌وکارها در یک داشبورد متمرکز، فرایند شناخت بازار، تحلیل حضور دیجیتال و بهبود دیده‌شدن برند را ساده‌تر و منسجم‌تر می‌کند."
+                  : "oxenn brings the tools businesses need into one centralized dashboard, making market understanding, digital presence assessment, and brand discoverability workflows more connected and manageable."}
               </p>
             </div>
 
@@ -55,11 +55,11 @@ export default function AboutPage({ params }: { params: Promise<{ locale: string
               <div className="w-10 h-10 rounded-lg bg-orange-500/10 border border-orange-500/30 flex items-center justify-center text-orange-400">
                 <Award size={20} />
               </div>
-              <h3 className="text-lg font-bold font-display">{isFa ? "تکنولوژی پیشرو" : "Advanced Tech"}</h3>
+              <h3 className="text-lg font-bold font-display">{isFa ? "عامل هوشمند داخلی اوژن" : "oxenn’s Internal AI Agent"}</h3>
               <p className="text-xs text-[var(--text-muted)] leading-relaxed font-medium">
                 {isFa
-                  ? "بهره‌گیری از معماری پایش چندمدلی به همراه تحلیل‌های عمیق معنایی، گراف‌های دانش محلی و شاخص دیده‌شدن برخط برند."
-                  : "Leveraging multi-model agent execution pipelines alongside deep semantic analyzers, knowledge graphs, and real-time visibility metrics."}
+                  ? "ERA عامل هوشمند داخلی اوژن است که بر پایه معماری SRCS طراحی شده است. این عامل برای هماهنگ‌سازی فرایندهای هوشمند در بستر اوژن توسعه داده می‌شود و جایگزین کنترل‌های دسترسی، قواعد کسب‌وکار یا تأیید انسانی در اقدامات حساس نیست."
+                  : "ERA is oxenn’s internal intelligent agent, designed around the SRCS architecture. It coordinates intelligent workflows within the platform and does not replace access controls, business rules, or human approval for sensitive actions."}
               </p>
             </div>
           </div>
@@ -67,12 +67,12 @@ export default function AboutPage({ params }: { params: Promise<{ locale: string
           <div className="glass-panel p-8 rounded-3xl border border-[var(--glass-border)] bg-[var(--glass-bg)] space-y-4">
             <h2 className="text-xl font-bold font-display flex items-center gap-2">
               <Milestone className="text-[#38bdf8]" size={22} />
-              <span>{isFa ? "چشم‌انداز و مسیر پیش‌رو" : "Vision & Strategic Road"}</span>
+              <span>{isFa ? "معرفی اوژن" : "About oxenn"}</span>
             </h2>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed font-medium">
               {isFa
-                ? "سئورچبل با تمرکز روی وب‌فارسی و بین‌المللی درصدد است تا خلاء بزرگ بازاریابی نوین در عصر چت‌بات‌ها را با ابزار سنجش پیشرفته و راهکارهای تولید محتوای بهینه‌شده حل کند. با پیوستن به ما، گامی بلند به سوی بهینه‌سازی حضور خود در نتایج پاسخ‌های موتورهای پاسخگو بردارید."
-                : "seorchable.ir bridges the critical gap in modern digital presence optimization. By standardizing crawl pipelines and resolving hallucinations, we establish semantic authority for top corporate teams."}
+                ? "اوژن با گردآوری ابزارهای موردنیاز کسب‌وکارها در یک داشبورد متمرکز، فرایند شناخت بازار، تحلیل حضور دیجیتال و بهبود دیده‌شدن برند را ساده‌تر و منسجم‌تر می‌کند."
+                : "oxenn brings the tools businesses need into one centralized dashboard, making market understanding, digital presence assessment, and brand discoverability workflows more connected and manageable."}
             </p>
           </div>
         </div>
