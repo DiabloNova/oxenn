@@ -9,12 +9,14 @@ type PageProps = { params: Promise<{ locale: string }> };
 
 const pageMetadata = {
   fa: {
-    title: "هوشمندی ارزیابی و بهبود محصول و بازار",
-    description: "محصول یا خدمت خود را در زمینه بازار، حضور دیجیتال و رقابت ارزیابی کنید؛ شواهد را از فرضیه‌ها جدا نگه دارید و فرصت‌های بهبود را به برنامه‌ای قابل بررسی تبدیل کنید.",
+    title: "اوژن | پلتفرم یکپارچه هوشمند SEO، AEO و GEO",
+    description:
+      "اوژن پلتفرمی یکپارچه و چندمستأجره با زیرساخت هوش مصنوعی است که به کسب‌وکارهای ایرانی کمک می‌کند بازار هدف را بهتر بشناسند و دیده‌شدن برند خود را از طریق خدمات SEO، AEO و GEO بهبود دهند.",
   },
   en: {
-    title: "Product & Market Improvement Intelligence",
-    description: "Assess existing products and services across digital presence and competitive context, distinguish evidence from hypotheses, and shape reviewable improvement plans.",
+    title: "OXENN | Integrated AI-Powered SEO, AEO & GEO Platform",
+    description:
+      "OXENN is an integrated, multi-tenant platform powered by AI infrastructure, helping Iranian businesses understand target markets and improve brand discoverability through SEO, AEO, and GEO services.",
   },
 } as const;
 
