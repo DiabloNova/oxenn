@@ -16,6 +16,7 @@ test('classifies high-risk and supporting change paths', () => {
   assert.equal(classifyPath('tests/features/acquisition/crawler.test.ts'), 'Test');
   assert.equal(classifyPath('.github/workflows/ci.yml'), 'CI / automation');
   assert.equal(classifyPath('src/features/ai-intelligence/repositories/index.ts'), 'Repository / persistence');
+  assert.equal(classifyPath('src/core/database/tenant-context/index.ts'), 'Database access / tenant context');
 });
 
 test('extracts exported route methods without inventing methods', () => {
@@ -28,7 +29,7 @@ test('extracts only module-level server actions', () => {
   const valid = `'use server';\nexport async function saveAudit() {}\nexport const deleteAudit = async (id) => id;`;
   const invalid = `import x from 'x';\nexport async function notAnAction() {}`;
   assert.deepEqual(parseServerActions(valid), ['deleteAudit', 'saveAudit']);
-  assert.deepEqual(parseServerActions('\'use server\';\\nexport const updateProfile: Action = async (input) => input;'), ['updateProfile']);
+  assert.deepEqual(parseServerActions(`'use server';\nexport const updateProfile: Action = async (input) => input;`), ['updateProfile']);
   assert.deepEqual(parseServerActions(invalid), []);
 });
 
