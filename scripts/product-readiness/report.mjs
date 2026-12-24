@@ -14,7 +14,7 @@ export function classifyPath(filePath) {
   const p = filePath.replaceAll('\\', '/');
   if (/^src\/app\/api\/.*\/route\.(?:ts|tsx)$/.test(p)) return 'API route';
   if (/^src\/app\/actions\/.*\.(?:ts|tsx)$/.test(p)) return 'Server Action';
-  if (/^src\/(?:services\/auth|features\/[^/]+\/.*(?:auth|authorization|permission)|.*\/auth\/)/.test(p)) return 'Authentication / authorization';
+  if (/^src\/(?:core\/(?:database|auth|security)|services\/auth|features\/[^/]+\/.*(?:auth|authorization|permission|security)|.*\/auth\/)/.test(p)) return 'Authentication / authorization';
   if (/^(?:database\/schema\/|database\/drizzle\/)/.test(p)) return 'Database schema / migration';
   if (/^src\/.*(?:\/repositories?\/|\/infrastructure\/persistence\/)/.test(p)) return 'Repository / persistence';
   if (/(?:provider|crawler|acquisition)/i.test(p) && /^src\//.test(p)) return 'Provider / acquisition';
@@ -31,7 +31,7 @@ export function parseRouteMethods(source) {
   const methods = new Set();
   const patterns = [
     /\bexport\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\b/g,
-    /\bexport\s+(?:const|let|var)\s+(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\s*=/g,
+    /\bexport\s+(?:const|let|var)\s+(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\s*(?::[^=]+)?=/g,
   ];
   for (const pattern of patterns) {
     for (const match of source.matchAll(pattern)) if (HTTP_METHODS.has(match[1])) methods.add(match[1]);
@@ -45,7 +45,7 @@ export function parseServerActions(source) {
   const names = new Set();
   const patterns = [
     /\bexport\s+(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g,
-    /\bexport\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/g,
+    /\bexport\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/g,
   ];
   for (const pattern of patterns) for (const match of source.matchAll(pattern)) names.add(match[1]);
   return [...names].sort();
@@ -110,7 +110,7 @@ function testCandidates(sourcePath, testPaths) {
   } else if (p.startsWith('src/app/api/')) {
     const tokens = p.split('/').slice(3, -1).filter((part) => part.length > 2 && !part.startsWith('['));
     needles = tokens.map((token) => token.toLowerCase());
-  } else if (p.startsWith('database/')) {
+  } else if (p.startsWith('database/') || p.startsWith('src/core/database/')) {
     needles = ['tests/db/', 'tests/database/', 'tests/unit/database/'];
   }
   if (needles.length === 0) return [];
