@@ -31,6 +31,8 @@
     "db:lifecycle-audit": "pnpm exec tsx scripts/database/data-lifecycle-audit.ts",
     "audit:gate": "node scripts/audit-gate.mjs",
     "test:audit-gate": "node --test scripts/audit-gate.test.mjs",
+    "product-readiness:report": "node scripts/product-readiness/report.mjs",
+    "test:product-readiness": "node --test scripts/product-readiness/report.test.mjs",
     "platform-admin:migrate": "pnpm exec tsx scripts/platform-admin/migrate.ts",
     "platform-admin:bootstrap": "pnpm exec tsx scripts/platform-admin/bootstrap-first-admin.ts",
     "platform-admin:generate": "pnpm exec drizzle-kit generate --config drizzle.platform-admin.config.ts"
