@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import * as cheerio from "cheerio";
+import { loadHtml } from "@/lib/html/dom";
 import {
   authorizationErrorResponse,
   authorizeApiRequest
@@ -241,7 +241,7 @@ async function releaseFreeAuditGlobalCapacity(
 function buildResponse(html: string, requestedUrl: string, crawl: {
   pages: number; bytesProcessed: number; durationMs: number; partial: boolean;
 }): FreeAuditResponse {
-  const $ = cheerio.load(html);
+  const $ = loadHtml(html);
   const title = $("title").first().text().trim();
   const description = $("meta[name='description']").attr("content")?.trim() ?? "";
   const language = $("html").attr("lang")?.trim() ?? "";
