@@ -1,3 +1,7 @@
+---
+visibility: internal
+---
+
 # وضعیت مالی و سناریوی تأمین مالی اوژن
 
 > **INTERNAL WORKING DRAFT — NOT FOR INVESTOR DISTRIBUTION**
