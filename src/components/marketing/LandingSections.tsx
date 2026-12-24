@@ -86,7 +86,7 @@ export function LandingSections({ locale }: LandingSectionsProps) {
         <div className="atlas-container atlas-hero-grid">
           <div className="atlas-hero-copy">
             <p className="atlas-eyebrow"><span className="atlas-eyebrow-mark" aria-hidden="true" />{t.hero.eyebrow}</p>
-            <h1 id="atlas-hero-title" className={isFa ? diabloNova.className : undefined}>{t.hero.title}<span>{t.hero.titleAccent}</span></h1>
+            <h1 id="atlas-hero-title" className={isFa ? diabloNova.variable : undefined}>{t.hero.title}<span>{t.hero.titleAccent}</span></h1>
             <p className="atlas-hero-body">{t.hero.body}</p>
             <div className="atlas-hero-actions">
               <Link className="atlas-button atlas-button-primary" href={"/" + locale + "/register"}>{t.hero.primary}<ArrowUpRight size={17} aria-hidden="true" /></Link>
