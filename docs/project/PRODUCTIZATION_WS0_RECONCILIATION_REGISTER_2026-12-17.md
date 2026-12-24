@@ -674,7 +674,7 @@ The initial-baseline document remains unchanged because it is explicitly an init
 
 ### 9.3 Positive controls confirmed
 
-Prompt Intelligence persists `responseOrigin` and actual provider/model, its tests verify Mock fallback remains `simulated`, and Citation Intelligence rejects simulated/unknown executions as citation evidence. The free single-page audit uses a real internal HTTP crawler, labels its mode `LIVE`, and has dedicated authenticated user/IP/global/idempotency limits. The newer Technical SEO and Site Architecture dashboard actions, plus Competitive Analysis API, return explicit unavailable/evidence-required states rather than fabricate analysis. The newer acquisition ProviderRouter uses explicitly configured providers and fails with a configuration error when none are configured.
+Prompt Intelligence persists `responseOrigin` and actual provider/model, its tests verify Mock fallback remains `simulated`, and Citation Intelligence rejects simulated/unknown executions as citation evidence. The free single-page audit uses a real internal HTTP crawler and labels its mode `LIVE`; user-monthly and global-daily reservations are unconditional, while IP-hourly and idempotency reservations depend on trusted Vercel ingress metadata and a valid caller-supplied key respectively. The newer Technical SEO and Site Architecture dashboard actions, plus Competitive Analysis API, return explicit unavailable/evidence-required states rather than fabricate analysis. The newer acquisition ProviderRouter uses explicitly configured providers and fails with a configuration error when none are configured.
 
 ### 9.4 Expanded service-entitlement conclusion
 
