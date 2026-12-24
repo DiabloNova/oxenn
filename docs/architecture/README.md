@@ -38,9 +38,6 @@ Caching strategy, resource limits and cost-control guidance.
 ### [Observability and governance](./OBSERVABILITY_AND_GOVERNANCE.md)
 Operational observability, reliability and governance guidance.
 
-### [Product readiness evidence system](./PRODUCT_READINESS_EVIDENCE_SYSTEM.md)
-Per-commit repository inventory, change impact, CI evidence, and the boundary between static checks and runtime readiness.
-
 ### [Security and operations](../security/README.md)
 Authentication, authorization, tenant isolation, safe outbound acquisition, observability, reliability, and operational verification.
 
