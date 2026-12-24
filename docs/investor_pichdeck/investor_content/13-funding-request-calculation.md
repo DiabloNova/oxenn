@@ -1,3 +1,7 @@
+---
+visibility: internal
+---
+
 # اوژن — محاسبه داخلی سناریوی کسری نقدینگی ۱۸ماهه
 
 > **INTERNAL WORKING DRAFT — NOT FOR INVESTOR DISTRIBUTION**
