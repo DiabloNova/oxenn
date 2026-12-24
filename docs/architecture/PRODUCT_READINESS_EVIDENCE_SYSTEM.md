@@ -1,3 +1,7 @@
+---
+visibility: internal
+---
+
 # OXENN Product Readiness Evidence System
 
 **Status:** Initial repository-level implementation contract  
