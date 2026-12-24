@@ -14,7 +14,8 @@ export function classifyPath(filePath) {
   const p = filePath.replaceAll('\\', '/');
   if (/^src\/app\/api\/.*\/route\.(?:ts|tsx)$/.test(p)) return 'API route';
   if (/^src\/app\/actions\/.*\.(?:ts|tsx)$/.test(p)) return 'Server Action';
-  if (/^src\/(?:core\/(?:database|auth|security)|services\/auth|features\/[^/]+\/.*(?:auth|authorization|permission|security)|.*\/auth\/)/.test(p)) return 'Authentication / authorization';
+  if (/^src\/core\/database\//.test(p)) return 'Database access / tenant context';
+  if (/^src\/(?:core\/(?:auth|security)|services\/auth|features\/[^/]+\/.*(?:auth|authorization|permission|security)|.*\/auth\/)/.test(p)) return 'Authentication / authorization';
   if (/^(?:database\/schema\/|database\/drizzle\/)/.test(p)) return 'Database schema / migration';
   if (/^src\/.*(?:\/repositories?\/|\/infrastructure\/persistence\/)/.test(p)) return 'Repository / persistence';
   if (/(?:provider|crawler|acquisition)/i.test(p) && /^src\//.test(p)) return 'Provider / acquisition';
@@ -120,7 +121,7 @@ function testCandidates(sourcePath, testPaths) {
 function isCriticalCategory(category) {
   return new Set([
     'API route', 'Server Action', 'Authentication / authorization',
-    'Database schema / migration', 'Repository / persistence', 'Provider / acquisition',
+    'Database schema / migration', 'Database access / tenant context', 'Repository / persistence', 'Provider / acquisition',
     'Commercial access / quota', 'Background processing',
   ]).has(category);
 }
