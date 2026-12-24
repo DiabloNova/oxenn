@@ -1108,7 +1108,7 @@ input:focus, textarea:focus {
   .atlas-mobile-nav .atlas-mobile-signup:hover { color: #fff; background: #125c5a; }
   .dark .atlas-mobile-nav .atlas-mobile-signup:hover { color: #102423; background: #a0ddd2; }
   .atlas-hero { padding-block-start: 56px; }
-  .atlas-hero h1 { font-size: clamp(1rem, 4.3vw, 1.9rem); }
+  .atlas-hero h1 { font-size: clamp(.8rem, 4.3vw, 1.9rem); }
   :lang(fa) .atlas-hero h1 { white-space: nowrap; }
   .atlas-hero-actions { align-items: stretch; }
   .atlas-hero-actions .atlas-button { flex: 1 1 100%; }
