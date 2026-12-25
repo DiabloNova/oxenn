@@ -4,7 +4,7 @@ import React, { use } from "react";
 import { LandingHeader } from "@/components/marketing/LandingHeader";
 import { LandingFooter } from "@/components/marketing/LandingFooter";
 import AppSidebar from "@/components/navigation/AppSidebar";
-import { Sparkles, Users, Award, Milestone } from "lucide-react";
+import { Sparkles, Users, Award } from "lucide-react";
 
 export default function AboutPage({ params }: { params: Promise<{ locale: string }> }) {
   const resolvedParams = use(params);
@@ -64,17 +64,6 @@ export default function AboutPage({ params }: { params: Promise<{ locale: string
             </div>
           </div>
 
-          <div className="glass-panel p-8 rounded-3xl border border-[var(--glass-border)] bg-[var(--glass-bg)] space-y-4">
-            <h2 className="text-xl font-bold font-display flex items-center gap-2">
-              <Milestone className="text-[#38bdf8]" size={22} />
-              <span>{isFa ? "معرفی اوژن" : "About oxenn"}</span>
-            </h2>
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed font-medium">
-              {isFa
-                ? "اوژن با گردآوری ابزارهای موردنیاز کسب‌وکارها در یک داشبورد متمرکز، فرایند شناخت بازار، تحلیل حضور دیجیتال و بهبود دیده‌شدن برند را ساده‌تر و منسجم‌تر می‌کند."
-                : "oxenn brings the tools businesses need into one centralized dashboard, making market understanding, digital presence assessment, and brand discoverability workflows more connected and manageable."}
-            </p>
-          </div>
         </div>
       </main>
 
