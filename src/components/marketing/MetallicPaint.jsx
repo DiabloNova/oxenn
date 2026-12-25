@@ -473,8 +473,8 @@ export default function MetallicPaint({
   paused = false,
   dpr = Number.NaN,
   maxResolution = MAX_SIDE,
-  onError = null,
-  onReady = null,
+  onError = () => {},
+  onReady = () => {},
   className = '',
   style
 }) {
