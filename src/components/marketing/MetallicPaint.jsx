@@ -862,8 +862,9 @@ export default function MetallicPaint({
       .catch(() => {
         if (active) {
           imageDataRef.current = null;
-          engineRef.current?.setImage(null);
-          reportError();
+          const engine = engineRef.current;
+          if (engine) engine.setImage(null);
+          else statusCallbacksRef.current.onError?.();
         }
       });
     return () => {
