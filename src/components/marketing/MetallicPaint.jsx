@@ -485,7 +485,10 @@ export default function MetallicPaint({
   const [canvasVersion, setCanvasVersion] = useState(0);
   const settingsRef = useRef(null);
   const statusCallbacksRef = useRef({ onError, onReady });
-  statusCallbacksRef.current = { onError, onReady };
+
+  useEffect(() => {
+    statusCallbacksRef.current = { onError, onReady };
+  });
 
   useEffect(() => {
     settingsRef.current = {
