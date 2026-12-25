@@ -520,7 +520,12 @@ export default function MetallicPaint({
     const container = containerRef.current;
     const canvas = canvasRef.current;
     if (!container || !canvas) return undefined;
-    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
+    let gl;
+    try {
+      gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
+    } catch {
+      return undefined;
+    }
     if (!gl) return undefined;
     const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
     const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
@@ -551,13 +556,20 @@ export default function MetallicPaint({
 
     const vao = gl.createVertexArray();
     const buffer = gl.createBuffer();
+    const texture = gl.createTexture();
+    if (!vao || !buffer || !texture) {
+      if (texture) gl.deleteTexture(texture);
+      if (buffer) gl.deleteBuffer(buffer);
+      if (vao) gl.deleteVertexArray(vao);
+      gl.deleteProgram(program);
+      return undefined;
+    }
+
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-
-    const texture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 0, 255, 255]));
@@ -699,17 +711,21 @@ export default function MetallicPaint({
       wake();
     };
 
-    const resizeObserver = new ResizeObserver(() => {
+    const onResize = () => {
       resize();
       draw();
-    });
-    resizeObserver.observe(container);
+    };
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onResize);
+    if (resizeObserver) resizeObserver.observe(container);
+    else window.addEventListener('resize', onResize);
 
-    const visibility = new IntersectionObserver(entries => {
-      state.visible = entries.some(entry => entry.isIntersecting);
-      if (state.visible) wake();
-    });
-    visibility.observe(container);
+    const visibility = typeof IntersectionObserver === 'undefined'
+      ? null
+      : new IntersectionObserver(entries => {
+          state.visible = entries.some(entry => entry.isIntersecting);
+          if (state.visible) wake();
+        });
+    visibility?.observe(container);
 
     const onLost = event => {
       event.preventDefault();
@@ -777,8 +793,9 @@ export default function MetallicPaint({
     return () => {
       state.alive = false;
       cancelAnimationFrame(state.raf);
-      resizeObserver.disconnect();
-      visibility.disconnect();
+      if (resizeObserver) resizeObserver.disconnect();
+      else window.removeEventListener('resize', onResize);
+      visibility?.disconnect();
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
       container.removeEventListener('pointermove', onMove);

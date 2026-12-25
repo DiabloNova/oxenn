@@ -27,9 +27,22 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
     title: { default: title, template: "%s | OXENN" },
     description,
     applicationName: "OXENN",
-    icons: { icon: [{ url: "/oxenn-mark.svg", type: "image/svg+xml" }], shortcut: "/oxenn-mark.svg", apple: "/oxenn-mark.svg" },
-    openGraph: { title, description, siteName: "OXENN", type: "website", images: [{ url: "/oxenn-mark.svg", alt: "OXENN brand mark" }] },
-    twitter: { card: "summary", title, description, images: ["/oxenn-mark.svg"] },
+    icons: {
+      icon: [
+        { url: "/favicon.ico", sizes: "any", type: "image/x-icon" },
+        { url: "/oxenn-mark.svg", type: "image/svg+xml" },
+      ],
+      shortcut: "/favicon.ico",
+      apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    },
+    openGraph: {
+      title,
+      description,
+      siteName: "OXENN",
+      type: "website",
+      images: [{ url: "/og/oxenn-social.png", width: 1200, height: 630, alt: "OXENN brand mark" }],
+    },
+    twitter: { card: "summary_large_image", title, description, images: ["/og/oxenn-social.png"] },
   };
 }
 
@@ -54,7 +67,7 @@ export default async function RootLayout({ children, params }: LayoutProps) {
   return (
     <html lang={locale} dir={locale === "fa" ? "rtl" : "ltr"} className={fontClasses} style={{ backgroundColor: "var(--background)" }}>
       <body>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "OXENN", url: siteConfig.url, logo: { "@type": "ImageObject", url: `${siteConfig.url}/oxenn-mark.svg` } }) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "OXENN", url: siteConfig.url, logo: { "@type": "ImageObject", url: `${siteConfig.url}/oxenn-mark.svg`, width: 512, height: 512 } }) }} />
         <ThemeProvider initialLanguage={locale}>
           <RouteAwareAuthProvider>
             <div id="page-content" tabIndex={-1}>

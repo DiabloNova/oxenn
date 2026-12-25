@@ -1,63 +1,40 @@
 "use client";
 
 import Image from "next/image";
-import { useSyncExternalStore } from "react";
 import MetallicPaint from "@/components/marketing/MetallicPaint";
 
 interface OxennBrandMarkProps {
   className?: string;
 }
 
-const subscribeToWebGLSupport = () => () => {};
-const getServerWebGLSnapshot = () => false;
-const webGL2Supported = (() => {
-  if (typeof document === "undefined") return false;
-
-  const probe = document.createElement("canvas");
-  const context = probe.getContext("webgl2");
-  const supported = Boolean(context);
-  context?.getExtension("WEBGL_lose_context")?.loseContext();
-
-  return supported;
-})();
-const getWebGL2Snapshot = () => webGL2Supported;
-
 export function OxennBrandMark({ className = "w-9 h-9" }: OxennBrandMarkProps) {
-  const webglAvailable = useSyncExternalStore(
-    subscribeToWebGLSupport,
-    getWebGL2Snapshot,
-    getServerWebGLSnapshot
-  );
-
   return (
     <span
       className={`relative inline-flex shrink-0 overflow-hidden ${className}`}
       role="img"
       aria-label="OXENN"
     >
-      {webglAvailable ? (
-        <MetallicPaint
-          imageSrc="/oxenn-metallic-mark.svg"
-          speed={0.45}
-          density={2}
-          dispersion={0.18}
-          scale={0.68}
-          mouseTilt={0.2}
-          intro={false}
-          dpr={1}
-          style={{ width: "100%", height: "100%" }}
-        />
-      ) : (
-        <Image
-          src="/oxenn-metallic-mark.svg"
-          alt=""
-          aria-hidden="true"
-          width={64}
-          height={62}
-          unoptimized
-          className="h-full w-full object-contain"
-        />
-      )}
+      <Image
+        src="/oxenn-mark.svg"
+        alt=""
+        aria-hidden="true"
+        width={512}
+        height={512}
+        unoptimized
+        className="oxenn-brand-mark-fallback absolute inset-0 h-full w-full object-contain"
+      />
+      <MetallicPaint
+        imageSrc="/oxenn-mark.svg"
+        speed={0.45}
+        density={2}
+        dispersion={0.18}
+        scale={0.9}
+        mouseTilt={0.2}
+        intro={false}
+        dpr={1}
+        className="absolute inset-0"
+        style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+      />
     </span>
   );
 }

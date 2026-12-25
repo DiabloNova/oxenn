@@ -9,3 +9,11 @@
   width: 100%;
   height: 100%;
 }
+
+.oxenn-brand-mark-fallback {
+  display: block;
+}
+
+html.dark .oxenn-brand-mark-fallback {
+  filter: brightness(2.6);
+}
