@@ -2646,7 +2646,7 @@
 - **Migration Coverage:** Not applicable (USER_OWNED)
 - **Runtime Enforcement Verification:** Not applicable (USER_OWNED)
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/account.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/seo-domain-verification.ts`, `src/app/actions/workspace.ts`, `src/services/auth/session.ts`
+- **Consumers:** `src/app/actions/account.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/seo-domain-verification.ts`, `src/app/actions/workspace.ts`, `src/services/auth/session.ts`, `tests/isolation/suite.ts`
 
 ### Columns
 
