@@ -137,7 +137,7 @@ export async function startSeoDomainVerificationAction() {
   }
 }
 
-/** Verify the TXT record and retain point-in-time proof against the active Website's globally unique canonical domain. */
+/** Verify DNS outside database transactions, then atomically revalidate and consume the challenge. */
 export async function confirmSeoDomainVerificationAction(input: unknown) {
   try {
     const parsed = verificationInputSchema.safeParse(input);
@@ -153,36 +153,80 @@ export async function confirmSeoDomainVerificationAction(input: unknown) {
     if (!rawSessionToken) throw new AuthorizationError(401, "The authenticated session could not be verified.");
     const sessionTokenHash = hashDomainVerificationSessionToken(rawSessionToken);
 
+    const prepared = await withActiveWebsite(userId, workspaceId, async (website) => {
+      const payload = verifyDomainVerificationToken(parsed.data.token, userId, website.domain);
+      if (!payload) return { success: false as const, error: "VERIFICATION_CHALLENGE_INVALID" };
+      return {
+        success: true as const,
+        domain: website.domain,
+        recordName: `_oxenn-verification.${website.domain}`,
+        recordValue: `oxenn-domain-verification=${payload.nonce}`,
+      };
+    });
+    if (!prepared.success) return prepared;
+
+    // DNS can be slow. Never hold a tenant transaction or row locks while waiting.
+    let recordExists = false;
+    try {
+      const records = await resolveTxt(prepared.recordName);
+      recordExists = records.some((chunks) => chunks.join("") === prepared.recordValue);
+    } catch {
+      recordExists = false;
+    }
+    if (!recordExists) return { success: false as const, error: "DNS_RECORD_NOT_FOUND" };
+
+    // Re-read the Website and validate the token again in a fresh transaction after DNS.
     return await withActiveWebsite(userId, workspaceId, async (website) => {
+      if (website.domain !== prepared.domain) {
+        return { success: false as const, error: "VERIFICATION_CHALLENGE_INVALID" };
+      }
+
       const verifiedPayload = verifyDomainVerificationToken(parsed.data.token, userId, website.domain);
       if (!verifiedPayload) return { success: false as const, error: "VERIFICATION_CHALLENGE_INVALID" };
-
-      const recordName = `_oxenn-verification.${website.domain}`;
-      const recordValue = `oxenn-domain-verification=${verifiedPayload.nonce}`;
-      let recordExists = false;
-      try {
-        const records = await resolveTxt(recordName);
-        recordExists = records.some((chunks) => chunks.join("") === recordValue);
-      } catch {
-        recordExists = false;
-      }
-      if (!recordExists) return { success: false as const, error: "DNS_RECORD_NOT_FOUND" };
 
       const client = TenantContextManager.getDbClient();
       if (!client) throw new Error("Database client unavailable in SEO tenant context");
       const { rows } = await client.query(
-        `WITH active_website AS (
-           SELECT id, domain
-           FROM websites
-           WHERE id = $1
-             AND organization_id = $2
-             AND domain = $3
-             AND deleted_at IS NULL
-           FOR UPDATE
+        `WITH active_organization AS MATERIALIZED (
+           SELECT organization.id
+           FROM organizations AS organization
+           WHERE organization.id = $2
+             AND organization.deleted_at IS NULL
+           FOR SHARE
+         ),
+         active_website AS MATERIALIZED (
+           SELECT website.id, website.domain
+           FROM websites AS website
+           INNER JOIN active_organization AS organization
+             ON organization.id = website.organization_id
+           WHERE website.id = $1
+             AND website.organization_id = $2
+             AND website.domain = $3
+             AND website.deleted_at IS NULL
+           FOR UPDATE OF website
+         ),
+         active_session AS MATERIALIZED (
+           SELECT active_session.token_hash
+           FROM sessions AS active_session
+           WHERE active_session.user_id = $5
+             AND active_session.token_hash = $6
+             AND active_session.workspace_id = $2
+             AND active_session.revoked_at IS NULL
+             AND active_session.expires_at > statement_timestamp()
+           FOR SHARE
+         ),
+         active_membership AS MATERIALIZED (
+           SELECT membership.user_id
+           FROM organization_members AS membership
+           INNER JOIN active_organization AS organization
+             ON organization.id = membership.organization_id
+           WHERE membership.user_id = $5
+             AND membership.organization_id = $2
+             AND membership.role IN ('workspace_admin', 'super_admin')
          ),
          consumed_challenge AS (
            UPDATE domain_verification_challenges AS challenge
-           SET consumed_at = NOW()
+           SET consumed_at = statement_timestamp()
            FROM active_website
            WHERE challenge.id = $4
              AND challenge.user_id = $5
@@ -190,26 +234,17 @@ export async function confirmSeoDomainVerificationAction(input: unknown) {
              AND challenge.domain = active_website.domain
              AND challenge.nonce_hash = $7
              AND challenge.expires_at = $8
-             AND challenge.expires_at > NOW()
+             AND challenge.expires_at > statement_timestamp()
              AND challenge.consumed_at IS NULL
              AND EXISTS (
                SELECT 1
-               FROM sessions AS active_session
-               WHERE active_session.user_id = challenge.user_id
-                 AND active_session.token_hash = challenge.session_token_hash
-                 AND active_session.workspace_id = $2
-                 AND active_session.revoked_at IS NULL
-                 AND active_session.expires_at > NOW()
+               FROM active_session
+               WHERE active_session.token_hash = challenge.session_token_hash
              )
              AND EXISTS (
                SELECT 1
-               FROM organization_members AS membership
-               JOIN organizations AS organization
-                 ON organization.id = membership.organization_id
-               WHERE membership.user_id = challenge.user_id
-                 AND membership.organization_id = $2
-                 AND membership.role IN ('workspace_admin', 'super_admin')
-                 AND organization.deleted_at IS NULL
+               FROM active_membership
+               WHERE active_membership.user_id = challenge.user_id
              )
            RETURNING challenge.domain, challenge.user_id, challenge.consumed_at
          )

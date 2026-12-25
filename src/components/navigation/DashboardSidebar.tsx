@@ -197,7 +197,7 @@ export default function DashboardSidebar({
   const isParentActive = (item: NavigationItem) => {
     if (item.href) return isRouteActive(item.href, item.exact, item.activeRoutePrefixes);
     if (item.children) {
-      return item.children.some((child) => isRouteActive(child.href));
+      return item.children.some((child) => isRouteActive(child.href, child.exact));
     }
     return false;
   };
@@ -229,7 +229,7 @@ export default function DashboardSidebar({
     return items.map((item) => {
       const IconComp = item.icon;
       const hasChildren = !!item.children && item.children.length > 0;
-      const isChildActive = hasChildren && item.children!.some((child) => isRouteActive(child.href));
+      const isChildActive = hasChildren && item.children!.some((child) => isRouteActive(child.href, child.exact));
 
       // Accordion is expanded if toggled state is true OR if we haven't manually toggled it but a child is active
       const isExpanded = toggledItems[item.id] !== undefined
@@ -277,7 +277,7 @@ export default function DashboardSidebar({
           {hasChildren && isExpanded && (!collapsed || isMobileState) && (
             <div className={`space-y-1 ${isRtl ? "pr-6 border-r border-[var(--border)]" : "pl-6 border-l border-[var(--border)]"} mt-1 mr-2 ml-2`}>
               {item.children?.map((child) => {
-                const isChildActiveRoute = isRouteActive(child.href);
+                const isChildActiveRoute = isRouteActive(child.href, child.exact);
                 return (
                   <button
                     key={child.id}

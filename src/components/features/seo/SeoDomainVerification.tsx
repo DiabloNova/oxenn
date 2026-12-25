@@ -35,27 +35,53 @@ export function SeoDomainVerification() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const fetchStatus = useCallback(
+    () => getSeoDomainVerificationStatusAction(),
+    [],
+  );
+
+  const applyStatusResult = useCallback((result: Awaited<ReturnType<typeof getSeoDomainVerificationStatusAction>>) => {
+    if (!result.success) {
+      setStatus(null);
+      setError(result.error);
+    } else {
+      setStatus(result.result as VerificationStatus);
+      setError("");
+    }
+  }, []);
+
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const result = await getSeoDomainVerificationStatusAction();
-      if (!result.success) {
-        setStatus(null);
-        setError(result.error);
-      } else {
-        setStatus(result.result as VerificationStatus);
-      }
+      applyStatusResult(await fetchStatus());
     } catch {
       setError(isFa ? "دریافت وضعیت تأیید دامنه ممکن نشد." : "Could not load domain verification status.");
     } finally {
       setLoading(false);
     }
-  }, [isFa]);
+  }, [applyStatusResult, fetchStatus, isFa]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let active = true;
+
+    fetchStatus()
+      .then((result) => {
+        if (active) applyStatusResult(result);
+      })
+      .catch(() => {
+        if (active) {
+          setError(isFa ? "دریافت وضعیت تأیید دامنه ممکن نشد." : "Could not load domain verification status.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [applyStatusResult, fetchStatus, isFa]);
 
   const start = async () => {
     setBusy(true);
@@ -146,11 +172,11 @@ export function SeoDomainVerification() {
                 <span className="font-semibold text-[var(--text-primary)]" dir="ltr">{status.domain}</span>
               </div>
               {status.status === "verified" ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ox-success-bg)] px-3 py-1 text-xs font-bold text-[var(--ox-success)]">
                   <CheckCircle2 size={14} />{isFa ? "تأیید شده" : "Verified"}
                 </span>
               ) : (
-                <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-600">
+                <span className="rounded-full bg-[var(--ox-warning-bg)] px-3 py-1 text-xs font-bold text-[var(--ox-warning)]">
                   {isFa ? "تأیید نشده" : "Not verified"}
                 </span>
               )}
@@ -163,7 +189,7 @@ export function SeoDomainVerification() {
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={start} disabled={busy || status.status === "verified"} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+              <button type="button" onClick={start} disabled={busy || status.status === "verified"} className="inline-flex items-center gap-2 rounded-xl bg-[var(--ox-brand-700)] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
                 {busy ? <LoaderCircle size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
                 {isFa ? "شروع تأیید دامنه" : "Start domain verification"}
               </button>
@@ -199,15 +225,15 @@ export function SeoDomainVerification() {
             </div>
           ))}
           <p className="text-xs text-[var(--text-muted)]">{isFa ? "انقضا: " : "Expires: "}{new Date(challenge.expiresAt).toLocaleString(isFa ? "fa-IR" : "en-US")}</p>
-          <button type="button" onClick={confirm} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+          <button type="button" onClick={confirm} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-[var(--ox-brand-700)] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
             {busy ? <LoaderCircle size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
             {isFa ? "بررسی رکورد و تأیید" : "Verify DNS record"}
           </button>
         </section>
       )}
 
-      {error && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-3 text-sm text-rose-600">{error}</p>}
-      {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm text-emerald-700">{notice}</p>}
+      {error && <p role="alert" className="rounded-xl border border-[var(--ox-error)]/30 bg-[var(--ox-error-bg)] p-3 text-sm text-[var(--ox-error)]">{error}</p>}
+      {notice && <p role="status" className="rounded-xl border border-[var(--ox-success)]/30 bg-[var(--ox-success-bg)] p-3 text-sm text-[var(--ox-success)]">{notice}</p>}
       <p className="text-xs leading-6 text-[var(--text-muted)]">
         {isFa
           ? "این نتیجه، کنترل دامنه را در زمان بررسی ثبت می‌کند و پایش مداوم DNS یا مالکیت را انجام نمی‌دهد. تأیید دامنه به‌تنهایی اشتراک SEO را فعال نمی‌کند."

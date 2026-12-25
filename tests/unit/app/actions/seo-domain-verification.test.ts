@@ -70,7 +70,7 @@ describe("SEO domain verification actions", () => {
       if (sql.includes("LEFT JOIN LATERAL")) {
         return { rows: [{ domain: "example.com", status: "unverified", method: null, verifiedAt: null }] };
       }
-      if (sql.includes("WITH active_website")) {
+      if (sql.includes("WITH active_organization")) {
         return { rows: [{ domain: "example.com", status: "verified", method: "dns_txt", verifiedAt: new Date("2026-12-23T00:00:00.000Z") }] };
       }
       return { rows: [] };
@@ -130,8 +130,17 @@ describe("SEO domain verification actions", () => {
 
     expect(result.success).toBe(true);
     expect(state.resolveTxt).toHaveBeenCalledWith("_oxenn-verification.example.com");
-    const confirmation = state.client.query.mock.calls.find(([sql]) => String(sql).includes("WITH active_website"));
-    expect(String(confirmation?.[0])).toContain("consumed_at = NOW()");
+    const confirmation = state.client.query.mock.calls.find(([sql]) => String(sql).includes("WITH active_organization"));
+    expect(String(confirmation?.[0])).toContain("consumed_at = statement_timestamp()");
+    expect(String(confirmation?.[0])).toContain("challenge.expires_at > statement_timestamp()");
+    expect(String(confirmation?.[0])).toContain("challenge.consumed_at IS NULL");
+    expect(String(confirmation?.[0])).toContain("challenge.session_token_hash = $6");
+    expect(String(confirmation?.[0])).toContain("FOR SHARE");
+    expect(String(confirmation?.[0])).toContain("FOR UPDATE OF website");
+    const confirmationCallOrder = state.client.query.mock.invocationCallOrder.find((order, index) =>
+      String(state.client.query.mock.calls[index]?.[0]).includes("WITH active_organization"),
+    );
+    expect(state.resolveTxt.mock.invocationCallOrder[0]).toBeLessThan(confirmationCallOrder ?? Number.POSITIVE_INFINITY);
     expect(String(confirmation?.[0])).toContain("UPDATE domain_verification_challenges");
     expect(String(confirmation?.[0])).toContain("active_session.token_hash = challenge.session_token_hash");
     expect(String(confirmation?.[0])).toContain("membership.role IN");
@@ -155,24 +164,24 @@ describe("SEO domain verification actions", () => {
     state.cookieStore.get.mockReturnValue({ value: "different-seo-session-token" });
     state.resolveTxt.mockResolvedValue([[verification.recordValue]]);
     state.client.query.mockImplementation(async (sql: string) => {
-      if (sql.includes("WITH active_website")) return { rows: [] };
+      if (sql.includes("WITH active_organization")) return { rows: [] };
       return { rows: [] };
     });
 
     const result = await confirmSeoDomainVerificationAction({ token: verification.token });
 
     expect(result).toEqual({ success: false, error: "VERIFICATION_CHALLENGE_INVALID" });
-    const confirmation = state.client.query.mock.calls.find(([sql]) => String(sql).includes("WITH active_website"));
+    const confirmation = state.client.query.mock.calls.find(([sql]) => String(sql).includes("WITH active_organization"));
     expect(confirmation?.[1]?.[5]).toBe(hashDomainVerificationSessionToken("different-seo-session-token"));
   });
 
-  it("rejects replay after the first successful challenge consumption", async () => {
+  it("enforces single-use consumption through the conditional database update", async () => {
     let consumed = false;
     state.client.query.mockImplementation(async (sql: string) => {
       if (sql.includes("LEFT JOIN LATERAL")) {
         return { rows: [{ domain: "example.com", status: "unverified", method: null, verifiedAt: null }] };
       }
-      if (sql.includes("WITH active_website")) {
+      if (sql.includes("WITH active_organization")) {
         if (consumed) return { rows: [] };
         consumed = true;
         return { rows: [{ domain: "example.com", status: "verified", method: "dns_txt", verifiedAt: new Date("2026-12-23T00:00:00.000Z") }] };
@@ -188,6 +197,11 @@ describe("SEO domain verification actions", () => {
 
     expect(first.success).toBe(true);
     expect(replay).toEqual({ success: false, error: "VERIFICATION_CHALLENGE_INVALID" });
+    const confirmationSql = state.client.query.mock.calls
+      .map(([sql]) => String(sql))
+      .find((sql) => sql.includes("WITH active_organization"));
+    expect(confirmationSql).toContain("challenge.consumed_at IS NULL");
+    expect(confirmationSql).toContain("challenge.session_token_hash = $6");
   });
 
   it("does not consume or persist a challenge while the DNS TXT record is absent", async () => {
@@ -197,7 +211,7 @@ describe("SEO domain verification actions", () => {
     const result = await confirmSeoDomainVerificationAction({ token: started.result.verification.token });
 
     expect(result).toEqual({ success: false, error: "DNS_RECORD_NOT_FOUND" });
-    expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("WITH active_website"))).toBe(false);
+    expect(state.client.query.mock.calls.some(([sql]) => String(sql).includes("WITH active_organization"))).toBe(false);
   });
 
   it("rejects malformed tokens before DNS lookup", async () => {

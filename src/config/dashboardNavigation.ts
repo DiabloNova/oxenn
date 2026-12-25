@@ -24,6 +24,7 @@ export interface NavigationSubItem {
   labelEn: string;
   labelFa: string;
   href: string;
+  exact?: boolean;
 }
 
 export interface NavigationItem {
@@ -99,15 +100,13 @@ export const dashboardNavigation: NavigationSection[] = [
         exact: true,
         activeRoutePrefixes: ["/dashboard/aeo/audits", "/dashboard/aeo/content"],
       },
-            {
+      {
         id: "seo",
         labelEn: "Brand search rankings (SEO)",
         labelFa: "رتبه برند در موتورهای جستجو (SEO)",
-        href: "/dashboard/seo",
         icon: Search,
-        exact: true,
-        activeRoutePrefixes: ["/dashboard/seo/domain-verification"],
         children: [
+          { id: "seo-overview", labelEn: "SEO overview", labelFa: "نمای کلی سئو", href: "/dashboard/seo", exact: true },
           { id: "seo-domain-verification", labelEn: "Domain verification", labelFa: "تأیید مالکیت دامنه", href: "/dashboard/seo/domain-verification" },
         ],
       },
