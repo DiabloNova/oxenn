@@ -477,24 +477,44 @@ export default function MetallicPaint({
   const [canvasVersion, setCanvasVersion] = useState(0);
   const settingsRef = useRef(null);
 
-  settingsRef.current = {
-    tint: parseColor(color, [1, 1, 1, 1]),
-    back: parseColor(backgroundColor, [0, 0, 0, 0]),
-    density: clamp(density, 0.5, 12),
-    softness: clamp(softness, 0, 1),
-    dispersion: clamp(dispersion, -1, 1),
-    distortion: clamp(distortion, 0, 1),
-    edgeBend: clamp(edgeBend, 0, 1),
+  useEffect(() => {
+    settingsRef.current = {
+      tint: parseColor(color, [1, 1, 1, 1]),
+      back: parseColor(backgroundColor, [0, 0, 0, 0]),
+      density: clamp(density, 0.5, 12),
+      softness: clamp(softness, 0, 1),
+      dispersion: clamp(dispersion, -1, 1),
+      distortion: clamp(distortion, 0, 1),
+      edgeBend: clamp(edgeBend, 0, 1),
+      angle,
+      speed,
+      scale: Math.max(0.05, scale),
+      rotation,
+      mouseTilt: clamp(mouseTilt, 0, 1.5),
+      lightMode,
+      intro,
+      paused,
+      dpr
+    };
+    engineRef.current?.redraw();
+  }, [
+    color,
+    backgroundColor,
+    density,
+    softness,
+    dispersion,
+    distortion,
+    edgeBend,
     angle,
     speed,
-    scale: Math.max(0.05, scale),
+    scale,
     rotation,
-    mouseTilt: clamp(mouseTilt, 0, 1.5),
+    mouseTilt,
     lightMode,
     intro,
     paused,
     dpr
-  };
+  ]);
 
   useEffect(() => {
     const container = containerRef.current;
