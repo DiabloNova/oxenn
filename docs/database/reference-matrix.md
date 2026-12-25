@@ -562,7 +562,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/seo-domain-verification.ts`, `src/app/actions/brand-profile.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`
+- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/brand-profile.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`
 
 ### Columns
 
@@ -1261,7 +1261,7 @@
 - **Migration Coverage:** Not applicable (USER_OWNED)
 - **Runtime Enforcement Verification:** Not applicable (USER_OWNED)
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/brand-onboarding.ts`
+- **Consumers:** `src/app/actions/seo-domain-verification.ts`
 
 ### Columns
 
