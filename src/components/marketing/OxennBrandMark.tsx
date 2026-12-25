@@ -10,19 +10,17 @@ interface OxennBrandMarkProps {
 
 const subscribeToWebGLSupport = () => () => {};
 const getServerWebGLSnapshot = () => false;
-let webGL2Supported: boolean | undefined;
-
-function getWebGL2Snapshot() {
-  if (webGL2Supported !== undefined) return webGL2Supported;
+const webGL2Supported = (() => {
   if (typeof document === "undefined") return false;
 
   const probe = document.createElement("canvas");
   const context = probe.getContext("webgl2");
-  webGL2Supported = Boolean(context);
+  const supported = Boolean(context);
   context?.getExtension("WEBGL_lose_context")?.loseContext();
 
-  return webGL2Supported;
-}
+  return supported;
+})();
+const getWebGL2Snapshot = () => webGL2Supported;
 
 export function OxennBrandMark({ className = "w-9 h-9" }: OxennBrandMarkProps) {
   const webglAvailable = useSyncExternalStore(
