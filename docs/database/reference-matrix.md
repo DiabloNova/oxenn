@@ -3083,7 +3083,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/brand-profile.ts`, `src/app/actions/seo-domain-verification.ts`, `src/app/actions/workspace.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/isolation/aeo-persistence-integrity.ts`, `tests/isolation/workspace-website-integrity.test.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
+- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/brand-profile.ts`, `src/app/actions/seo-domain-verification.ts`, `src/app/actions/workspace.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/isolation/aeo-persistence-integrity.ts`, `tests/isolation/workspace-website-integrity.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
 
 ### Columns
 
