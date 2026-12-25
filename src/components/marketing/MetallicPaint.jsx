@@ -276,12 +276,13 @@ const isVector = async src => {
   }
 };
 
-const drawImageSource = async src => {
+const drawImageSource = async (src, maxResolution = MAX_SIDE) => {
+  const maxSide = clamp(Math.floor(maxResolution) || MAX_SIDE, 1, MAX_SIDE);
   const [image, vector] = await Promise.all([loadImage(src), isVector(src)]);
   let width = image.naturalWidth || image.width || MAX_SIDE;
   let height = image.naturalHeight || image.height || MAX_SIDE;
   const longest = Math.max(width, height);
-  const fit = vector ? MAX_SIDE / longest : clamp(1024 / longest, 1, MAX_SIDE / longest);
+  const fit = vector ? maxSide / longest : clamp(1024 / longest, 1, maxSide / longest);
   width = Math.max(1, Math.round(width * fit));
   height = Math.max(1, Math.round(height * fit));
   const canvas = document.createElement('canvas');
@@ -307,7 +308,8 @@ const drawImageSource = async src => {
   return canvas;
 };
 
-const drawTextSource = async (text, fontFamily, fontWeight) => {
+const drawTextSource = async (text, fontFamily, fontWeight, maxResolution = MAX_SIDE) => {
+  const maxSide = clamp(Math.floor(maxResolution) || MAX_SIDE, 1, MAX_SIDE);
   const size = 320;
   const font = `${fontWeight} ${size}px ${fontFamily}`;
   try {
@@ -325,7 +327,7 @@ const drawTextSource = async (text, fontFamily, fontWeight) => {
   const pad = size * 0.12;
   const measuredWidth = Math.ceil(left + right + pad * 2);
   const measuredHeight = Math.ceil(ascent + descent + pad * 2);
-  const fit = Math.min(1, MAX_SIDE / Math.max(measuredWidth, measuredHeight));
+  const fit = Math.min(1, maxSide / Math.max(measuredWidth, measuredHeight));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.floor(measuredWidth * fit));
   canvas.height = Math.max(1, Math.floor(measuredHeight * fit));
@@ -395,45 +397,48 @@ const processShape = source => {
   small.width = workW;
   small.height = workH;
   const smallCtx = small.getContext('2d', { willReadFrequently: true });
+  if (!smallCtx) throw new Error('MetallicPaint: unable to create the processing canvas');
   smallCtx.drawImage(source, 0, 0, workW, workH);
   const smallData = smallCtx.getImageData(0, 0, workW, workH).data;
   const mask = new Uint8Array(workW * workH);
   for (let i = 0; i < mask.length; i++) mask[i] = smallData[i * 4 + 3] > 0 ? 1 : 0;
 
   const { field, peak } = solvePoisson(mask, workW, workH);
-  const gradient = smallCtx.createImageData(workW, workH);
+  const result = smallCtx.createImageData(workW, workH);
   for (let i = 0; i < mask.length; i++) {
     const p = i * 4;
     const value = mask[i] ? 255 * (1 - field[i] / peak) : 255;
-    gradient.data[p] = value;
-    gradient.data[p + 1] = value;
-    gradient.data[p + 2] = value;
-    gradient.data[p + 3] = mask[i] ? 255 : 0;
-  }
-  smallCtx.putImageData(gradient, 0, 0);
-
-  const out = document.createElement('canvas');
-  out.width = width;
-  out.height = height;
-  const outCtx = out.getContext('2d', { willReadFrequently: true });
-  outCtx.imageSmoothingEnabled = true;
-  outCtx.imageSmoothingQuality = 'high';
-  outCtx.drawImage(small, 0, 0, workW, workH, 0, 0, width, height);
-  const result = outCtx.getImageData(0, 0, width, height);
-  const original = source.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, width, height).data;
-  for (let i = 0; i < result.data.length; i += 4) {
-    const alpha = original[i + 3];
-    if (alpha === 0) {
-      result.data[i] = 255;
-      result.data[i + 1] = 0;
-    } else {
-      result.data[i] = result.data[i + 3] === 0 ? 0 : result.data[i];
-      result.data[i + 1] = alpha;
-    }
-    result.data[i + 2] = 255;
-    result.data[i + 3] = 255;
+    result.data[p] = value;
+    result.data[p + 1] = smallData[p + 3];
+    result.data[p + 2] = 255;
+    result.data[p + 3] = 255;
   }
   return result;
+};
+
+const processedImageCache = new Map();
+
+const getProcessedImage = (src, maxResolution) => {
+  const maxSide = clamp(Math.floor(maxResolution) || MAX_SIDE, 1, MAX_SIDE);
+  const key = `${maxSide}:${src}`;
+  const cached = processedImageCache.get(key);
+  if (cached) return cached;
+
+  let pending;
+  pending = drawImageSource(src, maxSide)
+    .then(processShape)
+    .catch(error => {
+      if (processedImageCache.get(key) === pending) processedImageCache.delete(key);
+      throw error;
+    });
+  processedImageCache.set(key, pending);
+
+  if (processedImageCache.size > 8) {
+    const oldestKey = processedImageCache.keys().next().value;
+    if (oldestKey !== undefined) processedImageCache.delete(oldestKey);
+  }
+
+  return pending;
 };
 
 const compile = (gl, type, source) => {
@@ -467,6 +472,7 @@ export default function MetallicPaint({
   intro = true,
   paused = false,
   dpr = Number.NaN,
+  maxResolution = MAX_SIDE,
   className = '',
   style
 }) {
@@ -810,22 +816,32 @@ export default function MetallicPaint({
 
   useEffect(() => {
     let active = true;
-    const source = text ? drawTextSource(text, fontFamily, fontWeight) : imageSrc ? drawImageSource(imageSrc) : null;
-    if (!source) {
+    if (!engineRef.current) {
       imageDataRef.current = null;
-      engineRef.current?.setImage(null);
       return undefined;
     }
+
+    const source = text
+      ? drawTextSource(text, fontFamily, fontWeight, maxResolution).then(canvas =>
+          canvas ? processShape(canvas) : null
+        )
+      : imageSrc
+        ? getProcessedImage(imageSrc, maxResolution)
+        : null;
+
+    if (!source) {
+      imageDataRef.current = null;
+      engineRef.current.setImage(null);
+      return undefined;
+    }
+
     imageDataRef.current = null;
-    engineRef.current?.setPending(true);
+    engineRef.current.setPending(true);
     source
-      .then(canvas => {
-        if (!active || !canvas) return;
-        const data = processShape(canvas);
-        if (active) {
-          imageDataRef.current = data;
-          engineRef.current?.setImage(data);
-        }
+      .then(data => {
+        if (!active) return;
+        imageDataRef.current = data;
+        engineRef.current?.setImage(data);
       })
       .catch(() => {
         if (active) {
@@ -836,7 +852,7 @@ export default function MetallicPaint({
     return () => {
       active = false;
     };
-  }, [imageSrc, text, fontFamily, fontWeight]);
+  }, [imageSrc, text, fontFamily, fontWeight, maxResolution]);
 
   useEffect(() => {
     engineRef.current?.redraw();

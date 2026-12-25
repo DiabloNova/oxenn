@@ -67,7 +67,7 @@ export default async function RootLayout({ children, params }: LayoutProps) {
   return (
     <html lang={locale} dir={locale === "fa" ? "rtl" : "ltr"} className={fontClasses} style={{ backgroundColor: "var(--background)" }}>
       <body>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "OXENN", url: siteConfig.url, logo: { "@type": "ImageObject", url: `${siteConfig.url}/oxenn-mark.svg`, width: 512, height: 512 } }) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "OXENN", url: siteConfig.url, logo: { "@type": "ImageObject", url: `${siteConfig.url}/apple-touch-icon.png`, width: 180, height: 180 } }) }} />
         <ThemeProvider initialLanguage={locale}>
           <RouteAwareAuthProvider>
             <div id="page-content" tabIndex={-1}>

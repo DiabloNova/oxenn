@@ -32,6 +32,7 @@ export function OxennBrandMark({ className = "w-9 h-9" }: OxennBrandMarkProps) {
         mouseTilt={0.2}
         intro={false}
         dpr={1}
+        maxResolution={512}
         className="absolute inset-0"
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
       />

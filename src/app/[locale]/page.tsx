@@ -33,8 +33,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description: copy.description,
     applicationName: "OXENN",
     alternates: { canonical: `/${locale}`, languages: { fa: "/fa", en: "/en" } },
-    openGraph: { title: copy.title, description: copy.description, siteName: "OXENN", type: "website" },
-    twitter: { card: "summary", title: copy.title, description: copy.description },
+    openGraph: {
+      title: copy.title,
+      description: copy.description,
+      siteName: "OXENN",
+      type: "website",
+      images: [{ url: "/og/oxenn-social.png", width: 1200, height: 630, alt: "OXENN brand mark" }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: copy.title,
+      description: copy.description,
+      images: ["/og/oxenn-social.png"],
+    },
   };
 }
 
