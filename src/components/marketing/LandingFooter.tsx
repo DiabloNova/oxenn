@@ -20,7 +20,7 @@ export function LandingFooter() {
         <div className="atlas-footer-main">
           <div className="atlas-footer-brand-block">
             <Link className="atlas-brand atlas-footer-brand" href={`/${language}`} aria-label="OXENN">
-              <OxennBrandMark className="h-9 w-9" />
+              <OxennBrandMark className="h-11 w-11" />
             </Link>
             <p>{t.footer.description}</p>
           </div>

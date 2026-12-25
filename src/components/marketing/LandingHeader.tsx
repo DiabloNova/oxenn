@@ -44,7 +44,7 @@ export function LandingHeader() {
       <a className="atlas-skip-link" href="#page-content">{t.nav.skipToContent}</a>
       <div className="atlas-header-inner">
         <Link className="atlas-brand" href={`/${language}`} aria-label="OXENN">
-          <OxennBrandMark className="h-[38px] w-[38px]" />
+          <OxennBrandMark className="h-12 w-12" />
         </Link>
         <nav className="atlas-desktop-nav" aria-label={t.nav.mainNavigationLabel}>
           {navItems.map((item) => <Link key={item.href} href={item.href}>{item.label}</Link>)}

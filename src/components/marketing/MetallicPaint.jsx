@@ -473,6 +473,8 @@ export default function MetallicPaint({
   paused = false,
   dpr = Number.NaN,
   maxResolution = MAX_SIDE,
+  onError = null,
+  onReady = null,
   className = '',
   style
 }) {
@@ -482,6 +484,8 @@ export default function MetallicPaint({
   const imageDataRef = useRef(null);
   const [canvasVersion, setCanvasVersion] = useState(0);
   const settingsRef = useRef(null);
+  const statusCallbacksRef = useRef({ onError, onReady });
+  statusCallbacksRef.current = { onError, onReady };
 
   useEffect(() => {
     settingsRef.current = {
@@ -526,13 +530,19 @@ export default function MetallicPaint({
     const container = containerRef.current;
     const canvas = canvasRef.current;
     if (!container || !canvas) return undefined;
+    const reportError = () => statusCallbacksRef.current.onError?.();
+    const reportReady = () => statusCallbacksRef.current.onReady?.();
     let gl;
     try {
       gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
     } catch {
+      reportError();
       return undefined;
     }
-    if (!gl) return undefined;
+    if (!gl) {
+      reportError();
+      return undefined;
+    }
     const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
     const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
     const program = gl.createProgram();
@@ -540,6 +550,7 @@ export default function MetallicPaint({
       if (vertex) gl.deleteShader(vertex);
       if (fragment) gl.deleteShader(fragment);
       if (program) gl.deleteProgram(program);
+      reportError();
       return undefined;
     }
     gl.attachShader(program, vertex);
@@ -549,6 +560,7 @@ export default function MetallicPaint({
     gl.deleteShader(fragment);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       gl.deleteProgram(program);
+      reportError();
       return undefined;
     }
     gl.useProgram(program);
@@ -568,6 +580,7 @@ export default function MetallicPaint({
       if (buffer) gl.deleteBuffer(buffer);
       if (vao) gl.deleteVertexArray(vao);
       gl.deleteProgram(program);
+      reportError();
       return undefined;
     }
 
@@ -737,6 +750,7 @@ export default function MetallicPaint({
       event.preventDefault();
       state.alive = false;
       cancelAnimationFrame(state.raf);
+      reportError();
     };
     const onRestored = () => {
       setCanvasVersion(version => version + 1);
@@ -780,6 +794,8 @@ export default function MetallicPaint({
         }
         draw();
         wake();
+        if (data) reportReady();
+        else reportError();
       },
       wake,
       redraw: () => {
@@ -847,6 +863,7 @@ export default function MetallicPaint({
         if (active) {
           imageDataRef.current = null;
           engineRef.current?.setImage(null);
+          reportError();
         }
       });
     return () => {
