@@ -197,7 +197,7 @@ export default function DashboardSidebar({
   const isParentActive = (item: NavigationItem) => {
     if (item.href) return isRouteActive(item.href, item.exact, item.activeRoutePrefixes);
     if (item.children) {
-      return item.children.some((child) => isRouteActive(child.href, child.exact));
+      return item.children.some((child) => isRouteActive(child.href));
     }
     return false;
   };
@@ -229,7 +229,7 @@ export default function DashboardSidebar({
     return items.map((item) => {
       const IconComp = item.icon;
       const hasChildren = !!item.children && item.children.length > 0;
-      const isChildActive = hasChildren && item.children!.some((child) => isRouteActive(child.href, child.exact));
+      const isChildActive = hasChildren && item.children!.some((child) => isRouteActive(child.href));
 
       // Accordion is expanded if toggled state is true OR if we haven't manually toggled it but a child is active
       const isExpanded = toggledItems[item.id] !== undefined
@@ -240,44 +240,63 @@ export default function DashboardSidebar({
 
       return (
         <div key={item.id} className="space-y-1">
-          {/* Main Item Button */}
-          <button
-            type="button"
-            onClick={() => handleItemClick(item)}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 border cursor-pointer group outline-none focus:ring-1 focus:ring-[var(--sky-blue-500)]
-              ${isActive
-                ? "bg-gradient-to-r from-[var(--sky-blue-500)]/15 to-[var(--orange-500)]/5 text-[var(--text-primary)] border-[var(--sky-blue-500)]/30 font-bold"
-                : "text-[var(--text-secondary)] hover:bg-[var(--muted-surface)] hover:text-[var(--text-primary)] border-transparent"
-              }
-              ${collapsed && !isMobileState ? "justify-center" : ""}`}
-            title={collapsed && !isMobileState ? (isRtl ? item.labelFa : item.labelEn) : undefined}
-            aria-expanded={hasChildren ? isExpanded : undefined}
-            aria-current={isActive ? "page" : undefined}
-            aria-label={isRtl ? item.labelFa : item.labelEn}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <IconComp
-                size={16}
-                className={`shrink-0 transition-transform group-hover:scale-105 duration-200
-                  ${isActive ? "text-[var(--sky-blue-500)]" : "text-[var(--text-muted)] group-hover:text-[var(--sky-blue-500)]"}`}
-              />
-              {(!collapsed || isMobileState) && (
-                <span className="truncate">{isRtl ? item.labelFa : item.labelEn}</span>
-              )}
-            </div>
-
-            {hasChildren && (!collapsed || isMobileState) && (
-              <div className="shrink-0 text-[var(--text-muted)]">
-                {isExpanded ? <ChevronDown size={14} /> : (isRtl ? <ChevronLeft size={14} /> : <ChevronRight size={14} />)}
+          <div className="flex items-center gap-1">
+            {/* The primary action navigates; a separate control expands linked groups. */}
+            <button
+              type="button"
+              onClick={() => handleItemClick(item)}
+              className={`${hasChildren && item.href ? "min-w-0 flex-1" : "w-full"} flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 border cursor-pointer group outline-none focus:ring-1 focus:ring-[var(--sky-blue-500)]
+                ${isActive
+                  ? "bg-gradient-to-r from-[var(--sky-blue-500)]/15 to-[var(--orange-500)]/5 text-[var(--text-primary)] border-[var(--sky-blue-500)]/30 font-bold"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--muted-surface)] hover:text-[var(--text-primary)] border-transparent"
+                }
+                ${collapsed && !isMobileState ? "justify-center" : ""}`}
+              title={collapsed && !isMobileState ? (isRtl ? item.labelFa : item.labelEn) : undefined}
+              aria-expanded={hasChildren && !item.href ? isExpanded : undefined}
+              aria-current={isActive ? "page" : undefined}
+              aria-label={isRtl ? item.labelFa : item.labelEn}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <IconComp
+                  size={16}
+                  className={`shrink-0 transition-transform group-hover:scale-105 duration-200
+                    ${isActive ? "text-[var(--sky-blue-500)]" : "text-[var(--text-muted)] group-hover:text-[var(--sky-blue-500)]"}`}
+                />
+                {(!collapsed || isMobileState) && (
+                  <span className="truncate">{isRtl ? item.labelFa : item.labelEn}</span>
+                )}
               </div>
+
+              {hasChildren && !item.href && (!collapsed || isMobileState) && (
+                <div className="shrink-0 text-[var(--text-muted)]">
+                  {isExpanded ? <ChevronDown size={14} /> : (isRtl ? <ChevronLeft size={14} /> : <ChevronRight size={14} />)}
+                </div>
+              )}
+            </button>
+
+            {hasChildren && item.href && (!collapsed || isMobileState) && (
+              <button
+                type="button"
+                onClick={() => toggleExpand(item.id)}
+                className="shrink-0 inline-flex items-center justify-center rounded-xl border border-transparent px-2.5 py-2.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--muted-surface)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--sky-blue-500)]"
+                aria-expanded={isExpanded}
+                aria-label={isRtl
+                  ? (isExpanded ? "بستن زیرمنو" : "بازکردن زیرمنو")
+                  : (isExpanded ? "Collapse submenu" : "Expand submenu")}
+                title={isRtl
+                  ? (isExpanded ? "بستن زیرمنو" : "بازکردن زیرمنو")
+                  : (isExpanded ? "Collapse submenu" : "Expand submenu")}
+              >
+                {isExpanded ? <ChevronDown size={14} /> : (isRtl ? <ChevronLeft size={14} /> : <ChevronRight size={14} />)}
+              </button>
             )}
-          </button>
+          </div>
 
           {/* Children / Accordion list */}
           {hasChildren && isExpanded && (!collapsed || isMobileState) && (
             <div className={`space-y-1 ${isRtl ? "pr-6 border-r border-[var(--border)]" : "pl-6 border-l border-[var(--border)]"} mt-1 mr-2 ml-2`}>
               {item.children?.map((child) => {
-                const isChildActiveRoute = isRouteActive(child.href, child.exact);
+                const isChildActiveRoute = isRouteActive(child.href);
                 return (
                   <button
                     key={child.id}
