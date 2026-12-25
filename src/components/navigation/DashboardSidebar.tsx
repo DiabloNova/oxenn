@@ -283,7 +283,7 @@ export default function DashboardSidebar({
                     setToggledItems((previous) => ({ ...previous, [item.id]: true }));
                     return;
                   }
-                  toggleExpand(item.id);
+                  setToggledItems((previous) => ({ ...previous, [item.id]: !isExpanded }));
                 }}
                 className="shrink-0 inline-flex items-center justify-center rounded-xl border border-transparent px-2.5 py-2.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--muted-surface)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--sky-blue-500)]"
                 aria-expanded={isExpanded}
