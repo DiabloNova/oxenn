@@ -127,8 +127,10 @@ An evidence record has a stable ID and, where applicable:
 - claim/requirement identifier;
 - evidence kind: repository, test, CI, runtime, provider, owner decision, or review;
 - source reference: repository path/symbol, workflow run/job, test identifier, Stele node, or runtime trace;
+- revision scope: `commit` for evidence tied to a repository revision, or `independent` only when its applicability does not depend on a repository revision;
 - commit SHA and tree SHA for repository-bound evidence;
-- observed timestamp and optional expiry/freshness policy;
+- when evaluated against a target `headSha`, evidence must identify that exact `commitSha` or explicitly declare `revisionScope: independent`; unscoped evidence is not promoted to current, and independent evidence must not also claim a commit SHA;
+- observed timestamp and optional expiry/freshness policy; the default age window is finite (30 days), invalid age-policy input falls back to that default, and `Infinity` is permitted only as an explicit durable-evidence policy;
 - result: supports, contradicts, or inconclusive;
 - scope, environment, method, limitations, and sanitized details.
 
