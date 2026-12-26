@@ -34,7 +34,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
 
   // Strings translations
   const strings = {
-    title: isFa ? "ورود به حساب کاربری" : "Sign In to Seorchable",
+    title: isFa ? "ورود به حساب کاربری" : "Sign In to oxenn",
     desc: isFa ? "برای دسترسی به داشبورد تحلیل حضور برند، وارد حساب کاربری خود شوید." : "Access your B2B enterprise AI visibility dashboard.",
     emailLabel: isFa ? "آدرس ایمیل سازمانی" : "Enterprise Email Address",
     emailPlaceholder: isFa ? "name@company.com" : "name@company.com",
