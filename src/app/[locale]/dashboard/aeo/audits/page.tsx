@@ -129,7 +129,7 @@ export default function AeoAuditsPage() {
         <div>
           <h1 className="text-2xl font-black text-[var(--text-primary)] font-display flex items-center gap-2.5">
             <Sparkles className="text-[var(--sky-blue-500)] animate-pulse" size={24} />
-            <span>{isRtl ? "سنجش رویت‌پذیری هوش مصنوعی" : "AI Visibility Audits"}</span>
+            <span>{isRtl ? "بررسی دیده‌شدن برند در پاسخ‌های هوش مصنوعی" : "AI Visibility Audits"}</span>
             <span className="px-2.5 py-0.5 text-[10px] font-bold bg-gradient-to-r from-[var(--sky-blue-500)] to-blue-600 text-white rounded-full uppercase tracking-wider">
               Core Engine v1.0
             </span>
@@ -167,7 +167,7 @@ export default function AeoAuditsPage() {
             className="flex items-center gap-2 px-4 py-2 mt-4 bg-[var(--sky-blue-500)] hover:bg-[var(--sky-blue-600)] disabled:opacity-50 text-white rounded-lg text-xs font-black shadow-sm transition-all cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isPending ? "animate-spin" : ""}`} />
-            <span>{isRtl ? "اجرای پایش هوشمند جدید" : "Run AI Visibility Audit"}</span>
+            <span>{isRtl ? "شروع بررسی جدید" : "Run AI Visibility Audit"}</span>
           </button>
         </div>
       </div>
@@ -236,10 +236,10 @@ export default function AeoAuditsPage() {
               <CardHeader className="border-b border-[var(--border)]/50 pb-4">
                 <CardTitle className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
                   <Award size={16} className="text-[var(--sky-blue-500)]" />
-                  <span>{isRtl ? "نمره رویت‌پذیری کلی" : "Composite Visibility"}</span>
+                  <span>{isRtl ? "امتیاز کلی دیده‌شدن" : "Composite Visibility"}</span>
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  {isRtl ? "ترکیب نمره‌های برند مپ شده" : "Weighted multi-factorial discovery index"}
+                  {isRtl ? "امتیاز ترکیبی بر پایه شاخص‌های برند" : "Weighted multi-factorial discovery index"}
                 </CardDescription>
               </CardHeader>
               <CardContent className="py-6 flex flex-col items-center justify-center flex-grow space-y-4">
@@ -284,34 +284,34 @@ export default function AeoAuditsPage() {
               <CardContent className="py-5 space-y-4">
                 {[
                   {
-                    name: isRtl ? "دیده شدن در پاسخ (Answer Visibility)" : "AI Answer Visibility",
+                    name: isRtl ? "حضور در پاسخ‌های هوش مصنوعی" : "AI Answer Visibility",
                     score: activeAudit.metrics.answerVisibilityScore || 0,
                     weight: "20%",
                     desc: isRtl ? "سطح ذکر نام برند در پاسخ‌ها" : "Categorical level of brand mentions inside generative texts"
                   },
                   {
-                    name: isRtl ? "تکرار ذکر نام برند (Brand Mentions)" : "Brand Mentions Strength",
+                    name: isRtl ? "دفعات اشاره به نام برند" : "Brand Mentions Strength",
                     score: activeAudit.metrics.brandMentionScore || 0,
                     weight: "15%",
                     desc: isRtl ? "تعداد دفعات شناسایی الگوهای متنی برند" : "Occurrences, variants, and Persians/English aliases matched"
                   },
                   {
-                    name: isRtl ? "شناخت موجودیت معنایی (Entity Recognition)" : "Entity Recognition Status",
+                    name: isRtl ? "تشخیص هویت معنایی برند" : "Entity Recognition Status",
                     score: activeAudit.metrics.entityRecognitionScore || 0,
                     weight: "15%",
                     desc: isRtl ? "انطباق موجودیت برند با رده‌های گراف دانش" : "Association confidence mapped inside semantic knowledge indexes"
                   },
                   {
-                    name: isRtl ? "حضور در ارجاعات استنادی (Citation Presence)" : "Citation Presence Rating",
+                    name: isRtl ? "حضور در منابع ارجاع‌شده" : "Citation Presence Rating",
                     score: activeAudit.metrics.citationPresenceScore || 0,
                     weight: "15%",
                     desc: isRtl ? "وجود لینک‌های مراجع و سایت برند در پاسخ" : "Verification of parsed URL references pointing to first/third parties"
                   },
                   {
-                    name: isRtl ? "اعتبار مراجع استناد (Source Authority)" : "Source Authority Score",
+                    name: isRtl ? "اعتبار منابع ارجاع‌شده" : "Source Authority Score",
                     score: activeAudit.metrics.sourceAuthorityScore || 0,
                     weight: "15%",
-                    desc: isRtl ? "اعتبار دامنه‌های استناد داده شده (یا نامشخص)" : "Authority score of links, displaying 'unknown' for missing domain data",
+                    desc: isRtl ? "اعتبار وب‌سایت‌های ارجاع‌شده (در صورت وجود داده)" : "Authority score of links, displaying 'unknown' for missing domain data",
                     isAuthority: true
                   },
                   {
@@ -358,10 +358,10 @@ export default function AeoAuditsPage() {
           {/* Prompt Coverage and Partial Failures Stats */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { label: isRtl ? "کل پرسش‌ها" : "Total Prompts", count: activeAudit.promptsCoverage.total, color: "text-[var(--text-primary)]" },
-              { label: isRtl ? "اجرا شده" : "Executed count", count: activeAudit.promptsCoverage.executed, color: "text-[var(--sky-blue-500)]" },
-              { label: isRtl ? "آنالیز شده" : "Analyzed Successful", count: activeAudit.promptsCoverage.analyzed, color: "text-emerald-500", icon: <CheckCircle className="w-3.5 h-3.5 text-emerald-500 inline-block mr-1" /> },
-              { label: isRtl ? "شکست خورده" : "Failed count", count: activeAudit.promptsCoverage.failed, color: "text-red-500", icon: activeAudit.promptsCoverage.failed > 0 ? <AlertTriangle className="w-3.5 h-3.5 text-red-500 inline-block mr-1 animate-bounce" /> : null }
+              { label: isRtl ? "کل پرامپت‌ها" : "Total Prompts", count: activeAudit.promptsCoverage.total, color: "text-[var(--text-primary)]" },
+              { label: isRtl ? "اجراشده" : "Executed count", count: activeAudit.promptsCoverage.executed, color: "text-[var(--sky-blue-500)]" },
+              { label: isRtl ? "تحلیل‌شده" : "Analyzed Successful", count: activeAudit.promptsCoverage.analyzed, color: "text-emerald-500", icon: <CheckCircle className="w-3.5 h-3.5 text-emerald-500 inline-block mr-1" /> },
+              { label: isRtl ? "ناموفق" : "Failed count", count: activeAudit.promptsCoverage.failed, color: "text-red-500", icon: activeAudit.promptsCoverage.failed > 0 ? <AlertTriangle className="w-3.5 h-3.5 text-red-500 inline-block mr-1 animate-bounce" /> : null }
             ].map((stat, idx) => (
               <Card key={idx} className="border border-[var(--border)] bg-[var(--card)] p-4 rounded-xl text-center">
                 <div className="text-[10px] uppercase font-bold text-[var(--text-muted)] tracking-wider mb-1">
@@ -378,7 +378,7 @@ export default function AeoAuditsPage() {
           {/* Interactive Prompt Execution Evidence Stream */}
           <div className="space-y-4">
             <h3 className="text-sm font-black text-[var(--text-primary)]">
-              {isRtl ? "پرتفوی شواهد و نتایج پرسش‌ها" : "Auditable Prompt Evidence & Analysis"}
+              {isRtl ? "مجموعه شواهد و نتایج پرامپت‌ها" : "Auditable Prompt Evidence & Analysis"}
             </h3>
 
             <div className="space-y-3">
@@ -413,7 +413,7 @@ export default function AeoAuditsPage() {
                           <span className="uppercase">{prompt.locale}</span>
                           {prompt.status === "COMPLETED" && (
                             <span className="font-bold text-[var(--sky-blue-500)]">
-                              {isRtl ? "سهم نمره: " : "Score Contrib: "}{prompt.analysis?.scoreContribution || 0}
+                              {isRtl ? "سهم در امتیاز: " : "Score Contrib: "}{prompt.analysis?.scoreContribution || 0}
                             </span>
                           )}
                         </div>
@@ -451,7 +451,7 @@ export default function AeoAuditsPage() {
                             {/* Answer Visibility & Mentions */}
                             <div className="p-3.5 bg-[var(--card)] border border-[var(--border)] rounded-lg space-y-3">
                               <div className="space-y-1">
-                                <span className="font-bold text-[var(--text-primary)]">{isRtl ? "رویت‌پذیری کلامی" : "Answer Visibility"}</span>
+                                <span className="font-bold text-[var(--text-primary)]">{isRtl ? "میزان حضور در پاسخ‌ها" : "Answer Visibility"}</span>
                                 <div className="flex justify-between items-center bg-[var(--border)]/30 p-2 rounded text-[11px]">
                                   <span className="capitalize text-[var(--sky-blue-500)] font-bold">{prompt.analysis.answerVisibility?.level}</span>
                                   <span className="text-[10px] text-[var(--text-muted)] font-mono">{prompt.analysis.answerVisibility?.confidence ? `Confidence: ${prompt.analysis.answerVisibility.confidence}` : ""}</span>
@@ -459,7 +459,7 @@ export default function AeoAuditsPage() {
                               </div>
 
                               <div className="space-y-1.5">
-                                <span className="font-bold text-[var(--text-primary)]">{isRtl ? "ذکر نام برند" : "Brand Mention Detected"}</span>
+                                <span className="font-bold text-[var(--text-primary)]">{isRtl ? "اشاره به نام برند" : "Brand Mention Detected"}</span>
                                 <div className="text-[11px] space-y-1 text-[var(--text-secondary)]">
                                   <div className="flex justify-between">
                                     <span>{isRtl ? "وضعیت کشف:" : "Mention state:"}</span>
@@ -479,10 +479,10 @@ export default function AeoAuditsPage() {
                             {/* Entity Recognition & Inclusion */}
                             <div className="p-3.5 bg-[var(--card)] border border-[var(--border)] rounded-lg space-y-3">
                               <div className="space-y-1">
-                                <span className="font-bold text-[var(--text-primary)]">{isRtl ? "شناخت معنایی موجودیت" : "Entity Recognition"}</span>
+                                <span className="font-bold text-[var(--text-primary)]">{isRtl ? "تشخیص هویت معنایی" : "Entity Recognition"}</span>
                                 <div className="p-2 bg-[var(--border)]/30 rounded text-[11px] space-y-1 text-[var(--text-secondary)]">
                                   <div className="flex justify-between">
-                                    <span>{isRtl ? "وضعیت انطباق:" : "Entity status:"}</span>
+                                    <span>{isRtl ? "وضعیت تطابق:" : "Entity status:"}</span>
                                     <span className="capitalize font-bold text-[var(--sky-blue-500)]">{prompt.analysis.entityRecognition?.status}</span>
                                   </div>
                                   <p className="text-[10px] italic pt-1 border-t border-[var(--border)]/50 mt-1">
@@ -506,7 +506,7 @@ export default function AeoAuditsPage() {
                             <div className="md:col-span-2 p-3.5 bg-[var(--card)] border border-[var(--border)] rounded-lg space-y-2">
                               <span className="font-bold text-[var(--text-primary)] flex items-center gap-1">
                                 <Link2 size={14} className="text-[var(--sky-blue-500)]" />
-                                {isRtl ? "لینک‌ها و استنادهای استخراج شده" : "Extracted Citations & Domain Trust"}
+                                {isRtl ? "پیوندها و منابع ارجاع‌شده" : "Extracted Citations & Domain Trust"}
                               </span>
                               {prompt.analysis.citationPresence?.present && prompt.analysis.citationPresence.citations.length > 0 ? (
                                 <div className="overflow-x-auto">
@@ -516,7 +516,7 @@ export default function AeoAuditsPage() {
                                         <th className="py-1">{isRtl ? "آدرس مرجع" : "URL"}</th>
                                         <th className="py-1">{isRtl ? "دامنه" : "Domain"}</th>
                                         <th className="py-1">{isRtl ? "مالکیت برند" : "Type"}</th>
-                                        <th className="py-1 text-right">{isRtl ? "اعتبار دامنه" : "Domain Authority"}</th>
+                                        <th className="py-1 text-right">{isRtl ? "اعتبار وب‌سایت" : "Domain Authority"}</th>
                                       </tr>
                                     </thead>
                                     <tbody>
@@ -551,7 +551,7 @@ export default function AeoAuditsPage() {
                                 </div>
                               ) : (
                                 <p className="text-[10px] text-[var(--text-muted)] italic">
-                                  {isRtl ? "هیچ لینک استنادی در متن پاسخ یافت نشد." : "No citation links detected in response text."}
+                                  {isRtl ? "هیچ پیوند ارجاعی در متن پاسخ پیدا نشد." : "No citation links detected in response text."}
                                 </p>
                               )}
                             </div>
