@@ -19,8 +19,8 @@ export function LandingFooter() {
       <div className="atlas-container">
         <div className="atlas-footer-main">
           <div className="atlas-footer-brand-block">
-            <Link className="atlas-brand atlas-footer-brand" href={`/${language}`} aria-label="oxenn">
-              <Image src="/icon.svg" alt="" width={36} height={36} /><span>oxenn</span>
+            <Link className="atlas-brand atlas-footer-brand" href={`/${language}`} aria-label={language === "fa" ? "اوژن" : "oxenn"}>
+              <Image src="/icon.svg" alt="" width={36} height={36} /><span>{language === "fa" ? "اوژن" : "oxenn"}</span>
             </Link>
             <p>{t.footer.description}</p>
           </div>
@@ -30,7 +30,7 @@ export function LandingFooter() {
             <div><h2>{t.footer.account}</h2><Link href={`/${language}/login`}>{t.nav.login}</Link><Link href={`/${language}/register`}>{t.nav.signup}<ArrowUpRight size={13} aria-hidden="true" /></Link><Link href={`/${language}/privacy`}>{t.footer.privacy}</Link></div>
           </nav>
         </div>
-        <div className="atlas-footer-bottom"><span>oxenn. {t.footer.copyright}</span><span>{t.footer.strapline}</span></div>
+        <div className="atlas-footer-bottom"><span>{language === "fa" ? "اوژن" : "oxenn"}. {t.footer.copyright}</span><span>{t.footer.strapline}</span></div>
       </div>
     </footer>
   );
