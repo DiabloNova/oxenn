@@ -172,7 +172,7 @@ The Reasoning Orchestrator controls workflow selection and deterministic transit
 
 ### 4.3 LangGraph orchestration decision and SCRS boundary
 
-The owner selected **LangGraph as the orchestration direction for OXENN AI workflows** in Stele decision KNOW-223. This supersedes the earlier interim LangChain decision. The selection is an architecture decision; it does not prove that LangGraph is already implemented, deployed, or operational in the repository.
+The owner selected **LangGraph as the orchestration direction for OXENN AI workflows** in [Stele decision KNOW-223](https://app.stele-ai.dev/p/oxenn-59hxc/nodes/KNOW-223). This supersedes the earlier interim LangChain decision. The selection is an architecture decision; it does not prove that LangGraph is already implemented, deployed, or operational in the repository. The decision is reversible only through a new explicit owner decision supported by a comparative evaluation on representative OXENN workloads and a documented compatibility/migration plan; until then, LangGraph remains the selected direction.
 
 The boundary is explicit:
 
@@ -322,7 +322,7 @@ The architecture is being applied correctly when:
 - The nine product domains remain coherent and interconnected.
 - Product/target state, evidence, findings, decisions, execution, and outcomes remain traceable.
 - AI frameworks are replaceable implementation details behind OXENN-owned interfaces.
-- LangGraph is the selected orchestration direction under owner decision KNOW-223; OXENN-owned domain and authorization boundaries remain framework-independent, and SCRS adoption is separate and evidence-gated.
+- LangGraph is the selected orchestration direction under [owner decision KNOW-223](https://app.stele-ai.dev/p/oxenn-59hxc/nodes/KNOW-223); OXENN-owned domain and authorization boundaries remain framework-independent. Reconsideration requires an explicit owner decision, comparative workload evidence, and a documented compatibility/migration plan; SCRS adoption is separate and evidence-gated.
 - LLM output cannot bypass deterministic validation, entitlements, permissions, or human approvals.
 - LIVE/MOCK/HYBRID and UNKNOWN states are explicit and truthful.
 - Data, tenant isolation, migrations, contracts, and runtime behavior are verified together.
