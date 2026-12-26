@@ -145,6 +145,11 @@ function testCandidates(sourcePath, testPaths) {
       'tests/db/platform-admin/',
       'tests/database/platform-admin/',
       'tests/unit/database/platform-admin/',
+      // This existing ownership-registry test reads the Platform Admin schema
+      // and verifies complete, non-stale table ownership coverage.
+      ...(p === 'database/platform-admin/schema/index.ts'
+        ? ['tests/unit/core/tenant-context/table-ownership-registry.test.ts']
+        : []),
     ];
   } else if (p.startsWith('database/') || p.startsWith('src/core/database/')) {
     needles = ['tests/db/', 'tests/database/', 'tests/unit/database/'];
