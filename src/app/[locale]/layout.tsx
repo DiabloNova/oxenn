@@ -28,11 +28,8 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
     description,
     applicationName: "OXENN",
     icons: {
-      icon: [
-        { url: "/favicon.ico", sizes: "any", type: "image/x-icon" },
-        { url: "/oxenn-mark.svg", type: "image/svg+xml" },
-      ],
-      shortcut: "/favicon.ico",
+      icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+      shortcut: "/icon.svg",
       apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
     },
     openGraph: {
@@ -67,7 +64,7 @@ export default async function RootLayout({ children, params }: LayoutProps) {
   return (
     <html lang={locale} dir={locale === "fa" ? "rtl" : "ltr"} className={fontClasses} style={{ backgroundColor: "var(--background)" }}>
       <body>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "OXENN", url: siteConfig.url, logo: { "@type": "ImageObject", url: `${siteConfig.url}/apple-touch-icon.png`, width: 180, height: 180 } }) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "OXENN", url: siteConfig.url, logo: { "@type": "ImageObject", url: `${siteConfig.url}/oxenn-mark.svg`, width: 1200, height: 1200 } }) }} />
         <ThemeProvider initialLanguage={locale}>
           <RouteAwareAuthProvider>
             <div id="page-content" tabIndex={-1}>
