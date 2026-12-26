@@ -1261,7 +1261,7 @@
 - **Migration Coverage:** Not applicable (USER_OWNED)
 - **Runtime Enforcement Verification:** Not applicable (USER_OWNED)
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/brand-onboarding.ts`
+- **Consumers:** `src/app/actions/seo-domain-verification.ts`
 
 ### Columns
 
@@ -1916,7 +1916,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `scripts/auth/grant-super-admin.ts`, `src/app/actions/account.ts`, `src/app/actions/auth.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/workspace.ts`, `src/services/auth/authorization.ts`, `src/services/auth/session.ts`, `src/services/auth/workspace-admin-invariant.ts`, `tests/isolation/suite.ts`
+- **Consumers:** `scripts/auth/grant-super-admin.ts`, `src/app/actions/account.ts`, `src/app/actions/auth.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/seo-domain-verification.ts`, `src/app/actions/workspace.ts`, `src/services/auth/authorization.ts`, `src/services/auth/session.ts`, `src/services/auth/workspace-admin-invariant.ts`, `tests/isolation/suite.ts`
 
 ### Columns
 
@@ -1953,7 +1953,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `scripts/auth/grant-super-admin.ts`, `src/app/actions/account.ts`, `src/app/actions/auth.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/workspace.ts`, `src/features/admin/infrastructure/persistence/postgres/index.ts`, `src/features/ai-intelligence/repositories/index.ts`, `src/services/auth/authorization.ts`, `src/services/auth/session.ts`, `src/services/auth/workspace-locks.ts`, `tests/features/acquisition/integration/run-all.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/features/public-api/public-api.test.ts`, `tests/isolation/aeo-persistence-integrity.ts`, `tests/isolation/citation-occurrence-integrity.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`, `tests/isolation/suite.ts`, `tests/isolation/workspace-website-integrity.ts`
+- **Consumers:** `scripts/auth/grant-super-admin.ts`, `src/app/actions/account.ts`, `src/app/actions/auth.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/seo-domain-verification.ts`, `src/app/actions/workspace.ts`, `src/features/admin/infrastructure/persistence/postgres/index.ts`, `src/features/ai-intelligence/repositories/index.ts`, `src/services/auth/authorization.ts`, `src/services/auth/session.ts`, `src/services/auth/workspace-locks.ts`, `tests/features/acquisition/integration/run-all.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/features/public-api/public-api.test.ts`, `tests/isolation/aeo-persistence-integrity.ts`, `tests/isolation/citation-occurrence-integrity.ts`, `tests/isolation/prompt-execution-savepoint-integrity.ts`, `tests/isolation/suite.ts`, `tests/isolation/workspace-website-integrity.ts`
 
 ### Columns
 
@@ -2646,7 +2646,7 @@
 - **Migration Coverage:** Not applicable (USER_OWNED)
 - **Runtime Enforcement Verification:** Not applicable (USER_OWNED)
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/account.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/workspace.ts`, `src/services/auth/session.ts`
+- **Consumers:** `src/app/actions/account.ts`, `src/app/actions/brand-onboarding.ts`, `src/app/actions/seo-domain-verification.ts`, `src/app/actions/workspace.ts`, `src/services/auth/session.ts`, `tests/isolation/suite.ts`
 
 ### Columns
 
@@ -3083,7 +3083,7 @@
 - **Migration Coverage:** Complete (ENABLE + FORCE in checked-in journal)
 - **Runtime Enforcement Verification:** Not verified by static generation; see PostgreSQL isolation suite
 - **Status:** `WIRED`
-- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/brand-profile.ts`, `src/app/actions/workspace.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/isolation/aeo-persistence-integrity.ts`, `tests/isolation/workspace-website-integrity.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
+- **Consumers:** `src/app/actions/brand-onboarding.ts`, `src/app/actions/brand-profile.ts`, `src/app/actions/seo-domain-verification.ts`, `src/app/actions/workspace.ts`, `src/features/ai-intelligence/repositories/index.ts`, `tests/features/admin/tenant-isolation-behavior.test.ts`, `tests/isolation/aeo-persistence-integrity.ts`, `tests/isolation/workspace-website-integrity.ts`, `tests/unit/core/tenant-context/system-mode-bypass.test.ts`
 
 ### Columns
 

@@ -342,6 +342,193 @@ async function verifyConcurrentWorkspaceAdminSerialization(pool: Pool): Promise<
   }
 }
 
+/**
+ * Verifies that the locks used by domain verification serialize concurrent
+ * workspace-role changes and session revocation against the final consume step.
+ *
+ * This exercises real PostgreSQL row locks on the disposable isolation database.
+ */
+async function verifyDomainVerificationAuthorizationSerialization(pool: Pool): Promise<void> {
+  const setupClient = await pool.connect();
+  const firstClient = await pool.connect();
+  const secondClient = await pool.connect();
+  const organizationId = randomUUID();
+  const userId = `domain-verification-lock-${randomUUID()}`;
+  const email = `${userId}@example.invalid`;
+  const sessionTokenHash = crypto.randomBytes(32).toString("hex");
+
+  let firstTransactionOpen = false;
+  let secondTransactionOpen = false;
+  let pendingOperation: Promise<unknown> | null = null;
+
+  const acquireVerificationLocks = async (client: PoolClient) => {
+    const result = await client.query<{
+      organization_count: number;
+      session_count: number;
+    }>(
+      `WITH active_organization AS MATERIALIZED (
+         SELECT organization.id
+         FROM organizations AS organization
+         WHERE organization.id = $1
+           AND organization.deleted_at IS NULL
+         FOR SHARE
+       ),
+       active_session AS MATERIALIZED (
+         SELECT active_session.token_hash
+         FROM sessions AS active_session
+         WHERE active_session.user_id = $2
+           AND active_session.token_hash = $3
+           AND active_session.workspace_id = $1
+           AND active_session.revoked_at IS NULL
+         FOR SHARE
+       )
+       SELECT
+         (SELECT COUNT(*)::int FROM active_organization) AS organization_count,
+         (SELECT COUNT(*)::int FROM active_session) AS session_count`,
+      [organizationId, userId, sessionTokenHash],
+    );
+
+    if (
+      Number(result.rows[0]?.organization_count) !== 1 ||
+      Number(result.rows[0]?.session_count) !== 1
+    ) {
+      throw new Error("Domain-verification lock fixture did not match one active Workspace and Session.");
+    }
+  };
+
+  const waitForLock = async (backendPid: number, label: string) => {
+    let blocked = false;
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const activity = await setupClient.query<{ wait_event_type: string | null }>(
+        "SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1",
+        [backendPid],
+      );
+      if (activity.rows[0]?.wait_event_type === "Lock") {
+        blocked = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    if (!blocked) throw new Error(`${label} did not wait on the domain-verification row lock.`);
+  };
+
+  try {
+    await setupClient.query(
+      "INSERT INTO organizations (id, name, slug) VALUES ($1, $2, $3)",
+      [organizationId, "Domain verification lock fixture", `domain-verification-lock-${organizationId}`],
+    );
+    await setupClient.query(
+      "INSERT INTO users (id, name, email) VALUES ($1, $2, $3)",
+      [userId, "Domain Verification Lock User", email],
+    );
+    await setupClient.query(
+      `INSERT INTO organization_members (organization_id, user_id, role)
+       VALUES ($1, $2, 'workspace_admin')`,
+      [organizationId, userId],
+    );
+    await setupClient.query(
+      `INSERT INTO sessions (user_id, token_hash, workspace_id, expires_at)
+       VALUES ($1, $2, $3, NOW() + INTERVAL '1 hour')`,
+      [userId, sessionTokenHash, organizationId],
+    );
+
+    // A role change uses the production Workspace serialization lock. It must
+    // wait while domain verification holds the organization row FOR SHARE.
+    await firstClient.query("BEGIN");
+    firstTransactionOpen = true;
+    await acquireVerificationLocks(firstClient);
+
+    const roleChangeBackend = await secondClient.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+    const roleChangePid = roleChangeBackend.rows[0]?.pid;
+    if (!roleChangePid) throw new Error("Could not inspect the role-change PostgreSQL backend.");
+
+    await secondClient.query("BEGIN");
+    secondTransactionOpen = true;
+    const workspaceLockPromise = lockActiveWorkspace(secondClient, organizationId);
+    pendingOperation = workspaceLockPromise;
+    await waitForLock(roleChangePid, "Concurrent Workspace role change");
+
+    await firstClient.query("COMMIT");
+    firstTransactionOpen = false;
+    if (!(await workspaceLockPromise)) {
+      throw new Error("Role-change transaction did not acquire the Workspace lock after verification committed.");
+    }
+    pendingOperation = null;
+
+    await secondClient.query(
+      "UPDATE organization_members SET role = 'viewer' WHERE organization_id = $1 AND user_id = $2",
+      [organizationId, userId],
+    );
+    await secondClient.query("COMMIT");
+    secondTransactionOpen = false;
+
+    const roleAfterCommit = await setupClient.query<{ role: string }>(
+      "SELECT role FROM organization_members WHERE organization_id = $1 AND user_id = $2",
+      [organizationId, userId],
+    );
+    if (roleAfterCommit.rows[0]?.role !== "viewer") {
+      throw new Error("Concurrent role change did not complete after the verification lock was released.");
+    }
+
+    // Session revocation must likewise wait for the FOR SHARE lock acquired
+    // by the final verification query, rather than racing past its session check.
+    await firstClient.query("BEGIN");
+    firstTransactionOpen = true;
+    await acquireVerificationLocks(firstClient);
+
+    const revokeBackend = await secondClient.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+    const revokePid = revokeBackend.rows[0]?.pid;
+    if (!revokePid) throw new Error("Could not inspect the session-revocation PostgreSQL backend.");
+
+    await secondClient.query("BEGIN");
+    secondTransactionOpen = true;
+    const revokePromise = secondClient.query(
+      "UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND token_hash = $2 AND revoked_at IS NULL",
+      [userId, sessionTokenHash],
+    );
+    pendingOperation = revokePromise;
+    await waitForLock(revokePid, "Concurrent session revocation");
+
+    await firstClient.query("COMMIT");
+    firstTransactionOpen = false;
+    const revokeResult = await revokePromise;
+    pendingOperation = null;
+    if (revokeResult.rowCount !== 1) {
+      throw new Error("Session revocation did not complete after the verification lock was released.");
+    }
+    await secondClient.query("COMMIT");
+    secondTransactionOpen = false;
+
+    const revokedSession = await setupClient.query<{ revoked_at: Date | null }>(
+      "SELECT revoked_at FROM sessions WHERE user_id = $1 AND token_hash = $2",
+      [userId, sessionTokenHash],
+    );
+    if (!revokedSession.rows[0]?.revoked_at) {
+      throw new Error("Concurrent session revocation did not persist after verification completed.");
+    }
+
+    console.log("✅ Domain-verification authorization locks passed: Workspace role changes and session revocation waited for the final consume transaction.");
+  } catch (error) {
+    if (firstTransactionOpen) {
+      await firstClient.query("ROLLBACK").catch(() => undefined);
+      firstTransactionOpen = false;
+    }
+    if (secondTransactionOpen) {
+      await secondClient.query("ROLLBACK").catch(() => undefined);
+      secondTransactionOpen = false;
+    }
+    if (pendingOperation) await pendingOperation.catch(() => undefined);
+    throw error;
+  } finally {
+    await setupClient.query("DELETE FROM sessions WHERE user_id = $1", [userId]).catch(() => undefined);
+    await setupClient.query("DELETE FROM organizations WHERE id = $1", [organizationId]).catch(() => undefined);
+    await setupClient.query("DELETE FROM users WHERE id = $1", [userId]).catch(() => undefined);
+    firstClient.release();
+    secondClient.release();
+    setupClient.release();
+  }
+}
+
 async function runTest() {
   const testDbUrl = await setupTestDb();
   console.log("Database initialized and migrations applied in the job-scoped disposable database.");
@@ -1028,6 +1215,7 @@ async function runTest() {
     }
 
     await verifyConcurrentWorkspaceAdminSerialization(pool);
+    await verifyDomainVerificationAuthorizationSerialization(pool);
 
     console.log(`\nVerifying ${GLOBAL_TABLES.length} global tables (intentionally excluded from isolation)...`);
     for (const tableName of GLOBAL_TABLES) {

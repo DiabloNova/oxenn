@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { isValidSessionSecret, normalizeRuntimeEnvValue } from "../src/services/auth/session-secret";
-import { isValidDomainVerificationSecret } from "../src/services/auth/domain-verification-secret";
+import { isValidDomainVerificationSecret } from "../src/features/seo/domain/domain-verification-secret";
 
 type Mode = "dev" | "build" | "migrate" | "test";
 
@@ -161,7 +161,7 @@ export function validateEnv(modeArg?: string) {
 
   for (const rule of activeRules) {
     const rawValue = process.env[rule.name] ?? "";
-    // Authentication and domain-verification secrets use the same runtime normalization.
+    // Authentication and SEO domain-verification secrets use the same runtime normalization.
     // db:push target inputs are trimmed by the runtime guard; all other settings retain
     // their actual runtime representation so quotes cannot hide bad values.
     const val = rule.name === "SESSION_SECRET" || rule.name === "DOMAIN_VERIFICATION_SECRET"

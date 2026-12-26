@@ -70,7 +70,7 @@ Enter the normal dashboard
 - Email verification activates the account identity; it does not create or activate a Workspace.
 - Onboarding data is a draft until checkout is completed. It must not be treated as an active tenant or as proof of payment.
 - The server must validate and normalize the Website and Brand data before creating a payable order.
-- Before an order can become payable, the server must complete a fresh DNS TXT ownership challenge for the exact canonical Website domain. The durable order must retain an immutable reference to the verified challenge plus the user ID, canonical domain, verification timestamp, and challenge expiry/consumption metadata. It must never store the raw challenge token or nonce. The order-creation transaction must verify that this evidence belongs to the same user and exact canonical domain; a browser assertion or client-held token alone is not order evidence. If the evidence is no longer valid at order creation, issue a new challenge and do not create a payable order.
+- Before an order can become payable, the server normalizes the Website URL, validates that it is a public HTTP(S) host, checks global canonical-domain availability, and creates the required order-bound domain reservation under the approved reservation contract. Domain ownership proof is not required for onboarding, quote creation, or checkout. DNS TXT ownership verification is a separate SEO capability and may be requested only after the Workspace and its canonical Website have been provisioned; it gates only SEO operations that require proof of Website control or authority. The order must not depend on a DNS ownership challenge.
 - Website availability must be checked globally before checkout. The UI check is advisory only; the server must repeat the check when creating/reserving the order and the database must enforce a race-safe global unique constraint on the canonical domain.
 - Canonical Website identity must use the existing server-side `normalizeWebsiteUrl` / `normalizeWebsiteDomain` semantics, not a second ad-hoc parser. A bare hostname is treated as HTTPS; explicit schemes must be HTTP(S); WHATWG URL parsing supplies IDNA ASCII conversion; the hostname is lowercased and a trailing DNS root dot is removed. The `domain` uniqueness key ignores scheme, port, path, query, and fragment. The helper removes a leading `www.` from that key whenever the remainder has a registrable domain according to `tldts`; it retains the prefix only when the remainder has no registrable domain (for example, a bare public suffix such as `com` or `co.uk`). Other subdomains remain distinct. `normalized_url` separately preserves the normalized scheme, actual hostname, and parsed port. All onboarding, checkout reservations, Workspace creation, and the database uniqueness key must use the same returned `domain` value. Invalid, credential-bearing, IP, and reserved/local hostnames are rejected by the existing helper. Any future change to these rules is a domain-identity migration, not an isolated UI change.
 - Permanent Website claims and temporary reservations must share one database-level arbitration boundary keyed by the canonical `domain`. The implementation must enforce at most one active/quarantined reservation and serialize reservation creation, release, and conversion into a permanent claim (for example, through a lockable domain-identity record or an equivalent PostgreSQL locking strategy). Checking the Website and reservation tables separately without a shared lock is insufficient; the global unique Website constraint remains the final protection against duplicate permanent claims.
@@ -376,3 +376,86 @@ The paid-onboarding contract controls payment timing and provisioning lifecycle.
 - Added disposable-PostgreSQL isolation assertions proving that another Workspace cannot claim a domain held by either an active or soft-deleted Website.
 - This migration protects permanent claims only. It does not claim to implement order-bound reservations, payment reconciliation, or reservation-to-Website claim conversion. Those require the durable order/payment model and a shared arbitration design described above.
 - The migration was generated and validated in the repository branch; it has not been applied to any production or operational database.
+
+
+> The owner-approved SEO domain-verification handoff and security boundary are defined in the section below.
+
+
+## Owner-approved SEO domain verification handoff (2026-12-23)
+
+**Status:** Owner-approved product and implementation decision, 2026-12-23  
+**Scope:** Guided Brand Onboarding and the SEO section  
+**Authority:** Stele KNOW-290, KNOW-293, KNOW-296; DOC-138 owner-decision addendum
+
+## 1. Decision and precedence
+
+Domain ownership verification is not part of Onboarding. DNS/TXT proof must not block Website submission, Brand identification, market selection, initial analysis, pricing, Quote creation, Checkout, or Workspace provisioning.
+
+The capability is relocated to the SEO section. It may be required only by SEO operations whose approved contract needs proof of Website control or authority. It does not gate AEO, GEO, general Workspace access, or onboarding.
+
+This handoff supersedes any conflicting first-run or pre-payment DNS ownership requirement in older architecture text, including the DNS ownership challenge section of `WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md` and the former pre-pay proof requirement in paid-onboarding wording. The older document remains unchanged in this PR because PR #218 is concurrently modifying that same file; its final in-file cleanup must be reconciled after PR #218 merges.
+
+## 2. Controls that remain in Onboarding and Checkout
+
+Removing ownership proof does not remove domain-integrity controls. The following remain mandatory where applicable:
+
+- Canonical HTTP(S) URL validation and normalization.
+- Public-host validation and SSRF protections for all server-side fetches.
+- Global canonical-domain uniqueness and non-disclosing availability checks.
+- Order-bound domain reservation and conflict handling under the approved reservation contract.
+- Server-to-server payment verification and fulfillment idempotency.
+
+A domain reservation or availability check is not proof of ownership and must not be described as such.
+
+## 3. SEO verification flow
+
+The verification page is located under the SEO navigation at:
+
+`/dashboard/seo/domain-verification`
+
+The active Workspace must already have an active canonical Website. Only a Workspace administrator (or super administrator under the existing role hierarchy) may start or confirm verification. Other Workspace members may read the status.
+
+The current implementation uses DNS TXT verification:
+
+1. Resolve the active Website inside the authenticated tenant context.
+2. Create a short-lived signed challenge bound to the authenticated user, session-token hash, and exact canonical domain.
+3. Return the TXT record name/value to the administrator; never persist the raw token or nonce.
+4. Resolve the TXT record on the server and require an exact value match.
+5. In one conditional SQL statement, lock and confirm the active tenant-owned Website, recheck that the session is still unrevoked/unexpired and bound to the same Workspace, recheck that the actor still has an administrator membership, and consume the matching, unexpired, unused challenge.
+6. Retain the successful consumed challenge as durable evidence. Its domain links it to the Website because canonical Website domains are globally unique. The record retains the actor (`user_id`), method (DNS TXT by construction), and verification timestamp (`consumed_at`).
+7. Derive verification status by joining successful consumed evidence to the active Website's current canonical domain.
+
+Cleanup may delete expired, unconsumed challenges. Successful consumed evidence must not be deleted by challenge-expiry cleanup.
+
+## 4. Security and evidence limits
+
+- All authorization is server-side; client state is never accepted as proof.
+- Challenge signatures use the server-only `DOMAIN_VERIFICATION_SECRET`.
+- Session binding uses a SHA-256 hash of the current session token; the raw session token is never stored in the challenge table.
+- Challenges are user-, session-, domain-, expiry-, and single-use-bound.
+- Wrong user/session/domain/Workspace, expired or replayed challenges, missing DNS records, missing Websites, and soft-deleted Websites fail closed.
+- Status is resolved against the Website's current canonical domain. A changed domain does not inherit proof for a different domain.
+- A successful DNS challenge proves control at the time of verification; it is not continuous DNS monitoring or a guarantee of perpetual ownership. Any SEO operation that requires fresh/current authority must define an explicit freshness window, re-verification rule, or periodic DNS recheck before relying on the evidence.
+- Verification alone does not grant an SEO subscription, enable SEO runs, or grant access to other product areas.
+
+## 5. Data and migration boundary
+
+The current relocation deliberately reuses the existing `domain_verification_challenges` table created by migration 0024. No new table, column, migration, snapshot, or journal entry is introduced in this PR.
+
+This avoids collision with open PR #218, which owns the next migration sequence and modifies the Workspace/Website domain contract. The existing challenge table is treated as a durable evidence log by retaining successful consumed rows; only expired unconsumed challenges are removed.
+
+If a future requirement needs direct `website_id` or `organization_id` foreign-key storage, implement it as a separately reviewed migration after PR #218 is merged. Do not silently add a second migration with the same sequence number.
+
+## 6. Regression boundaries
+
+This relocation must not change:
+
+- Brand onboarding data capture or completion order, except removing domain-ownership proof.
+- Website URL validation, SSRF defenses, or domain uniqueness.
+- Workspace provisioning and recovery.
+- Pricing, Quote, checkout, payment, or fulfillment behavior.
+- AEO/GEO permissions or service entitlements.
+- Production databases, deployments, or existing pull requests.
+
+The remaining Brand onboarding work (account type, Website, Brand identity, geography/language, bounded Crawl, competitor discovery/confirmation, initial Brand Intelligence, then pricing) is tracked separately under TASK-297.
+
