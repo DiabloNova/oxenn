@@ -35,15 +35,15 @@ export default function SettingsPage() {
   const strings = {
     title: isRtl ? "تنظیمات فضای کاری و سازمان" : "Workspace & API Settings",
     desc: isRtl
-      ? "پیکربندی هویت سازمان، مدیریت دامنه‌های تحت پایش، کلیدهای دسترسی API و تنظیمات عمومی پلتفرم."
+      ? "تنظیم مشخصات سازمان، مدیریت دامنه‌های تحت بررسی، کلیدهای دسترسی رابط برنامه‌نویسی (API) و تنظیمات عمومی پلتفرم."
       : "Manage corporate workspace profiles, fetch programmatical API Keys, configure authorization rules and crawler targets.",
     companyLabel: isRtl ? "نام رسمی سازمان" : "Official Organization Name",
-    domainLabel: isRtl ? "دامنه اختصاصی فضا" : "Primary Audited Root Domain",
-    apiKeyLabel: isRtl ? "کلید دسترسی معتبر (API Token)" : "Secret Integration API Key",
+    domainLabel: isRtl ? "دامنه اصلی فضای کاری" : "Primary Audited Root Domain",
+    apiKeyLabel: isRtl ? "کلید دسترسی رابط برنامه‌نویسی (API)" : "Secret Integration API Key",
     apiKeyDesc: isRtl
-      ? "از این کلید اختصاصی برای ادغام ربات‌های خزش معنایی در پروتکل زمینه مدل (MCP) خود استفاده کنید."
+      ? "از این کلید اختصاصی برای اتصال خزنده‌های جست‌وجوی مفهومی به پروتکل ارتباط با زمینه مدل (MCP) استفاده کنید."
       : "Use this token to authenticate programmatic crawling pipelines inside your LLMs via our MCP server context.",
-    saveBtn: isRtl ? "ذخیره تغییرات پیکربندی" : "Save Workspace Changes",
+    saveBtn: isRtl ? "ذخیره تنظیمات" : "Save Workspace Changes",
     successMsg: isRtl ? "تنظیمات فضای کاری با موفقیت به‌روزرسانی شد." : "Workspace configuration parameters updated successfully."
   };
 
@@ -116,7 +116,7 @@ export default function SettingsPage() {
           <CardHeader className="pb-3 border-b border-[var(--border)]">
             <CardTitle className="text-sm font-black flex items-center gap-2 text-[var(--orange-500)]">
               <Key size={16} />
-              <span>{isRtl ? "کلیدهای دسترسی API" : "Developer Credentials"}</span>
+              <span>{isRtl ? "کلیدهای دسترسی رابط برنامه‌نویسی (API)" : "Developer Credentials"}</span>
             </CardTitle>
             <CardDescription className="text-xs">{strings.apiKeyDesc}</CardDescription>
           </CardHeader>
@@ -135,7 +135,7 @@ export default function SettingsPage() {
               <Shield size={14} className="text-amber-400 shrink-0 mt-0.5" />
               <span>
                 {isRtl
-                  ? "کلید دسترسی خود را هرگز در کلاینت‌های عمومی به اشتراک نگذارید. خزش‌های برنامه‌ریزی‌شده مجهز به این توکن مستقیماً روی پلن فعال محاسبه خواهند شد."
+                  ? "کلید دسترسی خود را هرگز در برنامه‌ها یا محیط‌های عمومی به اشتراک نگذارید. هزینه بررسی‌های زمان‌بندی‌شده با این کلید، مستقیماً از طرح فعال شما محاسبه می‌شود."
                   : "Keep this secret secure. All REST calls and MCP queries performed via this token are charged directly on your active billing workspace balance."}
               </span>
             </div>
