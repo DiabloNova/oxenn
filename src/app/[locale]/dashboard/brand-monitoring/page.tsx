@@ -97,14 +97,14 @@ export default function BrandMonitoringPage() {
         } else {
           setOverviewStatus(null);
           setErrorMsg(response.error || (isRtl
-            ? "خطا در بارگذاری داده‌های هوشمندی برند."
+            ? "بارگذاری داده‌های تحلیل برند با خطا روبه‌رو شد."
             : "Failed to load Brand Intelligence data."));
         }
       } catch {
         if (!isCurrent) return;
         setOverviewStatus(null);
         setErrorMsg(isRtl
-          ? "خطا در بارگذاری داده‌های هوشمندی برند."
+          ? "بارگذاری داده‌های تحلیل برند با خطا روبه‌رو شد."
           : "Failed to load Brand Intelligence data.");
       } finally {
         if (isCurrent) setIsLoading(false);
@@ -149,11 +149,11 @@ export default function BrandMonitoringPage() {
         <div>
           <h1 className="text-2xl font-black text-[var(--text-primary)] font-display flex items-center gap-2.5">
             <Award className="text-[var(--sky-blue-500)] animate-pulse" size={24} />
-            <span>{isRtl ? "مرکز هوشمندی برند (AI Brand Intelligence)" : "AI Brand Intelligence Center"}</span>
+            <span>{isRtl ? "مرکز تحلیل برند" : "AI Brand Intelligence Center"}</span>
           </h1>
           <p className="text-xs text-[var(--text-secondary)] mt-1.5 max-w-2xl leading-relaxed">
             {isRtl
-              ? "پلتفرم سنجش و ارزیابی عمیق نحوه معرفی هویت برند، ردیابی پایداری شناخت در موتورهای پاسخ‌گو، پایش میزان رضایت و شناخت مفاهیم مرتبط."
+              ? "ابزاری برای بررسی نحوه معرفی برند در پاسخ‌های هوش مصنوعی، سنجش پایداری این شناخت و تحلیل نگرش به برند و مفاهیم مرتبط با آن."
               : "Enterprise brand intelligence suite designed to monitor, track, and score brand reputation, semantic associations, and endorsement rates."}
           </p>
         </div>
@@ -216,10 +216,10 @@ export default function BrandMonitoringPage() {
               <CardHeader className="border-b border-[var(--border)]/50 pb-3 bg-[var(--border)]/10">
                 <CardTitle className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
                   <ShieldCheck size={14} className="text-[var(--sky-blue-500)]" />
-                  <span>{isRtl ? "نشان اعتبار برند (AI Brand Authority)" : "AI Brand Authority"}</span>
+                  <span>{isRtl ? "امتیاز اعتبار برند" : "AI Brand Authority"}</span>
                 </CardTitle>
                 <CardDescription className="text-[10px]">
-                  {isRtl ? "شاخص کلی اعتبار برند بر اساس شواهد مدل‌ها" : "Composite reputation signal evaluated across search answers"}
+                  {isRtl ? "شاخص کلی اعتبار برند بر پایه شواهد به‌دست‌آمده از مدل‌ها" : "Composite reputation signal evaluated across search answers"}
                 </CardDescription>
               </CardHeader>
 
@@ -232,16 +232,16 @@ export default function BrandMonitoringPage() {
                           {metrics.overallAuthorityScore === null ? "—" : `${metrics.overallAuthorityScore}%`}
                         </span>
                         <div className="text-[8px] uppercase font-bold tracking-wider text-[var(--text-muted)] mt-0.5">
-                          {isRtl ? "شاخص اعتبار" : "Rep Score"}
+                          {isRtl ? "امتیاز اعتبار" : "Rep Score"}
                         </div>
                       </div>
                     </div>
 
                     <div className="space-y-2 max-w-xs mx-auto text-xs">
                       {[
-                        { label: isRtl ? "پوشش ذکر نام (Prompts Coverage)" : "Mention Coverage", val: metrics.mentionCoverage },
-                        { label: isRtl ? "انضمام در مراجع (Citation Backing)" : "Citation Backing", val: metrics.citationSupportScore },
-                        { label: isRtl ? "پایداری پیشنهادها (Recommendations)" : "Recommendation Rate", val: metrics.recommendationPresenceScore }
+                        { label: isRtl ? "پوشش پرامپت‌ها" : "Mention Coverage", val: metrics.mentionCoverage },
+                        { label: isRtl ? "پشتیبانی از ارجاع‌ها" : "Citation Backing", val: metrics.citationSupportScore },
+                        { label: isRtl ? "میزان پیشنهاد برند" : "Recommendation Rate", val: metrics.recommendationPresenceScore }
                       ].map((sub, sIdx) => (
                         <div key={sIdx} className="space-y-1">
                           <div className="flex justify-between text-[10px] font-semibold text-[var(--text-secondary)]">
@@ -264,10 +264,10 @@ export default function BrandMonitoringPage() {
               <CardHeader className="border-b border-[var(--border)]/50 pb-3">
                 <CardTitle className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2 text-amber-500">
                   <AlertTriangle size={14} />
-                  <span>{isRtl ? "سیگنال‌های اقدام و بهبود رتبه (Task 4.4 Alerts)" : "Actionable Reputation Signals"}</span>
+                  <span>{isRtl ? "هشدارهای مربوط به اقدامات و بهبود جایگاه" : "Actionable Reputation Signals"}</span>
                 </CardTitle>
                 <CardDescription className="text-[10px]">
-                  {isRtl ? "پیشنهادهای استخراج شده برای موتور تصمیم‌گیری خودکار" : "Reputation gaps and boosting opportunities actively dispatched to Action Engine"}
+                  {isRtl ? "پیشنهادهای شناسایی‌شده برای موتور تصمیم‌گیری" : "Reputation gaps and boosting opportunities actively dispatched to Action Engine"}
                 </CardDescription>
               </CardHeader>
               <CardContent className="py-4 flex-grow text-xs space-y-3 overflow-y-auto max-h-60 text-start">
@@ -284,7 +284,7 @@ export default function BrandMonitoringPage() {
                       <Sparkles className="text-amber-500 shrink-0 mt-0.5" size={16} />
                       <div className="space-y-1">
                         <span className="font-bold text-[var(--text-primary)] block">
-                          {alert.code === "ALERT_BRAND_AUTHORITY_DECLINE" ? (isRtl ? "سقوط شاخص اعتبار کلامی" : "Authority Decline Warning") : (isRtl ? "فرصت ارتقای کلامی" : "Optimization Opportunity")}
+                          {alert.code === "ALERT_BRAND_AUTHORITY_DECLINE" ? (isRtl ? "سقوط امتیاز اعتبار کلامی" : "Authority Decline Warning") : (isRtl ? "فرصت بهبود جایگاه برند" : "Optimization Opportunity")}
                         </span>
                         <p className="text-[10px] text-[var(--text-secondary)] leading-relaxed">
                           {alert.message}
@@ -296,7 +296,7 @@ export default function BrandMonitoringPage() {
 
                 <div className="p-2.5 bg-[var(--border)]/20 rounded-lg flex items-center justify-between text-[10px] font-semibold text-[var(--text-secondary)]">
                   <span>
-                    {isRtl ? "سیگنال‌های فوق به عنوان مراجع تغذیه تسک ۴.۴ موتور تصمیم‌گیری صادر می‌شوند." : "These metrics are actively integrated with Task 4.4 Decision Engine."}
+                    {isRtl ? "این شاخص‌ها به‌عنوان داده‌های ورودی وظیفه ۴.۴ به موتور تصمیم‌گیری ارائه می‌شوند." : "These metrics are actively integrated with Task 4.4 Decision Engine."}
                   </span>
                   <ArrowUpRight size={14} className="text-[var(--text-muted)]" />
                 </div>
@@ -309,7 +309,7 @@ export default function BrandMonitoringPage() {
           <div className="space-y-4 text-start">
             <h3 className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
               <Layers size={16} className="text-[var(--sky-blue-500)]" />
-              <span>{isRtl ? "گراف مفاهیم و موجودیت‌های متصل برند" : "Semantic Brand Associations Matrix"}</span>
+              <span>{isRtl ? "گراف ارتباط مفاهیم و موجودیت‌های مرتبط با برند" : "Semantic Brand Associations Matrix"}</span>
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -330,8 +330,8 @@ export default function BrandMonitoringPage() {
                       &quot;{assoc.supportingContext}&quot;
                     </p>
                     <div className="flex justify-between items-center text-[10px] text-[var(--text-muted)] font-mono">
-                      <span>{isRtl ? "تکرار مراجع: " : "Appearances: "}<strong className="text-[var(--sky-blue-500)] font-black">{assoc.occurrenceCount}</strong></span>
-                      <span>{isRtl ? "اعتماد: " : "Confidence: "}{assoc.confidence * 100}%</span>
+                      <span>{isRtl ? "تعداد دفعات مشاهده: " : "Appearances: "}<strong className="text-[var(--sky-blue-500)] font-black">{assoc.occurrenceCount}</strong></span>
+                      <span>{isRtl ? "میزان اطمینان: " : "Confidence: "}{assoc.confidence * 100}%</span>
                     </div>
                   </CardContent>
                 </Card>
