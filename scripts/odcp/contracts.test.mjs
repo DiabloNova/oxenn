@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   classifyTaskReadiness,
   deriveEvidenceState,
@@ -138,4 +139,26 @@ test("invalid and future evidence timestamps are not accepted as current", () =>
   ], { now });
   assert.equal(result.state, "UNKNOWN");
   assert.deepEqual(result.invalidEvidenceIds.sort(), ["E-FUTURE", "E-INVALID"]);
+});
+
+
+test("delivery graph rejects unknown properties to match the JSON Schema contract", () => {
+  assert.ok(validateDeliveryGraph(graph([task({ unexpected: true })])).some((error) => /unknown property/.test(error)));
+  assert.ok(validateDeliveryGraph(graph([task()], { unexpected: true })).some((error) => /unknown graph property/.test(error)));
+});
+
+test("JavaScript and JSON Schema validators agree on canonical repository paths", () => {
+  const schemaUrl = new URL("../../docs/architecture/ODCP_DELIVERY_CONTRACT.schema.json", import.meta.url);
+  const schema = JSON.parse(readFileSync(schemaUrl, "utf8"));
+  const pathPattern = new RegExp(schema.$defs.task.properties.allowedPaths.items.pattern);
+  const accepted = ["scripts/odcp/**", "src/app/api/v1/route.ts"];
+  const rejected = ["/etc/passwd", "C:/temp/file.ts", "src/../secrets", "src/./file.ts", "src//file.ts", "src/file.ts/", "src\\\\file.ts"];
+  for (const value of accepted) {
+    assert.equal(pathPattern.test(value), true, value);
+    assert.deepEqual(validateDeliveryGraph(graph([task({ allowedPaths: [value] })])), []);
+  }
+  for (const value of rejected) {
+    assert.equal(pathPattern.test(value), false, value);
+    assert.ok(validateDeliveryGraph(graph([task({ allowedPaths: [value] })])).some((error) => /safe repository-relative paths/.test(error)), value);
+  }
 });

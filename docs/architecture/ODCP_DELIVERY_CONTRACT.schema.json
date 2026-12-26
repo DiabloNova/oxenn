@@ -87,9 +87,9 @@
           "items": {
             "type": "string",
             "minLength": 1,
-            "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\).+$"
+            "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//)(?!.*\\/$).+$"
           },
-          "description": "Canonical repository-relative paths. Absolute paths, backslashes, empty segments, '.' segments, and '..' segments are forbidden; glob patterns such as scripts/odcp/** are permitted."
+          "description": "Canonical repository-relative paths only. Absolute POSIX/Windows paths, backslashes, empty segments, '.' segments, and '..' segments are forbidden; glob patterns such as scripts/odcp/** are permitted."
         },
         "acceptanceCriteria": {
           "type": "array",

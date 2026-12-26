@@ -12,6 +12,12 @@ const TASK_STATES = new Set([
 const AUTHORIZATION_STATES = new Set(["not-authorized", "owner-approved"]);
 const EVIDENCE_RESULTS = new Set(["supports", "contradicts", "inconclusive"]);
 const HIGH_RISK_CLASSES = new Set(["R3", "R4"]);
+const GRAPH_KEYS = new Set(["schemaVersion", "project", "executionMode", "tasks"]);
+const TASK_KEYS = new Set([
+  "id", "title", "status", "riskClass", "authorization", "allowedPaths",
+  "acceptanceCriteria", "verification", "dependsOn", "humanApprovalRequired",
+  "humanApprovalGranted",
+]);
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -22,9 +28,12 @@ function isNonEmptyString(value) {
 }
 
 function isSafeRepositoryPath(value) {
-  if (!isNonEmptyString(value)) return false;
-  if (value.startsWith("/") || value.includes("\\") || value.includes("\0")) return false;
-  return !value.split("/").some((segment) => segment === "" || segment === ".." || segment === ".");
+  if (!isNonEmptyString(value) || value.trim() !== value) return false;
+  if (value.startsWith("/") || /^[A-Za-z]:/.test(value) ||
+      value.includes("\\") || value.includes("\0")) return false;
+  return value.split("/").every((segment) =>
+    segment.length > 0 && segment !== ".." && segment !== "."
+  );
 }
 
 function isStringArray(value, { min = 0 } = {}) {
@@ -34,6 +43,9 @@ function isStringArray(value, { min = 0 } = {}) {
 export function validateDeliveryGraph(graph) {
   const errors = [];
   if (!isRecord(graph)) return ["graph must be an object"];
+  for (const key of Object.keys(graph)) {
+    if (!GRAPH_KEYS.has(key)) errors.push(`unknown graph property: ${key}`);
+  }
   if (graph.schemaVersion !== 1) errors.push("schemaVersion must equal 1");
   if (!isNonEmptyString(graph.project)) errors.push("project must be a non-empty string");
   if (graph.executionMode !== "manual-only") errors.push("executionMode must be manual-only");
@@ -48,6 +60,9 @@ export function validateDeliveryGraph(graph) {
     if (!isRecord(task)) {
       errors.push(`${prefix} must be an object`);
       continue;
+    }
+    for (const key of Object.keys(task)) {
+      if (!TASK_KEYS.has(key)) errors.push(`${prefix} has unknown property: ${key}`);
     }
     if (!isNonEmptyString(task.id) || !/^[A-Z][A-Z0-9_-]{1,63}$/.test(task.id)) {
       errors.push(`${prefix}.id must be a stable uppercase identifier`);
