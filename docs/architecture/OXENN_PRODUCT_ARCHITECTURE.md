@@ -169,21 +169,22 @@ The target pipeline consists of:
 
 The Reasoning Orchestrator controls workflow selection and deterministic transitions. The Context Builder controls bounded, relevant context. Capsule structures are introduced only where they improve traceability, contracts, or evaluation; no fixed graph of reasoning steps is mandatory.
 
-### 4.3 LangChain interim decision and SCRS transition
+### 4.3 LangGraph orchestration decision and SCRS boundary
 
-Use **LangChain as an interim implementation framework** until the SCRS project becomes operational and has been validated for OXENN's real workloads.
+The owner selected **LangGraph as the orchestration direction for OXENN AI workflows** in Stele decision KNOW-223. This supersedes the earlier interim LangChain decision. The selection is an architecture decision; it does not prove that LangGraph is already implemented, deployed, or operational in the repository.
 
-This decision has strict boundaries:
+The boundary is explicit:
 
-- LangChain is an implementation/runtime tool, not the owner of OXENN's domain logic, state machine, permissions, approvals, billing, or execution semantics.
-- Internal modules must depend on stable OXENN interfaces, not directly on LangChain-specific classes or types.
-- All model/provider calls pass through an OXENN-owned adapter boundary.
-- LLM output alone never authorizes a business or external action.
-- LIVE, MOCK, and HYBRID modes must be explicit, observable, and tested. Provider/model/version, cost, latency, failures, and trace identifiers should be recorded without leaking sensitive content.
-- LangGraph may be evaluated for multi-step workflow orchestration, but it must not become the source of truth for business state, permissions, approvals, or durable execution.
-- SCRS adoption is selective and conditional. Do not introduce a separate Python runtime or fixed seven-stage graph by assumption.
-- Before replacing the interim framework, compare both approaches on representative OXENN tasks: output quality, evidence/provenance integrity, contract compliance, reliability, observability, latency, cost, maintainability, and operational complexity.
-- SCRS must not be called production-ready until its runtime, transport, operational behavior, and real workload measurements are verified. Synthetic benchmarks or offline validators alone are insufficient.
+- LangGraph may coordinate AI workflow state transitions and multi-step orchestration. OXENN owns domain logic, business state, permissions, approvals, billing, entitlements, and execution semantics.
+- Internal modules depend on stable OXENN contracts and adapters, not directly on LangGraph-specific types or persistence formats.
+- Model and provider calls pass through an OXENN-owned runtime/provider adapter.
+- Model output or graph-node completion never authorizes a business or external action.
+- LIVE, MOCK, and HYBRID modes remain explicit, observable, and tested. Provider/model/version, cost, latency, failures, and trace identifiers are recorded without exposing sensitive content.
+- State, checkpointing, persistence, recovery, retries, and tenant isolation require explicit versioned contracts and tests. Do not assume framework defaults satisfy OXENN requirements.
+- Deterministic domain tests remain separate from adapter contract tests and LangGraph integration tests.
+- SCRS remains an independent R&D path. It is not a prerequisite for LangGraph and is not implicitly integrated by this decision.
+- Evaluate any SCRS integration or replacement using representative workloads and evidence for output quality, provenance, contract compliance, reliability, observability, latency, cost, and maintainability.
+- Do not describe SCRS or LangGraph as production-ready until the actual runtime, transport, operational behavior, and real workload measurements are verified.
 
 ### 4.4 Contract and provenance gates
 

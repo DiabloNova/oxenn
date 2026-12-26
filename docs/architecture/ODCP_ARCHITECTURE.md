@@ -185,7 +185,7 @@ ODCP adopts explicit risk classes:
 
 **Manual-only mode is mandatory in the initial ODCP release.** The system may compute recommendations and readiness classifications, but it may not autonomously claim work, create branches, edit files, invoke paid providers, change secrets, access production, merge, or deploy. Each execution starts from a user instruction or a separately approved human-operated workflow. R3/R4 operations require additional approval even after a task is authorized.
 
-The product's customer-facing AI architecture and ODCP's engineering orchestration are separate concerns. The existing product architecture's interim LangChain decision applies to the product intelligence pipeline. It does not mandate LangChain for ODCP. LangGraph may be evaluated later as an orchestration adapter, but it must not own task state, authorization, business rules, or durable evidence. No agent framework dependency is added in this PR.
+The owner selected LangGraph as the orchestration direction for Oxenn AI workflows in Stele decision KNOW-223; that decision supersedes the earlier interim LangChain choice. This selection applies to product-facing AI orchestration and does not automatically select LangGraph for ODCP's engineering-workflow orchestration. ODCP v0.1 uses deterministic TypeScript/Node contracts and GitHub Actions. A future LangGraph adapter may be considered only through a separate fit, security, persistence, and operational evaluation. It must not own Stele task state, authorization, product business rules, or canonical evidence. No agent-framework dependency is added in this PR.
 
 ## 7. Security and reliability boundaries
 

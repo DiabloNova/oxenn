@@ -116,3 +116,26 @@ test("planner reports each task without mutating its source graph", () => {
   assert.equal(result.tasks[0].state, "WAITING_FOR_OWNER_AUTHORIZATION");
   assert.equal(JSON.stringify(source), before);
 });
+
+
+test("duplicate dependency IDs are rejected", () => {
+  const errors = validateDeliveryGraph(graph([task({ dependsOn: ["ODCP-000", "ODCP-000"] }), task({ id: "ODCP-000" })]));
+  assert.ok(errors.some((error) => /duplicate IDs/.test(error)));
+});
+
+test("evidence age is evaluated only when a freshness policy is supplied", () => {
+  const record = { id: "E-OLD", result: "supports", observedAt: "2026-11-01T00:00:00.000Z" };
+  const now = Date.parse("2026-12-26T12:00:00.000Z");
+  assert.equal(deriveEvidenceState([record], { now }).state, "SUPPORTED");
+  assert.equal(deriveEvidenceState([record], { now, maxAgeMs: 24 * 60 * 60 * 1000 }).state, "STALE");
+});
+
+test("invalid and future evidence timestamps are not accepted as current", () => {
+  const now = Date.parse("2026-12-26T12:00:00.000Z");
+  const result = deriveEvidenceState([
+    { id: "E-FUTURE", result: "supports", observedAt: "2026-12-27T12:00:00.000Z" },
+    { id: "E-INVALID", result: "supports", observedAt: "not-a-date" },
+  ], { now });
+  assert.equal(result.state, "UNKNOWN");
+  assert.deepEqual(result.invalidEvidenceIds.sort(), ["E-FUTURE", "E-INVALID"]);
+});

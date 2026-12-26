@@ -24,7 +24,7 @@ function isNonEmptyString(value) {
 function isSafeRepositoryPath(value) {
   if (!isNonEmptyString(value)) return false;
   if (value.startsWith("/") || value.includes("\\") || value.includes("\0")) return false;
-  return !value.split("/").some((segment) => segment === ".." || segment === ".");
+  return !value.split("/").some((segment) => segment === "" || segment === ".." || segment === ".");
 }
 
 function isStringArray(value, { min = 0 } = {}) {
@@ -71,6 +71,9 @@ export function validateDeliveryGraph(graph) {
       errors.push(`${prefix}.verification must contain at least one verification method`);
     }
     if (!isStringArray(task.dependsOn)) errors.push(`${prefix}.dependsOn must be an array of task IDs`);
+    else if (new Set(task.dependsOn).size !== task.dependsOn.length) {
+      errors.push(`${prefix}.dependsOn must not contain duplicate IDs`);
+    }
     if (typeof task.humanApprovalRequired !== "boolean") {
       errors.push(`${prefix}.humanApprovalRequired must be boolean`);
     }
@@ -154,7 +157,7 @@ export function planReadyTasks(graph) {
 export function deriveEvidenceState(records, {
   headSha = null,
   now = Date.now(),
-  maxAgeMs = 30 * 24 * 60 * 60 * 1000,
+  maxAgeMs = Infinity,
 } = {}) {
   if (!Array.isArray(records) || records.length === 0) {
     return { state: "UNKNOWN", currentEvidenceIds: [], staleEvidenceIds: [], reason: "NO_EVIDENCE" };
@@ -169,11 +172,13 @@ export function deriveEvidenceState(records, {
       continue;
     }
     const observedAt = Date.parse(record.observedAt);
-    if (!Number.isFinite(observedAt)) {
+    const validUntil = record.validUntil == null ? null : Date.parse(record.validUntil);
+    if (!Number.isFinite(observedAt) || observedAt > now + 5 * 60 * 1000 ||
+        (record.validUntil != null && !Number.isFinite(validUntil))) {
       invalid.push(record.id);
       continue;
     }
-    const expired = record.validUntil && Date.parse(record.validUntil) < now;
+    const expired = validUntil != null && validUntil < now;
     const wrongCommit = headSha && record.commitSha && record.commitSha !== headSha;
     const tooOld = Number.isFinite(maxAgeMs) && now - observedAt > maxAgeMs;
     if (expired || wrongCommit || tooOld) stale.push(record.id);
