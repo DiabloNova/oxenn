@@ -17,7 +17,7 @@ export default function BlogPage({ params }: { params: Promise<{ locale: string 
       titleFa: "چگونه برای الگوریتم‌های موتورهای پاسخ‌گو (AEO) بهینه‌سازی کنیم؟",
       titleEn: "How to Optimize for Answer Engine Algorithms (AEO)?",
       descFa: "نگاهی دقیق به راهکارهای نوین بهینه‌سازی موتورهای جست‌وجو در عصر چت‌بات‌ها برای افزایش سهم برند از پاسخ‌ها.",
-      descEn: "Deep dive into premium SEO strategies tailored for ChatGPT and Claude to boost your brand share.",
+      descEn: "A closer look at modern search optimization in the age of chatbots, and how brands can improve their presence in AI-generated answers.",
       dateFa: "۱۲ اردیبهشت ۱۴۰۳",
       dateEn: "May 2, 2024",
       author: isFa ? "تیم فنی اوژن" : "oxenn Tech Team",
