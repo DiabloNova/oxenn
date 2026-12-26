@@ -33,7 +33,8 @@
     "test:audit-gate": "node --test scripts/audit-gate.test.mjs",
     "platform-admin:migrate": "pnpm exec tsx scripts/platform-admin/migrate.ts",
     "platform-admin:bootstrap": "pnpm exec tsx scripts/platform-admin/bootstrap-first-admin.ts",
-    "platform-admin:generate": "pnpm exec drizzle-kit generate --config drizzle.platform-admin.config.ts"
+    "platform-admin:generate": "pnpm exec drizzle-kit generate --config drizzle.platform-admin.config.ts",
+    "test:odcp": "node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.146",

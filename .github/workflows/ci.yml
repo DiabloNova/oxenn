@@ -225,3 +225,18 @@ jobs:
             echo "::error::PostgreSQL isolation matrix did not succeed (result: $ISOLATION_MATRIX_RESULT)."
             exit 1
           fi
+
+  odcp-contracts:
+    name: ODCP Contract and Source Inventory Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Run ODCP tests
+        run: pnpm run test:odcp
