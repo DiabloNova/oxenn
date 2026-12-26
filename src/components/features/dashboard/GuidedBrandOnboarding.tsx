@@ -537,12 +537,20 @@ export function GuidedBrandOnboarding() {
             ? "چون بازار جهانی گسترده‌ترین محدوده است، عبارت‌های جست‌وجو گسترده‌تر شدند."
             : "Because the global market is already the widest scope, the search terms were broadened instead.")
           : response.result.expansionMode === "failed"
-            ? (isFa ? "جست‌وجوی مرحله دوم کامل نشد." : "The second-stage search could not be completed.")
+            ? ""
             : (isFa ? "گسترش جغرافیایی لازم نبود." : "No broader search was needed.");
-      setCompetitorSearchSummary(count === 0
+      const noResultMessage = response.result.expansionMode === "failed"
         ? (isFa
-          ? `پس از بررسی اولیه و مرحله بعدی جست‌وجو، رقیبی پیدا نشد. ${expansionText} می‌توانید نام رقبا را دستی وارد کنید.`
-          : `No competitors were found after the initial and follow-up search. ${expansionText} You can add competitor names manually.`)
+          ? "جست‌وجوی اولیه رقیبی پیدا نکرد و جست‌وجوی گسترده‌تر کامل نشد."
+          : "The initial search found no competitors, and the broader follow-up search did not complete.")
+        : (isFa
+          ? "پس از بررسی اولیه و مرحله بعدی جست‌وجو، رقیبی پیدا نشد."
+          : "No competitors were found after the initial and follow-up search.");
+      const manualEntryPrompt = isFa
+        ? "می‌توانید نام رقبا را دستی وارد کنید."
+        : "You can add competitor names manually.";
+      setCompetitorSearchSummary(count === 0
+        ? [noResultMessage, expansionText, manualEntryPrompt].filter(Boolean).join(" ")
         : (isFa
           ? `${count} پیشنهاد رقیب پیدا شد. ${expansionText}`
           : `${count} competitor suggestions found. ${expansionText}`));
