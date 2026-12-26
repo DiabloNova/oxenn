@@ -16,6 +16,7 @@ export function classifyPath(filePath) {
   if (/^src\/app\/actions\/.*\.(?:ts|tsx)$/.test(p)) return 'Server Action';
   if (/^src\/core\/database\//.test(p)) return 'Database access / tenant context';
   if (/^src\/(?:core\/(?:auth|security)|services\/auth|features\/[^/]+\/.*(?:auth|authorization|permission|security)|.*\/auth\/)/.test(p)) return 'Authentication / authorization';
+  if (/^database\/platform-admin\/(?:schema|drizzle)\//.test(p)) return 'Database schema / migration';
   if (/^(?:database\/schema\/|database\/drizzle\/)/.test(p)) return 'Database schema / migration';
   if (/^src\/.*(?:\/repositories?\/|\/infrastructure\/persistence\/)/.test(p)) return 'Repository / persistence';
   if (/(?:provider|crawler|acquisition)/i.test(p) && /^src\//.test(p)) return 'Provider / acquisition';
@@ -137,11 +138,25 @@ function testCandidates(sourcePath, testPaths) {
   } else if (p.startsWith('src/app/api/')) {
     const tokens = p.split('/').slice(3, -1).filter((part) => part.length > 2 && !part.startsWith('['));
     needles = tokens.map((token) => token.toLowerCase());
+  } else if (p.startsWith('database/platform-admin/')) {
+    // Platform Admin has a separate database boundary. Never match Workspace
+    // database tests as evidence for Platform Admin schema or migrations.
+    needles = [
+      'tests/db/platform-admin/',
+      'tests/database/platform-admin/',
+      'tests/unit/database/platform-admin/',
+    ];
   } else if (p.startsWith('database/') || p.startsWith('src/core/database/')) {
     needles = ['tests/db/', 'tests/database/', 'tests/unit/database/'];
   }
   if (needles.length === 0) return [];
-  return testPaths.filter((testPath) => needles.some((needle) => testPath.toLowerCase().includes(needle))).slice(0, 20);
+  const isWorkspaceDatabaseSource =
+    p.startsWith('database/schema/') || p.startsWith('database/drizzle/') || p.startsWith('src/core/database/');
+  return testPaths.filter((testPath) => {
+    const normalizedTestPath = testPath.toLowerCase();
+    if (isWorkspaceDatabaseSource && /(^|\/)platform-admin\//.test(normalizedTestPath)) return false;
+    return needles.some((needle) => normalizedTestPath.includes(needle));
+  }).slice(0, 20);
 }
 
 function isCriticalCategory(category) {
@@ -152,7 +167,7 @@ function isCriticalCategory(category) {
   ]).has(category);
 }
 
-export function buildReport({ files, productSpec, changes = [], baseSha = null, headSha = null, checks = {}, sourceContents = {} }) {
+export function buildReport({ files, productSpec, changes = [], baseSha = null, headSha = null, prHeadSha = null, checks = {}, sourceContents = {} }) {
   const apiRoutes = [];
   const serverActions = [];
   const backgroundJobs = [];
@@ -192,7 +207,11 @@ export function buildReport({ files, productSpec, changes = [], baseSha = null, 
   return {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
-    commit: { base: baseSha, head: headSha },
+    commit: {
+      base: baseSha,
+      head: headSha,
+      pullRequestHead: prHeadSha || headSha,
+    },
     checks: {
       buildAndTest: checks.buildAndTest || 'NOT_REPORTED',
       unitTests: checks.unitTests || 'NOT_REPORTED',
@@ -228,8 +247,9 @@ export function renderMarkdown(report) {
   const lines = [
     '# OXENN Product Readiness Evidence Report',
     '',
-    `- Commit: \`${report.commit.head || 'unknown'}\``,
+    `- Checked-out inventory / CI revision: \`${report.commit.head || 'unknown'}\``,
     `- Base: \`${report.commit.base || 'not supplied'}\``,
+    `- PR head used for changed-file comparison: \`${report.commit.pullRequestHead || report.commit.head || 'unknown'}\``,
     `- Generated: ${report.generatedAt}`,
     '- Interpretation: inventory and CI evidence only; not a launch-readiness decision.',
     '',
@@ -283,13 +303,19 @@ export function generateReport({ env = process.env } = {}) {
   const allFiles = [...new Set([...sourceFiles, ...schemaFiles, ...testFiles])].sort();
   const productSpecPath = path.resolve('docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md');
   if (!fs.existsSync(productSpecPath)) throw new Error('Canonical product specification is missing: docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md');
-  const changes = gitDiff(env.BASE_SHA, env.HEAD_SHA || env.GITHUB_SHA);
+  // On pull_request, actions/checkout defaults to the synthetic merge commit.
+  // Inventory and CI evidence describe that checked-out tree; changed paths are
+  // compared against the contributor's PR head so the two revisions never mix.
+  const checkedOutSha = env.CHECKED_OUT_SHA || env.GITHUB_SHA || env.HEAD_SHA || null;
+  const prHeadSha = env.PR_HEAD_SHA || checkedOutSha;
+  const changes = gitDiff(env.BASE_SHA, prHeadSha);
   const report = buildReport({
     files: allFiles,
     productSpec: readText(productSpecPath),
     changes,
     baseSha: env.BASE_SHA || null,
-    headSha: env.HEAD_SHA || env.GITHUB_SHA || null,
+    headSha: checkedOutSha,
+    prHeadSha,
     checks: {
       buildAndTest: env.BUILD_AND_TEST_RESULT,
       unitTests: env.UNIT_TESTS_RESULT,
