@@ -58,7 +58,7 @@ export default function AboutPage({ params }: { params: Promise<{ locale: string
               <h3 className="text-lg font-bold font-display">{isFa ? "عامل هوشمند داخلی اوژن" : "oxenn’s Internal AI Agent"}</h3>
               <p className="text-xs text-[var(--text-muted)] leading-relaxed font-medium">
                 {isFa
-                  ? "ERA عامل هوشمند داخلی اوژن است که بر پایه معماری SRCS طراحی شده است. این عامل برای هماهنگ‌سازی فرایندهای هوشمند در بستر اوژن توسعه داده می‌شود و جایگزین کنترل‌های دسترسی، قواعد کسب‌وکار یا تأیید انسانی در اقدامات حساس نیست."
+                  ? "عامل هوشمند داخلی اوژن (ERA) بر پایه معماری (SRCS) طراحی شده است. این عامل برای هماهنگ‌سازی فرایندهای هوشمند در بستر اوژن توسعه داده می‌شود و جایگزین کنترل‌های دسترسی، قواعد کسب‌وکار یا تأیید انسانی در اقدامات حساس نیست."
                   : "ERA is oxenn’s internal intelligent agent, designed around the SRCS architecture. It coordinates intelligent workflows within the platform and does not replace access controls, business rules, or human approval for sensitive actions."}
               </p>
             </div>
