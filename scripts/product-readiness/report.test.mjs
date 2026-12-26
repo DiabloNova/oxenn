@@ -23,6 +23,14 @@ test('extracts exported route methods without inventing methods', () => {
   const source = `export async function GET() {}\nexport const POST = async () => {};\nconst PATCH = () => {};`;
   assert.deepEqual(parseRouteMethods(source), ['GET', 'POST']);
   assert.deepEqual(parseRouteMethods('export const PUT: RequestHandler = async () => {};'), ['PUT']);
+  assert.deepEqual(
+    parseRouteMethods('export const { GET, POST, PUT } = serve(handler);'),
+    ['GET', 'POST', 'PUT'],
+  );
+  assert.deepEqual(
+    parseRouteMethods('const GET = handler; export { GET, POST as PATCH };'),
+    ['GET', 'PATCH'],
+  );
 });
 
 test('extracts only module-level server actions', () => {

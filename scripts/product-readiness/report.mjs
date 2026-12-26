@@ -30,13 +30,39 @@ export function classifyPath(filePath) {
 
 export function parseRouteMethods(source) {
   const methods = new Set();
-  const patterns = [
+  const directPatterns = [
     /\bexport\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\b/g,
     /\bexport\s+(?:const|let|var)\s+(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)\s*(?::[^=]+)?=/g,
   ];
-  for (const pattern of patterns) {
-    for (const match of source.matchAll(pattern)) if (HTTP_METHODS.has(match[1])) methods.add(match[1]);
+
+  for (const pattern of directPatterns) {
+    for (const match of source.matchAll(pattern)) {
+      if (HTTP_METHODS.has(match[1])) methods.add(match[1]);
+    }
   }
+
+  // Next.js route modules may export the methods returned by an adapter:
+  // export const { GET, POST, PUT } = serve(...).
+  const destructuredExports = /\bexport\s+(?:const|let|var)\s+\{([^}]+)\}\s*(?::[^=]+)?=/g;
+  for (const match of source.matchAll(destructuredExports)) {
+    for (const binding of match[1].split(',')) {
+      const parts = binding.trim().split(':').map((part) => part.trim());
+      const exportedName = parts.at(-1);
+      if (HTTP_METHODS.has(exportedName)) methods.add(exportedName);
+    }
+  }
+
+  // Also recognize explicit named exports, including aliases:
+  // export { GET, POST as PATCH }.
+  const namedExports = /\bexport\s*\{([^}]+)\}/g;
+  for (const match of source.matchAll(namedExports)) {
+    for (const specifier of match[1].split(',')) {
+      const parts = specifier.trim().split(/\s+as\s+/);
+      const exportedName = (parts.at(-1) || '').trim();
+      if (HTTP_METHODS.has(exportedName)) methods.add(exportedName);
+    }
+  }
+
   return [...methods].sort();
 }
 

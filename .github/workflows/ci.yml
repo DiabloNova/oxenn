@@ -245,6 +245,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Test ODCP delivery contracts
+        run: node --test scripts/odcp/contracts.test.mjs
+
       - name: Test product readiness evidence collector
         run: node --test scripts/product-readiness/report.test.mjs
 

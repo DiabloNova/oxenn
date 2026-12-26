@@ -1,0 +1,209 @@
+const RISK_CLASSES = new Set(["R0", "R1", "R2", "R3", "R4"]);
+const TASK_STATES = new Set([
+  "proposed",
+  "ready",
+  "blocked",
+  "in_progress",
+  "implemented",
+  "verified",
+  "done",
+  "cancelled",
+]);
+const AUTHORIZATION_STATES = new Set(["not-authorized", "owner-approved"]);
+const EVIDENCE_RESULTS = new Set(["supports", "contradicts", "inconclusive"]);
+const HIGH_RISK_CLASSES = new Set(["R3", "R4"]);
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isNonEmptyString(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isSafeRepositoryPath(value) {
+  if (!isNonEmptyString(value)) return false;
+  if (value.startsWith("/") || value.includes("\\") || value.includes("\0")) return false;
+  return !value.split("/").some((segment) => segment === ".." || segment === ".");
+}
+
+function isStringArray(value, { min = 0 } = {}) {
+  return Array.isArray(value) && value.length >= min && value.every(isNonEmptyString);
+}
+
+export function validateDeliveryGraph(graph) {
+  const errors = [];
+  if (!isRecord(graph)) return ["graph must be an object"];
+  if (graph.schemaVersion !== 1) errors.push("schemaVersion must equal 1");
+  if (!isNonEmptyString(graph.project)) errors.push("project must be a non-empty string");
+  if (graph.executionMode !== "manual-only") errors.push("executionMode must be manual-only");
+  if (!Array.isArray(graph.tasks)) {
+    errors.push("tasks must be an array");
+    return errors;
+  }
+
+  const tasksById = new Map();
+  for (const [index, task] of graph.tasks.entries()) {
+    const prefix = `tasks[${index}]`;
+    if (!isRecord(task)) {
+      errors.push(`${prefix} must be an object`);
+      continue;
+    }
+    if (!isNonEmptyString(task.id) || !/^[A-Z][A-Z0-9_-]{1,63}$/.test(task.id)) {
+      errors.push(`${prefix}.id must be a stable uppercase identifier`);
+    } else if (tasksById.has(task.id)) {
+      errors.push(`duplicate task id: ${task.id}`);
+    } else {
+      tasksById.set(task.id, task);
+    }
+    if (!isNonEmptyString(task.title)) errors.push(`${prefix}.title is required`);
+    if (!TASK_STATES.has(task.status)) errors.push(`${prefix}.status is invalid`);
+    if (!RISK_CLASSES.has(task.riskClass)) errors.push(`${prefix}.riskClass is invalid`);
+    if (!AUTHORIZATION_STATES.has(task.authorization)) errors.push(`${prefix}.authorization is invalid`);
+    if (!Array.isArray(task.allowedPaths) || task.allowedPaths.length === 0 ||
+        !task.allowedPaths.every(isSafeRepositoryPath)) {
+      errors.push(`${prefix}.allowedPaths must contain safe repository-relative paths`);
+    }
+    if (!isStringArray(task.acceptanceCriteria, { min: 1 })) {
+      errors.push(`${prefix}.acceptanceCriteria must contain at least one non-empty criterion`);
+    }
+    if (!isStringArray(task.verification, { min: 1 })) {
+      errors.push(`${prefix}.verification must contain at least one verification method`);
+    }
+    if (!isStringArray(task.dependsOn)) errors.push(`${prefix}.dependsOn must be an array of task IDs`);
+    if (typeof task.humanApprovalRequired !== "boolean") {
+      errors.push(`${prefix}.humanApprovalRequired must be boolean`);
+    }
+    if (typeof task.humanApprovalGranted !== "boolean") {
+      errors.push(`${prefix}.humanApprovalGranted must be boolean`);
+    }
+    if (HIGH_RISK_CLASSES.has(task.riskClass) && task.humanApprovalRequired !== true) {
+      errors.push(`${prefix} risk class ${task.riskClass} requires humanApprovalRequired=true`);
+    }
+    if (task.humanApprovalGranted === true && task.authorization !== "owner-approved") {
+      errors.push(`${prefix} cannot record human approval before owner authorization`);
+    }
+  }
+
+  for (const [index, task] of graph.tasks.entries()) {
+    if (!isRecord(task) || !Array.isArray(task.dependsOn)) continue;
+    for (const dependencyId of task.dependsOn) {
+      if (!tasksById.has(dependencyId)) errors.push(`tasks[${index}] references unknown dependency: ${dependencyId}`);
+      if (dependencyId === task.id) errors.push(`task ${task.id} cannot depend on itself`);
+    }
+  }
+
+  const visiting = new Set();
+  const visited = new Set();
+  function visit(taskId) {
+    if (visiting.has(taskId)) {
+      errors.push(`dependency cycle detected at task ${taskId}`);
+      return;
+    }
+    if (visited.has(taskId)) return;
+    const task = tasksById.get(taskId);
+    if (!task || !Array.isArray(task.dependsOn)) return;
+    visiting.add(taskId);
+    for (const dependencyId of task.dependsOn) visit(dependencyId);
+    visiting.delete(taskId);
+    visited.add(taskId);
+  }
+  for (const taskId of tasksById.keys()) visit(taskId);
+
+  return [...new Set(errors)];
+}
+
+export function classifyTaskReadiness(taskId, graph) {
+  const validationErrors = validateDeliveryGraph(graph);
+  if (validationErrors.length) {
+    return { state: "INVALID_GRAPH", blockers: validationErrors };
+  }
+  const tasksById = new Map(graph.tasks.map((task) => [task.id, task]));
+  const task = tasksById.get(taskId);
+  if (!task) return { state: "UNKNOWN_TASK", blockers: [`task not found: ${taskId}`] };
+  if (!["proposed", "ready", "blocked"].includes(task.status)) {
+    return { state: "NOT_ELIGIBLE", blockers: [`task status is ${task.status}`] };
+  }
+  if (task.authorization !== "owner-approved") {
+    return { state: "WAITING_FOR_OWNER_AUTHORIZATION", blockers: ["explicit owner authorization is required"] };
+  }
+  const incompleteDependencies = task.dependsOn.filter((id) => tasksById.get(id)?.status !== "done");
+  if (incompleteDependencies.length) {
+    return { state: "BLOCKED", blockers: incompleteDependencies.map((id) => `dependency not done: ${id}`) };
+  }
+  if ((task.humanApprovalRequired || HIGH_RISK_CLASSES.has(task.riskClass)) && !task.humanApprovalGranted) {
+    return { state: "WAITING_FOR_HUMAN_APPROVAL", blockers: ["required human approval has not been recorded"] };
+  }
+  return { state: "READY", blockers: [] };
+}
+
+export function planReadyTasks(graph) {
+  const validationErrors = validateDeliveryGraph(graph);
+  if (validationErrors.length) return { valid: false, errors: validationErrors, tasks: [] };
+  return {
+    valid: true,
+    errors: [],
+    tasks: graph.tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      ...classifyTaskReadiness(task.id, graph),
+    })),
+  };
+}
+
+export function deriveEvidenceState(records, {
+  headSha = null,
+  now = Date.now(),
+  maxAgeMs = 30 * 24 * 60 * 60 * 1000,
+} = {}) {
+  if (!Array.isArray(records) || records.length === 0) {
+    return { state: "UNKNOWN", currentEvidenceIds: [], staleEvidenceIds: [], reason: "NO_EVIDENCE" };
+  }
+
+  const current = [];
+  const stale = [];
+  const invalid = [];
+  for (const record of records) {
+    if (!isRecord(record) || !isNonEmptyString(record.id) || !EVIDENCE_RESULTS.has(record.result)) {
+      invalid.push(record?.id || "unknown");
+      continue;
+    }
+    const observedAt = Date.parse(record.observedAt);
+    if (!Number.isFinite(observedAt)) {
+      invalid.push(record.id);
+      continue;
+    }
+    const expired = record.validUntil && Date.parse(record.validUntil) < now;
+    const wrongCommit = headSha && record.commitSha && record.commitSha !== headSha;
+    const tooOld = Number.isFinite(maxAgeMs) && now - observedAt > maxAgeMs;
+    if (expired || wrongCommit || tooOld) stale.push(record.id);
+    else current.push(record);
+  }
+
+  if (current.length === 0) {
+    return {
+      state: stale.length ? "STALE" : "UNKNOWN",
+      currentEvidenceIds: [],
+      staleEvidenceIds: stale,
+      invalidEvidenceIds: invalid,
+      reason: stale.length ? "NO_CURRENT_EVIDENCE" : "NO_VALID_EVIDENCE",
+    };
+  }
+
+  const hasSupport = current.some((record) => record.result === "supports");
+  const hasContradiction = current.some((record) => record.result === "contradicts");
+  const hasInconclusive = current.some((record) => record.result === "inconclusive");
+  let state = "UNKNOWN";
+  if (hasSupport && hasContradiction) state = "CONFLICTED";
+  else if (hasSupport && hasInconclusive) state = "PARTIALLY_SUPPORTED";
+  else if (hasSupport) state = "SUPPORTED";
+  else if (hasContradiction) state = "CONTRADICTED";
+
+  return {
+    state,
+    currentEvidenceIds: current.map((record) => record.id),
+    staleEvidenceIds: stale,
+    invalidEvidenceIds: invalid,
+    reason: state === "UNKNOWN" ? "ONLY_INCONCLUSIVE_EVIDENCE" : null,
+  };
+}

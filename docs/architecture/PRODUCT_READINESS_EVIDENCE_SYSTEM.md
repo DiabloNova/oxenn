@@ -73,3 +73,19 @@ The full MVP-14 pilot validation and release decision remains a separate stage. 
 ## 7. Safety and non-goals
 
 This initial implementation does not change application behavior, product entitlements, database schema, migrations, provider configuration, deployment behavior or customer data. It adds no dependency, does not call external providers, does not access production systems, and does not merge or deploy the PR. It does not create an in-product dashboard; the GitHub Actions summary and artifact are the appropriate first interface for per-PR engineering evidence.
+
+
+## 8. Relationship to the Oxenn Development Control Plane
+
+This collector is the first repository-evidence adapter for the **Oxenn Development Control Plane (ODCP)**. It is not the complete control plane and does not own product intent, task state, authorization, dependency planning, or release decisions.
+
+ODCP's governing architecture is documented in [ODCP Architecture](./ODCP_ARCHITECTURE.md). The boundary is deliberate:
+
+- The Product Specification and owner-approved product decisions define intent.
+- Git and the checked-out repository define source reality at a specific commit.
+- This report records static repository inventory, changed paths, and CI results without inferring end-to-end completion.
+- Stele remains the shared decision and delivery-task graph; GitHub remains the code, branch, pull-request, and review system.
+- Runtime evidence is a separate, explicitly authorized input. This collector does not access production systems.
+- The ODCP delivery contract is manual-only. A planner may classify dependencies and evidence, but it cannot authorize or start work.
+
+The report's existing evidence limits remain in force. In particular, file presence, heuristic test candidates, and green CI are not interchangeable with verified customer journeys or production operation.
