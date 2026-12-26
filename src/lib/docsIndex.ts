@@ -13,11 +13,11 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "docs-home",
     path: "README.md",
-    titleEn: "OXENN Documentation",
+    titleEn: "oxenn Documentation",
     titleFa: "مستندات اوژن",
     category: "product",
     categoryFa: "محصول",
-    snippet: `# OXENN Documentation  This documentation describes the OXENN product, its target architecture, user-facing behavior, APIs, services, security boundaries, and the implementation evidence available in the repository.  ## Canonical product and MVP authorities  - [MVP Product Specification](./product/OXENN_MVP_PRODUCT_SPECIFICATION.md): current owner-approved product scope and acceptance criteria. - [MVP Engineering Baseline](./project/MVP_ENGINEERING_BASELINE.md): code-level implementation mapping`
+    snippet: `# مستندات اوژن  این مجموعه، محصول اوژن، معماری هدف، رفتار قابل مشاهده برای کاربران، رابط‌های برنامه‌نویسی، خدمات، مرزهای امنیتی و شواهد پیاده‌سازی موجود در مخزن را توضیح می‌دهد.  ## مرجع‌های اصلی محصول و نسخه اولیه محصول (MVP)  - [مشخصات محصول اولیه](./product/OXENN_MVP_PRODUCT_SPECIFICATION.md): محدوده محصول و معیارهای پذیرش تأییدشده. - [خط مبنای مهندسی محصول اولیه](./project/MVP_ENGINEERING_BASELINE.md): نگاشت نیازمندی‌ها به پیاده‌سازی در کد`
   },
   {
     slug: "api",
