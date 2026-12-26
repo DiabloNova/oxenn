@@ -32,7 +32,7 @@ export default function PrivacyPage({ params }: { params: Promise<{ locale: stri
             </h1>
             <p className="text-lg text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
               {isFa
-                ? "سیاست‌های سئورچبل (seorchable.ir) در راستای تامین امنیت و حریم خصوصی داده‌های خزش‌شده و اسناد اختصاصی شما."
+                ? "سیاست‌های اوژن برای حفاظت از امنیت و حریم خصوصی داده‌های گردآوری‌شده و اسناد اختصاصی شما تدوین شده‌اند."
                 : "At seorchable.ir, we safeguard crawled corporate data and isolated schemas within secure databases."}
             </p>
           </div>
@@ -40,11 +40,11 @@ export default function PrivacyPage({ params }: { params: Promise<{ locale: stri
           <div className="glass-panel p-8 rounded-3xl border border-[var(--glass-border)] bg-[var(--glass-bg)] space-y-6">
             <h3 className="text-xl font-bold font-display flex items-center gap-2">
               <Lock className="text-emerald-400" size={20} />
-              <span>{isFa ? "۱. حریم خصوصی اسناد ورودیافته" : "1. Document Isolation"}</span>
+              <span>{isFa ? "۱. حفاظت از اسناد بارگذاری‌شده" : "1. Document Isolation"}</span>
             </h3>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed font-medium">
               {isFa
-                ? "تمام اسناد و متون بارگذاری‌شده توسط کاربران در بخش ورود اسناد (Ingest)، تحت ایزولاسیون کامل مستاجر قرار گرفته و هرگز برای آموزش مدل‌های عمومی زبان طبیعی به کار گرفته نخواهند شد."
+                ? "اسناد و متن‌های بارگذاری‌شده کاربران در بخش ورود اسناد (Ingest)، در فضای کاری مستقل هر مشتری نگهداری می‌شوند و برای آموزش مدل‌های زبانی عمومی به کار نمی‌روند."
                 : "All uploaded document chunks are processed inside sandboxed environments and isolated at the row-level (RLS). They are never shared with public LLM providers or used as training corpora."}
             </p>
 
@@ -60,11 +60,11 @@ export default function PrivacyPage({ params }: { params: Promise<{ locale: stri
 
             <h3 className="text-xl font-bold font-display flex items-center gap-2">
               <Server className="text-[#f97316]" size={20} />
-              <span>{isFa ? "۳. سیاست‌های خزش ربات‌ها" : "3. Ingestion & Crawler Compliance"}</span>
+              <span>{isFa ? "۳. رعایت دستورالعمل‌های خزنده‌ها" : "3. Ingestion & Crawler Compliance"}</span>
             </h3>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed font-medium">
               {isFa
-                ? "موتورهای خزش هوشمند ما قوانین موجود در فایل robots.txt دامنه‌ها را رعایت کرده و درخواست‌های متعددی را به سرورهای هدف جهت ایجاد ترافیک کاذب ارسال نخواهند کرد."
+                ? "خزنده‌های اوژن دستورالعمل‌های ثبت‌شده در فایل ربات‌ها (robots.txt) هر دامنه را رعایت می‌کنند و برای ایجاد ترافیک غیرواقعی، درخواست‌های اضافی به سرورها نمی‌فرستند."
                 : "Our smart Firecrawl agents respect standard robots.txt configurations. We avoid spamming target web-servers during deep link discovery."}
             </p>
           </div>

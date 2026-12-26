@@ -17,17 +17,17 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const isFa = locale === "fa";
   const title = isFa
     ? "اوژن | پلتفرم یکپارچه هوشمند برای کسب‌وکارها"
-    : "OXENN | Integrated AI-Powered Business Platform";
+    : "oxenn | Integrated AI-Powered Business Platform";
   const description = isFa
-    ? "پلتفرم یکپارچه و چندمستأجره اوژن با زیرساخت هوش مصنوعی، ابزارهای SEO، AEO و GEO را برای کمک به کسب‌وکارهای ایرانی در شناخت بازار هدف و بهبود دیده‌شدن برند فراهم می‌کند."
-    : "OXENN brings AI-powered SEO, AEO, and GEO services into one multi-tenant platform, helping Iranian businesses understand target markets and improve brand discoverability.";
+    ? "پلتفرم یکپارچه و چندمستأجره اوژن با زیرساخت هوش مصنوعی، ابزارهای بهینه‌سازی موتورهای جست‌وجو (SEO)، موتورهای پاسخ‌گو (AEO) و موتورهای مولد (GEO) را برای کمک به کسب‌وکارهای ایرانی در شناخت بازار هدف و بهبود دیده‌شدن برند فراهم می‌کند."
+    : "oxenn brings AI-powered SEO, AEO, and GEO services into one multi-tenant platform, helping Iranian businesses understand target markets and improve brand discoverability.";
 
   return {
     metadataBase: new URL(siteConfig.url),
-    title: { default: title, template: "%s | OXENN" },
+    title: { default: title, template: "%s | oxenn" },
     description,
-    applicationName: "OXENN",
-    openGraph: { title, description, siteName: "OXENN", type: "website" },
+    applicationName: "oxenn",
+    openGraph: { title, description, siteName: "oxenn", type: "website" },
   };
 }
 

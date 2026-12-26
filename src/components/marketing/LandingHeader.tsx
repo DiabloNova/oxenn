@@ -43,8 +43,8 @@ export function LandingHeader() {
     <header className="atlas-header">
       <a className="atlas-skip-link" href="#page-content">{t.nav.skipToContent}</a>
       <div className="atlas-header-inner">
-        <Link className="atlas-brand" href={`/${language}`} aria-label="OXENN">
-          <Image src="/icon.svg" alt="" width={38} height={38} priority /><span>OXENN</span>
+        <Link className="atlas-brand" href={`/${language}`} aria-label={language === "fa" ? "اوژن" : "oxenn"}>
+          <Image src="/icon.svg" alt="" width={38} height={38} priority /><span>{language === "fa" ? "اوژن" : "oxenn"}</span>
         </Link>
         <nav className="atlas-desktop-nav" aria-label={t.nav.mainNavigationLabel}>
           {navItems.map((item) => <Link key={item.href} href={item.href}>{item.label}</Link>)}

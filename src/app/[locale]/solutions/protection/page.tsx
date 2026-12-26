@@ -28,11 +28,11 @@ export default function ProtectionSolutionPage({ params }: { params: Promise<{ l
               <span>{isFa ? "محافظت از برند" : "Brand Protection"}</span>
             </span>
             <h1 className="font-display font-black text-4xl sm:text-5xl text-gradient-brand">
-              {isFa ? "محافظت معنایی و اعتبارسنجی برند" : "Semantic Brand Protection"}
+              {isFa ? "حفاظت از اعتبار و هویت برند" : "Semantic Brand Protection"}
             </h1>
             <p className="text-lg text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
               {isFa
-                ? "پایش مستمر مدل‌های هوش زبانی برای جلوگیری از تخریب برند، رفع توهم‌ها و اصلاح اطلاعات سوگیرانه."
+                ? "بررسی پاسخ مدل‌های زبانی برای شناسایی اطلاعات نادرست، سوگیری‌ها و مواردی که ممکن است به اعتبار برند آسیب بزنند."
                 : "Continuous monitoring of LLM outputs to preempt brand defamation, resolve hallucinations, and correct biased outputs."}
             </p>
           </div>
@@ -40,34 +40,34 @@ export default function ProtectionSolutionPage({ params }: { params: Promise<{ l
           <div className="glass-panel p-8 rounded-3xl border border-[var(--glass-border)] bg-[var(--glass-bg)] space-y-6">
             <h3 className="text-xl font-bold font-display flex items-center gap-2">
               <ShieldCheck className="text-emerald-400" size={22} />
-              <span>{isFa ? "۱. پایش زنده توهم برند" : "1. Live Hallucination Watch"}</span>
+              <span>{isFa ? "۱. شناسایی اطلاعات نادرست درباره برند" : "1. Live Hallucination Watch"}</span>
             </h3>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed font-medium">
               {isFa
-                ? "مدل‌های زبانی بزرگ ممکن است با ارائه‌ی پاسخ‌های توهم‌آمیز، اطلاعات نادرستی در مورد موجودیت، آدرس، تماس یا دستاوردهای کسب‌وکار شما ارائه دهند. سئورچبل این انحرافات را پایش کرده و برطرف می‌کند."
+                ? "مدل‌های زبانی بزرگ ممکن است درباره هویت، نشانی، اطلاعات تماس یا دستاوردهای کسب‌وکار شما اطلاعات نادرست ارائه دهند. اوژن این موارد را شناسایی می‌کند و برای اصلاح اطلاعات، پیشنهادهایی ارائه می‌دهد."
                 : "LLMs frequently generate false claims regarding corporate assets, services, and locations. Our semantic agent scans query models daily to flag and fix deflection risks."}
             </p>
 
             <h3 className="text-xl font-bold font-display flex items-center gap-2">
               <AlertCircle className="text-orange-400" size={22} />
-              <span>{isFa ? "۲. شناسایی ارجاعات مخرب رقابتی" : "2. Competitor Deflection Control"}</span>
+              <span>{isFa ? "۲. شناسایی ارجاع‌های نادرست به رقبا" : "2. Competitor Deflection Control"}</span>
             </h3>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed font-medium">
               {isFa
-                ? "جلوگیری از انحراف مشتریان شما به سمت رقبا در اثر سوگیری‌ها یا اشتباهات متنی چت‌بات‌ها به وسیله ارائه‌ی مراجع معنایی غنی و متصل."
+                ? "شناسایی مواردی که پاسخ چت‌بات‌ها ممکن است خدمات شما را به‌اشتباه به رقبا نسبت دهد و ارائه پیشنهادهایی برای شفاف‌ترشدن اطلاعات و منابع مرتبط با برند."
                 : "Ensure conversational search users are not redirected to competitors due to model attribution errors. We construct highly interconnected, canonical schemas that direct traffic to your true brand endpoints."}
             </p>
 
             <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 space-y-2">
-              <h4 className="text-xs font-bold text-emerald-400">{isFa ? "راهکار محافظتی هوش برند" : "Brand Defense Scope"}</h4>
+              <h4 className="text-xs font-bold text-emerald-400">{isFa ? "راهکار حفاظت از اعتبار برند" : "Brand Defense Scope"}</h4>
               <ul className="text-xs text-[var(--text-muted)] space-y-1 font-semibold">
                 <li className="flex items-center gap-1.5">
                   <CheckCircle size={14} className="text-emerald-500" />
-                  <span>{isFa ? "حفاظت شبانه‌روزی از یکپارچگی اطلاعات" : "24/7 scanning of brand factual integrity"}</span>
+                  <span>{isFa ? "پایش پیوسته سازگاری اطلاعات برند" : "24/7 scanning of brand factual integrity"}</span>
                 </li>
                 <li className="flex items-center gap-1.5">
                   <CheckCircle size={14} className="text-emerald-500" />
-                  <span>{isFa ? "کاهش خطاهای استناد و توهم برند تا ۸۵٪" : "Cuts brand citation deflection rates by up to 85%"}</span>
+                  <span>{isFa ? "کمک به کاهش ارجاع‌های نادرست و اطلاعات نادرست درباره برند" : "Cuts brand citation deflection rates by up to 85%"}</span>
                 </li>
               </ul>
             </div>

@@ -18,7 +18,7 @@ export default function IndustriesPage({ params }: { params: Promise<{ locale: s
       icon: <ShoppingBag size={24} className="text-[#38bdf8]" />,
       titleFa: "تجارت الکترونیک و فروشگاه‌ها",
       titleEn: "E-Commerce & Retail",
-      descFa: "کشف فرصت‌های خرید و حضور در پیشنهادات محصولات مدل‌های زبانی مانند ChatGPT.",
+      descFa: "شناسایی فرصت‌های خرید و افزایش احتمال حضور محصولات در پیشنهادهای مدل‌های زبانی مانند چت‌جی‌پی‌تی (ChatGPT).",
       descEn: "Optimize product entity schemas to ensure accurate recommendations in AI purchasing queries."
     },
     {
@@ -26,7 +26,7 @@ export default function IndustriesPage({ params }: { params: Promise<{ locale: s
       icon: <Landmark size={24} className="text-emerald-400" />,
       titleFa: "خدمات مالی و بانکی",
       titleEn: "Finance & Banking",
-      descFa: "مدیریت شهرت، پاسخ‌دهی دقیق به سوالات پیچیده مالی بدون توهم در نتایج هوش مصنوعی.",
+      descFa: "مدیریت اعتبار برند و بهبود دقت پاسخ‌ها به پرسش‌های پیچیده مالی در سامانه‌های هوش مصنوعی.",
       descEn: "Establish brand authority and deterministic answers for complex financial LLM prompts."
     },
     {
@@ -34,7 +34,7 @@ export default function IndustriesPage({ params }: { params: Promise<{ locale: s
       icon: <Stethoscope size={24} className="text-rose-400" />,
       titleFa: "سلامت و پزشکی",
       titleEn: "Healthcare Providers",
-      descFa: "تضمین دقت اطلاعات کلینیک‌ها و خدمات در پاسخ‌های مدل‌های درمانی.",
+      descFa: "کمک به بهبود دقت اطلاعات کلینیک‌ها و خدمات در پاسخ‌های سامانه‌های هوش مصنوعی حوزه سلامت.",
       descEn: "Ensure factual citation of medical services and locations to prevent dangerous hallucinations."
     },
     {
@@ -42,7 +42,7 @@ export default function IndustriesPage({ params }: { params: Promise<{ locale: s
       icon: <Building2 size={24} className="text-[#f97316]" />,
       titleFa: "نرم‌افزارهای سازمانی (B2B SaaS)",
       titleEn: "B2B SaaS & Technology",
-      descFa: "تثبیت سهم صدای راهکارهای سازمانی در میان جستجوهای تخصصی و تحلیل رقبای بازار.",
+      descFa: "افزایش سهم حضور راهکارهای سازمانی در جست‌وجوهای تخصصی و تحلیل رقبا در بازار.",
       descEn: "Monitor competitor capabilities and secure feature visibility in generative tech evaluations."
     },
     {
@@ -50,7 +50,7 @@ export default function IndustriesPage({ params }: { params: Promise<{ locale: s
       icon: <GraduationCap size={24} className="text-[#8b5cf6]" />,
       titleFa: "آموزش و دانشگاه‌ها",
       titleEn: "Education & Universities",
-      descFa: "ارتقای دیده‌شدن دوره‌ها و مقالات پژوهشی در موتورهای جستجوی معنایی و هوشمند.",
+      descFa: "بهبود دیده‌شدن دوره‌ها و مقاله‌های پژوهشی در موتورهای جست‌وجوی مبتنی بر هوش مصنوعی.",
       descEn: "Boost discoverability of academic programs and research outputs in semantic engines."
     }
   ];
@@ -76,7 +76,7 @@ export default function IndustriesPage({ params }: { params: Promise<{ locale: s
             </h1>
             <p className="text-lg text-[var(--text-secondary)] leading-relaxed">
               {isFa
-                ? "هر صنعتی با چالش‌های منحصر به فردی در مدل‌های زبانی روبروست. ما ساختارهای اثبات‌پذیر را برای بخش‌های مختلف پیاده‌سازی کرده‌ایم."
+                ? "هر صنعت در نحوه بازنمایی اطلاعات در مدل‌های زبانی با چالش‌های ویژه‌ای روبه‌رو است. اوژن برای حوزه‌های مختلف، راهکارهای مبتنی بر شواهد ارائه می‌کند."
                 : "Every industry faces unique risks with LLM hallucinations. We deliver structured, evidence-backed observability tailored for major sectors."}
             </p>
           </div>
@@ -97,7 +97,7 @@ export default function IndustriesPage({ params }: { params: Promise<{ locale: s
             <h3 className="text-2xl font-bold font-display">{isFa ? "صنعت شما در لیست نیست؟" : "Don't see your industry?"}</h3>
             <p className="text-[var(--text-secondary)] max-w-2xl mx-auto">
               {isFa
-                ? "فناوری هسته‌ی ما انعطاف‌پذیر است. گراف‌های دانش اختصاصی و پایش مبتنی بر مستندات، برای تمامی سازمان‌های بزرگ قابل اجراست."
+                ? "فناوری اصلی اوژن انعطاف‌پذیر است. می‌توان گراف دانش اختصاصی و پایش مبتنی بر مستندات را متناسب با نیاز سازمان‌های مختلف به کار گرفت."
                 : "Our core technology is agnostic. Private knowledge graphs and strict tenant isolation make the platform adaptable to any enterprise requirement."}
             </p>
             <div className="flex justify-center pt-2">

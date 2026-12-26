@@ -41,11 +41,11 @@ export default function DocsIndexPage({ params }: { params: Promise<{ locale: st
             <span>{isFa ? "مرکز راهنمای فنی" : "Developer & Architecture Center"}</span>
           </span>
           <h1 className="text-2xl sm:text-3xl font-black text-white font-display leading-snug">
-            {isFa ? "مستندات پلتفرم seorchable.ir" : "seorchable.ir Core Documentation"}
+            {isFa ? "مستندات پلتفرم اوژن" : "oxenn Core Documentation"}
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl">
             {isFa
-              ? "به مرکز مستندات جامع سامانه خوش آمدید. در این بخش تمامی جنبه‌های پلتفرم از جمله معماری کلی، زیرساخت امنیتی، راهنماهای کاربری و مستندات سرویس‌ها به تفکیک گردآوری شده‌اند."
+              ? "به مرکز مستندات اوژن خوش آمدید. در این بخش، اطلاعات مربوط به معماری پلتفرم، زیرساخت امنیتی، راهنمای کاربران و مستندات خدمات را به‌صورت دسته‌بندی‌شده پیدا می‌کنید."
               : "Welcome to our technical knowledge hub. Dive deep into clean architecture specs, multi-tenant isolation layers, NLP/AEO crawlers, user guides, and API integration flows."}
           </p>
         </div>

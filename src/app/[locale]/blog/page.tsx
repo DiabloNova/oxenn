@@ -14,20 +14,20 @@ export default function BlogPage({ params }: { params: Promise<{ locale: string 
   const posts = [
     {
       id: 1,
-      titleFa: "چگونه برای الگوریتم‌های موتورهای پاسخگو (AEO) بهینه‌سازی کنیم؟",
+      titleFa: "چگونه برای الگوریتم‌های موتورهای پاسخ‌گو (AEO) بهینه‌سازی کنیم؟",
       titleEn: "How to Optimize for Answer Engine Algorithms (AEO)?",
-      descFa: "بررسی عمیق استراتژی‌های نوین سئو در عصر ChatGPT و Claude برای ارتقای سهم صدای برند.",
-      descEn: "Deep dive into premium SEO strategies tailored for ChatGPT and Claude to boost your brand share.",
+      descFa: "نگاهی دقیق به راهکارهای نوین بهینه‌سازی موتورهای جست‌وجو در عصر چت‌بات‌ها برای افزایش سهم برند از پاسخ‌ها.",
+      descEn: "A closer look at modern search optimization in the age of chatbots, and how brands can improve their presence in AI-generated answers.",
       dateFa: "۱۲ اردیبهشت ۱۴۰۳",
       dateEn: "May 2, 2024",
-      author: isFa ? "تیم فنی سئورچبل" : "seorchable Tech Team",
+      author: isFa ? "تیم فنی اوژن" : "oxenn Tech Team",
       readTime: isFa ? "۵ دقیقه مطالعه" : "5 min read",
     },
     {
       id: 2,
       titleFa: "درک و رفع چالش توهم (Hallucination) مدل‌های زبانی در مورد برندها",
       titleEn: "Understanding & Fixing LLM Hallucinations About Your Brand",
-      descFa: "چرا چت‌بات‌ها خدمات برند شما را به اشتباه به رقیبان نسبت می‌دهند و چگونه می‌توان از آن جلوگیری کرد؟",
+      descFa: "چرا سامانه‌های هوش مصنوعی خدمات برند شما را به‌اشتباه به رقبا نسبت می‌دهند و چگونه می‌توان این خطا را کاهش داد؟",
       descEn: "Why models misattribute your services to rivals and how you can reclaim accurate factuality.",
       dateFa: "۲۸ فروردین ۱۴۰۳",
       dateEn: "April 17, 2024",
@@ -50,14 +50,14 @@ export default function BlogPage({ params }: { params: Promise<{ locale: string 
           <div className="text-center space-y-4">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/10 border border-orange-500/30 text-xs font-bold text-orange-400">
               <Sparkles size={12} className="animate-pulse" />
-              <span>{isFa ? "وبلاگ آموزشی سئورچبل" : "Our Educational Blog"}</span>
+              <span>{isFa ? "وبلاگ آموزشی اوژن" : "Our Educational Blog"}</span>
             </span>
             <h1 className="font-display font-black text-4xl sm:text-5xl text-gradient-brand">
               {isFa ? "آخرین یافته‌ها و مقالات آموزشی" : "Insights & Latest Findings"}
             </h1>
             <p className="text-lg text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
               {isFa
-                ? "به‌روزترین مقالات فنی در حوزه‌ی موتورهای پاسخگو، تولید محتوای بهینه‌شده AEO و بازاریابی مبتنی بر مدل‌های هوش مصنوعی."
+                ? "تازه‌ترین مقاله‌های تخصصی درباره موتورهای پاسخ‌گو، بهینه‌سازی محتوا برای موتورهای پاسخ‌گو (AEO) و بازاریابی مبتنی بر مدل‌های هوش مصنوعی."
                 : "Stay ahead with technical tutorials on Generative Engine Optimization, brand factuality, and LLM visibility trends."}
             </p>
           </div>

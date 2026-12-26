@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
 
 const reportTypes = {
-  "seo-users": { fa: "گزارش کاربران شما SEO", en: "Your SEO user reports" },
+  "seo-users": { fa: "گزارش‌های کاربران در حوزه سئو", en: "Your SEO user reports" },
   periodic: { fa: "گزارش‌های دوره‌ای", en: "Periodic reports" },
-  "aeo-brand": { fa: "گزارش‌های برند در هوش مصنوعی AEO", en: "AI brand reports (AEO)" },
-  "geo-prompts": { fa: "گزارش‌های پرامپت GEO", en: "GEO prompt reports" },
+  "aeo-brand": { fa: "گزارش‌های حضور برند در پاسخ‌های هوش مصنوعی (AEO)", en: "AI brand reports (AEO)" },
+  "geo-prompts": { fa: "گزارش پرامپت‌ها برای موتورهای مولد (GEO)", en: "GEO prompt reports" },
 } as const;
 
 interface ReportPageProps { params: Promise<{ locale: string; reportType: string }> }

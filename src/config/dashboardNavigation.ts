@@ -93,14 +93,14 @@ export const dashboardNavigation: NavigationSection[] = [
       {
         id: "aeo",
         labelEn: "AI answers (AEO)",
-        labelFa: "پاسخ‌های هوش مصنوعی (AEO)",
+        labelFa: "بهینه‌سازی برای موتورهای پاسخ‌گو (AEO)",
         href: "/dashboard/aeo",
         icon: Sparkles,
         exact: true,
         activeRoutePrefixes: ["/dashboard/aeo/audits", "/dashboard/aeo/content"],
       },
-      { id: "seo", labelEn: "Brand search rankings (SEO)", labelFa: "رتبه برند در موتورهای جستجو (SEO)", href: "/dashboard/seo", icon: Search, exact: true },
-      { id: "geo", labelEn: "AI answer optimization (GEO)", labelFa: "بهینه‌سازی پاسخ‌های هوش مصنوعی (GEO)", href: "/dashboard/geo", icon: BrainCircuit },
+      { id: "seo", labelEn: "Brand search rankings (SEO)", labelFa: "جایگاه برند در نتایج جست‌وجو (سئو)", href: "/dashboard/seo", icon: Search, exact: true },
+      { id: "geo", labelEn: "AI answer optimization (GEO)", labelFa: "بهینه‌سازی برای موتورهای مولد (GEO)", href: "/dashboard/geo", icon: BrainCircuit },
       { id: "quick-analysis", labelEn: "Quick analysis", labelFa: "تحلیل سریع", href: "/dashboard/audit/free", icon: Zap },
     ],
   },
@@ -109,10 +109,10 @@ export const dashboardNavigation: NavigationSection[] = [
     titleEn: "Reports",
     titleFa: "گزارش‌ها",
     items: [
-      { id: "seo-user-reports", labelEn: "Your search engine reports", labelFa: "گزارش‌های کاربران شما در موتورهای جستجو", href: "/dashboard/reports/seo-users", icon: FileText },
+      { id: "seo-user-reports", labelEn: "Your search engine reports", labelFa: "گزارش‌های شما از موتورهای جست‌وجو", href: "/dashboard/reports/seo-users", icon: FileText },
       { id: "periodic-reports", labelEn: "Periodic reports", labelFa: "گزارش‌های دوره‌ای", href: "/dashboard/reports/periodic", icon: CalendarClock },
       { id: "aeo-brand-reports", labelEn: "AI answer reports", labelFa: "گزارش‌های پاسخ‌های هوش مصنوعی", href: "/dashboard/reports/aeo-brand", icon: FileBarChart },
-      { id: "geo-prompt-reports", labelEn: "Prompt query reports", labelFa: "گزارش‌های کوئری‌های پرامپت", href: "/dashboard/reports/geo-prompts", icon: MessageSquareText },
+      { id: "geo-prompt-reports", labelEn: "Prompt query reports", labelFa: "گزارش‌های پرامپت‌ها", href: "/dashboard/reports/geo-prompts", icon: MessageSquareText },
     ],
   },
   {
@@ -121,7 +121,7 @@ export const dashboardNavigation: NavigationSection[] = [
     titleFa: "اقدامات",
     items: [
       { id: "content-studio", labelEn: "Content studio", labelFa: "استودیو محتوا", href: "/dashboard/content/studio", icon: PenTool },
-      { id: "prompt-research", labelEn: "Prompt research", labelFa: "تحقیقات پرامپت", href: "/dashboard/aeo/playground", icon: FlaskConical },
+      { id: "prompt-research", labelEn: "Prompt research", labelFa: "پژوهش درباره پرامپت‌ها", href: "/dashboard/aeo/playground", icon: FlaskConical },
       { id: "execution-plan", labelEn: "Execution plan", labelFa: "برنامه اجرایی", href: "/dashboard/planning", icon: ListChecks },
       { id: "marketing", labelEn: "Marketing", labelFa: "بازاریابی", href: "/dashboard/services", icon: Megaphone },
     ],
@@ -129,9 +129,9 @@ export const dashboardNavigation: NavigationSection[] = [
   {
     id: "on-page",
     titleEn: "On-page",
-    titleFa: "در صفحه",
+    titleFa: "بهینه‌سازی درون‌صفحه‌ای",
     items: [
-      { id: "search-ranking", labelEn: "Improve search rankings", labelFa: "بهبود رتبه موتورهای جستجو", href: "/dashboard/seo/technical", icon: TrendingUp },
+      { id: "search-ranking", labelEn: "Improve search rankings", labelFa: "بهبود جایگاه در نتایج جست‌وجو", href: "/dashboard/seo/technical", icon: TrendingUp },
       { id: "site-health", labelEn: "Site health", labelFa: "سلامت سایت", href: "/dashboard/audit/premium", icon: HeartPulse },
       { id: "technical-issues", labelEn: "Technical issues", labelFa: "مشکلات فنی", href: "/dashboard/technical-issues", icon: Wrench },
       { id: "product-review", labelEn: "Product review", labelFa: "بررسی محصول", href: "/dashboard/product-review", icon: ClipboardCheck },

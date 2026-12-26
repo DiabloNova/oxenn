@@ -34,7 +34,7 @@ export default function ReportsPage() {
     },
     {
       id: "sch-2",
-      name: isRtl ? "پایش ماهانه سهم صدا (SOV)" : "Monthly Competitors Analysis Summary",
+      name: isRtl ? "بررسی ماهانه سهم برند از پاسخ‌ها (SOV)" : "Monthly Competitors Analysis Summary",
       frequency: isRtl ? "اول هر ماه میلادی" : "Monthly (1st day)",
       recipient: "marketing-leads@company.com",
       status: "active"
@@ -46,11 +46,11 @@ export default function ReportsPage() {
       {/* Header */}
       <div className="text-start">
         <h1 className="text-2xl font-black text-[var(--text-primary)] font-display">
-          {isRtl ? "گزارش‌گیری و صادرات داده" : "Executive PDF Reports"}
+          {isRtl ? "تهیه گزارش و دریافت داده‌ها" : "Executive PDF Reports"}
         </h1>
         <p className="text-xs text-[var(--text-secondary)] mt-1">
           {isRtl
-            ? "تولید فایل‌های چاپی، خروجی‌های PDF غنی از نمودارها و پیکربندی ارسال خودکار ایمیل‌های گزارش هفتگی."
+            ? "تهیه گزارش‌های قابل چاپ و فایل‌های PDF همراه با نمودارها و تنظیم ارسال خودکار گزارش‌های هفتگی از طریق ایمیل."
             : "Generate comprehensive audit PDFs, manage scheduled executive dispatches, and export brand metrics tabular sheets."}
         </p>
       </div>
@@ -62,11 +62,11 @@ export default function ReportsPage() {
           <CardHeader className="text-start">
             <CardTitle className="text-sm font-black flex items-center gap-2 text-[var(--sky-blue-500)]">
               <Sparkles size={16} />
-              <span>{isRtl ? "خروجی هوشمند PDF" : "On-Demand PDF Compilation"}</span>
+              <span>{isRtl ? "تهیه هوشمند گزارش PDF" : "On-Demand PDF Compilation"}</span>
             </CardTitle>
             <CardDescription className="text-xs">
               {isRtl
-                ? "یک گزارش لوکس شامل تحلیل گوگل جمنی، خطاهای خزش وب‌سایت، استنادهای چت‌ببات‌ها و راهکارهای GEO برای ارائه به مدیران ارشد."
+                ? "گزارشی مدیریتی شامل تحلیل گوگل جمینای (Gemini)، مشکلات بررسی صفحات وب‌سایت، ارجاع‌های چت‌بات‌ها و پیشنهادهایی برای بهینه‌سازی موتورهای مولد (GEO)."
                 : "Compile a beautifully branded, multi-page executive audit summary containing crawler logs, Gemini insights, and GEO fixes."}
             </CardDescription>
           </CardHeader>
@@ -114,7 +114,7 @@ export default function ReportsPage() {
           <CardHeader className="border-b border-[var(--border)] pb-3">
             <CardTitle className="text-sm font-black flex items-center gap-2 text-[var(--orange-500)]">
               <Calendar size={16} />
-              <span>{isRtl ? "ارسال‌های خودکار زمان‌بندی شده" : "Scheduled Executive Dispatches"}</span>
+              <span>{isRtl ? "ارسال خودکار گزارش‌ها طبق زمان‌بندی" : "Scheduled Executive Dispatches"}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4 space-y-4">
@@ -135,7 +135,7 @@ export default function ReportsPage() {
 
             <Button variant="outline" className="w-full py-2.5 rounded-xl text-xs font-bold gap-2 cursor-pointer mt-2">
               <Settings size={13} />
-              <span>{isRtl ? "افزودن زمان‌بندی جدید" : "Add Scheduled Recipient"}</span>
+              <span>{isRtl ? "افزودن برنامه ارسال جدید" : "Add Scheduled Recipient"}</span>
             </Button>
           </CardContent>
         </Card>

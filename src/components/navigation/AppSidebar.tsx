@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import LinkNext from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,7 +13,6 @@ import {
   LogOut, Sun, Moon, Languages, Receipt,
   BookOpen, Shield, HelpCircle, Briefcase, Mail, Info, FileText, Sparkles, MessageSquare, Activity
 } from "lucide-react";
-import { SeorchableLogo } from "../marketing/SeorchableLogo";
 
 interface NavItem {
   href: string;
@@ -83,13 +83,13 @@ export default function AppSidebar({
       titleEn: "Products & Services",
       titleFa: "محصولات و خدمات",
       items: [
-        { href: "/solutions/aeo", icon: Sparkles, labelEn: "AEO Optimization", labelFa: "هوشمندسازی و بهینه‌سازی محتوا (AEO)" },
+        { href: "/solutions/aeo", icon: Sparkles, labelEn: "AEO Optimization", labelFa: "بهینه‌سازی برای موتورهای پاسخ‌گو (AEO)" },
         { href: "/dashboard/analytics/llm", icon: BarChart3, labelEn: "LLM Analytics", labelFa: "تحلیل مدل‌های زبانی بزرگ" },
-        { href: "/dashboard/query", icon: MessageSquare, labelEn: "Prompt Intelligence", labelFa: "تحلیل هوش مصنوعی و پرامپت" },
+        { href: "/dashboard/query", icon: MessageSquare, labelEn: "Prompt Intelligence", labelFa: "تحلیل پاسخ‌های هوش مصنوعی و پرامپت‌ها" },
         { href: "/dashboard/content", icon: LayoutDashboard, labelEn: "Content Studio", labelFa: "استودیو محتوا" },
-        { href: "/dashboard/optimization/technical", icon: Settings, labelEn: "Technical SEO", labelFa: "سئوی تکنیکال" },
+        { href: "/dashboard/optimization/technical", icon: Settings, labelEn: "Technical SEO", labelFa: "سئوی فنی" },
         { href: "/solutions/protection", icon: Shield, labelEn: "AI Advertising", labelFa: "تبلیغات در هوش مصنوعی" },
-        { href: "/docs", icon: FileText, labelEn: "Model Context Protocol (MCP)", labelFa: "اتصال داده‌ها (MCP)" },
+        { href: "/docs", icon: FileText, labelEn: "Model Context Protocol (MCP)", labelFa: "پروتکل ارتباط با زمینه مدل (MCP)" },
         { href: "/dashboard/rag", icon: Search, labelEn: "Agent Search", labelFa: "جستجوی عامل هوشمند" }
       ]
     },
@@ -197,9 +197,9 @@ export default function AppSidebar({
               {/* Drawer Header */}
               <div className="h-16 flex items-center justify-between px-6 border-b border-white/10 shrink-0">
                 <div className="flex items-center gap-2.5">
-                  <SeorchableLogo className="w-8 h-8" glow={false} />
+                  <Image src="/icon.svg" alt="" width={32} height={32} className="w-8 h-8 shrink-0 object-contain" />
                   <span className="font-bold text-slate-100 text-sm">
-                    {isFa ? "منوی پیشرفته سئورچبل" : "seorchable.ir Explorer"}
+                    {isFa ? "منوی اصلی اوژن" : "oxenn Explorer"}
                   </span>
                 </div>
                 <button
@@ -325,7 +325,7 @@ export default function AppSidebar({
                 )}
 
                 <div className="pt-2 text-center text-[9px] text-slate-500 select-none">
-                  <span>{isFa ? "قدرت‌گرفته از سئورچبل (seorchable.ir)" : "Powered by seorchable.ir"}</span>
+                  <span>{isFa ? "قدرت‌گرفته از اوژن" : "Powered by oxenn"}</span>
                 </div>
               </div>
             </motion.div>

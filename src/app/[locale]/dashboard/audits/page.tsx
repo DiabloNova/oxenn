@@ -23,16 +23,16 @@ export default async function AuditsPage({ params, searchParams }: AuditsPagePro
   return (
     <div className="space-y-6" dir={isFa ? "rtl" : "ltr"}>
       <header className="flex flex-wrap items-end justify-between gap-4"><div>
-        <h1 className="text-2xl font-black text-[var(--text-primary)]">{isFa ? "گزارش‌های ممیزی" : "Audit reports"}</h1>
+        <h1 className="text-2xl font-black text-[var(--text-primary)]">{isFa ? "گزارش‌های بررسی" : "Audit reports"}</h1>
         <p className="mt-2 text-sm text-[var(--text-secondary)]">{isFa ? "گزارش‌های ثبت‌شده در فضای کاری شما" : "Saved audit reports for your workspace"}</p>
-      </div><Link className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--muted-surface)]" href={`/${locale}/dashboard/audit/premium`}>{isFa ? "اجرای ممیزی جدید" : "Run a new audit"}</Link></header>
+      </div><Link className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--muted-surface)]" href={`/${locale}/dashboard/audit/premium`}>{isFa ? "اجرای بررسی جدید" : "Run a new audit"}</Link></header>
       <form action={basePath} method="get" className="flex max-w-xl gap-2">
         <input type="search" name="q" defaultValue={result.query} placeholder={isFa ? "جست‌وجوی نشانی وب‌سایت" : "Search website URL"} aria-label={isFa ? "جست‌وجوی گزارش‌ها" : "Search audit reports"} className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-sm text-[var(--text-primary)]" />
         <button type="submit" className="rounded-xl bg-[var(--color-primary-600)] px-4 py-2 text-sm font-bold text-white">{isFa ? "جست‌وجو" : "Search"}</button>
       </form>
       {result.audits.length === 0 ? <section className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-8 text-center">
         <h2 className="font-bold text-[var(--text-primary)]">{result.query ? (isFa ? "گزارشی مطابق جست‌وجو پیدا نشد" : "No matching audit reports") : (isFa ? "هنوز گزارشی ثبت نشده است" : "No audit reports yet")}</h2>
-        <p className="mt-2 text-sm text-[var(--text-secondary)]">{isFa ? "پس از اجرای ممیزی، گزارش واقعی آن در این بخش نمایش داده می‌شود." : "Reports will appear here after an audit has been completed and saved."}</p>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">{isFa ? "پس از انجام بررسی، گزارش آن در این بخش نمایش داده می‌شود." : "Reports will appear here after an audit has been completed and saved."}</p>
       </section> : <section className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)]"><div className="divide-y divide-[var(--border)]">
         {result.audits.map((audit) => <Link key={audit.id} href={`${basePath}/${audit.id}`} className="flex flex-wrap items-center justify-between gap-4 p-5 transition-colors hover:bg-[var(--muted-surface)]">
           <div className="min-w-0 flex-1"><h2 className="truncate font-bold text-[var(--text-primary)]">{audit.url}</h2><p className="mt-1 text-xs text-[var(--text-secondary)]">{formatDate(audit.createdAt)} · {isFa ? `${audit.pagesAnalyzed} صفحه بررسی‌شده` : `${audit.pagesAnalyzed} pages analyzed`}</p></div>

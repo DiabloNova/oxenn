@@ -277,7 +277,7 @@ export default function InvoicePaymentPage({ params }: { params: Promise<{ local
                       <p className="text-xs font-bold text-white">{invoiceData.plan}</p>
                       <p className="text-[10px] text-slate-400">
                         {isFa
-                          ? "دسترسی نامحدود سالانه به ابزارهای تحلیل AEO، GEO و رصد رقابتی"
+                          ? "دسترسی نامحدود سالانه به ابزارهای بهینه‌سازی برای موتورهای پاسخ‌گو (AEO)، موتورهای مولد (GEO) و پایش رقبا"
                           : "Annual unlimited license to AEO tools, entity graphs, and competitor radar."}
                       </p>
                     </div>

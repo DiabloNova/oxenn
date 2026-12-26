@@ -40,7 +40,7 @@ export default function RegisterPage({ params }: { params: Promise<{ locale: str
 
   const t = {
     title: isFa ? "ایجاد حساب کاربری" : "Create your account",
-    desc: isFa ? "برای ساخت حساب، اطلاعات زیر را وارد کنید." : "Enter your details to create your Oxenn account.",
+    desc: isFa ? "برای ساخت حساب، اطلاعات زیر را وارد کنید." : "Enter your details to create your oxenn account.",
     firstName: isFa ? "نام" : "First name",
     lastName: isFa ? "نام خانوادگی" : "Last name",
     email: isFa ? "آدرس ایمیل" : "Email address",

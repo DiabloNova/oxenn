@@ -47,33 +47,33 @@ export default function DocumentIngestionPage() {
 
   // Localization strings
   const strings = {
-    title: isRtl ? "ورود و پردازش پیشرفته اسناد" : "Advanced Document Ingestion",
+    title: isRtl ? "بارگذاری و پردازش پیشرفته اسناد" : "Advanced Document Ingestion",
     description: isRtl
-      ? "اسناد متنی یا مقالات خود را بارگذاری کنید تا فرآیند پاک‌سازی، خردکردن (Chunking) و تولید بردار جاسازی آغاز شود."
+      ? "اسناد متنی یا مقاله‌های خود را بارگذاری کنید تا پاک‌سازی متن، تقسیم آن به بخش‌های کوچک‌تر و تبدیل محتوا به بردارهای عددی آغاز شود."
       : "Ingest and process your proprietary text or report files to feed the RAG semantic memory and graph systems.",
-    uploadZoneTitle: isRtl ? "کادر بارگذاری فایل متنی" : "Drag & Drop Upload Zone",
+    uploadZoneTitle: isRtl ? "ناحیه بارگذاری فایل متنی" : "Drag & Drop Upload Zone",
     uploadZoneDesc: isRtl
-      ? "فایل خود با فرمت .txt، .md یا .json را به اینجا بکشید یا برای مرور کلیک کنید"
+      ? "فایل با فرمت .txt، .md یا .json را اینجا رها کنید یا برای انتخاب آن کلیک کنید"
       : "Drag and drop your .txt, .md, or .json file here, or click to browse",
     uploadLimit: isRtl ? "حداکثر حجم قابل پذیرش: ۳ مگابایت" : "Maximum supported size: 3MB",
-    textInputTitle: isRtl ? "ورودی متنی جایگزین" : "Alternative Direct Text Input",
+    textInputTitle: isRtl ? "ورودی مستقیم متن" : "Alternative Direct Text Input",
     textInputPlaceholder: isRtl
-      ? "در صورتی که فایل ندارید، متن خام گزارش یا سند خود را مستقیماً در این بخش کپی و پیست کنید..."
+      ? "اگر فایلی ندارید، متن گزارش یا سند خود را مستقیماً در این بخش وارد کنید..."
       : "Paste raw document content, interview transcripts, or brand reports directly here...",
-    processBtn: isRtl ? "شروع پردازش و اینجکشن" : "Process & Index Document",
-    processBtnActive: isRtl ? "در حال پردازش و بردارسازی معنایی..." : "Processing & Vectorizing Context...",
+    processBtn: isRtl ? "شروع پردازش و ثبت سند" : "Process & Index Document",
+    processBtnActive: isRtl ? "در حال پردازش و تبدیل متن به بردارهای عددی..." : "Processing & Vectorizing Context...",
     readingFile: isRtl ? "در حال خواندن محتوای فایل..." : "Reading file content...",
     fileSelected: isRtl ? "فایل انتخاب‌شده" : "Selected File",
     size: isRtl ? "حجم" : "Size",
     removeFile: isRtl ? "حذف فایل" : "Remove File",
     successTitle: isRtl ? "پردازش سند با موفقیت انجام شد!" : "Document Ingestion Completed Successfully!",
     successDesc: isRtl
-      ? "گراف دانش محلی و بانک برداری شما غنی‌سازی شدند. جزئیات خردکردن:"
+      ? "گراف دانش و پایگاه داده برداری شما به‌روزرسانی شدند. جزئیات تقسیم متن:"
       : "Your local knowledge graph and vector indices are now fully updated. Extraction stats:",
-    totalChunks: isRtl ? "مجموع چانک‌ها" : "Total Chunks",
-    processedChunks: isRtl ? "چانک‌های پردازش‌شده" : "Processed Chunks",
-    failedChunks: isRtl ? "چانک‌های ناموفق" : "Failed Chunks",
-    tenantId: isRtl ? "شناسه مستأجر" : "Tenant Isolation ID",
+    totalChunks: isRtl ? "تعداد کل بخش‌های متنی" : "Total Chunks",
+    processedChunks: isRtl ? "بخش‌های متنی پردازش‌شده" : "Processed Chunks",
+    failedChunks: isRtl ? "بخش‌های متنی ناموفق" : "Failed Chunks",
+    tenantId: isRtl ? "شناسه فضای کاری" : "Tenant Isolation ID",
     errorTitle: isRtl ? "خطا در فرآیند بارگذاری داده" : "Ingestion Pipeline Failed",
     validationError: isRtl ? "لطفاً فایل متنی را انتخاب کرده یا متن خام را وارد کنید." : "Please provide a file or enter text content before processing.",
     fileReadError: isRtl ? "خطا در خواندن محتوای فایل متنی." : "Failed to parse text-based file contents.",
@@ -96,7 +96,7 @@ export default function DocumentIngestionPage() {
     if (!validExtensions.includes(extension)) {
       setActionError(
         isRtl
-          ? "فرمت فایل نامعتبر است. فقط اسناد متنی (TXT، MD، JSON) پذیرفته می‌شوند."
+          ? "قالب فایل معتبر نیست. فقط فایل‌های متنی با فرمت TXT، MD یا JSON پذیرفته می‌شوند."
           : "Invalid file format. Only TXT, MD, and JSON are supported."
       );
       return;
@@ -426,7 +426,7 @@ export default function DocumentIngestionPage() {
                   <div className="pt-2 border-t border-white/5">
                     <p className="text-[10px] font-bold text-red-400 mb-1.5 flex items-center gap-1">
                       <AlertCircle size={10} />
-                      <span>{isRtl ? "خطاهای جزئی استخراج:" : "Partial Ingestion Warnings:"}</span>
+                      <span>{isRtl ? "هشدارهای جزئی هنگام استخراج:" : "Partial Ingestion Warnings:"}</span>
                     </p>
                     <div className="max-h-24 overflow-y-auto space-y-1 pr-1">
                       {successResult.errors.map((err, idx) => (
@@ -463,29 +463,29 @@ export default function DocumentIngestionPage() {
             <CardHeader>
               <CardTitle className="text-xs font-bold uppercase tracking-wider text-[var(--color-accent-600)] flex items-center gap-1.5">
                 <Cpu size={12} />
-                <span>{isRtl ? "مراحل ۷ گانه پردازش" : "7-Stage AI Processing Pipeline"}</span>
+                <span>{isRtl ? "هفت مرحله پردازش هوشمند" : "7-Stage AI Processing Pipeline"}</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-xs text-[var(--text-secondary)] leading-relaxed">
               <div className="flex gap-3 items-start">
                 <span className="w-5 h-5 bg-white/5 border border-white/10 rounded-md flex items-center justify-center text-[10px] font-bold text-white/55 flex-shrink-0">۱</span>
-                <p>{isRtl ? "نرمال‌سازی و پاک‌سازی الفبای فارسی" : "Text cleanup & Farsi character normalization."}</p>
+                <p>{isRtl ? "یکسان‌سازی و پاک‌سازی نویسه‌های فارسی" : "Text cleanup & Farsi character normalization."}</p>
               </div>
               <div className="flex gap-3 items-start">
                 <span className="w-5 h-5 bg-white/5 border border-white/10 rounded-md flex items-center justify-center text-[10px] font-bold text-white/55 flex-shrink-0">۲</span>
-                <p>{isRtl ? "تقسیم‌بندی معنایی و حفظ یکپارچگی نیم‌فاصله" : "Persian-syntax aware context chunking."}</p>
+                <p>{isRtl ? "تقسیم متن بر پایه معنا و حفظ نیم‌فاصله‌ها" : "Persian-syntax aware context chunking."}</p>
               </div>
               <div className="flex gap-3 items-start">
                 <span className="w-5 h-5 bg-white/5 border border-white/10 rounded-md flex items-center justify-center text-[10px] font-bold text-white/55 flex-shrink-0">۳</span>
-                <p>{isRtl ? "استخراج بردار معنایی ۷۶۸ بعدی" : "Dense 768-dim text vector embedding mapping."}</p>
+                <p>{isRtl ? "تولید بردار معنایی با ۷۶۸ بُعد" : "Dense 768-dim text vector embedding mapping."}</p>
               </div>
               <div className="flex gap-3 items-start">
                 <span className="w-5 h-5 bg-white/5 border border-white/10 rounded-md flex items-center justify-center text-[10px] font-bold text-white/55 flex-shrink-0">۴</span>
-                <p>{isRtl ? "تحلیل احساسات و بار قطبی کلمات" : "Zod-enforced cognitive sentiment scoring."}</p>
+                <p>{isRtl ? "تحلیل نگرش و بار معنایی واژه‌ها" : "Zod-enforced cognitive sentiment scoring."}</p>
               </div>
               <div className="flex gap-3 items-start">
                 <span className="w-5 h-5 bg-white/5 border border-white/10 rounded-md flex items-center justify-center text-[10px] font-bold text-white/55 flex-shrink-0">۵</span>
-                <p>{isRtl ? "بارگذاری تراکنش‌محور بردارها در دیتابیس" : "Secure tenant-isolated database vector insertion."}</p>
+                <p>{isRtl ? "ثبت بردارها در پایگاه داده به‌صورت تراکنشی" : "Secure tenant-isolated database vector insertion."}</p>
               </div>
             </CardContent>
           </Card>
