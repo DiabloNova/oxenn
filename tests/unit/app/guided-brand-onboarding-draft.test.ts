@@ -10,7 +10,7 @@ const fallback = {
   organizationType: "brand" as const,
   websiteUrl: "",
   brandName: "",
-  businessSector: "",
+  businessSector: "" as const,
   aliases: [],
   aliasInput: "",
   marketScope: "global" as const,
@@ -52,7 +52,7 @@ describe("guided brand onboarding draft persistence", () => {
       ...fallback,
       websiteUrl: "https://example.com",
       brandName: "Example",
-      businessSector: "technology_software",
+      businessSector: "technology_software" as const,
       competitors: [{
         domain: "rival.com",
         name: "Rival",
