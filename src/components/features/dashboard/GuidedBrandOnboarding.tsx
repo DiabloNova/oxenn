@@ -755,6 +755,15 @@ export function GuidedBrandOnboarding() {
     }
   };
 
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+    if (step < 4) {
+      event.preventDefault();
+      next();
+      return;
+    }
+    void finish(event);
+  };
+
   const cardClass = "rounded-2xl border p-4 text-start transition-colors";
   const inputClass = "w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--sky-blue-500)] focus:ring-2 focus:ring-[var(--sky-blue-500)]/15";
   const selectedCompetitors = draft.competitors.filter((candidate) => candidate.selected);
@@ -830,7 +839,7 @@ export function GuidedBrandOnboarding() {
           {error && <p role="alert" aria-live="assertive" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm leading-6 text-rose-500">{error}</p>}
         </section>
       ) : (
-      <form onSubmit={finish} className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm md:p-8">
+      <form onSubmit={handleFormSubmit} className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm md:p-8">
         {step === 0 && (
           <div className="space-y-5">
             <div className="space-y-1">
