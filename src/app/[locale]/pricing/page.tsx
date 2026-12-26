@@ -78,29 +78,29 @@ export default function PricingPage() {
   const strings = {
     title: isRtl ? "طرح‌های اشتراک و تعرفه‌ها" : "Enterprise Grade Pricing",
     subtitle: isRtl
-      ? "پیکربندی هوشمند و ممیزی دیده‌شدن برند خود در مدل‌های زبانی با پلن‌های متناسب با مقیاس کسب‌وکار شما."
+      ? "تنظیم خدمات و تحلیل میزان دیده‌شدن برند در مدل‌های زبانی، با طرح‌هایی متناسب با اندازه کسب‌وکار شما."
       : "Start measuring and optimizing your LLM footprint. Choose the subscription matching your scale.",
 
     // Plans Copy
-    freeTitle: isRtl ? "پلن رایگان (Free)" : "Free",
+    freeTitle: isRtl ? "طرح رایگان" : "Free",
     freePrice: "0",
-    freeDesc: isRtl ? "برای آزمایش اولیه ساختار و خزش فرضی" : "Perfect for initial audit evaluations",
+    freeDesc: isRtl ? "برای آشنایی اولیه با ساختار سایت و بررسی محدود آن" : "Perfect for initial audit evaluations",
     freeFeatures: isRtl
-      ? ["ممیزی دامنه‌های محدود", "شاخص دیده‌شدن پایه", "خلاصه گزارش‌های آماری"]
+      ? ["بررسی تعداد محدودی دامنه", "شاخص دیده‌شدن پایه", "خلاصه گزارش‌های آماری"]
       : ["Limited brand audits", "Basic visibility scoring", "Historical overview summaries"],
 
-    proTitle: isRtl ? "پلن حرفه‌ای (Professional)" : "Professional",
+    proTitle: isRtl ? "طرح حرفه‌ای" : "Professional",
     proPrice: isRtl ? "۱,۵۰۰,۰۰۰" : "49",
     proDesc: isRtl ? "برای رشد مستمر و پایش دائم دیده‌شدن" : "For growing startups & active brands",
     proFeatures: isRtl
-      ? ["پایش مداوم و خودکار", "گزارش‌های پیشرفته PDF", "تحلیل عمیق بر مبنای جمنی", "دسترسی به ۲ فضای کاری مجزا"]
+      ? ["پایش مداوم و خودکار", "گزارش‌های پیشرفته PDF", "تحلیل پیشرفته با استفاده از مدل جمینای (Gemini)", "دسترسی به ۲ فضای کاری مجزا"]
       : ["Continuous brand monitoring", "Advanced PDF export reports", "Google Gemini insights access", "Up to 2 active brand workspaces"],
 
-    entTitle: isRtl ? "پلن سازمانی (Enterprise)" : "Enterprise",
+    entTitle: isRtl ? "طرح سازمانی" : "Enterprise",
     entPrice: isRtl ? "تماس بگیرید" : "Custom",
     entDesc: isRtl ? "برای برندهای بزرگ سازمانی و هلدینگ‌ها" : "For large scale holding groups & agencies",
     entFeatures: isRtl
-      ? ["تعداد نامحدود فضاهای کاری", "دسترسی کامل اعضای تیم", "دسترسی تام به REST API و MCP", "پشتیبانی ۲۴ ساعته اختصاصی"]
+      ? ["تعداد نامحدود فضاهای کاری", "دسترسی کامل اعضای تیم", "دسترسی کامل به رابط برنامه‌نویسی (API) و پروتکل ارتباط با زمینه مدل (MCP)", "پشتیبانی ۲۴ ساعته اختصاصی"]
       : ["Unlimited active brands", "Multi-seat team workspace access", "Full REST API & MCP Server access", "Dedicated priority support agent"],
 
     currency: isRtl ? "تومان / ماه" : "$ / mo",
@@ -111,7 +111,7 @@ export default function PricingPage() {
     // Modals
     registerTitle: isRtl ? "🔐 ثبت‌نام و فعال‌سازی اشتراک" : "🔐 Register to Activate Plan",
     registerDesc: isRtl
-      ? "لطفاً ابتدا حساب کاربری سازمانی خود را برای اعمال تغییرات لایسنس فعال فرمایید."
+      ? "برای اعمال تغییرات مجوز اشتراک، ابتدا حساب کاربری سازمانی خود را فعال کنید."
       : "Please create your corporate account first to activate your selected billing license.",
     registerBtn: isRtl ? "ثبت‌نام و ادامه خرید" : "Create Account & Continue",
 
@@ -119,7 +119,7 @@ export default function PricingPage() {
     workspaceDesc: isRtl
       ? "مشخصات و دامنه وب‌سایت اصلی سازمان خود را برای شروع پایش دائم سیستم وارد کنید."
       : "Input your primary audited domain and brand name to launch your dedicated monitoring space.",
-    workspaceNameLabel: isRtl ? "نام تجاری فضای کاری" : "Workspace / Brand Name",
+    workspaceNameLabel: isRtl ? "نام برند در فضای کاری" : "Workspace / Brand Name",
     targetDomainLabel: isRtl ? "آدرس وب‌سایت سازمان (دامنه)" : "Target Web Domain URL",
     workspaceBtn: isRtl ? "ایجاد فضا و ورود به داشبورد" : "Provision Workspace & Enter Dashboard"
   };
