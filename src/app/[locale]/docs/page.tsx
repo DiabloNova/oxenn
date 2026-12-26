@@ -41,7 +41,7 @@ export default function DocsIndexPage({ params }: { params: Promise<{ locale: st
             <span>{isFa ? "مرکز راهنمای فنی" : "Developer & Architecture Center"}</span>
           </span>
           <h1 className="text-2xl sm:text-3xl font-black text-white font-display leading-snug">
-            {isFa ? "مستندات پلتفرم اوژن" : "seorchable.ir Core Documentation"}
+            {isFa ? "مستندات پلتفرم اوژن" : "oxenn Core Documentation"}
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl">
             {isFa
