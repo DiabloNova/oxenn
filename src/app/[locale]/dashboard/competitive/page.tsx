@@ -23,11 +23,11 @@ export default function CompetitivePage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-[var(--text-primary)] font-display">
-            {isRtl ? "تحلیل رقابتی هوشمند (Competitive Intel)" : "Competitive Intelligence"}
+            {isRtl ? "تحلیل رقبا" : "Competitive Intelligence"}
           </h1>
           <p className="text-xs text-[var(--text-secondary)] mt-1">
             {isRtl
-              ? "پایش سهم صدای مدل‌های زبانی بزرگ، مقایسه شاخص‌های کلیدی محتوا و بهینه‌سازی فنی شما با ۵ رقیب اصلی."
+              ? "بررسی سهم حضور برند در پاسخ‌های مدل‌های زبانی بزرگ و مقایسه شاخص‌های اصلی محتوا و سئوی فنی با پنج رقیب اصلی."
               : "Compare brand metrics, content strategies, and SEO indicators directly with up to 5 competitors."}
           </p>
         </div>
