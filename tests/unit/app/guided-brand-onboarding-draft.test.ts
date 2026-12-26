@@ -15,6 +15,7 @@ const fallback = {
   marketScope: "global" as const,
   country: "",
   primaryLanguage: "en" as const,
+  competitors: [],
 };
 
 describe("guided brand onboarding draft persistence", () => {
