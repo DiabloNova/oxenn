@@ -96,9 +96,8 @@ test('readiness report distinguishes the checked-out merge revision from the PR 
 test('Platform Admin database changes only match Platform Admin test paths', () => {
   const files = [
     'tests/db/disposable-database.test.ts',
-    'tests/db/platform-admin/migrations.test.ts',
+    'tests/unit/core/tenant-context/table-ownership-registry.test.ts',
     'tests/unit/database/aeo-persistence-preflight.test.ts',
-    'tests/unit/database/platform-admin/schema.test.ts',
   ];
   const platformAdmin = buildReport({
     files, productSpec: '', changes: [{ status: 'M', path: 'database/platform-admin/schema/index.ts' }],
@@ -107,8 +106,7 @@ test('Platform Admin database changes only match Platform Admin test paths', () 
     files, productSpec: '', changes: [{ status: 'M', path: 'database/schema/index.ts' }],
   });
   assert.deepEqual(platformAdmin.changes.files[0].testCandidates, [
-    'tests/db/platform-admin/migrations.test.ts',
-    'tests/unit/database/platform-admin/schema.test.ts',
+    'tests/unit/core/tenant-context/table-ownership-registry.test.ts',
   ]);
   assert.deepEqual(workspace.changes.files[0].testCandidates, [
     'tests/db/disposable-database.test.ts',
