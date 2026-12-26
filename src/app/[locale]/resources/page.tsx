@@ -18,16 +18,16 @@ export default function ResourcesPage({ params }: { params: Promise<{ locale: st
       icon: <BookOpen size={32} className="text-[#38bdf8]" />,
       titleFa: "مستندات فنی",
       titleEn: "Technical Documentation",
-      descFa: "آموزش‌های گام‌به‌گام و مستندات API برای توسعه‌دهندگان.",
+      descFa: "آموزش‌های گام‌به‌گام و مستندات رابط برنامه‌نویسی (API) برای توسعه‌دهندگان.",
       descEn: "Step-by-step guides, architecture overview, and API references.",
       link: `/${locale}/docs`
     },
     {
       id: "blog",
       icon: <FileText size={32} className="text-[#f97316]" />,
-      titleFa: "وبلاگ مهندسی",
+      titleFa: "وبلاگ تخصصی",
       titleEn: "Engineering Blog",
-      descFa: "آخرین مقالات، تکنیک‌های بهینه‌سازی GEO و اخبار پلتفرم.",
+      descFa: "آخرین مقاله‌ها، روش‌های بهینه‌سازی برای موتورهای مولد (GEO) و خبرهای پلتفرم.",
       descEn: "Latest insights on LLM optimization, GEO strategies, and engineering updates.",
       link: `/${locale}/blog`
     },
@@ -59,11 +59,11 @@ export default function ResourcesPage({ params }: { params: Promise<{ locale: st
               <span>{isFa ? "مرکز منابع" : "Resource Center"}</span>
             </span>
             <h1 className="font-display font-black text-4xl sm:text-5xl text-gradient-brand">
-              {isFa ? "دانش‌نامه هوش مصنوعی" : "Knowledge & Resources"}
+              {isFa ? "دانش‌نامه و منابع تخصصی" : "Knowledge & Resources"}
             </h1>
             <p className="text-lg text-[var(--text-secondary)] leading-relaxed">
               {isFa
-                ? "هر آنچه برای شروع بهینه‌سازی موتورهای پاسخگو، آموزش تیم‌ها، و درک عمیق‌تر از سیستم‌های ما نیاز دارید."
+                ? "هرآنچه برای آغاز بهینه‌سازی موتورهای پاسخ‌گو (AEO)، آموزش تیم‌ها و شناخت بهتر خدمات اوژن نیاز دارید."
                 : "Everything you need to master Generative Engine Optimization, train your team, and understand our architecture."}
             </p>
           </div>
