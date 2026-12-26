@@ -52,6 +52,7 @@ describe("CompetitorSearchService", () => {
       manuallyAdded: false,
       evidenceQuery: expect.stringContaining("weltweit"),
     });
+    expect(result.candidates[0].evidenceQuery).toContain("(brand.com)");
   });
 
   it("does not broaden geography when one or two valid candidates are already found", async () => {
@@ -97,6 +98,30 @@ describe("CompetitorSearchService", () => {
     expect(result.expandedGeography).toBe(true);
     expect(result.expansionMode).toBe("geographic");
     expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it("widens primary-plus-international searches to global exactly once when no candidate is found", async () => {
+    vi.stubEnv("COMPETITOR_SEARCH_PROVIDER_ORDER", "exa");
+    const search = vi.fn().mockResolvedValue([]);
+    const service = new CompetitorSearchService([provider("exa", search)]);
+
+    const result = await service.discover({
+      brandName: "Brand",
+      businessSector: "technology_software",
+      aliases: [],
+      websiteUrl: "https://brand.com",
+      country: "Germany",
+      primaryLanguage: "en",
+      marketScope: "primary_plus_international",
+    });
+
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search.mock.calls[0][0].query).toContain("international markets");
+    expect(search.mock.calls[1][0].query).toContain("worldwide");
+    expect(search.mock.calls[0][0].country).toBe("");
+    expect(search.mock.calls[1][0].country).toBe("");
+    expect(result.expansionMode).toBe("geographic");
+    expect(result.expandedGeography).toBe(true);
   });
 
   it("uses a broader query rather than an impossible wider geography for the global market", async () => {
