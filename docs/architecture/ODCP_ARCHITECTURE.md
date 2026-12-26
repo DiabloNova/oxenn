@@ -6,7 +6,8 @@ visibility: internal
 
 **Version:** 0.1.0  
 **Status:** Initial implementation architecture for PR #222  
-**Repository baseline:** `productization/phase-1-ws0-baseline-2026-12-17` at `39285bcca82fcc49bdfafdc2a413d78da63fe163`  
+**Initial source-audit baseline:** PR #222 branch at `39285bcca82fcc49bdfafdc2a413d78da63fe163` (before ODCP implementation commits)  
+**Implementation branch:** `productization/phase-1-ws0-baseline-2026-12-17`; the live head is tracked by PR #222 and must not be inferred from the audit baseline  
 **Architecture class:** Internal engineering control plane; not a customer-facing Oxenn product domain  
 **Execution policy:** Manual-only; no autopilot
 
