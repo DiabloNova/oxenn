@@ -209,11 +209,11 @@ function getProviderCountry(scope: MarketScope, country: string): string {
   return scope === "global" || scope === "primary_plus_international" ? "" : country;
 }
 
-function buildQuery(request: CompetitorSearchRequest, expanded: boolean): string {
+function buildQuery(request: CompetitorSearchRequest, expanded: boolean, websiteDomain: string): string {
   const brand = request.brandName.trim().replace(/["']/g, "");
   const country = request.country.trim().replace(/["']/g, "");
   const aliases = request.aliases.slice(0, 3).map((alias) => alias.trim()).filter(Boolean);
-  const identity = [brand, ...aliases].join(" ");
+  const identity = [brand, ...aliases, `(${websiteDomain})`].join(" ");
   const sector = getBusinessSectorSearchTerm(request.businessSector, request.primaryLanguage);
   const subject = request.primaryLanguage === "fa"
     ? `${identity} در حوزه ${sector}`
@@ -354,7 +354,7 @@ export class CompetitorSearchService {
     const website = normalizeWebsiteUrl(input.websiteUrl);
     if (!website) throw new Error("INVALID_COMPETITOR_SEARCH_WEBSITE");
 
-    const initialQuery = buildQuery(input, false);
+    const initialQuery = buildQuery(input, false, website.domain);
     const first = await this.searchWithFallback({
       query: initialQuery,
       country: getProviderCountry(input.marketScope, input.country),
@@ -373,7 +373,7 @@ export class CompetitorSearchService {
     // Global is already the widest geographic scope, so its single retry broadens search intent.
     if (candidates.length === 0) {
       const broaderScope = BROADER_MARKET_SCOPE[input.marketScope];
-      const expandedQuery = buildQuery(input, true);
+      const expandedQuery = buildQuery(input, true, website.domain);
       try {
         const expanded = await first.provider.search({
           query: expandedQuery,
