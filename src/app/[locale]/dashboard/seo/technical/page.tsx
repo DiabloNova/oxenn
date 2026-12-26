@@ -197,9 +197,9 @@ export default function TechnicalSeoPage() {
               <Info size={18} />
               <span>
                 {unavailableReason === "registered_website_required"
-                  ? (isRtl ? "ابتدا وب‌سایت فضای کاری را ثبت کنید" : "Register a Website for this فضای کاری first")
+                  ? (isRtl ? "ابتدا وب‌سایت فضای کاری را ثبت کنید" : "Register a Website for this Workspace first")
                   : unavailableReason === "website_requires_restoration"
-                    ? (isRtl ? "وب‌سایت حذف‌شده نیازمند بازیابی است" : "The deleted فضای کاری Website must be restored")
+                    ? (isRtl ? "وب‌سایت حذف‌شده نیازمند بازیابی است" : "The deleted Workspace Website must be restored")
                     : (isRtl ? "بررسی فنی هنوز آماده نیست" : "Technical audit is not available yet")}
               </span>
             </div>
@@ -207,11 +207,11 @@ export default function TechnicalSeoPage() {
               {unavailableReason === "registered_website_required"
                 ? (isRtl
                     ? "هنوز وب‌سایتی برای این فضای کاری ثبت نشده است. ابتدا وب‌سایت را در مرحله تکمیل فضای کاری متصل کنید."
-                    : "No Website is registered for this فضای کاری. Connect its Website during فضای کاری completion before running this audit.")
+                    : "No Website is registered for this Workspace. Connect its Website during Workspace completion before running this audit.")
                 : unavailableReason === "website_requires_restoration"
                   ? (isRtl
                       ? "وب‌سایتی که به‌صورت نرم‌افزاری حذف شده، همچنان جایگاه یکتای این فضای کاری را اشغال می‌کند. ابتدا آن وب‌سایت را بازیابی کنید یا وضعیتش را مشخص کنید."
-                      : "The soft-deleted Website still occupies this فضای کاری's permanent Website slot. Restore or otherwise resolve that Website before running this audit.")
+                      : "The soft-deleted Website still occupies this Workspace's permanent Website slot. Restore or otherwise resolve that Website before running this audit.")
                   : (isRtl
                       ? "برای ارائه نتیجه معتبر، به داده‌های واقعی خزش وب‌سایت ثبت‌شده نیاز است. تا آن زمان هیچ امتیاز، خطا یا نتیجه آزمایشی نمایش داده یا ذخیره نمی‌شود."
                       : "Real crawl evidence for the registered Website is required before this audit can report findings. No sample scores, findings, or placeholder pages are displayed or stored.")}
