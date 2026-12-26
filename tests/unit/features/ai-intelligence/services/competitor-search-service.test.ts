@@ -33,6 +33,7 @@ describe("CompetitorSearchService", () => {
 
     const result = await service.discover({
       brandName: "Brand",
+      businessSector: "technology_software",
       aliases: [],
       websiteUrl: "https://brand.com",
       country: "Germany",
@@ -53,20 +54,16 @@ describe("CompetitorSearchService", () => {
     });
   });
 
-  it("performs only one broader search when fewer than three candidates are found", async () => {
+  it("does not broaden geography when one or two valid candidates are already found", async () => {
     vi.stubEnv("COMPETITOR_SEARCH_PROVIDER_ORDER", "tavily");
-    const search = vi.fn()
-      .mockResolvedValueOnce([
-        { title: "One", url: "https://onealpha.org", description: "First" },
-      ])
-      .mockResolvedValueOnce([
-        { title: "Two", url: "https://twobeta.org", description: "Second" },
-        { title: "Three", url: "https://threegamma.org", description: "Third" },
-      ]);
+    const search = vi.fn().mockResolvedValue([
+      { title: "One", url: "https://onealpha.org", description: "First" },
+    ]);
     const service = new CompetitorSearchService([provider("tavily", search)]);
 
     const result = await service.discover({
       brandName: "Brand",
+      businessSector: "technology_software",
       aliases: [],
       websiteUrl: "https://brand.com",
       country: "Germany",
@@ -74,15 +71,11 @@ describe("CompetitorSearchService", () => {
       marketScope: "regional",
     });
 
-    expect(search).toHaveBeenCalledTimes(2);
-    expect(search.mock.calls[0][0].query).toContain("Germany");
-    expect(search.mock.calls[1][0].query).toContain("weltweit");
-    expect(result.expandedGeography).toBe(true);
-    expect(result.candidates.map((candidate) => candidate.domain)).toEqual([
-      "onealpha.org",
-      "twobeta.org",
-      "threegamma.org",
-    ]);
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(search.mock.calls[0][0].query).toContain("technology and software");
+    expect(result.expansionMode).toBe("none");
+    expect(result.expandedGeography).toBe(false);
+    expect(result.candidates.map((candidate) => candidate.domain)).toEqual(["onealpha.org"]);
   });
 
   it("allows zero candidates after the single broader search", async () => {
@@ -92,6 +85,7 @@ describe("CompetitorSearchService", () => {
 
     const result = await service.discover({
       brandName: "Brand",
+      businessSector: "technology_software",
       aliases: [],
       websiteUrl: "https://brand.com",
       country: "Germany",
@@ -101,7 +95,32 @@ describe("CompetitorSearchService", () => {
 
     expect(result.candidates).toEqual([]);
     expect(result.expandedGeography).toBe(true);
+    expect(result.expansionMode).toBe("geographic");
     expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses a broader query rather than an impossible wider geography for the global market", async () => {
+    vi.stubEnv("COMPETITOR_SEARCH_PROVIDER_ORDER", "exa");
+    const search = vi.fn().mockResolvedValue([]);
+    const service = new CompetitorSearchService([provider("exa", search)]);
+
+    const result = await service.discover({
+      brandName: "Brand",
+      businessSector: "technology_software",
+      aliases: [],
+      websiteUrl: "https://brand.com",
+      country: "Germany",
+      primaryLanguage: "en",
+      marketScope: "global",
+    });
+
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search.mock.calls[0][0].country).toBe("");
+    expect(search.mock.calls[1][0].country).toBe("");
+    expect(search.mock.calls[1][0].query).toContain("adjacent business categories");
+    expect(result.candidates).toEqual([]);
+    expect(result.expandedGeography).toBe(false);
+    expect(result.expansionMode).toBe("query");
   });
 
   it("falls back to the next configured provider only when the preferred provider fails", async () => {
@@ -119,6 +138,7 @@ describe("CompetitorSearchService", () => {
 
     const result = await service.discover({
       brandName: "Brand",
+      businessSector: "technology_software",
       aliases: [],
       websiteUrl: "https://brand.com",
       country: "Germany",
@@ -142,6 +162,7 @@ describe("CompetitorSearchService", () => {
 
     await expect(service.discover({
       brandName: "Brand",
+      businessSector: "technology_software",
       aliases: [],
       websiteUrl: "https://brand.com",
       country: "Germany",

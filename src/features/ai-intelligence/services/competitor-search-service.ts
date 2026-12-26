@@ -1,11 +1,13 @@
 import { getDomain } from "tldts";
 import { normalizeWebsiteUrl } from "@/core/utils/website-url";
 import { CompetitorClassificationService } from "./competitor-classification-service";
+import { getBusinessSectorSearchTerm, type BusinessSector } from "@/config/business-sectors";
 
 export type CompetitorSearchProviderId = "brave" | "tavily" | "exa";
 
 export interface CompetitorSearchRequest {
   brandName: string;
+  businessSector: BusinessSector;
   aliases: string[];
   websiteUrl: string;
   country: string;
@@ -29,6 +31,7 @@ export interface CompetitorSearchResult {
   candidates: CompetitorSearchCandidate[];
   provider: CompetitorSearchProviderId;
   expandedGeography: boolean;
+  expansionMode: "none" | "geographic" | "query" | "failed";
   searchedAt: string;
 }
 
@@ -192,41 +195,68 @@ function getProviderOrder(): CompetitorSearchProviderId[] {
   return [...new Set(order)];
 }
 
+type MarketScope = CompetitorSearchRequest["marketScope"];
+
+const BROADER_MARKET_SCOPE: Record<MarketScope, MarketScope> = {
+  local: "regional",
+  regional: "countrywide",
+  countrywide: "primary_plus_international",
+  primary_plus_international: "global",
+  global: "global",
+};
+
+function getProviderCountry(scope: MarketScope, country: string): string {
+  return scope === "global" || scope === "primary_plus_international" ? "" : country;
+}
+
 function buildQuery(request: CompetitorSearchRequest, expanded: boolean): string {
   const brand = request.brandName.trim().replace(/["']/g, "");
   const country = request.country.trim().replace(/["']/g, "");
   const aliases = request.aliases.slice(0, 3).map((alias) => alias.trim()).filter(Boolean);
   const identity = [brand, ...aliases].join(" ");
-  const worldwide = expanded || request.marketScope === "global";
-  const scope = request.marketScope === "local" ? "local"
-    : request.marketScope === "regional" ? "regional"
-      : request.marketScope === "primary_plus_international" ? "international" : "general";
+  const sector = getBusinessSectorSearchTerm(request.businessSector, request.primaryLanguage);
+  const subject = request.primaryLanguage === "fa"
+    ? `${identity} در حوزه ${sector}`
+    : `${identity} in the ${sector} sector`;
+  const effectiveScope = expanded ? BROADER_MARKET_SCOPE[request.marketScope] : request.marketScope;
+  const worldwide = effectiveScope === "global";
+  const scope = effectiveScope === "local" ? "local"
+    : effectiveScope === "regional" ? "regional"
+      : effectiveScope === "primary_plus_international" ? "international"
+        : effectiveScope === "countrywide" ? "countrywide" : "global";
+  const expansionTerms = expanded
+    ? request.primaryLanguage === "fa"
+      ? "، همچنین حوزه‌های نزدیک، محصولات جایگزین و راهکارهای مشابه"
+      : ", including adjacent business categories, substitute products and alternative solutions"
+    : "";
 
-  const templates: Record<string, (subject: string, place: string) => string> = {
-    fa: (subject, place) => worldwide
-      ? `کسب‌وکارها و برندهای رقیب ${subject} و جایگزین‌های آن در بازارهای جهانی`
-      : `کسب‌وکارهای ${scope === "local" ? "محلی" : scope === "regional" ? "منطقه‌ای" : ""} و برندهای رقیب ${subject} یا جایگزین‌های آن در ${place}${scope === "international" ? " و بازارهای بین‌المللی" : ""}`,
-    de: (subject, place) => worldwide
-      ? `Unternehmen und Marken, die mit ${subject} konkurrieren oder Alternativen anbieten weltweit`
-      : `${scope === "local" ? "lokale " : scope === "regional" ? "regionale " : ""}Unternehmen und Marken, die mit ${subject} konkurrieren oder Alternativen anbieten in ${place}${scope === "international" ? " und internationalen Märkten" : ""}`,
-    fr: (subject, place) => worldwide
-      ? `entreprises et marques concurrentes de ${subject} ou proposant des alternatives dans le monde`
-      : `entreprises ${scope === "local" ? "locales " : scope === "regional" ? "régionales " : ""}et marques concurrentes de ${subject} ou proposant des alternatives en ${place}${scope === "international" ? " et sur les marchés internationaux" : ""}`,
-    es: (subject, place) => worldwide
-      ? `empresas y marcas competidoras de ${subject} o que ofrecen alternativas en todo el mundo`
-      : `empresas ${scope === "local" ? "locales " : scope === "regional" ? "regionales " : ""}y marcas competidoras de ${subject} o que ofrecen alternativas en ${place}${scope === "international" ? " y mercados internacionales" : ""}`,
-    tr: (subject, place) => worldwide
-      ? `${subject} ile rekabet eden veya alternatif sunan işletmeler ve markalar dünya genelinde`
-      : `${scope === "local" ? "Yerel " : scope === "regional" ? "Bölgesel " : ""}${subject} ile rekabet eden veya alternatif sunan işletmeler ve markalar ${place}${scope === "international" ? " ve uluslararası pazarlarda" : ""}`,
-    ar: (subject, place) => worldwide
-      ? `الشركات والعلامات التجارية المنافسة لـ ${subject} أو التي تقدم بدائل في الأسواق العالمية`
-      : `الشركات ${scope === "local" ? "المحلية " : scope === "regional" ? "الإقليمية " : ""}والعلامات التجارية المنافسة لـ ${subject} أو التي تقدم بدائل في ${place}${scope === "international" ? " والأسواق الدولية" : ""}`,
+  const templates: Record<string, (subjectText: string, place: string) => string> = {
+    fa: (subjectText, place) => worldwide
+      ? `کسب‌وکارها و برندهای رقیب ${subjectText} و جایگزین‌های مرتبط در بازارهای جهانی${expansionTerms}`
+      : `کسب‌وکارها و برندهای رقیب ${subjectText} یا جایگزین‌های آن در ${place}${scope === "local" ? " به‌صورت محلی" : scope === "regional" ? " در سطح منطقه‌ای" : scope === "international" ? " و بازارهای بین‌المللی" : ""}${expansionTerms}`,
+    de: (subjectText, place) => worldwide
+      ? `Unternehmen und Marken, die mit ${subjectText} konkurrieren oder Alternativen anbieten weltweit${expansionTerms}`
+      : `Unternehmen und Marken, die mit ${subjectText} konkurrieren oder Alternativen anbieten in ${place}${scope === "local" ? " lokal" : scope === "regional" ? " regional" : scope === "international" ? " und auf internationalen Märkten" : ""}${expansionTerms}`,
+    fr: (subjectText, place) => worldwide
+      ? `entreprises et marques concurrentes de ${subjectText} ou proposant des alternatives dans le monde${expansionTerms}`
+      : `entreprises et marques concurrentes de ${subjectText} ou proposant des alternatives en ${place}${scope === "local" ? " au niveau local" : scope === "regional" ? " au niveau régional" : scope === "international" ? " et sur les marchés internationaux" : ""}${expansionTerms}`,
+    es: (subjectText, place) => worldwide
+      ? `empresas y marcas competidoras de ${subjectText} o que ofrecen alternativas en todo el mundo${expansionTerms}`
+      : `empresas y marcas competidoras de ${subjectText} o que ofrecen alternativas en ${place}${scope === "local" ? " a nivel local" : scope === "regional" ? " a nivel regional" : scope === "international" ? " y mercados internacionales" : ""}${expansionTerms}`,
+    tr: (subjectText, place) => worldwide
+      ? `${subjectText} ile rekabet eden veya alternatif sunan işletmeler ve markalar dünya genelinde${expansionTerms}`
+      : `${subjectText} ile rekabet eden veya alternatif sunan işletmeler ve markalar ${place}${scope === "local" ? " yerel ölçekte" : scope === "regional" ? " bölgesel ölçekte" : scope === "international" ? " ve uluslararası pazarlarda" : ""}${expansionTerms}`,
+    ar: (subjectText, place) => worldwide
+      ? `الشركات والعلامات التجارية المنافسة لـ ${subjectText} أو التي تقدم بدائل في الأسواق العالمية${expansionTerms}`
+      : `الشركات والعلامات التجارية المنافسة لـ ${subjectText} أو التي تقدم بدائل في ${place}${scope === "local" ? " محليًا" : scope === "regional" ? " إقليميًا" : scope === "international" ? " والأسواق الدولية" : ""}${expansionTerms}`,
   };
+
+  const place = country || "the selected market";
   const query = templates[request.primaryLanguage]
-    ? templates[request.primaryLanguage](identity, country)
+    ? templates[request.primaryLanguage](subject, place)
     : worldwide
-      ? `businesses and brands competing with or offering alternatives to ${identity} worldwide`
-      : `${scope === "local" ? "local " : scope === "regional" ? "regional " : ""}businesses and brands competing with or offering alternatives to ${identity} in ${country}${scope === "international" ? " and international markets" : ""}`;
+      ? `businesses and brands competing with or offering alternatives to ${subject} worldwide${expansionTerms}`
+      : `businesses and brands competing with or offering alternatives to ${subject} in ${place}${scope === "local" ? " locally" : scope === "regional" ? " regionally" : scope === "international" ? " and in international markets" : ""}${expansionTerms}`;
   return query.slice(0, 600);
 }
 
@@ -327,7 +357,7 @@ export class CompetitorSearchService {
     const initialQuery = buildQuery(input, false);
     const first = await this.searchWithFallback({
       query: initialQuery,
-      country: input.country,
+      country: getProviderCountry(input.marketScope, input.country),
       language: input.primaryLanguage,
       limit: 10,
     });
@@ -336,16 +366,18 @@ export class CompetitorSearchService {
       .filter((candidate): candidate is CompetitorSearchCandidate => candidate !== null);
 
     let candidates = mergeCandidates([], initialCandidates);
-    let expandedGeography = false;
+    let expansionMode: CompetitorSearchResult["expansionMode"] = "none";
 
-    // Three is only the trigger for one broader search, never a completion requirement.
-    // A global search is already broad; zero, one, or two candidates remain valid outcomes.
-    if (candidates.length < 3 && input.country.trim() && input.marketScope !== "global") {
+    // Expand only when the initial search yields no valid competitor candidates.
+    // The geographic hierarchy is local -> regional -> countrywide -> international -> global.
+    // Global is already the widest geographic scope, so its single retry broadens search intent.
+    if (candidates.length === 0) {
+      const broaderScope = BROADER_MARKET_SCOPE[input.marketScope];
       const expandedQuery = buildQuery(input, true);
       try {
         const expanded = await first.provider.search({
           query: expandedQuery,
-          country: "",
+          country: getProviderCountry(broaderScope, input.country),
           language: input.primaryLanguage,
           limit: 10,
         });
@@ -353,16 +385,17 @@ export class CompetitorSearchService {
           .map((result, index) => toCandidate(result, first.provider.id, index + 1, expandedQuery, website.domain, this.classification))
           .filter((candidate): candidate is CompetitorSearchCandidate => candidate !== null);
         candidates = mergeCandidates(candidates, expandedCandidates);
-        expandedGeography = true;
+        expansionMode = broaderScope === input.marketScope ? "query" : "geographic";
       } catch {
-        // Preserve the first search results if the optional broader query fails.
+        expansionMode = "failed";
       }
     }
 
     return {
       candidates,
       provider: first.provider.id,
-      expandedGeography,
+      expandedGeography: expansionMode === "geographic",
+      expansionMode,
       searchedAt: new Date().toISOString(),
     };
   }

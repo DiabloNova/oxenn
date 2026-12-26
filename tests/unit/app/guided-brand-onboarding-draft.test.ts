@@ -10,6 +10,7 @@ const fallback = {
   organizationType: "brand" as const,
   websiteUrl: "",
   brandName: "",
+  businessSector: "",
   aliases: [],
   aliasInput: "",
   marketScope: "global" as const,
@@ -51,6 +52,7 @@ describe("guided brand onboarding draft persistence", () => {
       ...fallback,
       websiteUrl: "https://example.com",
       brandName: "Example",
+      businessSector: "technology_software",
       competitors: [{
         domain: "rival.com",
         name: "Rival",
@@ -71,6 +73,7 @@ describe("guided brand onboarding draft persistence", () => {
       now,
     );
 
+    expect(restored?.businessSector).toBe("technology_software");
     expect(restored?.competitors).toEqual([{
       ...draft.competitors[0],
       url: "https://www.rival.com/products",
@@ -104,6 +107,33 @@ describe("guided brand onboarding draft persistence", () => {
     );
 
     expect(restored?.competitors).toEqual([]);
+  });
+
+  it("preserves manually entered competitor names without requiring a Website URL", () => {
+    const now = 1_800_000_000_000;
+    const manualCompetitor = {
+      domain: null,
+      name: "Rival Studio",
+      url: null,
+      title: "Rival Studio",
+      description: "",
+      provider: "manual" as const,
+      rank: 0,
+      evidenceQuery: "Manually added by the user",
+      manuallyAdded: true,
+      selected: true,
+    };
+    const restored = restoreOnboardingDraft(
+      JSON.stringify({
+        version: 2,
+        expiresAt: now + 10_000,
+        data: { ...fallback, competitors: [manualCompetitor] },
+      }),
+      fallback,
+      now,
+    );
+
+    expect(restored?.competitors).toEqual([manualCompetitor]);
   });
 
   it("rejects expired drafts and legacy-version envelopes", () => {

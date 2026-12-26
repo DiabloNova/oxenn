@@ -7,9 +7,11 @@ import {
   type CompetitorSearchRequest,
 } from "@/features/ai-intelligence/services/competitor-search-service";
 import { CompetitorSearchRateLimiter } from "@/features/ai-intelligence/services/competitor-search-rate-limiter";
+import { BUSINESS_SECTOR_VALUES } from "@/config/business-sectors";
 
 const discoveryInputSchema = z.object({
   brandName: z.string().trim().min(1).max(160),
+  businessSector: z.enum(BUSINESS_SECTOR_VALUES),
   aliases: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
   websiteUrl: z.string().trim().min(1).max(2048),
   country: z.string().trim().min(2).max(120),

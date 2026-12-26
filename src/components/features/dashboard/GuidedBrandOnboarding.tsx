@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, LoaderCircle, Plus, Search, X } from "lucide-react";
 import { getDomain } from "tldts";
@@ -10,18 +10,32 @@ import { completeBrandOnboardingAction, type BrandOnboardingInput } from "@/app/
 import { discoverCompetitorsAction } from "@/app/actions/competitor-discovery";
 import type { CompetitorSearchCandidate } from "@/features/ai-intelligence/services/competitor-search-service";
 import { normalizeWebsiteUrl } from "@/core/utils/website-url";
+import { BUSINESS_SECTORS, isBusinessSector, type BusinessSector } from "@/config/business-sectors";
 
 type MarketScope = BrandOnboardingInput["marketScope"];
 type OrganizationType = "brand" | "agency";
-type OnboardingCompetitor = Omit<CompetitorSearchCandidate, "provider"> & {
+type OnboardingCompetitor = {
+  domain: string | null;
+  name: string;
+  url: string | null;
+  title: string;
+  description: string;
   provider: CompetitorSearchCandidate["provider"] | "manual";
+  rank: number;
+  evidenceQuery: string;
+  manuallyAdded: boolean;
   selected: boolean;
 };
+
+function competitorKey(candidate: Pick<OnboardingCompetitor, "domain" | "name">): string {
+  return candidate.domain ?? `manual:${candidate.name.trim().toLocaleLowerCase()}`;
+}
 
 type Draft = {
   organizationType: OrganizationType;
   websiteUrl: string;
   brandName: string;
+  businessSector: BusinessSector | "";
   aliases: string[];
   aliasInput: string;
   marketScope: MarketScope;
@@ -105,6 +119,7 @@ function createDefaultDraft(language: string): Draft {
     organizationType: "brand",
     websiteUrl: "",
     brandName: "",
+    businessSector: "",
     aliases: [],
     aliasInput: "",
     marketScope: "global",
@@ -144,29 +159,37 @@ function restoreCompetitorDrafts(value: unknown): OnboardingCompetitor[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry): OnboardingCompetitor[] => {
     if (!isRecord(entry)) return [];
-    const url = typeof entry.url === "string" ? normalizeWebsiteUrl(entry.url) : null;
-    const domain = typeof entry.domain === "string" ? entry.domain : "";
-    const provider = entry.provider;
-    const safeSourceUrl = url && typeof entry.url === "string" ? new URL(entry.url) : null;
+    const normalizedUrl = typeof entry.url === "string" ? normalizeWebsiteUrl(entry.url) : null;
+    const domain = typeof entry.domain === "string" && entry.domain.trim() ? entry.domain : null;
+    const isManual = entry.provider === "manual" && entry.manuallyAdded === true;
+    const hasValidWebsite = Boolean(
+      normalizedUrl && domain && canonicalWebsiteDomain(normalizedUrl.normalizedUrl) === domain,
+    );
+    const manualWithoutWebsite = isManual &&
+      (entry.domain === null || entry.domain === "") &&
+      (entry.url === null || entry.url === "");
+    if (
+      typeof entry.name !== "string" || !entry.name.trim() || entry.name.length > 160 ||
+      typeof entry.title !== "string" || typeof entry.description !== "string" ||
+      typeof entry.evidenceQuery !== "string" ||
+      typeof entry.manuallyAdded !== "boolean" || typeof entry.selected !== "boolean" ||
+      typeof entry.rank !== "number" || !Number.isFinite(entry.rank) ||
+      !(entry.provider === "brave" || entry.provider === "tavily" || entry.provider === "exa" || isManual) ||
+      (!hasValidWebsite && !manualWithoutWebsite) ||
+      (!isManual && !hasValidWebsite)
+    ) return [];
+    const safeSourceUrl = hasValidWebsite && typeof entry.url === "string" ? new URL(entry.url) : null;
     if (safeSourceUrl) {
       safeSourceUrl.search = "";
       safeSourceUrl.hash = "";
     }
-    if (
-      !url || canonicalWebsiteDomain(url.normalizedUrl) !== domain ||
-      typeof entry.name !== "string" || typeof entry.title !== "string" ||
-      typeof entry.description !== "string" || typeof entry.evidenceQuery !== "string" ||
-      typeof entry.manuallyAdded !== "boolean" || typeof entry.selected !== "boolean" ||
-      typeof entry.rank !== "number" || !Number.isFinite(entry.rank) ||
-      !(provider === "brave" || provider === "tavily" || provider === "exa" || provider === "manual")
-    ) return [];
     return [{
-      domain,
-      name: entry.name.slice(0, 160),
-      url: safeSourceUrl?.toString() ?? url.normalizedUrl,
+      domain: hasValidWebsite ? domain : null,
+      name: entry.name.trim().slice(0, 160),
+      url: safeSourceUrl?.toString() ?? null,
       title: entry.title.slice(0, 240),
       description: entry.description.slice(0, 500),
-      provider,
+      provider: entry.provider as OnboardingCompetitor["provider"],
       rank: entry.rank,
       evidenceQuery: entry.evidenceQuery.slice(0, 600),
       manuallyAdded: entry.manuallyAdded,
@@ -221,6 +244,7 @@ export function restoreOnboardingDraft(
         saved.brandName.length <= 160
           ? saved.brandName
           : fallback.brandName,
+      businessSector: isBusinessSector(saved.businessSector) ? saved.businessSector : fallback.businessSector,
       aliases,
       aliasInput:
         typeof saved.aliasInput === "string" && saved.aliasInput.length <= 120
@@ -292,7 +316,8 @@ export function GuidedBrandOnboarding() {
   const [competitorSearchBusy, setCompetitorSearchBusy] = useState(false);
   const [competitorSearchError, setCompetitorSearchError] = useState("");
   const [competitorSearchSummary, setCompetitorSearchSummary] = useState("");
-  const [manualCompetitorDomain, setManualCompetitorDomain] = useState("");
+  const [manualCompetitorName, setManualCompetitorName] = useState("");
+  const lastAutomaticSearchKey = useRef<string | null>(null);
   const [error, setError] = useState("");
   const [domainVerification, setDomainVerification] = useState<DomainVerificationState | null>(null);
   const [existingWorkspaceDetected, setExistingWorkspaceDetected] = useState(false);
@@ -430,17 +455,42 @@ export function GuidedBrandOnboarding() {
     }
   };
 
-  const searchCompetitors = async () => {
+  const searchCompetitors = useCallback(async () => {
     setCompetitorSearchError("");
     setCompetitorSearchSummary("");
-    if (!draft.brandName.trim() || !validWebsiteUrl(draft.websiteUrl) || !isValidCountryName(draft.country)) {
-      setCompetitorSearchError(isFa ? "ابتدا نام برند، وب‌سایت و کشور را کامل کنید." : "Complete the Brand name, Website and country first.");
+    if (
+      !draft.brandName.trim() || !draft.businessSector ||
+      !validWebsiteUrl(draft.websiteUrl) || !isValidCountryName(draft.country)
+    ) {
+      setCompetitorSearchError(isFa
+        ? "ابتدا وب‌سایت، نام برند، حوزه فعالیت و کشور را کامل کنید."
+        : "Complete the Website, Brand name, business sector and country first.");
       return;
     }
+
+    const searchKey = JSON.stringify([
+      draft.brandName.trim(),
+      draft.businessSector,
+      draft.websiteUrl.trim(),
+      draft.aliases,
+      draft.country.trim(),
+      draft.primaryLanguage,
+      draft.marketScope,
+    ]);
+    const isNewSearchContext = lastAutomaticSearchKey.current !== searchKey;
+    lastAutomaticSearchKey.current = searchKey;
+    if (isNewSearchContext) {
+      setDraft((current) => ({
+        ...current,
+        competitors: current.competitors.filter((candidate) => candidate.manuallyAdded),
+      }));
+    }
+
     setCompetitorSearchBusy(true);
     try {
       const response = await discoverCompetitorsAction({
         brandName: draft.brandName.trim(),
+        businessSector: draft.businessSector,
         aliases: draft.aliases,
         websiteUrl: draft.websiteUrl.trim(),
         country: draft.country.trim(),
@@ -465,59 +515,116 @@ export function GuidedBrandOnboarding() {
         setCompetitorSearchError(messages[response.code]);
         return;
       }
+
       setDraft((current) => {
-        const merged = new Map(current.competitors.map((candidate) => [candidate.domain, candidate]));
-        for (const candidate of response.result.candidates) {
-          if (!merged.has(candidate.domain)) merged.set(candidate.domain, { ...candidate, selected: false });
-        }
-        return { ...current, competitors: [...merged.values()].slice(0, 20) };
+        const manual = current.competitors.filter((candidate) => candidate.manuallyAdded);
+        const manualNames = new Set(manual.map((candidate) => candidate.name.toLocaleLowerCase()));
+        const manualDomains = new Set(manual.map((candidate) => candidate.domain).filter((value): value is string => Boolean(value)));
+        const suggestions = response.result.candidates
+          .filter((candidate) =>
+            !manualDomains.has(candidate.domain) &&
+            !manualNames.has(candidate.name.toLocaleLowerCase()),
+          )
+          .map((candidate) => ({ ...candidate, selected: false }));
+        return { ...current, competitors: [...manual, ...suggestions].slice(0, 20) };
       });
-      setCompetitorSearchSummary(isFa
-        ? `جست‌وجو با ${response.result.provider} انجام شد؛ ${response.result.expandedGeography ? "محدوده جغرافیایی یک بار گسترش یافت." : "جست‌وجوی گسترده‌تری لازم نبود."}`
-        : `Search completed with ${response.result.provider}; ${response.result.expandedGeography ? "the geographic scope was expanded once." : "no broader search was needed."}`);
+
+      const count = response.result.candidates.length;
+      const expansionText = response.result.expansionMode === "geographic"
+        ? (isFa ? "محدوده جغرافیایی یک سطح گسترش یافت." : "The geographic scope was expanded by one level.")
+        : response.result.expansionMode === "query"
+          ? (isFa
+            ? "چون بازار جهانی گسترده‌ترین محدوده است، عبارت‌های جست‌وجو گسترده‌تر شدند."
+            : "Because the global market is already the widest scope, the search terms were broadened instead.")
+          : response.result.expansionMode === "failed"
+            ? (isFa ? "جست‌وجوی مرحله دوم کامل نشد." : "The second-stage search could not be completed.")
+            : (isFa ? "گسترش جغرافیایی لازم نبود." : "No broader search was needed.");
+      setCompetitorSearchSummary(count === 0
+        ? (isFa
+          ? `پس از بررسی اولیه و مرحله بعدی جست‌وجو، رقیبی پیدا نشد. ${expansionText} می‌توانید نام رقبا را دستی وارد کنید.`
+          : `No competitors were found after the initial and follow-up search. ${expansionText} You can add competitor names manually.`)
+        : (isFa
+          ? `${count} پیشنهاد رقیب پیدا شد. ${expansionText}`
+          : `${count} competitor suggestions found. ${expansionText}`));
     } catch {
       setCompetitorSearchError(isFa ? "در اجرای جست‌وجو خطایی رخ داد." : "Competitor search could not be completed.");
     } finally {
       setCompetitorSearchBusy(false);
     }
-  };
+  }, [
+    draft.aliases,
+    draft.brandName,
+    draft.businessSector,
+    draft.country,
+    draft.marketScope,
+    draft.primaryLanguage,
+    draft.websiteUrl,
+    isFa,
+  ]);
+
+  const automaticSearchKey = useMemo(() => JSON.stringify([
+    draft.brandName.trim(),
+    draft.businessSector,
+    draft.websiteUrl.trim(),
+    draft.aliases,
+    draft.country.trim(),
+    draft.primaryLanguage,
+    draft.marketScope,
+  ]), [
+    draft.aliases,
+    draft.brandName,
+    draft.businessSector,
+    draft.country,
+    draft.marketScope,
+    draft.primaryLanguage,
+    draft.websiteUrl,
+  ]);
+
+  useEffect(() => {
+    if (step !== 4 || !userId || restoredForUser !== userId || !draft.businessSector) return;
+    if (lastAutomaticSearchKey.current === automaticSearchKey) return;
+    void searchCompetitors();
+  }, [automaticSearchKey, draft.businessSector, restoredForUser, searchCompetitors, step, userId]);
 
   const addManualCompetitor = () => {
-    const domain = canonicalWebsiteDomain(manualCompetitorDomain);
-    const ownDomain = canonicalWebsiteDomain(draft.websiteUrl);
-    if (!domain) {
-      setCompetitorSearchError(isFa ? "یک دامنه عمومی معتبر وارد کنید." : "Enter a valid public Website domain.");
+    const name = manualCompetitorName.trim();
+    const normalizedName = name.toLocaleLowerCase().replace(/\s+/g, " ");
+    if (name.length < 2 || name.length > 160) {
+      setCompetitorSearchError(isFa ? "نام رقیب باید بین ۲ تا ۱۶۰ نویسه باشد." : "A competitor name must be between 2 and 160 characters.");
       return;
     }
-    if (domain === ownDomain) {
-      setCompetitorSearchError(isFa ? "دامنه خودتان را نمی‌توان به‌عنوان رقیب اضافه کرد." : "Your own domain cannot be added as a competitor.");
+    if (draft.competitors.some((candidate) =>
+      candidate.name.toLocaleLowerCase().replace(/\s+/g, " ") === normalizedName,
+    )) {
+      setCompetitorSearchError(isFa ? "این نام قبلاً در جدول ثبت شده است." : "This competitor is already in the table.");
       return;
     }
-    if (draft.competitors.some((candidate) => candidate.domain === domain)) {
-      setCompetitorSearchError(isFa ? "این دامنه قبلاً اضافه شده است." : "This domain has already been added.");
+    const removableSuggestion = draft.competitors.some((candidate) => !candidate.manuallyAdded && !candidate.selected);
+    if (draft.competitors.length >= 20 && !removableSuggestion) {
+      setCompetitorSearchError(isFa ? "حداکثر ۲۰ رقیب انتخاب‌شده یا دستی قابل ثبت است." : "You can keep up to 20 selected or manually entered competitors.");
       return;
     }
-    if (draft.competitors.length >= 20) {
-      setCompetitorSearchError(isFa ? "حداکثر ۲۰ نامزد رقیب قابل نگهداری است." : "You can keep up to 20 competitor candidates.");
-      return;
-    }
-    const normalized = normalizeWebsiteUrl(manualCompetitorDomain)!;
-    setDraft((current) => ({
-      ...current,
-      competitors: [...current.competitors, {
-        domain,
-        name: domain,
-        url: normalized.normalizedUrl,
-        title: domain,
-        description: "",
-        provider: "manual",
-        rank: 0,
-        evidenceQuery: "Manually added by the user",
-        manuallyAdded: true,
-        selected: true,
-      }],
-    }));
-    setManualCompetitorDomain("");
+    const manualEntry: OnboardingCompetitor = {
+      domain: null,
+      name,
+      url: null,
+      title: name,
+      description: "",
+      provider: "manual",
+      rank: 0,
+      evidenceQuery: "Manually added by the user",
+      manuallyAdded: true,
+      selected: true,
+    };
+    setDraft((current) => {
+      let competitors = current.competitors;
+      if (competitors.length >= 20) {
+        const removableIndex = competitors.findIndex((candidate) => !candidate.manuallyAdded && !candidate.selected);
+        if (removableIndex >= 0) competitors = competitors.filter((_, index) => index !== removableIndex);
+      }
+      return { ...current, competitors: [...competitors, manualEntry] };
+    });
+    setManualCompetitorName("");
     setCompetitorSearchError("");
   };
 
@@ -537,6 +644,10 @@ export function GuidedBrandOnboarding() {
       setError(isFa ? "نام برند را وارد کنید." : "Enter your brand name.");
       return;
     }
+    if (step === 2 && !draft.businessSector) {
+      setError(isFa ? "حوزه فعالیت برند را انتخاب کنید." : "Select your business sector.");
+      return;
+    }
     if (step === 3 && (!isValidCountryName(draft.country) || !draft.primaryLanguage)) {
       setError(isFa ? "کشور و زبان اصلی را مشخص کنید." : "Choose your country and primary language.");
       return;
@@ -553,6 +664,17 @@ export function GuidedBrandOnboarding() {
     event.preventDefault();
     if (competitorSearchBusy) return;
     setError("");
+    if (!draft.businessSector) {
+      setStep(2);
+      setError(isFa ? "حوزه فعالیت برند را انتخاب کنید." : "Select your business sector.");
+      return;
+    }
+    if (draft.competitors.filter((candidate) => candidate.selected).length < 3) {
+      setError(isFa
+        ? "برای ادامه باید دست‌کم سه رقیب را در جدول انتخاب یا به‌صورت دستی اضافه کنید."
+        : "Add or select at least three competitors in the table before continuing.");
+      return;
+    }
     if (!isValidCountryName(draft.country) || !draft.primaryLanguage) {
       setError(isFa ? "کشور و زبان اصلی را مشخص کنید." : "Choose your country and primary language.");
       return;
@@ -635,6 +757,8 @@ export function GuidedBrandOnboarding() {
 
   const cardClass = "rounded-2xl border p-4 text-start transition-colors";
   const inputClass = "w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--sky-blue-500)] focus:ring-2 focus:ring-[var(--sky-blue-500)]/15";
+  const selectedCompetitors = draft.competitors.filter((candidate) => candidate.selected);
+  const suggestedCompetitors = draft.competitors.filter((candidate) => !candidate.manuallyAdded);
 
   if (!userId || restoredForUser !== userId) {
     return <div className="flex min-h-[50vh] items-center justify-center text-sm text-[var(--text-muted)]">{isFa ? "در حال بازیابی فرم..." : "Restoring your form..."}</div>;
@@ -784,6 +908,16 @@ export function GuidedBrandOnboarding() {
               </div>
               {draft.aliases.length > 0 && <ul className="flex flex-wrap gap-2">{draft.aliases.map((alias) => <li key={alias} className="flex items-center gap-2 rounded-full border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-primary)]">{alias}<button type="button" onClick={() => update("aliases", draft.aliases.filter((value) => value !== alias))} aria-label={isFa ? `حذف ${alias}` : `Remove ${alias}`}><X size={13} /></button></li>)}</ul>}
             </div>
+            <label htmlFor="business-sector" className="block space-y-2">
+              <span className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "حوزه فعالیت برند" : "Business sector"}</span>
+              <select id="business-sector" className={inputClass} value={draft.businessSector} onChange={(event) => update("businessSector", event.target.value as Draft["businessSector"])} required>
+                <option value="">{isFa ? "حوزه فعالیت را انتخاب کنید" : "Select your business sector"}</option>
+                {BUSINESS_SECTORS.map((sector) => (
+                  <option key={sector.value} value={sector.value}>{isFa ? `${sector.fa} / ${sector.en}` : `${sector.en} / ${sector.fa}`}</option>
+                ))}
+              </select>
+              <span className="block text-xs leading-5 text-[var(--text-muted)]">{isFa ? "این انتخاب مبنای جست‌وجوی رقبا و دسته‌بندی بازار شما خواهد بود." : "This selection is used to focus competitor discovery and market categorization."}</span>
+            </label>
           </div>
         )}
 
@@ -822,43 +956,124 @@ export function GuidedBrandOnboarding() {
         {step === 4 && (
           <div className="space-y-5">
             <div className="space-y-1">
-              <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "رقبای احتمالی کسب‌وکار شما" : "Potential competitors for your business"}</h2>
-              <p className="text-sm leading-6 text-[var(--text-muted)]">{isFa ? "برای کشف اولیه از موتورهای جست‌وجو استفاده می‌کنیم؛ محتوای وب‌سایت‌ها خزش نمی‌شود. نتایج صرفاً نامزد هستند و باید خودتان آن‌ها را تأیید کنید." : "Search engines are used for initial discovery; websites are not crawled. Results are suggestions only and require your confirmation."}</p>
+              <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "رقبای برند شما" : "Your brand's competitors"}</h2>
+              <p className="text-sm leading-6 text-[var(--text-muted)]">{isFa
+                ? "پس از ورود به این مرحله، اوژن بر اساس وب‌سایت، نام برند، حوزه فعالیت و موقعیت جغرافیایی شما به‌صورت خودکار جست‌وجو می‌کند. پیشنهادها را با کلیک انتخاب کنید یا نام رقبای دیگر را دستی اضافه کنید."
+                : "Oxenn automatically searches using your Website, Brand name, selected business sector and geographic scope. Click a suggestion to add it to the table, or enter another competitor manually."}</p>
             </div>
-            <button type="button" onClick={searchCompetitors} disabled={busy || competitorSearchBusy || !draft.brandName.trim() || !validWebsiteUrl(draft.websiteUrl)} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
-              {competitorSearchBusy ? <LoaderCircle size={16} className="animate-spin" /> : <Search size={16} />}
-              {competitorSearchBusy ? (isFa ? "در حال جست‌وجو..." : "Searching...") : (isFa ? "جست‌وجوی رقبا" : "Search for competitors")}
-            </button>
-            {competitorSearchSummary && <p role="status" className="text-xs text-[var(--text-muted)]">{competitorSearchSummary}</p>}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs font-bold text-[var(--text-secondary)]">
+                {isFa ? `رقبای ثبت‌شده در جدول: ${selectedCompetitors.length} از حداقل ۳` : `Competitors in the table: ${selectedCompetitors.length} / minimum 3`}
+              </p>
+              <button type="button" onClick={searchCompetitors} disabled={busy || competitorSearchBusy || !draft.businessSector} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-xs font-bold text-[var(--text-secondary)] disabled:opacity-50">
+                {competitorSearchBusy ? <LoaderCircle size={15} className="animate-spin" /> : <Search size={15} />}
+                {competitorSearchBusy ? (isFa ? "در حال جست‌وجو..." : "Searching...") : (isFa ? "جست‌وجوی مجدد" : "Search again")}
+              </button>
+            </div>
+
+            {competitorSearchSummary && <p role="status" className="text-xs leading-6 text-[var(--text-muted)]">{competitorSearchSummary}</p>}
             {competitorSearchError && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-500">{competitorSearchError}</p>}
-            <div className="space-y-3">
-              <p className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? `نامزدها (${draft.competitors.length})` : `Candidates (${draft.competitors.length})`}</p>
-              {draft.competitors.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-[var(--border)] p-4 text-sm text-[var(--text-muted)]">{isFa ? "هنوز نامزدی پیدا نشده است. می‌توانید دامنه‌ای را دستی اضافه کنید یا بدون ثبت رقیب ادامه دهید." : "No candidates have been found yet. Add a domain manually or continue without competitors."}</p>
-              ) : (
-                <ul className="space-y-2">
-                  {draft.competitors.map((candidate) => (
-                    <li key={candidate.domain} className="flex items-start gap-3 rounded-xl border border-[var(--border)] p-3">
-                      <input type="checkbox" checked={candidate.selected} onChange={(event) => setDraft((current) => ({ ...current, competitors: current.competitors.map((item) => item.domain === candidate.domain ? { ...item, selected: event.target.checked } : item) }))} aria-label={isFa ? `تأیید ${candidate.domain} به‌عنوان رقیب` : `Confirm ${candidate.domain} as a competitor`} className="mt-1 h-4 w-4 accent-[var(--sky-blue-500)]" />
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <a href={candidate.url} target="_blank" rel="noopener noreferrer" className="break-all text-sm font-bold text-[var(--text-primary)] underline underline-offset-2">{candidate.title || candidate.domain}</a>
-                        <p className="text-xs text-[var(--text-muted)]">{candidate.domain}{candidate.manuallyAdded ? (isFa ? " · افزودن دستی" : " · Manually added") : ` · ${candidate.provider}`}</p>
-                        {candidate.description && <p className="text-xs leading-5 text-[var(--text-secondary)]">{candidate.description}</p>}
-                      </div>
-                      <button type="button" onClick={() => setDraft((current) => ({ ...current, competitors: current.competitors.filter((item) => item.domain !== candidate.domain) }))} aria-label={isFa ? `حذف ${candidate.domain}` : `Remove ${candidate.domain}`} className="shrink-0 rounded-lg p-1 text-[var(--text-muted)] hover:text-rose-500"><X size={15} /></button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+
+            {suggestedCompetitors.length > 0 ? (
+              <section className="space-y-2" aria-label={isFa ? "پیشنهادهای اوژن" : "Oxenn suggestions"}>
+                <p className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "پیشنهادهای اوژن؛ برای افزودن کلیک کنید" : "Oxenn suggestions — click a name to add it"}</p>
+                <div className="competitor-suggestion-marquee" dir="ltr">
+                  <div className="competitor-suggestion-track">
+                    {[...suggestedCompetitors, ...suggestedCompetitors].map((candidate, index) => {
+                      const key = competitorKey(candidate);
+                      const duplicate = index >= suggestedCompetitors.length;
+                      return (
+                        <button
+                          key={`${key}-${index}`}
+                          type="button"
+                          disabled={candidate.selected || duplicate}
+                          aria-hidden={duplicate}
+                          tabIndex={duplicate ? -1 : undefined}
+                          onClick={() => setDraft((current) => ({
+                            ...current,
+                            competitors: current.competitors.map((item) =>
+                              competitorKey(item) === key ? { ...item, selected: true } : item,
+                            ),
+                          }))}
+                          className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--background)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--sky-blue-500)] hover:bg-[var(--sky-blue-500)]/10 disabled:cursor-default disabled:border-emerald-500/40 disabled:text-emerald-600"
+                          dir="auto"
+                        >
+                          {candidate.selected ? "✓ " : ""}{candidate.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+            ) : (
+              !competitorSearchBusy && (
+                <p className="rounded-xl border border-dashed border-[var(--border)] p-4 text-sm leading-6 text-[var(--text-muted)]">
+                  {isFa
+                    ? "هنوز پیشنهاد رقیبی در دسترس نیست. اگر جست‌وجوی خودکار نتیجه‌ای پیدا نکرد، می‌توانید نام برندهای رقیب را در بخش زیر وارد کنید."
+                    : "No competitor suggestions are available yet. If automatic discovery found no results, enter competitor brand names below."}
+                </p>
+              )
+            )}
+
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-extrabold text-[var(--text-primary)]">{isFa ? "جدول رقبای انتخاب‌شده" : "Selected competitors"}</h3>
+                <span className="text-xs text-[var(--text-muted)]">{selectedCompetitors.length} / 20</span>
+              </div>
+              <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
+                <table className="w-full min-w-[560px] text-start text-sm">
+                  <thead className="bg-[var(--muted-surface)] text-xs text-[var(--text-secondary)]">
+                    <tr>
+                      <th scope="col" className="px-3 py-3 font-bold">{isFa ? "نام رقیب" : "Competitor name"}</th>
+                      <th scope="col" className="px-3 py-3 font-bold">{isFa ? "وب‌سایت" : "Website"}</th>
+                      <th scope="col" className="px-3 py-3 font-bold">{isFa ? "نحوه افزودن" : "Added by"}</th>
+                      <th scope="col" className="px-3 py-3 font-bold">{isFa ? "حذف" : "Remove"}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {selectedCompetitors.length === 0 ? (
+                      <tr><td colSpan={4} className="px-3 py-6 text-center text-xs text-[var(--text-muted)]">{isFa ? "هنوز رقیبی به جدول اضافه نشده است." : "No competitors have been added to the table yet."}</td></tr>
+                    ) : selectedCompetitors.map((candidate) => {
+                      const key = competitorKey(candidate);
+                      return (
+                        <tr key={key}>
+                          <td className="px-3 py-3 font-semibold text-[var(--text-primary)]" dir="auto">{candidate.name}</td>
+                          <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">
+                            {candidate.url
+                              ? <a href={candidate.url} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-2">{candidate.domain ?? candidate.url}</a>
+                              : <span className="text-[var(--text-muted)]">—</span>}
+                          </td>
+                          <td className="px-3 py-3 text-xs text-[var(--text-muted)]">{candidate.manuallyAdded ? (isFa ? "ورود دستی" : "Manual") : (isFa ? "پیشنهاد اوژن" : "Oxenn suggestion")}</td>
+                          <td className="px-3 py-3">
+                            <button type="button" onClick={() => setDraft((current) => ({
+                              ...current,
+                              competitors: current.competitors.flatMap((item) => {
+                                if (competitorKey(item) !== key) return [item];
+                                return item.manuallyAdded ? [] : [{ ...item, selected: false }];
+                              }),
+                            }))} aria-label={isFa ? `حذف ${candidate.name}` : `Remove ${candidate.name}`} className="rounded-lg p-1 text-[var(--text-muted)] hover:text-rose-500">
+                              <X size={15} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
             <div className="space-y-2 border-t border-[var(--border)] pt-4">
-              <label htmlFor="manual-competitor-domain" className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "افزودن رقیب به‌صورت دستی" : "Add a competitor manually"}</label>
+              <label htmlFor="manual-competitor-name" className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "افزودن نام رقیب به‌صورت دستی" : "Add a competitor name manually"}</label>
               <div className="flex gap-2">
-                <input id="manual-competitor-domain" value={manualCompetitorDomain} onChange={(event) => setManualCompetitorDomain(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addManualCompetitor(); } }} placeholder="https://competitor.com" className={inputClass} />
+                <input id="manual-competitor-name" value={manualCompetitorName} onChange={(event) => setManualCompetitorName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addManualCompetitor(); } }} placeholder={isFa ? "نام برند رقیب" : "Competitor brand name"} maxLength={160} className={inputClass} />
                 <button type="button" onClick={addManualCompetitor} className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[var(--border)] px-3 text-xs font-bold text-[var(--text-secondary)]"><Plus size={15} />{isFa ? "افزودن" : "Add"}</button>
               </div>
             </div>
-            <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "عدد ۳ فقط باعث یک بار گسترش جست‌وجوی جغرافیایی می‌شود و شرط ادامه آنبوردینگ نیست. برای محدوده محلی و منطقه‌ای، چون شهر یا استان جداگانه دریافت نمی‌شود، جست‌وجو فعلاً با کشور و عبارت محدوده انجام می‌شود. نامزدهای انتخاب‌شده در پیش‌نویس محلی حساب نگهداری می‌شوند و تا فعال‌شدن فرایند پرداخت و ایجاد فضای کاری در پایگاه داده ثبت نمی‌شوند." : "Three candidates only trigger one broader geographic search; they are not a requirement to continue. Local and regional searches currently use the country and scope wording because this form does not collect a separate city or province. Selected candidates remain in this account\u2019s local draft and are not written to the database before checkout and Workspace provisioning are available."}</p>
+            <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa
+              ? "برای رفتن به مرحله بعد باید حداقل سه نام رقیب در جدول ثبت شده باشد. پیشنهادهای اوژن فقط با کلیک وارد جدول می‌شوند و می‌توانید نام‌های دیگری را نیز دستی اضافه کنید."
+              : "At least three competitor names must be in the table before continuing. Oxenn suggestions are added only when clicked; you can also enter other names manually."}</p>
           </div>
         )}
 
@@ -873,7 +1088,7 @@ export function GuidedBrandOnboarding() {
               {isFa ? "بعدی" : "Continue"}{isFa ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
             </button>
           ) : (
-            <button type="submit" disabled={busy || competitorSearchBusy} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-60">
+            <button type="submit" disabled={busy || competitorSearchBusy || selectedCompetitors.length < 3} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-60">
               {busy ? <LoaderCircle size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
               {busy ? (isFa ? "در حال بررسی..." : "Checking...") : (isFa ? "بررسی و ادامه" : "Review and continue")}
             </button>

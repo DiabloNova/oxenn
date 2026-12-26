@@ -24,6 +24,7 @@ import { discoverCompetitorsAction } from "@/app/actions/competitor-discovery";
 
 const validInput = {
   brandName: "Example",
+  businessSector: "technology_software",
   aliases: [],
   websiteUrl: "https://example.com",
   country: "Germany",
@@ -37,7 +38,7 @@ describe("discoverCompetitorsAction", () => {
     state.requireSession.mockResolvedValue({ user: { id: "user-1" } });
     state.isConfigured.mockReturnValue(true);
     state.consume.mockResolvedValue({ allowed: true, remaining: 4, retryAfterSeconds: 0 });
-    state.discover.mockResolvedValue({ candidates: [], provider: "brave", expandedGeography: false, searchedAt: "2026-12-26T00:00:00.000Z" });
+    state.discover.mockResolvedValue({ candidates: [], provider: "brave", expandedGeography: false, expansionMode: "none", searchedAt: "2026-12-26T00:00:00.000Z" });
   });
 
   it("runs with an authenticated user-only session and never requires a Workspace", async () => {

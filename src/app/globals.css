@@ -1147,3 +1147,28 @@ input:focus, textarea:focus {
     scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important;
   }
 }
+
+
+/* Onboarding competitor suggestions: continuous ticker, paused on hover/focus. */
+.competitor-suggestion-marquee {
+  width: 100%;
+  overflow: hidden;
+  direction: ltr;
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+}
+.competitor-suggestion-track {
+  display: flex;
+  width: max-content;
+  gap: .75rem;
+  animation: oxenn-competitor-marquee 32s linear infinite;
+}
+.competitor-suggestion-marquee:hover .competitor-suggestion-track,
+.competitor-suggestion-marquee:focus-within .competitor-suggestion-track {
+  animation-play-state: paused;
+}
+@keyframes oxenn-competitor-marquee {
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .competitor-suggestion-track { animation: none; }
+}
