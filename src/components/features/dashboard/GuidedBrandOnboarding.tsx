@@ -425,8 +425,8 @@ export function GuidedBrandOnboarding() {
   const suggestedName = useMemo(() => suggestedNameFromUrl(draft.websiteUrl), [draft.websiteUrl]);
   const title = isFa ? "راه‌اندازی برند شما" : "Set up your brand";
   const subtitle = isFa
-    ? "چند مرحله کوتاه برای شناخت دقیق برند، وب‌سایت و بازار هدف شما."
-    : "A few guided steps to understand your brand, website and target market.";
+    ? "چند مرحله کوتاه برای ثبت اطلاعات برند و تعیین بازار هدف شما."
+    : "A few guided steps to register your brand details and define its target market.";
 
   const update = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -835,15 +835,15 @@ export function GuidedBrandOnboarding() {
           <div className="space-y-5">
             <div className="space-y-1">
               <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "نوع سازمان خود را مشخص کنید" : "What type of organization are you setting up?"}</h2>
-              <p className="text-sm text-[var(--text-muted)]">{isFa ? "این انتخاب، زمینه تحلیل و پیشنهادهای OXENN را مشخص می‌کند." : "This determines the context for OXENN's analysis and recommendations."}</p>
+              <p className="text-sm text-[var(--text-muted)]">{isFa ? "این انتخاب، مسیر راه‌اندازی متناسب با نوع فعالیت شما را مشخص می‌کند." : "This determines the setup path for your organization type."}</p>
             </div>
             <button type="button" onClick={() => update("organizationType", "brand")} className={cardClass + (draft.organizationType === "brand" ? " border-[var(--sky-blue-500)] bg-[var(--sky-blue-500)]/5" : " border-[var(--border)]")}>
               <span className="block font-extrabold text-[var(--text-primary)]">{isFa ? "برند" : "Brand"}</span>
-              <span className="mt-1 block text-sm leading-6 text-[var(--text-muted)]">{isFa ? "تحلیل شرکت، کسب‌وکار یا محصول خودتان." : "Analyze your own company, business or product."}</span>
+              <span className="mt-1 block text-sm leading-6 text-[var(--text-muted)]">{isFa ? "راه‌اندازی و مدیریت حضور دیجیتال برند خودتان." : "Set up and manage your own brand's digital presence."}</span>
             </button>
             <button type="button" onClick={() => update("organizationType", "agency")} className={cardClass + (draft.organizationType === "agency" ? " border-amber-500 bg-amber-500/5" : " border-[var(--border)]")}>
               <span className="block font-extrabold text-[var(--text-primary)]">{isFa ? "آژانس" : "Agency"}</span>
-              <span className="mt-1 block text-sm leading-6 text-[var(--text-muted)]">{isFa ? "تحلیل و مدیریت چند مشتری؛ مسیر مستقل آژانس هنوز در حال طراحی است." : "Analyze and manage multiple clients; the dedicated Agency flow is still being designed."}</span>
+              <span className="mt-1 block text-sm leading-6 text-[var(--text-muted)]">{isFa ? "مدیریت چند برند و مشتری؛ مسیر مستقل آژانس هنوز در حال طراحی است." : "Manage multiple brands and clients; the dedicated Agency flow is still being designed."}</span>
             </button>
           </div>
         )}
