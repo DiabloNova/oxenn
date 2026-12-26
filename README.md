@@ -2,7 +2,7 @@
   <img src="./docs/assets/oxenn-logo.webp" alt="نشان اوژن" width="220" />
 </div>
 
-# اوژن (OXENN)
+# اوژن (oxenn)
 
 <div align="center">
 
@@ -121,4 +121,4 @@ pnpm dev
 
 ---
 
-© OXENN — اوژن
+© oxenn — اوژن
