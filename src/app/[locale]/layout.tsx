@@ -27,7 +27,19 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
     title: { default: title, template: "%s | OXENN" },
     description,
     applicationName: "OXENN",
-    openGraph: { title, description, siteName: "OXENN", type: "website" },
+    icons: {
+      icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+      shortcut: "/icon.svg",
+      apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    },
+    openGraph: {
+      title,
+      description,
+      siteName: "OXENN",
+      type: "website",
+      images: [{ url: "/og/oxenn-social.png", width: 1200, height: 630, alt: "OXENN brand mark" }],
+    },
+    twitter: { card: "summary_large_image", title, description, images: ["/og/oxenn-social.png"] },
   };
 }
 
@@ -52,6 +64,7 @@ export default async function RootLayout({ children, params }: LayoutProps) {
   return (
     <html lang={locale} dir={locale === "fa" ? "rtl" : "ltr"} className={fontClasses} style={{ backgroundColor: "var(--background)" }}>
       <body>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@type": "Organization", name: "OXENN", url: siteConfig.url, logo: { "@type": "ImageObject", url: `${siteConfig.url}/oxenn-mark.svg`, width: 1200, height: 1200 } }) }} />
         <ThemeProvider initialLanguage={locale}>
           <RouteAwareAuthProvider>
             <div id="page-content" tabIndex={-1}>

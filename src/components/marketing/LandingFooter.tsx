@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useTheme } from "@/components/ThemeProvider";
+import { OxennBrandMark } from "./OxennBrandMark";
 import { getLandingContent } from "./landing-content";
 
 export function LandingFooter() {
@@ -20,7 +20,7 @@ export function LandingFooter() {
         <div className="atlas-footer-main">
           <div className="atlas-footer-brand-block">
             <Link className="atlas-brand atlas-footer-brand" href={`/${language}`} aria-label="OXENN">
-              <Image src="/icon.svg" alt="" width={36} height={36} /><span>OXENN</span>
+              <OxennBrandMark className="h-11 w-11" />
             </Link>
             <p>{t.footer.description}</p>
           </div>

@@ -7,7 +7,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { Input } from "@/components/Input";
 import { Button } from "@/components/Button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/Card";
-import { SeorchableLogo } from "@/components/marketing/SeorchableLogo";
+import { OxennBrandMark } from "@/components/marketing/OxennBrandMark";
 import { AlertCircle, ArrowLeft, ArrowRight, UserPlus } from "lucide-react";
 import {
   emailLocalPartHasUppercase,
@@ -126,7 +126,7 @@ export default function RegisterPage({ params }: { params: Promise<{ locale: str
       <div className="pointer-events-none absolute inset-0 grid-backdrop opacity-20" />
       <div className="relative z-10 w-full max-w-[480px] space-y-6">
         <div className="flex flex-col items-center text-center">
-          <Link href={`/${locale}`} className="flex items-center gap-2"><SeorchableLogo className="h-10 w-10" /><span className="text-xl font-black text-[var(--text-primary)]">Oxenn</span></Link>
+          <Link href={`/${locale}`} className="inline-flex items-center justify-center"><OxennBrandMark className="h-10 w-10" /></Link>
         </div>
         <Card className="rounded-3xl border border-[var(--glass-border)] bg-[var(--glass-bg)] p-2 shadow-2xl sm:p-4">
           <CardHeader className="pb-2 text-center">

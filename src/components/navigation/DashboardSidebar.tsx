@@ -12,7 +12,7 @@ import {
   NavigationItem,
   NavigationSubItem
 } from "@/config/dashboardNavigation";
-import { SeorchableLogo } from "../marketing/SeorchableLogo";
+import { OxennBrandMark } from "../marketing/OxennBrandMark";
 import {
   X,
   ChevronDown,
@@ -330,8 +330,7 @@ export default function DashboardSidebar({
     return (
       <div className="flex-1 flex flex-col h-full overflow-hidden">
         <div className="h-16 flex items-center gap-2.5 px-5 border-b border-[var(--border)] shrink-0 bg-[rgba(15,23,42,0.15)]">
-          <SeorchableLogo className="w-7 h-7" glow={false} />
-          {showLabels && <span className="font-black text-[var(--text-primary)] text-sm tracking-tight font-display">OXENN</span>}
+          <OxennBrandMark className="h-10 w-10" />
         </div>
 
         <div className="grid grid-cols-2 gap-1 p-2 border-b border-[var(--border)] shrink-0" aria-label={isRtl ? "بخش‌های اصلی" : "Primary areas"}>

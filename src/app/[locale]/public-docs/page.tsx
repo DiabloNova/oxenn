@@ -49,6 +49,7 @@ export async function generateMetadata({ params }: PublicDocsPageProps): Promise
       siteName: siteConfig.name,
       locale: isPersian ? "fa_IR" : "en_US",
       type: "article",
+      images: [{ url: "/og/oxenn-social.png", width: 1200, height: 630, alt: "OXENN brand mark" }],
     },
   };
 }
