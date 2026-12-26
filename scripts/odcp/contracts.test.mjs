@@ -123,11 +123,11 @@ test("duplicate dependency IDs are rejected", () => {
   assert.ok(errors.some((error) => /duplicate IDs/.test(error)));
 });
 
-test("evidence age is evaluated only when a freshness policy is supplied", () => {
+test("evidence expires by default; durable evidence requires an explicit freshness override", () => {
   const record = { id: "E-OLD", result: "supports", observedAt: "2026-11-01T00:00:00.000Z" };
   const now = Date.parse("2026-12-26T12:00:00.000Z");
-  assert.equal(deriveEvidenceState([record], { now }).state, "SUPPORTED");
-  assert.equal(deriveEvidenceState([record], { now, maxAgeMs: 24 * 60 * 60 * 1000 }).state, "STALE");
+  assert.equal(deriveEvidenceState([record], { now }).state, "STALE");
+  assert.equal(deriveEvidenceState([record], { now, maxAgeMs: Infinity }).state, "SUPPORTED");
 });
 
 test("invalid and future evidence timestamps are not accepted as current", () => {

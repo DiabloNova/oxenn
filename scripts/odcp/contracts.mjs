@@ -157,7 +157,7 @@ export function planReadyTasks(graph) {
 export function deriveEvidenceState(records, {
   headSha = null,
   now = Date.now(),
-  maxAgeMs = Infinity,
+  maxAgeMs = 30 * 24 * 60 * 60 * 1000,
 } = {}) {
   if (!Array.isArray(records) || records.length === 0) {
     return { state: "UNKNOWN", currentEvidenceIds: [], staleEvidenceIds: [], reason: "NO_EVIDENCE" };
