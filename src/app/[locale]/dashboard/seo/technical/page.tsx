@@ -128,14 +128,14 @@ export default function TechnicalSeoPage() {
 
   const categories = [
     { id: "all", labelFa: "همه موارد", labelEn: "All Audit Items", icon: Settings },
-    { id: "structured_data", labelFa: "داده‌های ساختاریافته (Schema)", labelEn: "Structured Data", icon: Code },
-    { id: "crawlability", labelFa: "قابلیت خزش (Crawlability)", labelEn: "Crawlability", icon: Globe },
-    { id: "indexability", labelFa: "قابلیت ایندکس (Indexability)", labelEn: "Indexability", icon: FileCode },
+    { id: "structured_data", labelFa: "داده‌های ساختاریافته", labelEn: "Structured Data", icon: Code },
+    { id: "crawlability", labelFa: "دسترسی‌پذیری برای خزنده‌ها", labelEn: "Crawlability", icon: Globe },
+    { id: "indexability", labelFa: "امکان ثبت در نتایج جست‌وجو", labelEn: "Indexability", icon: FileCode },
     { id: "internal_linking", labelFa: "لینک‌سازی داخلی", labelEn: "Internal Linking", icon: Link },
-    { id: "sitemap", labelFa: "نقشه سایت (Sitemap)", labelEn: "Sitemap XML", icon: MapPin },
-    { id: "canonical", labelFa: "تگ‌های کانونیکال", labelEn: "Canonical Tags", icon: ShieldCheck },
-    { id: "robots", labelFa: "دستورات ربات‌ها (Robots)", labelEn: "Robots Directives", icon: Bot },
-    { id: "core_web_vitals", labelFa: "کارایی و سرعت (CWV)", labelEn: "Core Web Vitals", icon: Zap }
+    { id: "sitemap", labelFa: "نقشه سایت", labelEn: "Sitemap XML", icon: MapPin },
+    { id: "canonical", labelFa: "نشانی اصلی صفحه", labelEn: "Canonical Tags", icon: ShieldCheck },
+    { id: "robots", labelFa: "دستورالعمل‌های خزنده‌ها", labelEn: "Robots Directives", icon: Bot },
+    { id: "core_web_vitals", labelFa: "سرعت و تجربه کاربری", labelEn: "Core Web Vitals", icon: Zap }
   ];
 
   return (
@@ -145,14 +145,14 @@ export default function TechnicalSeoPage() {
         <div>
           <h1 className="text-2xl font-black text-[var(--text-primary)] font-display flex items-center gap-2.5">
             <Settings className="text-[var(--sky-blue-500)]" size={26} />
-            <span>{isRtl ? "ابزارهای سئوی تکنیکال" : "Selective Technical SEO Toolkit"}</span>
+            <span>{isRtl ? "ابزارهای بررسی فنی سئو" : "Selective Technical SEO Toolkit"}</span>
             <span className="px-2 py-0.5 text-[10px] font-bold bg-[var(--sky-blue-500)] text-white rounded-full">
               Phase 4 Powered
             </span>
           </h1>
           <p className="text-xs text-[var(--text-secondary)] mt-1.5 max-w-2xl">
             {isRtl
-              ? "پایش قطعی، تحلیل داده‌های ساختاریافته، قابلیت خزش، ایندکس‌پذیری، نقشه سایت، کانونیکال و سرعت اولیه سرور بر پایه سیگنال‌های کانونی."
+              ? "بررسی داده‌های ساختاریافته، دسترسی خزنده‌ها، امکان ثبت صفحات در نتایج جست‌وجو، نقشه سایت، نشانی اصلی صفحات و سرعت پاسخ‌گویی سرور بر پایه شاخص‌های اصلی."
               : "Deterministic audit layer evaluating Structured Data, Crawlability, Indexability, Internal Links, Sitemap, Canonical, Robots, and CWV performance."}
           </p>
         </div>
@@ -163,7 +163,7 @@ export default function TechnicalSeoPage() {
           className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-[var(--card)] hover:bg-[var(--sky-blue-500)]/10 text-[var(--text-primary)] border border-[var(--border)] rounded-lg transition-colors duration-150 self-start sm:self-auto cursor-pointer"
         >
           <RefreshCw size={14} className={loading ? "animate-spin text-[var(--sky-blue-500)]" : ""} />
-          <span>{isRtl ? "ارزیابی مجدد تکنیکال" : "Re-run Technical Audit"}</span>
+          <span>{isRtl ? "اجرای دوباره بررسی فنی" : "Re-run Technical Audit"}</span>
         </button>
       </div>
 
@@ -197,23 +197,23 @@ export default function TechnicalSeoPage() {
               <Info size={18} />
               <span>
                 {unavailableReason === "registered_website_required"
-                  ? (isRtl ? "ابتدا وب‌سایت Workspace را ثبت کنید" : "Register a Website for this Workspace first")
+                  ? (isRtl ? "ابتدا وب‌سایت فضای کاری را ثبت کنید" : "Register a Website for this فضای کاری first")
                   : unavailableReason === "website_requires_restoration"
-                    ? (isRtl ? "وب‌سایت حذف‌شده نیازمند بازیابی است" : "The deleted Workspace Website must be restored")
-                    : (isRtl ? "ارزیابی تکنیکال هنوز آماده نیست" : "Technical audit is not available yet")}
+                    ? (isRtl ? "وب‌سایت حذف‌شده نیازمند بازیابی است" : "The deleted فضای کاری Website must be restored")
+                    : (isRtl ? "بررسی فنی هنوز آماده نیست" : "Technical audit is not available yet")}
               </span>
             </div>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
               {unavailableReason === "registered_website_required"
                 ? (isRtl
-                    ? "برای این Workspace هنوز وب‌سایتی ثبت نشده است. ابتدا وب‌سایت را در مرحله تکمیل Workspace متصل کنید."
-                    : "No Website is registered for this Workspace. Connect its Website during Workspace completion before running this audit.")
+                    ? "هنوز وب‌سایتی برای این فضای کاری ثبت نشده است. ابتدا وب‌سایت را در مرحله تکمیل فضای کاری متصل کنید."
+                    : "No Website is registered for this فضای کاری. Connect its Website during فضای کاری completion before running this audit.")
                 : unavailableReason === "website_requires_restoration"
                   ? (isRtl
-                      ? "وب‌سایت حذف نرم‌شده همچنان جایگاه یکتای Workspace را اشغال می‌کند. ابتدا وضعیت همان وب‌سایت را بازیابی یا تعیین تکلیف کنید."
-                      : "The soft-deleted Website still occupies this Workspace's permanent Website slot. Restore or otherwise resolve that Website before running this audit.")
+                      ? "وب‌سایتی که به‌صورت نرم‌افزاری حذف شده، همچنان جایگاه یکتای این فضای کاری را اشغال می‌کند. ابتدا آن وب‌سایت را بازیابی کنید یا وضعیتش را مشخص کنید."
+                      : "The soft-deleted Website still occupies this فضای کاری's permanent Website slot. Restore or otherwise resolve that Website before running this audit.")
                   : (isRtl
-                      ? "برای ارائه نتیجه معتبر، داده‌های واقعی خزش (Crawl) وب‌سایت ثبت‌شده لازم است. تا آن زمان هیچ امتیاز، خطا یا نتیجه نمونه‌ای نمایش داده یا ذخیره نمی‌شود."
+                      ? "برای ارائه نتیجه معتبر، به داده‌های واقعی خزش وب‌سایت ثبت‌شده نیاز است. تا آن زمان هیچ امتیاز، خطا یا نتیجه آزمایشی نمایش داده یا ذخیره نمی‌شود."
                       : "Real crawl evidence for the registered Website is required before this audit can report findings. No sample scores, findings, or placeholder pages are displayed or stored.")}
             </p>
           </CardContent>
@@ -245,7 +245,7 @@ export default function TechnicalSeoPage() {
             </div>
             <div>
               <p className="text-[11px] font-medium text-[var(--text-secondary)]">
-                {isRtl ? "مخاطرات با اولویت بالا" : "High Priority Risks"}
+                {isRtl ? "موارد پرخطر با اولویت بالا" : "High Priority Risks"}
               </p>
               <h3 className="text-lg font-bold text-[var(--text-primary)] mt-0.5">{highCount}</h3>
             </div>
@@ -273,7 +273,7 @@ export default function TechnicalSeoPage() {
             </div>
             <div>
               <p className="text-[11px] font-medium text-[var(--text-secondary)]">
-                {isRtl ? "صفحات ارزیابی‌شده" : "Audited Pages"}
+                {isRtl ? "صفحات بررسی‌شده" : "Audited Pages"}
               </p>
               <h3 className="text-lg font-bold text-[var(--text-primary)] mt-0.5">{pages.length}</h3>
             </div>
@@ -308,18 +308,18 @@ export default function TechnicalSeoPage() {
         {loading ? (
           <div className="py-12 text-center text-xs text-[var(--text-secondary)] flex flex-col items-center gap-2">
             <RefreshCw size={24} className="animate-spin text-[var(--sky-blue-500)]" />
-            <span>{isRtl ? "در حال اجرای ارزیابی قطعی سئوی تکنیکال..." : "Evaluating Technical SEO Signals..."}</span>
+            <span>{isRtl ? "در حال بررسی فنی سئو..." : "Evaluating Technical SEO Signals..."}</span>
           </div>
         ) : filteredFindings.length === 0 ? (
           <Card className="border border-[var(--border)] bg-[var(--card)]">
             <CardContent className="py-12 text-center text-xs text-[var(--text-secondary)] space-y-2">
               <CheckCircle2 size={32} className="mx-auto text-emerald-500 mb-1" />
               <p className="font-semibold text-sm text-[var(--text-primary)]">
-                {isRtl ? "هیچ اختلال تکنیکال در این دسته‌بندی یافت نشد" : "No Technical Issues Found in this Category"}
+                {isRtl ? "در این دسته‌بندی هیچ مشکل فنی پیدا نشد" : "No Technical Issues Found in this Category"}
               </p>
               <p className="text-[11px] max-w-md mx-auto">
                 {isRtl
-                  ? "تمام سیگنال‌های کانونی ارزیابی‌شده در وضعیت مطلوب و سالم قرار دارند."
+                  ? "تمام شاخص‌های اصلی بررسی‌شده در وضعیت مطلوب قرار دارند."
                   : "All evaluated canonical signals passed validation cleanly with zero errors."}
               </p>
             </CardContent>
@@ -367,7 +367,7 @@ export default function TechnicalSeoPage() {
                   {finding.evidence && Object.keys(finding.evidence).length > 0 && (
                     <div className="p-2.5 rounded bg-[var(--border)]/20 border border-[var(--border)] font-mono text-[11px] text-[var(--text-secondary)] space-y-1">
                       <span className="font-semibold text-[10px] uppercase text-[var(--text-muted)] block font-sans">
-                        {isRtl ? "شواهد قطعی سیگنال (Evidence):" : "Deterministic Evidence:"}
+                        {isRtl ? "شواهد قابل بررسی:" : "Deterministic Evidence:"}
                       </span>
                       <pre className="whitespace-pre-wrap break-all text-[10px] dir-ltr text-start text-[var(--text-primary)]">
                         {JSON.stringify(finding.evidence, null, 2)}
@@ -388,7 +388,7 @@ export default function TechnicalSeoPage() {
                         </p>
                       </div>
                       <div className="shrink-0 flex items-center gap-1 bg-[var(--sky-blue-500)]/10 text-[var(--sky-blue-500)] px-2.5 py-1 rounded text-[10px] font-bold self-start sm:self-auto">
-                        <span>{isRtl ? "پیش‌بینی تاثیر:" : "Predicted Lift:"}</span>
+                        <span>{isRtl ? "برآورد میزان اثر:" : "Predicted Lift:"}</span>
                         <span>+{recData.impactScore}%</span>
                       </div>
                     </div>
