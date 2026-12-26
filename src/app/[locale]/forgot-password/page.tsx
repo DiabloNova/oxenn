@@ -56,7 +56,7 @@ export default function ForgotPasswordPage({ params }: { params: Promise<{ local
       : (isFa
           ? `اگر ایمیل ${email} در سیستم ثبت شده باشد، دستورالعمل‌های بازیابی رمز عبور را ظرف چند دقیقه دریافت خواهید کرد.`
           : `If ${email} is registered with us, a secure password recovery message has been sent.`),
-    checkSpam: isConfirmMode ? "" : (isFa ? "لطفاً پوشه Spam یا Junk ایمیل خود را نیز بررسی کنید." : "Be sure to check your spam/junk folder if it doesn't arrive."),
+    checkSpam: isConfirmMode ? "" : (isFa ? "لطفاً پوشه هرزنامه ایمیل خود را نیز بررسی کنید." : "Be sure to check your spam/junk folder if it doesn't arrive."),
   };
 
   const validateForm = () => {
@@ -70,7 +70,7 @@ export default function ForgotPasswordPage({ params }: { params: Promise<{ local
           PASSWORD_ENGLISH_ONLY: "رمز عبور باید فقط از نویسه‌های انگلیسی و ASCII باشد و فاصله نداشته باشد.",
           PASSWORD_UPPERCASE_REQUIRED: "رمز عبور باید حداقل یک حرف بزرگ انگلیسی داشته باشد.",
           PASSWORD_NUMBER_REQUIRED: "رمز عبور باید حداقل یک عدد داشته باشد.",
-          PASSWORD_TWO_SPECIAL_REQUIRED: "رمز عبور باید حداقل دو کاراکتر خاص داشته باشد.",
+          PASSWORD_TWO_SPECIAL_REQUIRED: "رمز عبور باید حداقل دو نویسه ویژه داشته باشد.",
         } : {
           PASSWORD_REQUIRED: "Password is required.",
           PASSWORD_TOO_SHORT: "Password must contain at least 10 characters.",
@@ -152,7 +152,7 @@ export default function ForgotPasswordPage({ params }: { params: Promise<{ local
           <Link href={`/${locale}`} className="flex items-center gap-2 group cursor-pointer">
             <SeorchableLogo className="w-10 h-10 group-hover:scale-105 transition-transform duration-300" />
             <span className="font-display font-black text-xl bg-gradient-to-r from-[var(--sky-blue-500)] to-[var(--orange-500)] bg-clip-text text-transparent">
-              {isFa ? "سئورچبل" : "seorchable.ir"}
+              {isFa ? "اوژن" : "oxenn"}
             </span>
           </Link>
         </div>
