@@ -239,4 +239,4 @@ jobs:
           node-version: 22
 
       - name: Run ODCP tests
-        run: pnpm run test:odcp
+        run: node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs
