@@ -9,6 +9,7 @@ export { PromptIntelligenceService } from "./prompt-intelligence-service";
 export { AIVisibilityAuditEngine } from "./ai-visibility-audit-engine";
 export { CompetitorDiscoveryService } from "./competitor-discovery-service";
 export { CompetitorSearchService, type CompetitorSearchRequest, type CompetitorSearchCandidate, type CompetitorSearchResult, type CompetitorSearchProvider, type CompetitorSearchProviderId, type CompetitorSearchProviderRequest, type CompetitorSearchProviderResult } from "./competitor-search-service";
+export { CompetitorSearchRateLimiter, type CompetitorSearchRateLimitDecision } from "./competitor-search-rate-limiter";
 export { CompetitorClassificationService } from "./competitor-classification-service";
 export { CompetitorMonitoringService } from "./competitor-monitoring-service";
 export { CompetitiveSeoService } from "./competitive-seo-service";

@@ -6,6 +6,7 @@ import {
   CompetitorSearchService,
   type CompetitorSearchRequest,
 } from "@/features/ai-intelligence/services/competitor-search-service";
+import { CompetitorSearchRateLimiter } from "@/features/ai-intelligence/services/competitor-search-rate-limiter";
 
 const discoveryInputSchema = z.object({
   brandName: z.string().trim().min(1).max(160),
@@ -37,9 +38,23 @@ export async function discoverCompetitorsAction(input: unknown) {
     return { success: false as const, code: "INVALID_INPUT" as const };
   }
 
+  const service = new CompetitorSearchService();
+  if (!service.isConfigured()) {
+    return { success: false as const, code: "SEARCH_NOT_CONFIGURED" as const };
+  }
+
   try {
+    const rateLimit = await new CompetitorSearchRateLimiter().consume(session.user.id);
+    if (!rateLimit.allowed) {
+      return {
+        success: false as const,
+        code: "RATE_LIMITED" as const,
+        retryAfterSeconds: rateLimit.retryAfterSeconds,
+      };
+    }
+
     const request: CompetitorSearchRequest = parsed.data;
-    const result = await new CompetitorSearchService().discover(request);
+    const result = await service.discover(request);
     return { success: true as const, result };
   } catch (error) {
     if (error instanceof Error && error.message === "COMPETITOR_SEARCH_NOT_CONFIGURED") {

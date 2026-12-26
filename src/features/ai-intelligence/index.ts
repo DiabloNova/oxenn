@@ -52,3 +52,5 @@ export * from "./knowledge-graph";
 
 // Observability Layer
 export * from "./observability";
+
+export * from "./services/competitor-search-rate-limiter";

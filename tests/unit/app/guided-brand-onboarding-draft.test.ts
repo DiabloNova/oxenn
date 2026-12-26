@@ -44,6 +44,68 @@ describe("guided brand onboarding draft persistence", () => {
     );
   });
 
+
+  it("preserves selected competitor suggestions and their evidence in the account draft", () => {
+    const now = 1_800_000_000_000;
+    const draft = {
+      ...fallback,
+      websiteUrl: "https://example.com",
+      brandName: "Example",
+      competitors: [{
+        domain: "rival.com",
+        name: "Rival",
+        url: "https://www.rival.com/products?tracking=1#overview",
+        title: "Rival products",
+        description: "A competing product range.",
+        provider: "brave" as const,
+        rank: 2,
+        evidenceQuery: "brands competing with Example in Germany",
+        manuallyAdded: false,
+        selected: true,
+      }],
+    };
+    const serialized = JSON.parse(serializeOnboardingDraft(draft));
+    const restored = restoreOnboardingDraft(
+      JSON.stringify({ version: 2, expiresAt: now + 10_000, data: serialized.data }),
+      fallback,
+      now,
+    );
+
+    expect(restored?.competitors).toEqual([{
+      ...draft.competitors[0],
+      url: "https://www.rival.com/products",
+    }]);
+  });
+
+  it("drops malformed competitor entries from an untrusted persisted draft", () => {
+    const now = 1_800_000_000_000;
+    const restored = restoreOnboardingDraft(
+      JSON.stringify({
+        version: 2,
+        expiresAt: now + 10_000,
+        data: {
+          ...fallback,
+          competitors: [{
+            domain: "rival.com",
+            name: "Rival",
+            url: "https://rival.com",
+            title: "Rival",
+            description: "",
+            provider: "unknown-provider",
+            rank: 1,
+            evidenceQuery: "query",
+            manuallyAdded: false,
+            selected: true,
+          }],
+        },
+      }),
+      fallback,
+      now,
+    );
+
+    expect(restored?.competitors).toEqual([]);
+  });
+
   it("rejects expired drafts and legacy-version envelopes", () => {
     const now = 1_800_000_000_000;
     expect(

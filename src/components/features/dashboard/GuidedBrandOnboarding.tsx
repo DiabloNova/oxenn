@@ -448,6 +448,13 @@ export function GuidedBrandOnboarding() {
         marketScope: draft.marketScope,
       });
       if (!response.success) {
+        if (response.code === "RATE_LIMITED") {
+          const waitSeconds = response.retryAfterSeconds;
+          setCompetitorSearchError(isFa
+            ? `تعداد درخواست‌های جست‌وجو به سقف مجاز رسیده است. حدود ${waitSeconds} ثانیه دیگر دوباره تلاش کنید.`
+            : `The search request limit has been reached. Try again in about ${waitSeconds} seconds.`);
+          return;
+        }
         const messages = {
           UNAUTHENTICATED: isFa ? "نشست شما معتبر نیست؛ دوباره وارد حساب شوید." : "Your session is not valid. Sign in again.",
           INVALID_INPUT: isFa ? "اطلاعات جست‌وجو معتبر نیست." : "The search details are invalid.",

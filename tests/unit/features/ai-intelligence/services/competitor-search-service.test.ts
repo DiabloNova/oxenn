@@ -198,8 +198,8 @@ describe("competitor search provider API adapters", () => {
       max_results: 8,
       include_answer: false,
       include_raw_content: false,
-      country: "Germany",
     });
+    expect(body).not.toHaveProperty("country");
     expect(results[0].description).toBe("Result excerpt");
   });
 

@@ -90,12 +90,15 @@ export class BraveSearchProvider implements CompetitorSearchProvider {
   public async search(request: CompetitorSearchProviderRequest): Promise<CompetitorSearchProviderResult[]> {
     const key = process.env.BRAVE_SEARCH_API_KEY?.trim();
     if (!key) throw new Error("Brave Search is not configured.");
+    const countryCode = /^[a-z]{2}$/i.test(request.country.trim())
+      ? request.country.trim().toUpperCase()
+      : null;
     const params = new URLSearchParams({
       q: request.query,
       count: String(Math.min(Math.max(request.limit, 1), 20)),
       search_lang: request.language === "other" ? "en" : request.language,
-      country: /^[a-z]{2}$/i.test(request.country) ? request.country.toUpperCase() : "ALL",
       result_filter: "web",
+      ...(countryCode ? { country: countryCode } : {}),
     });
     const response = await this.fetcher(`https://api.search.brave.com/res/v1/web/search?${params.toString()}`, {
       method: "GET",
@@ -123,7 +126,9 @@ export class TavilySearchProvider implements CompetitorSearchProvider {
       body: JSON.stringify({
         api_key: key,
         query: request.query,
-        ...(request.country.trim() ? { country: request.country.trim() } : {}),
+        ...(/^[a-z]{2}$/i.test(request.country.trim())
+          ? { country: request.country.trim().toUpperCase() }
+          : {}),
         search_depth: "basic",
         max_results: Math.min(Math.max(request.limit, 1), 20),
         include_answer: false,
@@ -149,7 +154,7 @@ export class ExaSearchProvider implements CompetitorSearchProvider {
   public async search(request: CompetitorSearchProviderRequest): Promise<CompetitorSearchProviderResult[]> {
     const key = process.env.EXA_API_KEY?.trim();
     if (!key) throw new Error("Exa is not configured.");
-    const country = /^[a-z]{2}$/i.test(request.country) ? request.country.toUpperCase() : undefined;
+    const country = /^[a-z]{2}$/i.test(request.country.trim()) ? request.country.trim().toUpperCase() : undefined;
     const response = await this.fetcher("https://api.exa.ai/search", {
       method: "POST",
       headers: { "x-api-key": key, "Content-Type": "application/json", Accept: "application/json" },
@@ -285,6 +290,12 @@ export class CompetitorSearchService {
       new TavilySearchProvider(),
       new ExaSearchProvider(),
     ];
+  }
+
+  public isConfigured(): boolean {
+    return getProviderOrder().some((id) =>
+      this.providers.some((provider) => provider.id === id && provider.isConfigured()),
+    );
   }
 
   private async searchWithFallback(request: CompetitorSearchProviderRequest): Promise<{
