@@ -16,41 +16,41 @@ export default function FeaturesPage({ params }: { params: Promise<{ locale: str
     {
       id: "ai-visibility",
       icon: <Brain size={24} className="text-[#38bdf8]" />,
-      titleFa: "موتور سنجش دیده‌شدن در هوش مصنوعی",
+      titleFa: "بررسی میزان دیده‌شدن برند در پاسخ‌های هوش مصنوعی",
       titleEn: "AI Visibility Engine",
-      descFa: "پایش سهم صدای برند و حضور سازمان در خروجی مدل‌های زبانی مانند ChatGPT و Claude.",
+      descFa: "اندازه‌گیری سهم برند از پاسخ‌ها و بررسی نحوه حضور آن در خروجی مدل‌های زبانی مانند چت‌جی‌پی‌تی (ChatGPT) و کلود (Claude).",
       descEn: "Track your brand's share of voice and presence across major LLMs like ChatGPT and Claude."
     },
     {
       id: "seo-intelligence",
       icon: <Search size={24} className="text-[#f97316]" />,
-      titleFa: "هوش سئوی ساختاری",
+      titleFa: "تحلیل ساختار فنی سئو",
       titleEn: "Selective SEO Intelligence",
-      descFa: "تحلیل دقیق قابلیت‌های خزش، نمایه‌سازی و ساختار صفحات بدون معیارهای گمراه‌کننده.",
+      descFa: "بررسی دقیق نحوه دسترسی ربات‌های جست‌وجو به صفحات، ثبت آن‌ها در فهرست جست‌وجو و ساختار فنی وب‌سایت.",
       descEn: "Deterministic analysis of crawlability, indexability, and site architecture without fabricated vanity metrics."
     },
     {
       id: "content-intelligence",
       icon: <Target size={24} className="text-emerald-400" />,
-      titleFa: "هوش محتوایی و AEO",
+      titleFa: "تحلیل محتوا و بهینه‌سازی برای موتورهای پاسخ‌گو (AEO)",
       titleEn: "Content & AEO Intelligence",
-      descFa: "شناسایی شکاف‌های محتوایی و استخراج ساختار بهینه پاسخگو (Answerability) برای تولید محتوای سئو شده.",
+      descFa: "شناسایی کمبودهای محتوایی و پیشنهاد ساختاری که محتوای شما را برای پاسخ‌گویی به پرسش‌ها آماده می‌کند و به بهبود سئوی آن کمک می‌کند.",
       descEn: "Identify content gaps and extract optimized answer structures to build highly-cited content."
     },
     {
       id: "competitive",
       icon: <Activity size={24} className="text-[#8b5cf6]" />,
-      titleFa: "هوش رقابتی متمرکز",
+      titleFa: "تحلیل رقبا",
       titleEn: "Competitive Intelligence",
-      descFa: "مقایسه هوشمند سازمان با رقبا در زمینه سئو، کلمات کلیدی، و شاخص‌های هوش مصنوعی.",
+      descFa: "مقایسه عملکرد کسب‌وکار با رقبا از نظر سئو، کلیدواژه‌ها و شاخص‌های حضور در پاسخ‌های هوش مصنوعی.",
       descEn: "Deterministic comparison against competitors across SEO, keywords, topics, and AI indexes."
     },
     {
       id: "knowledge-graph",
       icon: <Network size={24} className="text-pink-400" />,
-      titleFa: "هوش گراف دانش",
+      titleFa: "تحلیل گراف دانش",
       titleEn: "Knowledge Intelligence",
-      descFa: "ایجاد موجودیت‌های معنایی استاندارد و نقشه‌برداری ارتباطات کلیدی با بالاترین دقت.",
+      descFa: "شناسایی مفاهیم و موجودیت‌های مرتبط با برند و ترسیم ارتباط میان آن‌ها بر پایه داده‌های موجود.",
       descEn: "Establish standard semantic entities and map crucial relationships with multi-tenant graph isolation."
     },
     {
@@ -58,15 +58,15 @@ export default function FeaturesPage({ params }: { params: Promise<{ locale: str
       icon: <ShieldCheck size={24} className="text-yellow-400" />,
       titleFa: "پایش برند و اعتبار",
       titleEn: "Brand Monitoring",
-      descFa: "رهگیری استنادات نام تجاری، بررسی زمینه و بافت اشارات، و تحلیل میزان توهم مدل‌ها.",
+      descFa: "ردیابی ارجاع به برند، بررسی زمینه اشاره‌ها و شناسایی اطلاعات نادرست در پاسخ مدل‌ها.",
       descEn: "Track brand citations, analyze context and sentiment, and monitor LLM hallucination risks."
     },
     {
       id: "diagnostics",
       icon: <Cpu size={24} className="text-[#38bdf8]" />,
-      titleFa: "موتور تشخیص و اقدام",
+      titleFa: "سامانه شناسایی مسئله و پیشنهاد اقدام",
       titleEn: "Diagnostic & Action Engine",
-      descFa: "تحلیل یکپارچه خطاها، ریشه‌یابی سیستمی، و تولید اقدامات اجرایی بر اساس داده‌های اثبات‌شده.",
+      descFa: "تحلیل یکپارچه خطاها، شناسایی علت‌های اصلی و ارائه پیشنهادهای اجرایی بر پایه داده‌های قابل بررسی.",
       descEn: "Unified analysis of technical signals, root-cause dependencies, and evidence-backed recommendations."
     }
   ];
@@ -85,14 +85,14 @@ export default function FeaturesPage({ params }: { params: Promise<{ locale: str
           <div className="text-center space-y-6 max-w-3xl mx-auto">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-xs font-bold text-sky-400">
               <Sparkles size={12} className="animate-pulse" />
-              <span>{isFa ? "قابلیت‌های هسته مرکزی" : "Core Capabilities"}</span>
+              <span>{isFa ? "قابلیت‌های اصلی" : "Core Capabilities"}</span>
             </span>
             <h1 className="font-display font-black text-4xl sm:text-5xl text-gradient-brand">
-              {isFa ? "امکانات پلتفرم سئورچبل" : "Platform Features"}
+              {isFa ? "قابلیت‌های پلتفرم اوژن" : "Platform Features"}
             </h1>
             <p className="text-lg text-[var(--text-secondary)] leading-relaxed">
               {isFa
-                ? "مجموعه‌ای کامل از ابزارهای تحلیلی بدون توهم و اثبات‌پذیر برای تسلط بر جستجوی مدرن."
+                ? "مجموعه‌ای از ابزارهای تحلیل مبتنی بر شواهد برای بهبود حضور برند در فضای جست‌وجوی امروز."
                 : "A deterministic, evidence-backed suite of intelligence tools designed to master modern AI search."}
             </p>
           </div>
@@ -110,11 +110,11 @@ export default function FeaturesPage({ params }: { params: Promise<{ locale: str
                   <ul className="space-y-2 text-xs font-medium text-[var(--text-muted)]">
                     <li className="flex items-center gap-2">
                       <CheckCircle size={12} className="text-emerald-400" />
-                      <span>{isFa ? "بدون تولید توهم" : "Zero Hallucinations"}</span>
+                      <span>{isFa ? "پرهیز از ادعاهای بدون پشتوانه" : "Zero Hallucinations"}</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckCircle size={12} className="text-emerald-400" />
-                      <span>{isFa ? "کاملاً قطعی و اثبات‌پذیر" : "Deterministic Engine"}</span>
+                      <span>{isFa ? "مبتنی بر شواهد و قابل بررسی" : "Deterministic Engine"}</span>
                     </li>
                   </ul>
                 </div>
