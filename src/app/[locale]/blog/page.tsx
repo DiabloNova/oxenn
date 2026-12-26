@@ -14,7 +14,7 @@ export default function BlogPage({ params }: { params: Promise<{ locale: string 
   const posts = [
     {
       id: 1,
-      titleFa: "چگونه برای الگوریتم‌های موتورهای پاسخگو (AEO) بهینه‌سازی کنیم؟",
+      titleFa: "چگونه برای الگوریتم‌های موتورهای پاسخ‌گو (AEO) بهینه‌سازی کنیم؟",
       titleEn: "How to Optimize for Answer Engine Algorithms (AEO)?",
       descFa: "نگاهی دقیق به راهکارهای نوین بهینه‌سازی موتورهای جست‌وجو در عصر چت‌بات‌ها برای افزایش سهم برند از پاسخ‌ها.",
       descEn: "Deep dive into premium SEO strategies tailored for ChatGPT and Claude to boost your brand share.",
