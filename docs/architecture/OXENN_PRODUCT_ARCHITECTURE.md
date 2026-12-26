@@ -4,6 +4,7 @@
 **Product identity:** OXENN  
 **Status:** Approved working architecture baseline for repository remediation  
 **Revision date:** 2026-11-07  
+**Targeted amendment:** 2026-12-26 — Section 4.3 and the LangGraph acceptance criterion only (KNOW-223).  
 **Source architecture:** `DiabloNova/oxenn_documents/product_architecture.md` (main)  
 **Repository baseline:** `DiabloNova/oxenn` main at `7bd2b6ba04e18abbcaf772fac63f29c465a45a42`  
 **Scope:** Product, commercial, application, intelligence, data, execution, security, and operational boundaries used to reassess existing repository findings.
@@ -321,7 +322,7 @@ The architecture is being applied correctly when:
 - The nine product domains remain coherent and interconnected.
 - Product/target state, evidence, findings, decisions, execution, and outcomes remain traceable.
 - AI frameworks are replaceable implementation details behind OXENN-owned interfaces.
-- LangChain is treated as interim; SCRS adoption is evidence-gated.
+- LangGraph is the selected orchestration direction under owner decision KNOW-223; OXENN-owned domain and authorization boundaries remain framework-independent, and SCRS adoption is separate and evidence-gated.
 - LLM output cannot bypass deterministic validation, entitlements, permissions, or human approvals.
 - LIVE/MOCK/HYBRID and UNKNOWN states are explicit and truthful.
 - Data, tenant isolation, migrations, contracts, and runtime behavior are verified together.
