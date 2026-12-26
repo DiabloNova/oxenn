@@ -13,6 +13,8 @@ test('classifies high-risk and supporting change paths', () => {
   assert.equal(classifyPath('src/app/api/v1/audit/free/route.ts'), 'API route');
   assert.equal(classifyPath('src/app/actions/ai-visibility-audit.ts'), 'Server Action');
   assert.equal(classifyPath('database/schema/index.ts'), 'Database schema / migration');
+  assert.equal(classifyPath('database/platform-admin/schema/index.ts'), 'Database schema / migration');
+  assert.equal(classifyPath('database/platform-admin/drizzle/0000_platform_admin_control_plane.sql'), 'Database schema / migration');
   assert.equal(classifyPath('tests/features/acquisition/crawler.test.ts'), 'Test');
   assert.equal(classifyPath('.github/workflows/ci.yml'), 'CI / automation');
   assert.equal(classifyPath('src/features/ai-intelligence/repositories/index.ts'), 'Repository / persistence');
@@ -76,4 +78,40 @@ test('critical changes without heuristic test matches are surfaced but not block
   });
   assert.deepEqual(report.changes.reviewRequired, ['src/app/api/v1/unknown/route.ts']);
   assert.equal(report.changes.files[0].reviewSignal, 'REVIEW_REQUIRED_NO_HEURISTIC_TEST_MATCH');
+});
+
+
+test('readiness report distinguishes the checked-out merge revision from the PR head', () => {
+  const report = buildReport({
+    files: [], productSpec: '', baseSha: 'base-sha',
+    headSha: 'synthetic-merge-sha', prHeadSha: 'contributor-head-sha',
+  });
+  assert.deepEqual(report.commit, {
+    base: 'base-sha', head: 'synthetic-merge-sha', pullRequestHead: 'contributor-head-sha',
+  });
+  assert.match(renderMarkdown(report), /Checked-out inventory \/ CI revision: `synthetic-merge-sha`/);
+  assert.match(renderMarkdown(report), /PR head used for changed-file comparison: `contributor-head-sha`/);
+});
+
+test('Platform Admin database changes only match Platform Admin test paths', () => {
+  const files = [
+    'tests/db/disposable-database.test.ts',
+    'tests/db/platform-admin/migrations.test.ts',
+    'tests/unit/database/aeo-persistence-preflight.test.ts',
+    'tests/unit/database/platform-admin/schema.test.ts',
+  ];
+  const platformAdmin = buildReport({
+    files, productSpec: '', changes: [{ status: 'M', path: 'database/platform-admin/schema/index.ts' }],
+  });
+  const workspace = buildReport({
+    files, productSpec: '', changes: [{ status: 'M', path: 'database/schema/index.ts' }],
+  });
+  assert.deepEqual(platformAdmin.changes.files[0].testCandidates, [
+    'tests/db/platform-admin/migrations.test.ts',
+    'tests/unit/database/platform-admin/schema.test.ts',
+  ]);
+  assert.deepEqual(workspace.changes.files[0].testCandidates, [
+    'tests/db/disposable-database.test.ts',
+    'tests/unit/database/aeo-persistence-preflight.test.ts',
+  ]);
 });
