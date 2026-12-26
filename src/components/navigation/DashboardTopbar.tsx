@@ -445,7 +445,7 @@ export default function DashboardTopbar({
                     <span><kbd className="px-1 py-0.5 rounded bg-[var(--border)] font-mono font-bold">ESC</kbd> {isRtl ? "بستن" : "Close"}</span>
                     <span><kbd className="px-1 py-0.5 rounded bg-[var(--border)] font-mono font-bold">↵</kbd> {isRtl ? "انتخاب" : "Select"}</span>
                   </div>
-                  <span>{isRtl ? "توسعه‌یافته در اوژن" : "Seorchable Workspace Search"}</span>
+                  <span>{isRtl ? "توسعه‌یافته در اوژن" : "oxenn Workspace Search"}</span>
                 </div>
               </div>
             </motion.div>
