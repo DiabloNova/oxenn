@@ -64,6 +64,19 @@ test("a fully authorized low-risk task can be classified ready, but is never sta
   assert.deepEqual(classifyTaskReadiness("ODCP-001", graph([ready])), { state: "READY", blockers: [] });
 });
 
+test("an explicitly blocked task stays BLOCKED even when every other readiness gate is satisfied", () => {
+  const blocked = task({
+    status: "blocked",
+    authorization: "owner-approved",
+    humanApprovalRequired: true,
+    humanApprovalGranted: true,
+  });
+  assert.deepEqual(classifyTaskReadiness("ODCP-001", graph([blocked])), {
+    state: "BLOCKED",
+    blockers: ["task is explicitly blocked"],
+  });
+});
+
 test("dependency cycles and missing dependency IDs are rejected", () => {
   const first = task({ id: "ODCP-001", dependsOn: ["ODCP-002"] });
   const second = task({ id: "ODCP-002", dependsOn: ["ODCP-001"] });
