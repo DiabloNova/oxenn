@@ -152,7 +152,7 @@ test("JavaScript and JSON Schema validators agree on canonical repository paths"
   const schema = JSON.parse(readFileSync(schemaUrl, "utf8"));
   const pathPattern = new RegExp(schema.$defs.task.properties.allowedPaths.items.pattern);
   const accepted = ["scripts/odcp/**", "src/app/api/v1/route.ts"];
-  const rejected = ["/etc/passwd", "C:/temp/file.ts", "src/../secrets", "src/./file.ts", "src//file.ts", "src/file.ts/", "src\\\\file.ts"];
+  const rejected = ["/etc/passwd", "C:/temp/file.ts", "src/../secrets", "src/./file.ts", "src//file.ts", "src/file.ts/", "src\\\\file.ts", " src/file.ts", "src/file.ts ", "src/\\0file.ts"];
   for (const value of accepted) {
     assert.equal(pathPattern.test(value), true, value);
     assert.deepEqual(validateDeliveryGraph(graph([task({ allowedPaths: [value] })])), []);

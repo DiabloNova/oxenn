@@ -30,7 +30,7 @@ function isNonEmptyString(value) {
 function isSafeRepositoryPath(value) {
   if (!isNonEmptyString(value) || value.trim() !== value) return false;
   if (value.startsWith("/") || /^[A-Za-z]:/.test(value) ||
-      value.includes("\\") || value.includes("\0")) return false;
+      /[\u0000-\u001f]/.test(value) || value.includes("\\")) return false;
   return value.split("/").every((segment) =>
     segment.length > 0 && segment !== ".." && segment !== "."
   );
