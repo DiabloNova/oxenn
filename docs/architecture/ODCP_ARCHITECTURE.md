@@ -38,7 +38,28 @@ The current product definition is an integrated Product & Market Improvement Int
 
 The nine product domains remain an organizing model; they do not imply nine separately shippable products or that every domain is fully implemented. Standalone SEO, AEO, and GEO must remain independently accessible where offered. The Digital Visibility Suite and broader Product Assessment & Improvement are optional combinations. AI Infrastructure is a separate product line and is not a prerequisite for the customer-facing MVP.
 
-### 2.1 Authority and source-of-truth matrix
+### 2.1 Product and commercial portfolio context
+
+The investor-content documents describe a broader portfolio and revenue model than the core MVP acceptance table. ODCP must preserve these distinctions without converting every commercial idea into an approved engineering requirement.
+
+| Portfolio element | Role in the project | ODCP rule |
+|---|---|---|
+| Integrated Oxenn platform and Workspace | Shared customer environment, identity, dashboard, reports, and access boundaries | Treat as cross-cutting platform capability, not a separately purchasable analysis domain |
+| Digital Product Assessment | SEO, AEO, and GEO services, independently selectable | Track each service and its evidence separately; the Digital Visibility Suite is optional |
+| Product Value & Competitiveness Assessment | Product, customer, price/value, competitor, and alternative assessment | Keep distinct from digital visibility; require source-backed comparisons |
+| Geo-Market Intelligence | Geographic context for product and market decisions | Scope by geography and evidence coverage; do not infer complete market coverage |
+| Product Assessment & Improvement | Optional integrated path connecting profile, assessments, evidence, scenarios, and approved plans | Do not make it a prerequisite for standalone services |
+| Reporting and analytical services | Quick Business Report, Business Execution Plan, Product Assessment & Report, target-market/geographic analysis, competitor analysis, and optional bundles | Treat each SKU and operational workflow as a separately verified offering |
+| Content Studio | Commercial content packages and content-intelligence capabilities | Product packaging is described in investor material; implementation and independent SKU readiness require separate evidence |
+| Identity & Authentication API and Oxenn Platform API | Additional API-oriented commercial tracks described in the company/product and financial material | Treat as proposed portfolio/revenue tracks until API contracts, entitlements, support, and operational evidence prove launch readiness |
+| AI Infrastructure | Separate product direction with independent packaging and roadmap | Keep outside the core customer-facing MVP dependency graph |
+| Direct and agency subscriptions | Recurring commercial packaging | Distinguish target segments from go-to-market sequencing; proposed prices and quotas are not automatically approved launch terms |
+
+The product specification is normative for MVP behavior. Investor material supplies portfolio and business context. Where an offering appears in the commercial model but lacks an approved product contract or implementation evidence, ODCP records it as a portfolio item with unresolved scope/readiness rather than treating it as a live feature.
+
+The market documents identify physical-product sellers, digital-product sellers, service providers, and social-commerce sellers as customer segments. Agency and professional users are an additional commercial segment. Customer segments, buyer roles, and acquisition-wave priorities are separate dimensions; ODCP must not infer that a segment is the first launch cohort solely because it appears in the market narrative. The product specification also leaves exact pilot segment and operational market configuration open, even though investor strategy identifies Iran as the initial market.
+
+### 2.2 Authority and source-of-truth matrix
 
 | Concern | Canonical authority | ODCP treatment |
 |---|---|---|
@@ -55,9 +76,11 @@ The nine product domains remain an organizing model; they do not imply nine sepa
 
 The investor-content folder name in the repository is currently `investor_pichdeck/investor_content`, not the hyphenated path used in the request. ODCP references the checked-in path without renaming it in this change.
 
-### 2.2 Conflict handling
+### 2.3 Conflict handling
 
 When two sources disagree, ODCP records the conflict with both source identifiers, dates/commits, the affected requirement, and the consequence. It does not choose the newest-looking sentence automatically. Product-scope conflicts require the owner; technical conflicts require repository evidence and, where the target contract changes, owner approval. Historical snapshots remain historical.
+
+When using investor-content material, preserve its visibility classification. The investor-content README identifies documents 12, 13, and 14 as internal working drafts that are not approved for investor distribution. ODCP must not copy their financial assumptions into public documentation, generated public artifacts, PR comments, external model prompts, or third-party integrations. Financial figures, team details, and investor claims must retain their source, status, and approval boundary.
 
 ## 3. Architecture principles
 
