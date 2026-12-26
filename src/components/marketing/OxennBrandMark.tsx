@@ -1,39 +1,32 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
-import MetallicPaint from "@/components/marketing/MetallicPaint";
+import { useTheme } from "@/components/ThemeProvider";
 
 interface OxennBrandMarkProps {
   className?: string;
+  variant?: "orange" | "adaptive";
 }
 
-export function OxennBrandMark({ className = "w-12 h-12" }: OxennBrandMarkProps) {
-  const [showFallback, setShowFallback] = useState(false);
+export function OxennBrandMark({
+  className = "h-12 w-12",
+  variant = "adaptive",
+}: OxennBrandMarkProps) {
+  const { theme } = useTheme();
+  const src = variant === "orange"
+    ? "/oxenn-mark.svg"
+    : theme === "dark"
+      ? "/oxenn-mark-light.svg"
+      : "/oxenn-mark-dark.svg";
 
   return (
-    <span
-      className={`relative inline-flex shrink-0 overflow-hidden ${className}`}
-      role="img"
-      aria-label="OXENN"
-    >
-      {showFallback && <Image
-        src="/oxenn-mark.svg"
-        alt=""
-        aria-hidden="true"
-        width={512}
-        height={512}
-        unoptimized
-        className="oxenn-brand-mark-fallback absolute inset-0 h-full w-full object-contain"
-      />}
-      <MetallicPaint
-        imageSrc="/oxenn-mark.svg"
-        maxResolution={512}
-        onError={() => setShowFallback(true)}
-        onReady={() => setShowFallback(false)}
-        className="absolute inset-0"
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
-      />
-    </span>
+    <Image
+      src={src}
+      alt="OXENN"
+      width={variant === "orange" ? 1200 : 400}
+      height={variant === "orange" ? 1200 : 400}
+      unoptimized
+      className={`inline-block shrink-0 object-contain ${className}`}
+    />
   );
 }
