@@ -139,7 +139,10 @@ export function classifyTaskReadiness(taskId, graph) {
   const tasksById = new Map(graph.tasks.map((task) => [task.id, task]));
   const task = tasksById.get(taskId);
   if (!task) return { state: "UNKNOWN_TASK", blockers: [`task not found: ${taskId}`] };
-  if (!["proposed", "ready", "blocked"].includes(task.status)) {
+  if (task.status === "blocked") {
+    return { state: "BLOCKED", blockers: ["task is explicitly blocked"] };
+  }
+  if (!["proposed", "ready"].includes(task.status)) {
     return { state: "NOT_ELIGIBLE", blockers: [`task status is ${task.status}`] };
   }
   if (task.authorization !== "owner-approved") {
