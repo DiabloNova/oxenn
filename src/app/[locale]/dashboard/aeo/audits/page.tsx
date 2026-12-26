@@ -101,7 +101,7 @@ export default function AeoAuditsPage() {
         }
       } else {
         setActiveAudit(null);
-        setErrorMsg(res.error || (isRtl ? "سنجش با خطا مواجه شد." : "AI Visibility Audit execution failed."));
+        setErrorMsg(res.error || (isRtl ? "بررسی با خطا روبه‌رو شد." : "AI Visibility Audit execution failed."));
       }
     });
   };
@@ -198,7 +198,7 @@ export default function AeoAuditsPage() {
           </h3>
           <p className="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
             {isRtl
-              ? "هیچ سابقه سنجش رویت‌پذیری هوش مصنوعی برای این برند وجود ندارد. پایش هوشمند را برای شروع استخراج مراجع اجرا کنید."
+              ? "برای این برند هنوز سابقه‌ای از بررسی دیده‌شدن در پاسخ‌های هوش مصنوعی وجود ندارد. برای آغاز کار، بررسی را اجرا کنید."
               : "Perform your first comprehensive AI visibility evaluation to construct semantic entity metrics and trace response citations."}
           </p>
           <button
