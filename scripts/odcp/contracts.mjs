@@ -172,11 +172,25 @@ export function planReadyTasks(graph) {
   };
 }
 
+const DEFAULT_EVIDENCE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * With headSha, records must carry a matching commitSha or explicitly declare
+ * revisionScope: "independent". Without a target SHA, legacy unscoped records
+ * remain evaluable. Only explicit maxAgeMs: Infinity disables age expiry.
+ */
 export function deriveEvidenceState(records, {
   headSha = null,
   now = Date.now(),
-  maxAgeMs = 30 * 24 * 60 * 60 * 1000,
+  maxAgeMs = DEFAULT_EVIDENCE_MAX_AGE_MS,
 } = {}) {
+  // Only an explicit Infinity opts durable evidence out of age-based expiry.
+  // Invalid caller input falls back to the finite default; it never disables freshness.
+  const freshnessWindowMs = maxAgeMs === Infinity ||
+    (typeof maxAgeMs === "number" && Number.isFinite(maxAgeMs) && maxAgeMs >= 0)
+    ? maxAgeMs
+    : DEFAULT_EVIDENCE_MAX_AGE_MS;
+
   if (!Array.isArray(records) || records.length === 0) {
     return { state: "UNKNOWN", currentEvidenceIds: [], staleEvidenceIds: [], reason: "NO_EVIDENCE" };
   }
@@ -189,6 +203,21 @@ export function deriveEvidenceState(records, {
       invalid.push(record?.id || "unknown");
       continue;
     }
+    const hasCommitSha = Object.hasOwn(record, "commitSha");
+    const hasRevisionScope = Object.hasOwn(record, "revisionScope");
+    if ((hasRevisionScope && !["commit", "independent"].includes(record.revisionScope)) ||
+        (hasCommitSha && !isNonEmptyString(record.commitSha)) ||
+        (record.revisionScope === "commit" && !hasCommitSha) ||
+        (record.revisionScope === "independent" && hasCommitSha)) {
+      invalid.push(record.id);
+      continue;
+    }
+    // Commit-scoped evaluation accepts exact-commit evidence or an explicit
+    // revision-independent declaration; unspecified scope is never promoted.
+    if (headSha && !hasCommitSha && record.revisionScope !== "independent") {
+      invalid.push(record.id);
+      continue;
+    }
     const observedAt = Date.parse(record.observedAt);
     const validUntil = record.validUntil == null ? null : Date.parse(record.validUntil);
     if (!Number.isFinite(observedAt) || observedAt > now + 5 * 60 * 1000 ||
@@ -197,8 +226,8 @@ export function deriveEvidenceState(records, {
       continue;
     }
     const expired = validUntil != null && validUntil < now;
-    const wrongCommit = headSha && record.commitSha && record.commitSha !== headSha;
-    const tooOld = Number.isFinite(maxAgeMs) && now - observedAt > maxAgeMs;
+    const wrongCommit = Boolean(headSha && hasCommitSha && record.commitSha !== headSha);
+    const tooOld = Number.isFinite(freshnessWindowMs) && now - observedAt > freshnessWindowMs;
     if (expired || wrongCommit || tooOld) stale.push(record.id);
     else current.push(record);
   }
