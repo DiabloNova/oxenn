@@ -48,6 +48,15 @@ function analyze(root, changedFiles = ['src/domain/core.ts'], overrides = {}) {
   });
 }
 
+test('keeps the versioned report schema aligned with emitted resolution and impact states', () => {
+  const schema = JSON.parse(fs.readFileSync(new URL('../../docs/architecture/ODCP_REPOSITORY_UNDERSTANDING.schema.json', import.meta.url), 'utf8'));
+  assert.equal(schema.$id, 'urn:oxenn:odcp:repository-understanding:1');
+  const resolutions = schema.properties.edges.items.properties.resolution.enum;
+  assert.ok(resolutions.includes('STATIC_ASSET'));
+  assert.ok(resolutions.includes('UNRESOLVED_LOCAL'));
+  assert.ok(schema.properties.impact.properties.scope.enum.includes('NO_CHANGED_FILES'));
+});
+
 test('builds a TypeScript AST module graph and resolves relative and tsconfig alias imports', () => {
   const { root, write } = fixture();
   try {
