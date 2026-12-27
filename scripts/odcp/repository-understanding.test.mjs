@@ -96,6 +96,28 @@ test('classifies Node built-ins and records declared but unresolved external pac
   }
 });
 
+test('resolves installed node_modules packages as external dependencies, not local source nodes', () => {
+  const { root, write } = fixture();
+  try {
+    write('node_modules/react/package.json', JSON.stringify({
+      name: 'react',
+      version: '19.0.0',
+      types: 'index.d.ts',
+    }));
+    write('node_modules/react/index.d.ts', 'export declare function createElement(): unknown;');
+    write('src/app/view.ts', 'import { createElement } from "react"; export const view = createElement;');
+    const report = analyze(root, []);
+    const edge = report.edges.find((item) => item.specifier === 'react');
+    assert.equal(edge.resolution, 'EXTERNAL_PACKAGE');
+    assert.equal(edge.packageName, 'react');
+    assert.equal(edge.packageVersion, '19.0.0');
+    assert.equal(edge.dependencyDeclaration, 'production');
+    assert.equal(report.packages[0].name, 'react');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('reports unresolved local imports without converting them into a confirmed defect', () => {
   const { root, write } = fixture();
   try {
