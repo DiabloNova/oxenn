@@ -1,0 +1,302 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { deriveEvidenceState } from './contracts.mjs';
+
+export const RECONCILIATION_SCHEMA_VERSION = 1;
+export const PRODUCT_SPEC_PATH = 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md';
+export const MAPPING_REGISTRY_PATH = 'docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json';
+const SHA_PATTERN = /^[a-f0-9]{40}$/i;
+const CI_RESULTS = new Set(['success', 'failure', 'cancelled', 'skipped', 'unknown']);
+const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isNonEmpty = (value) => typeof value === 'string' && value.trim().length > 0;
+const lexical = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+export function parseFunctionalRequirements(markdown) {
+  if (typeof markdown !== 'string') throw new TypeError('Product specification must be text');
+  const requirements = [];
+  const seen = new Set();
+  for (const line of markdown.split(/\r?\n/)) {
+    const match = line.match(/^\s*\|\s*(FR-\d{2})\s*\|\s*(.*?)\s*\|\s*$/);
+    if (!match) continue;
+    const id = match[1];
+    const statement = match[2].trim();
+    if (!statement) throw new Error('Functional requirement ' + id + ' has an empty statement');
+    if (seen.has(id)) throw new Error('Duplicate functional requirement: ' + id);
+    seen.add(id);
+    requirements.push({ id, statement });
+  }
+  if (requirements.length === 0) throw new Error('No functional acceptance criteria (FR-XX) found');
+  return requirements.sort((a, b) => lexical(a.id, b.id));
+}
+
+export function validateRequirementMappings(registry, requirements) {
+  const errors = [];
+  if (!isRecord(registry)) return ['mapping registry must be an object'];
+  for (const key of Object.keys(registry)) {
+    if (!['schemaVersion', 'source', 'requirements'].includes(key)) errors.push('unknown registry property: ' + key);
+  }
+  if (registry.schemaVersion !== 1) errors.push('mapping registry schemaVersion must equal 1');
+  if (!isRecord(registry.source) || registry.source.path !== PRODUCT_SPEC_PATH ||
+      registry.source.authority !== 'NORMATIVE_FUNCTIONAL_ACCEPTANCE') {
+    errors.push('mapping registry source must identify ' + PRODUCT_SPEC_PATH + ' as normative functional acceptance');
+  }
+  if (!Array.isArray(registry.requirements)) {
+    errors.push('mapping registry requirements must be an array');
+    return errors;
+  }
+
+  const requirementIds = new Set(requirements.map((item) => item.id));
+  const entries = new Map();
+  for (const [index, entry] of registry.requirements.entries()) {
+    const prefix = 'requirements[' + index + ']';
+    if (!isRecord(entry)) { errors.push(prefix + ' must be an object'); continue; }
+    const allowed = ['id', 'status', 'capabilityId', 'repositoryPaths', 'rationale', 'reviewedBy', 'reviewedAt', 'evidence'];
+    for (const key of Object.keys(entry)) if (!allowed.includes(key)) errors.push(prefix + ' has unknown property: ' + key);
+    if (!isNonEmpty(entry.id) || !/^FR-\d{2}$/.test(entry.id)) errors.push(prefix + '.id must be a functional requirement ID');
+    else {
+      if (!requirementIds.has(entry.id)) errors.push(prefix + ' references unknown requirement ' + entry.id);
+      if (entries.has(entry.id)) errors.push('duplicate mapping entry: ' + entry.id);
+      entries.set(entry.id, entry);
+    }
+    if (!['unmapped', 'reviewed'].includes(entry.status)) errors.push(prefix + '.status must be unmapped or reviewed');
+    if (!Array.isArray(entry.repositoryPaths) ||
+        !entry.repositoryPaths.every((value) => isNonEmpty(value) && value === value.trim() &&
+          !value.startsWith('/') && !value.includes('\\') &&
+          value.split('/').every((segment) => segment && segment !== '.' && segment !== '..'))) {
+      errors.push(prefix + '.repositoryPaths must contain safe repository-relative paths');
+    }
+    if (!isNonEmpty(entry.rationale)) errors.push(prefix + '.rationale is required');
+    if (!Array.isArray(entry.evidence)) errors.push(prefix + '.evidence must be an array');
+    else {
+      const evidenceIds = new Set();
+      for (const [evidenceIndex, evidence] of entry.evidence.entries()) {
+        const evidencePrefix = prefix + '.evidence[' + evidenceIndex + ']';
+        if (!isRecord(evidence)) { errors.push(evidencePrefix + ' must be an object'); continue; }
+        for (const key of Object.keys(evidence)) {
+          if (!['id', 'result', 'observedAt', 'revisionScope', 'commitSha', 'sourceRef', 'reviewedBy', 'reviewedAt'].includes(key)) {
+            errors.push(evidencePrefix + ' has unknown property: ' + key);
+          }
+        }
+        if (!isNonEmpty(evidence.id) || evidenceIds.has(evidence.id)) errors.push(evidencePrefix + '.id must be unique and non-empty');
+        else evidenceIds.add(evidence.id);
+        if (!['supports', 'contradicts', 'inconclusive'].includes(evidence.result)) errors.push(evidencePrefix + '.result is invalid');
+        if (!['commit', 'independent'].includes(evidence.revisionScope)) errors.push(evidencePrefix + '.revisionScope is invalid');
+        if (evidence.revisionScope === 'commit' && !SHA_PATTERN.test(evidence.commitSha || '')) errors.push(evidencePrefix + ' commit-scoped evidence requires a full commit SHA');
+        if (evidence.revisionScope === 'independent' && Object.hasOwn(evidence, 'commitSha')) errors.push(evidencePrefix + ' independent evidence must not include commitSha');
+        if (!isNonEmpty(evidence.observedAt) || !Number.isFinite(Date.parse(evidence.observedAt))) errors.push(evidencePrefix + '.observedAt must be a valid timestamp');
+        if (!isNonEmpty(evidence.sourceRef)) errors.push(evidencePrefix + '.sourceRef is required');
+        if (!isNonEmpty(evidence.reviewedBy) || !isNonEmpty(evidence.reviewedAt) ||
+            !Number.isFinite(Date.parse(evidence.reviewedAt))) errors.push(evidencePrefix + ' requires a recorded human review');
+      }
+    }
+    if (entry.status === 'unmapped') {
+      if (entry.capabilityId !== null || entry.repositoryPaths.length !== 0 || entry.evidence.length !== 0 ||
+          entry.reviewedBy !== null || entry.reviewedAt !== null) {
+        errors.push(prefix + ' unmapped entries cannot contain an asserted capability, paths, evidence, or review');
+      }
+    } else {
+      if (!isNonEmpty(entry.capabilityId)) errors.push(prefix + '.capabilityId is required for reviewed mappings');
+      if (entry.repositoryPaths.length === 0) errors.push(prefix + '.repositoryPaths must not be empty for reviewed mappings');
+      if (!isNonEmpty(entry.reviewedBy) || !isNonEmpty(entry.reviewedAt) ||
+          !Number.isFinite(Date.parse(entry.reviewedAt))) errors.push(prefix + ' reviewed mappings require a reviewer and timestamp');
+    }
+  }
+  for (const requirement of requirements) {
+    if (!entries.has(requirement.id)) errors.push('missing mapping entry for ' + requirement.id);
+  }
+  return [...new Set(errors)];
+}
+
+function ciSummary(ciEvidence, expectedHeadSha) {
+  const checks = ['buildAndTest', 'unitTests', 'isolationSuite'].map((name) => ({
+    name,
+    result: CI_RESULTS.has(ciEvidence?.[name]) ? ciEvidence[name] : 'unknown',
+  }));
+  const bound = ciEvidence?.headSha === expectedHeadSha && isNonEmpty(ciEvidence?.runId);
+  const status = !bound ? 'UNBOUND' :
+    checks.every((check) => check.result === 'success') ? 'PASS' :
+    checks.some((check) => check.result === 'failure' || check.result === 'cancelled') ? 'FAIL' : 'INCOMPLETE';
+  return {
+    runId: bound ? String(ciEvidence.runId) : null,
+    headSha: bound ? expectedHeadSha : null,
+    status,
+    checks,
+    scope: 'WORKFLOW_LEVEL_ONLY_NOT_REQUIREMENT_LEVEL_PROOF',
+  };
+}
+
+export function buildReconciliation({
+  productSpec,
+  mappingRegistry,
+  inventory,
+  expectedHeadSha,
+  ciEvidence = {},
+  now = Date.now(),
+  maxEvidenceAgeMs,
+} = {}) {
+  if (!SHA_PATTERN.test(expectedHeadSha || '')) throw new TypeError('expectedHeadSha must be a full 40-character commit SHA');
+  const requirements = parseFunctionalRequirements(productSpec);
+  const mappingErrors = validateRequirementMappings(mappingRegistry, requirements);
+  const inventoryRevision = inventory?.revision || {};
+  const inventoryBinding = inventoryRevision.binding === 'COMMIT_BOUND' &&
+    SHA_PATTERN.test(inventoryRevision.checkedOutCommitSha || '') &&
+    inventoryRevision.sourceCommitSha === expectedHeadSha;
+  const inventoryStale = inventoryRevision.binding === 'COMMIT_BOUND' &&
+    inventoryRevision.sourceCommitSha !== expectedHeadSha;
+  const inventoryTruncated = inventory?.summary?.truncated === true;
+  const inventoryUsable = inventoryBinding && !inventoryTruncated && Array.isArray(inventory?.files);
+  const inventoryFiles = new Map((Array.isArray(inventory?.files) ? inventory.files : []).map((file) => [file.path, file]));
+  const mappingById = new Map((Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).map((entry) => [entry.id, entry]));
+  const reportRequirements = requirements.map((requirement) => {
+    const mapping = mappingById.get(requirement.id);
+    const base = { ...requirement, mappingStatus: mapping?.status || 'missing', repositoryPaths: [], evidence: { state: 'UNKNOWN', currentEvidenceIds: [], staleEvidenceIds: [], invalidEvidenceIds: [] } };
+    if (mappingErrors.length) return { ...base, state: 'INVALID_MAPPING_REGISTRY', findings: ['Mapping registry failed validation'] };
+    if (!mapping || mapping.status === 'unmapped') return { ...base, state: 'UNMAPPED', findings: ['No human-reviewed requirement-to-capability mapping exists'] };
+    if (!inventoryBinding) return { ...base, state: inventoryStale ? 'STALE_INVENTORY' : 'INVENTORY_UNBOUND', findings: ['Repository inventory is not bound to the expected PR head'] };
+    if (inventoryTruncated) return { ...base, state: 'INVENTORY_TRUNCATED', findings: ['Truncated inventory cannot establish repository absence or completeness'] };
+
+    const paths = mapping.repositoryPaths.map((repositoryPath) => ({
+      path: repositoryPath,
+      status: !inventoryFiles.has(repositoryPath) ? 'MISSING' :
+        inventoryFiles.get(repositoryPath).inspection === 'HASHED_AND_SCANNED' ? 'PRESENT' : 'INSPECTION_INCOMPLETE',
+      sha256: inventoryFiles.get(repositoryPath)?.sha256 ?? null,
+    }));
+    const missing = paths.filter((item) => item.status === 'MISSING');
+    const incomplete = paths.filter((item) => item.status === 'INSPECTION_INCOMPLETE');
+    if (missing.length) return { ...base, repositoryPaths: paths, state: 'REPOSITORY_DRIFT', findings: missing.map((item) => 'Mapped repository path is missing: ' + item.path) };
+    if (incomplete.length) return { ...base, repositoryPaths: paths, state: 'INVENTORY_INCOMPLETE', findings: incomplete.map((item) => 'Mapped path was not fully inspected: ' + item.path) };
+
+    const evidence = deriveEvidenceState(mapping.evidence, {
+      headSha: expectedHeadSha,
+      now,
+      ...(maxEvidenceAgeMs === undefined ? {} : { maxAgeMs: maxEvidenceAgeMs }),
+    });
+    const findings = [];
+    if (evidence.state === 'CONFLICTED') findings.push('Current reviewed evidence contains both support and contradiction');
+    else if (evidence.state === 'CONTRADICTED') findings.push('Current reviewed evidence contradicts the requirement mapping');
+    else if (evidence.state === 'STALE') findings.push('No current evidence remains for this requirement');
+    else if (evidence.state === 'UNKNOWN') findings.push('No valid current requirement-level evidence is available');
+    else if (evidence.state === 'PARTIALLY_SUPPORTED') findings.push('Evidence includes support and unresolved/inconclusive observations');
+    else if (evidence.state === 'SUPPORTED') findings.push('Reviewed evidence supports this requirement within the recorded scope; this is not production-readiness proof');
+    const state = ({
+      SUPPORTED: 'SUPPORTED_BY_REVIEWED_EVIDENCE',
+      PARTIALLY_SUPPORTED: 'PARTIALLY_SUPPORTED',
+      CONFLICTED: 'CONFLICTED',
+      CONTRADICTED: 'CONTRADICTED',
+      STALE: 'STALE_EVIDENCE',
+      UNKNOWN: 'MAPPED_NOT_VERIFIED',
+    })[evidence.state] || 'MAPPED_NOT_VERIFIED';
+    return {
+      ...base,
+      repositoryPaths: paths,
+      evidence: {
+        state: evidence.state,
+        currentEvidenceIds: evidence.currentEvidenceIds || [],
+        staleEvidenceIds: evidence.staleEvidenceIds || [],
+        invalidEvidenceIds: evidence.invalidEvidenceIds || [],
+      },
+      state,
+      findings,
+    };
+  });
+
+  const counts = {};
+  for (const item of reportRequirements) counts[item.state] = (counts[item.state] || 0) + 1;
+  const ci = ciSummary(ciEvidence, expectedHeadSha);
+  const inventoryState = !inventoryBinding ? (inventoryStale ? 'STALE' : 'UNBOUND') :
+    inventoryTruncated ? 'TRUNCATED' : 'COMMIT_BOUND_COMPLETE';
+  const hasConflict = reportRequirements.some((item) => ['CONFLICTED', 'CONTRADICTED'].includes(item.state));
+  const allSupported = reportRequirements.length > 0 &&
+    reportRequirements.every((item) => item.state === 'SUPPORTED_BY_REVIEWED_EVIDENCE');
+  const status = mappingErrors.length ? 'INVALID_MAPPING_REGISTRY' :
+    !inventoryUsable ? 'REPOSITORY_EVIDENCE_UNAVAILABLE' :
+    hasConflict ? 'CONFLICTS_REQUIRE_REVIEW' :
+    allSupported ? 'ALL_REQUIREMENTS_SUPPORTED_BY_REVIEWED_EVIDENCE' : 'REVIEW_REQUIRED';
+  return {
+    schemaVersion: RECONCILIATION_SCHEMA_VERSION,
+    generatedAt: new Date(now).toISOString(),
+    source: {
+      productSpecification: PRODUCT_SPEC_PATH,
+      productSpecificationSha256: crypto.createHash('sha256').update(productSpec).digest('hex'),
+      mappingRegistry: MAPPING_REGISTRY_PATH,
+      authority: 'PRODUCT_SPECIFICATION_NORMATIVE_FOR_FUNCTIONAL_MVP_ACCEPTANCE',
+    },
+    revision: {
+      expectedHeadSha,
+      checkedOutCommitSha: inventoryRevision.checkedOutCommitSha || null,
+      sourceCommitSha: inventoryRevision.sourceCommitSha || null,
+      inventoryBinding: inventoryState,
+    },
+    verification: {
+      ci,
+      runtime: 'UNKNOWN',
+      productionLive: 'UNKNOWN',
+      requirementLevelProof: 'ONLY_EXPLICIT_REVIEWED_EVIDENCE_RECORDS_ARE_EVALUATED',
+    },
+    summary: {
+      status,
+      requirementCount: reportRequirements.length,
+      stateCounts: counts,
+      mappingRegistryValid: mappingErrors.length === 0,
+      mappingErrors,
+    },
+    requirements: reportRequirements,
+    interpretation: [
+      'A repository path or static declaration is a navigation signal, not proof of behavior.',
+      'Workflow-level CI success is not requirement-level acceptance evidence.',
+      'Only explicitly human-reviewed evidence records are evaluated; evidence must match the target revision or declare itself revision-independent.',
+      'Missing mappings and evidence remain unknown; they are never converted into failed or completed requirements.',
+      'Runtime and production-live states remain UNKNOWN unless separately verified by controlled evidence.',
+    ],
+  };
+}
+
+function parseArguments(argv) {
+  const options = {};
+  const allowed = new Set(['--inventory', '--output', '--head-sha', '--build-result', '--unit-result', '--isolation-result', '--run-id']);
+  for (let index = 0; index < argv.length; index += 1) {
+    const key = argv[index];
+    if (!allowed.has(key)) throw new Error('Unknown argument: ' + key);
+    const value = argv[index + 1];
+    if (!value || value.startsWith('--')) throw new Error(key + ' requires a value');
+    options[key.slice(2)] = value;
+    index += 1;
+  }
+  for (const required of ['inventory', 'output', 'head-sha']) {
+    if (!options[required]) throw new Error('--' + required + ' is required');
+  }
+  return options;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const options = parseArguments(process.argv.slice(2));
+    const root = process.cwd();
+    const productSpec = fs.readFileSync(path.join(root, PRODUCT_SPEC_PATH), 'utf8');
+    const mappingRegistry = JSON.parse(fs.readFileSync(path.join(root, MAPPING_REGISTRY_PATH), 'utf8'));
+    const inventory = JSON.parse(fs.readFileSync(path.resolve(options.inventory), 'utf8'));
+    const report = buildReconciliation({
+      productSpec,
+      mappingRegistry,
+      inventory,
+      expectedHeadSha: options['head-sha'],
+      ciEvidence: {
+        headSha: options['head-sha'],
+        runId: options['run-id'] || process.env.GITHUB_RUN_ID || null,
+        buildAndTest: options['build-result'] || 'unknown',
+        unitTests: options['unit-result'] || 'unknown',
+        isolationSuite: options['isolation-result'] || 'unknown',
+      },
+    });
+    const destination = path.resolve(options.output);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, JSON.stringify(report, null, 2) + '\n', 'utf8');
+    process.stdout.write('ODCP reconciliation report written to ' + destination + '\n');
+    if (report.summary.status === 'INVALID_MAPPING_REGISTRY' || report.summary.status === 'REPOSITORY_EVIDENCE_UNAVAILABLE') process.exitCode = 2;
+  } catch (error) {
+    process.stderr.write((error instanceof Error ? error.message : String(error)) + '\n');
+    process.exitCode = 1;
+  }
+}
