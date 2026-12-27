@@ -103,6 +103,8 @@ test('unmapped requirements remain unknown even when workflow-level CI passes', 
   const report = run();
   assert.equal(report.summary.status, 'REVIEW_REQUIRED');
   assert.equal(report.verification.ci.status, 'PASS');
+  assert.equal(report.verification.ci.testedCommitSha, TESTED);
+  assert.equal(report.revision.expectedTestedCommitSha, TESTED);
   assert.equal(report.requirements[0].state, 'UNMAPPED');
   assert.equal(report.requirements[1].state, 'UNMAPPED');
   assert.equal(report.verification.runtime, 'UNKNOWN');
@@ -189,6 +191,7 @@ test('unbound, stale, and truncated inventories cannot prove repository absence 
   assert.equal(run(mappings, inventory({ revision: { binding: 'UNBOUND' } })).requirements[0].state, 'INVENTORY_UNBOUND');
   assert.equal(run(mappings, inventory({ revision: { checkedOutCommitSha: 'b'.repeat(40), sourceCommitSha: 'd'.repeat(40), binding: 'COMMIT_BOUND' } })).requirements[0].state, 'STALE_INVENTORY');
   assert.equal(run(mappings, inventory({ summary: { truncated: true } })).requirements[0].state, 'INVENTORY_TRUNCATED');
+  assert.equal(run(mappings, inventory({ revision: { ...inventory().revision, testedCommitSha: 'e'.repeat(40) } })).requirements[0].state, 'STALE_INVENTORY');
 });
 
 test('invalid mappings fail closed and unknown requirements cannot be added', () => {
