@@ -101,7 +101,7 @@ function packageMetadata(resolvedPath, root) {
   }
   let directory = path.dirname(resolvedPath);
   let version = null;
-  while (inside(root, directory) === false && directory !== path.dirname(directory)) {
+  while (directory !== path.dirname(directory)) {
     const candidate = path.join(directory, 'package.json');
     if (fs.existsSync(candidate)) {
       try {
@@ -201,14 +201,15 @@ function resolveReference({ reference, importer, absoluteImporter, root, options
     };
   }
   const metadata = packageMetadata(resolvedPath, root);
-  const packageName = metadata.name || packageNameFromSpecifier(specifier);
+  const packageName = packageNameFromSpecifier(specifier) || metadata.name;
+  const packageVersion = metadata.name === packageName ? metadata.version : null;
   return {
     ...reference,
     from: importer,
     to: null,
     resolution: 'EXTERNAL_PACKAGE',
     packageName,
-    packageVersion: metadata.version,
+    packageVersion,
     dependencyDeclaration: dependencies.get(packageName)?.declaration ?? 'transitive-or-undeclared',
   };
 }
@@ -310,7 +311,6 @@ export function buildRepositoryUnderstanding({
   const manifest = declaredDependencies(absoluteRoot);
   const inventoryByPath = new Map(inventory.files.map((file) => [file.path, file]));
   const sourceRecords = inventory.files.filter((file) => sourceExtension(file.path));
-  const sourcePaths = new Set(sourceRecords.map((file) => file.path));
   const skippedSourcePaths = inventory.skippedEntries
     .filter((entry) => sourceExtension(entry.path))
     .map((entry) => entry.path);
