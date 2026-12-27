@@ -45,12 +45,12 @@ The machine-readable output contract is ODCP_REPOSITORY_INVENTORY.schema.json.
 
 The version-2 inventory records distinct revision identities:
 - `checkedOutCommitSha` and `sourceCommitSha`: both identify the exact source snapshot whose files were scanned and must match;
-- `analyzerRevisionSha`: the trusted base revision from which the inventory executable was loaded;
+- `analyzerRevisionSha`: the exact revision from which the inventory executable was loaded; the manifest separately identifies whether this is `TRUSTED_BASE` or the one-time `PR_BRANCH_BOOTSTRAP_READ_ONLY_NO_SECRETS` mode;
 - `testedCommitSha`: the exact revision exercised by the CI verification jobs (for a pull request this is GitHub's synthetic merge commit);
 - `baseSha`: the comparison base, when available;
 - `ref`: the source branch/ref, not the synthetic merge ref.
 
-The CLI independently verifies `git rev-parse HEAD` in the source snapshot directory. An inventory is `COMMIT_BOUND` only when the observed checkout equals the declared source snapshot and the analyzer revision is valid. Reconciliation separately verifies that the inventory's tested commit matches the CI evidence. File hashes bind individual file observations to the exact source snapshot.
+The workflow verifies the analyzer checkout revision, and the CLI independently verifies `git rev-parse HEAD` in the source snapshot directory. An inventory is `COMMIT_BOUND` only when the observed checkout equals the declared source snapshot and the analyzer revision is valid. Reconciliation separately verifies that the inventory's tested commit matches the CI evidence. File hashes bind individual file observations to the exact source snapshot.
 
 ## Safety and boundedness
 
