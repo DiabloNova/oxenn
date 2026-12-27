@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const REPOSITORY_INVENTORY_SCHEMA_VERSION = 1;
+export const REPOSITORY_INVENTORY_SCHEMA_VERSION = 2;
 const ROOTS = ['.'];
 const EXTENSIONS = new Set(['.cjs', '.cts', '.js', '.jsx', '.json', '.md', '.mjs', '.mts', '.sql', '.ts', '.tsx', '.yaml', '.yml']);
 const SKIP_DIRS = new Set(['.git', '.next', '.turbo', 'build', 'coverage', 'dist', 'node_modules', 'vendor']);
@@ -110,7 +110,7 @@ function scanDirectory(root, directory, state) {
   }
 }
 
-export function buildRepositoryInventory({ root = process.cwd(), checkedOutCommitSha = process.env.GITHUB_SHA ?? null, sourceCommitSha = process.env.ODCP_SOURCE_COMMIT ?? null, maxFileBytes = MAX_BYTES, maxFiles = MAX_FILES, maxTotalBytes = MAX_TOTAL_BYTES } = {}) {
+export function buildRepositoryInventory({ root = process.cwd(), checkedOutCommitSha = process.env.ODCP_CHECKED_OUT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? null, sourceCommitSha = process.env.ODCP_SOURCE_COMMIT ?? null, analyzerRevisionSha = process.env.ODCP_ANALYZER_REVISION_SHA ?? null, testedCommitSha = process.env.ODCP_TESTED_COMMIT_SHA ?? null, baseSha = process.env.ODCP_BASE_SHA ?? null, maxFileBytes = MAX_BYTES, maxFiles = MAX_FILES, maxTotalBytes = MAX_TOTAL_BYTES } = {}) {
   if (!Number.isSafeInteger(maxFileBytes) || maxFileBytes < 1) throw new TypeError('maxFileBytes must be a positive safe integer');
   if (!Number.isSafeInteger(maxFiles) || maxFiles < 1) throw new TypeError('maxFiles must be a positive safe integer');
   if (!Number.isSafeInteger(maxTotalBytes) || maxTotalBytes < 1) throw new TypeError('maxTotalBytes must be a positive safe integer');
@@ -135,7 +135,12 @@ export function buildRepositoryInventory({ root = process.cwd(), checkedOutCommi
     revision: {
       checkedOutCommitSha: validSha(checkedOutCommitSha) ? checkedOutCommitSha.toLowerCase() : null,
       sourceCommitSha: validSha(sourceCommitSha) ? sourceCommitSha.toLowerCase() : null,
-      binding: validSha(checkedOutCommitSha) ? 'COMMIT_BOUND' : 'UNBOUND',
+      analyzerRevisionSha: validSha(analyzerRevisionSha) ? analyzerRevisionSha.toLowerCase() : null,
+      testedCommitSha: validSha(testedCommitSha) ? testedCommitSha.toLowerCase() : null,
+      baseSha: validSha(baseSha) ? baseSha.toLowerCase() : null,
+      binding: validSha(checkedOutCommitSha) && validSha(sourceCommitSha) &&
+        checkedOutCommitSha.toLowerCase() === sourceCommitSha.toLowerCase() && validSha(analyzerRevisionSha)
+        ? 'COMMIT_BOUND' : 'UNBOUND',
       ref: process.env.GITHUB_REF || null,
     },
     scope: { roots: [...ROOTS], excludedDirectoryNames: [...SKIP_DIRS].sort(), sensitiveFileNamesExcluded: true, fileContentIncluded: false, staticAnalysisOnly: true },
@@ -160,7 +165,11 @@ function argumentsOf(argv) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const options = argumentsOf(process.argv.slice(2));
-    const inventory = buildRepositoryInventory({ root: options.root ?? process.cwd() });
+    const inventoryRoot = path.resolve(options.root ?? process.cwd());
+    const inventory = buildRepositoryInventory({ root: inventoryRoot });
+    if (process.env.ODCP_CHECKED_OUT_COMMIT_SHA && inventory.revision.checkedOutCommitSha !== inventory.revision.sourceCommitSha) {
+      throw new Error('ODCP source snapshot checkout does not match the declared source commit');
+    }
     const output = JSON.stringify(inventory, null, 2) + '\n';
     if (options.output) {
       const destination = path.resolve(options.output);
