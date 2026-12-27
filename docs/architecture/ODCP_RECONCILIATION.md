@@ -54,7 +54,7 @@ The engine preserves contradictory observations. It does not average evidence, i
 
 ## CI integration and artifacts
 
-The independent ODCP evidence job runs trusted analyzer code from the PR base against the exact PR-head source snapshot. It reconciles workflow-level results against the tested synthetic-merge commit, then publishes inventory, repository-understanding, reconciliation, and a revision-bound evidence manifest as separate 14-day artifacts. Product Readiness runs in a separate job with its own trusted analyzer checkout and analyzes the exact tested revision.
+The independent ODCP evidence job selects the base analyzer when the implementation is available there. For this first ODCP implementation PR, it uses a one-time PR-branch bootstrap analyzer in a read-only, no-secrets job; after the foundation is merged, later PRs select the trusted base analyzer. In both modes the source snapshot is checked out separately as data. It reconciles workflow-level results against the tested synthetic-merge commit, then publishes inventory, repository-understanding, reconciliation, and a revision-bound evidence manifest as separate 14-day artifacts. Product Readiness runs in a separate job with its own trusted analyzer checkout and analyzes the exact tested revision.
 
 The initial registry intentionally leaves every MVP criterion unmapped. This is not a claim that no implementation exists; it means requirement-to-code links have not yet been explicitly reviewed. The next human-led step is to review the product criteria and repository evidence, then populate mappings with precise paths and criterion-level verification references.
 
