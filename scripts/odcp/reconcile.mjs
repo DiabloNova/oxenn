@@ -194,7 +194,7 @@ export function buildReconciliation({
   const mappingById = new Map((Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).filter(isRecord).map((entry) => [entry.id, entry]));
   const reportRequirements = requirements.map((requirement) => {
     const mapping = mappingById.get(requirement.id);
-    const base = { ...requirement, mappingStatus: ['unmapped', 'reviewed'].includes(mapping?.status) ? mapping.status : 'missing', repositoryPaths: [], evidence: { state: 'UNKNOWN', currentEvidenceIds: [], staleEvidenceIds: [], invalidEvidenceIds: [] } };
+    const base = { ...requirement, mappingStatus: ['unmapped', 'reviewed'].includes(mapping?.status) ? mapping.status : 'missing', repositoryPaths: [], evidence: { state: 'UNKNOWN', currentEvidenceIds: [], staleEvidenceIds: [], invalidEvidenceIds: [], records: [] } };
     if (mappingErrors.length) return { ...base, state: 'INVALID_MAPPING_REGISTRY', findings: ['Mapping registry failed validation'] };
     if (!mapping || mapping.status === 'unmapped') return { ...base, state: 'UNMAPPED', findings: ['No human-reviewed requirement-to-capability mapping exists'] };
     if (!inventoryBinding) return { ...base, state: inventoryStale ? 'STALE_INVENTORY' : 'INVENTORY_UNBOUND', findings: ['Repository inventory is not bound to the expected PR head'] };
@@ -245,6 +245,15 @@ export function buildReconciliation({
         currentEvidenceIds: evidence.currentEvidenceIds || [],
         staleEvidenceIds: evidence.staleEvidenceIds || [],
         invalidEvidenceIds: evidence.invalidEvidenceIds || [],
+        records: requirementEvidence.map((record) => ({
+          id: record.id,
+          revisionScope: record.revisionScope,
+          subjectCommitSha: record.subjectCommitSha ?? null,
+          recordedAtCommitSha: record.recordedAtCommitSha,
+          observedAt: record.observedAt,
+          reviewedAt: record.reviewedAt,
+          approvedAt: record.approvedAt,
+        })),
       },
       state,
       findings,
