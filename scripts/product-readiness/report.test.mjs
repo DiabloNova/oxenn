@@ -90,7 +90,7 @@ test('readiness report distinguishes the checked-out merge revision from the PR 
     base: 'base-sha', head: 'synthetic-merge-sha', pullRequestHead: 'contributor-head-sha',
     testedCommitSha: 'synthetic-merge-sha', analyzerRevisionSha: null,
   });
-  assert.match(renderMarkdown(report), /Checked-out inventory \/ CI revision: `synthetic-merge-sha`/);
+  assert.match(renderMarkdown(report), /Product Readiness tested revision: `synthetic-merge-sha`/);
   assert.match(renderMarkdown(report), /PR head used for changed-file comparison: `contributor-head-sha`/);
 });
 
