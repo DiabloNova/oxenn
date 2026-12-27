@@ -1,0 +1,175 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { buildRepositoryInventory } from './repository-inventory.mjs';
+import { buildRepositoryUnderstanding } from './repository-understanding.mjs';
+
+const HEAD = 'a'.repeat(40);
+
+function fixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oxenn-odcp-understanding-'));
+  const write = (relativePath, content) => {
+    const destination = path.join(root, relativePath);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, content);
+  };
+  write('package.json', JSON.stringify({
+    name: 'fixture',
+    dependencies: { react: '^19.0.0' },
+    devDependencies: { typescript: '^5.0.0' },
+  }));
+  write('tsconfig.json', JSON.stringify({
+    compilerOptions: {
+      target: 'ES2022',
+      module: 'ESNext',
+      moduleResolution: 'Bundler',
+      allowJs: true,
+      baseUrl: '.',
+      paths: { '@/*': ['./src/*'] },
+    },
+  }));
+  return { root, write };
+}
+
+function analyze(root, changedFiles = ['src/domain/core.ts'], overrides = {}) {
+  const inventory = buildRepositoryInventory({
+    root,
+    checkedOutCommitSha: HEAD,
+    sourceCommitSha: HEAD,
+  });
+  return buildRepositoryUnderstanding({
+    root,
+    inventory,
+    expectedHeadSha: HEAD,
+    changedFiles,
+    ...overrides,
+  });
+}
+
+test('builds a TypeScript AST module graph and resolves relative and tsconfig alias imports', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/domain/core.ts', 'export const core = () => "private-source-must-not-leak";');
+    write('src/domain/service.ts', 'import { core } from "./core"; export const service = () => core();');
+    write('src/app/route.ts', 'import { service } from "@/domain/service"; export const route = () => service();');
+    const report = analyze(root);
+    assert.equal(report.analysis.status, 'COMPLETE');
+    assert.ok(report.edges.some((edge) => edge.from === 'src/domain/service.ts' &&
+      edge.to === 'src/domain/core.ts' && edge.resolution === 'LOCAL'));
+    assert.ok(report.edges.some((edge) => edge.from === 'src/app/route.ts' &&
+      edge.to === 'src/domain/service.ts' && edge.resolution === 'LOCAL'));
+    assert.equal(JSON.stringify(report).includes('private-source-must-not-leak'), false);
+    assert.equal(report.source.authority, 'COMMIT_BOUND_STATIC_TYPESCRIPT_AST_IMPORT_GRAPH');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('computes direct and transitive reverse dependency impact for changed source files', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/domain/core.ts', 'export const core = 1;');
+    write('src/domain/service.ts', 'import { core } from "./core"; export const service = core;');
+    write('src/app/page.tsx', 'import { service } from "../domain/service"; export default function Page() { return <div>{service}</div>; }');
+    const report = analyze(root, ['src/domain/core.ts']);
+    assert.deepEqual(report.impact.directDependents.map((item) => item.path), ['src/domain/service.ts']);
+    assert.deepEqual(report.impact.transitiveDependents.map((item) => item.path), ['src/app/page.tsx']);
+    assert.equal(report.impact.scope, 'CHANGED_SOURCE_AND_REVERSE_DEPENDENCIES');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('classifies Node built-ins and records declared but unresolved external packages separately', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/runtime.ts', 'import fs from "node:fs"; import React from "react"; export { fs, React };');
+    const report = analyze(root, []);
+    assert.ok(report.edges.some((edge) => edge.specifier === 'node:fs' && edge.resolution === 'NODE_BUILTIN'));
+    assert.ok(report.edges.some((edge) => edge.specifier === 'react' &&
+      edge.resolution === 'UNRESOLVED_EXTERNAL' && edge.dependencyDeclaration === 'production'));
+    assert.equal(report.analysis.status, 'PARTIAL');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('reports unresolved local imports without converting them into a confirmed defect', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/broken-reference.ts', 'import value from "./missing"; export default value;');
+    const report = analyze(root, []);
+    assert.equal(report.analysis.unresolvedLocalCount, 1);
+    assert.equal(report.findings[0].code, 'UNRESOLVED_LOCAL_IMPORTS');
+    assert.equal(report.analysis.status, 'PARTIAL');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('records literal and non-literal dynamic imports as distinct evidence', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/lazy.ts', [
+      'export const literal = () => import("./target");',
+      'export const computed = (name: string) => import(name);',
+    ].join('\n'));
+    write('src/app/target.ts', 'export const target = true;');
+    const report = analyze(root, []);
+    assert.ok(report.edges.some((edge) => edge.kind === 'dynamic-import' &&
+      edge.to === 'src/app/target.ts' && edge.resolution === 'LOCAL'));
+    assert.ok(report.edges.some((edge) => edge.kind === 'dynamic-import-nonliteral' &&
+      edge.resolution === 'NON_LITERAL'));
+    assert.equal(report.analysis.nonLiteralLoadCount, 1);
+    assert.equal(report.analysis.status, 'PARTIAL');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('fails closed when the inventory is not bound to the requested source commit', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/index.ts', 'export const ready = true;');
+    const inventory = buildRepositoryInventory({
+      root,
+      checkedOutCommitSha: HEAD,
+      sourceCommitSha: 'b'.repeat(40),
+    });
+    assert.throws(() => buildRepositoryUnderstanding({
+      root, inventory, expectedHeadSha: HEAD, changedFiles: [],
+    }), /not bound to the expected source commit/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('keeps project-wide configuration changes distinct from source dependency impact', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/index.ts', 'export const ready = true;');
+    const report = analyze(root, ['package.json']);
+    assert.deepEqual(report.impact.globalConfigurationChanges, ['package.json']);
+    assert.equal(report.impact.scope, 'PROJECT_CONFIGURATION_CHANGE');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('marks non-literal change evidence as partial instead of assuming no changes', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/index.ts', 'export const ready = true;');
+    const report = buildRepositoryUnderstanding({
+      root,
+      inventory: buildRepositoryInventory({ root, checkedOutCommitSha: HEAD, sourceCommitSha: HEAD }),
+      expectedHeadSha: HEAD,
+    });
+    assert.equal(report.impact.changeEvidence, 'BASE_OR_HEAD_NOT_PROVIDED');
+    assert.equal(report.analysis.status, 'PARTIAL');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
