@@ -120,6 +120,16 @@ The collector emits metadata only; it does not emit source bodies, follow symlin
 
 Static declaration matching is navigation evidence, not proof of behavior. It does not prove route reachability, authorization, persistence, tenant isolation, scheduler registration, migration application, test success, or production readiness. Requirement mappings are maintained separately and must be explicitly human-reviewed.
 
+### 4.2.1 Repository Understanding & Dependency Impact
+
+The initial Repository Understanding Engine consumes the commit-bound inventory and parses inspected JavaScript/TypeScript modules with the repository's installed TypeScript compiler API. It builds a metadata-only graph of source-file nodes and statically resolved edges for imports, type imports, re-exports, import types, literal dynamic imports, and literal require calls. Resolution uses the checked-in `tsconfig.json`, including the `@/*` alias, and classifies local files, external packages, Node built-ins, unresolved references, and non-literal loads separately.
+
+The Dependency & Impact stage obtains changed paths from an exact base/head Git comparison and traverses reverse local import edges to report direct and transitive dependents. Project-wide configuration changes are signaled separately. The report is bound to the same source head as the inventory and records inventory/configuration/manifest hashes. It emits paths, line numbers, hashes, module specifiers, and diagnostic metadata only; source bodies are not included and source code is never executed.
+
+The initial graph is a **static module dependency graph**, not a function call graph, runtime execution graph, or complete domain dependency model. It does not yet infer Drizzle/SQL table relationships, API request/response contracts, event payload producer/consumer relationships, framework-generated wiring, dependency injection, reflection, or test-to-capability coverage. An impacted dependent is a candidate for review, not proof of behavioral regression. Unresolved and non-literal references remain visible and prevent an overconfident completeness claim.
+
+The implementation is read-only, bounded (20,000 source nodes and 200,000 edges), uses the TypeScript dependency already present in the project, and adds no runtime dependency or privileged operation. Its machine-readable contract is `ODCP_REPOSITORY_UNDERSTANDING.schema.json`.
+
 ### 4.3 Evidence Ledger
 
 An evidence record has a stable ID and, where applicable:
@@ -148,7 +158,7 @@ Compares approved intent, Stele task state, repository inventory, verification e
 - `PR_CONFLICT`
 - `STALE_EVIDENCE`
 
-The first deterministic implementation compares the Product Specification's functional acceptance rows (FR-XX) with a strict, human-reviewed mapping registry, the exact-PR-head repository inventory, and workflow-level CI provenance. It reports unmapped requirements, invalid mappings, missing mapped paths, incomplete/stale inventory, stale or contradictory evidence, and supported evidence. Workflow-level CI success is never treated as requirement-level proof. The initial registry intentionally leaves all FR-01 through FR-11 unmapped until each mapping is reviewed; this is an explicit unknown state, not a claim that no implementation exists.
+The first deterministic implementation compares the Product Specification's functional acceptance rows (FR-XX) with a strict, human-reviewed mapping registry, the exact-PR-head repository inventory, and workflow-level CI provenance. It reports unmapped requirements, invalid mappings, missing mapped paths, incomplete/stale inventory, stale or contradictory evidence, and supported evidence. Workflow-level CI success is never treated as requirement-level proof. The initial registry intentionally leaves all FR-01 through FR-11 unmapped until each mapping is reviewed; this is an explicit unknown state, not a claim that no implementation exists. The Repository Understanding artifact adds a separate, commit-bound static module graph and reverse import-impact report; these edges are structural evidence only and do not automatically satisfy a requirement or establish behavior.
 
 Each finding includes affected requirement IDs and evidence references. The initial slice does not yet reconcile Stele task records, documentation claims, dependency graph edges, architecture conflicts, or runtime traces. These remain subsequent integrations. A recommendation is not a task authorization.
 
