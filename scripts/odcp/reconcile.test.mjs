@@ -226,3 +226,53 @@ test('explicitly revision-independent reviewed evidence can support a mapping', 
     approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z', recordedAtCommitSha: 'e'.repeat(40) }];
   assert.equal(run(mappings, inventory(), {}, records).requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
 });
+
+function verifiedRecord(overrides = {}) {
+  return {
+    id: 'E-TIMELINE', requirementId: 'FR-01', result: 'supports', revisionScope: 'commit',
+    subjectCommitSha: HEAD, observedAt: '2026-12-27T09:30:00.000Z',
+    sourceRef: 'reviewed evidence source', reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:40:00.000Z',
+    approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z',
+    recordedAtCommitSha: 'e'.repeat(40), ...overrides,
+  };
+}
+
+test('evidence subject commit and evidence-recording commit are distinct revision identities', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry();
+  const report = run(mappings, inventory(), {}, [verifiedRecord()]);
+  assert.equal(report.requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
+  assert.equal(verifiedRecord().subjectCommitSha, HEAD);
+  assert.notEqual(verifiedRecord().recordedAtCommitSha, verifiedRecord().subjectCommitSha);
+  const wrongSubject = run(mappings, inventory(), {}, [verifiedRecord({ subjectCommitSha: 'f'.repeat(40) })]);
+  assert.equal(wrongSubject.requirements[0].state, 'STALE_EVIDENCE');
+});
+
+test('observation, review, and approval timestamps must be chronological and not future-dated', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry();
+  for (const record of [
+    verifiedRecord({ observedAt: '2026-12-27T10:01:00.000Z' }),
+    verifiedRecord({ reviewedAt: '2026-12-27T10:01:00.000Z' }),
+    verifiedRecord({ approvedAt: '2026-12-27T10:01:00.000Z' }),
+    verifiedRecord({ reviewedAt: '2026-12-27T09:20:00.000Z' }),
+    verifiedRecord({ approvedAt: '2026-12-27T09:35:00.000Z' }),
+  ]) {
+    const report = run(mappings, inventory(), {}, [record]);
+    assert.equal(report.summary.status, 'INVALID_MAPPING_REGISTRY');
+  }
+});
+
+test('mapping review timestamps are checked against the injected reference clock', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry({ reviewedAt: '2026-12-27T10:01:00.000Z' });
+  assert.equal(run(mappings).summary.status, 'INVALID_MAPPING_REGISTRY');
+  mappings.requirements[0] = reviewedEntry();
+  const report = buildReconciliation({
+    productSpec: spec, mappingRegistry: mappings, verifiedEvidence: [], inventory: inventory(),
+    expectedHeadSha: HEAD, expectedTestedCommitSha: TESTED,
+    ciEvidence: { runId: '52080637522', testedCommitSha: TESTED, buildAndTest: 'success', unitTests: 'success', isolationSuite: 'success' },
+    clock: () => NOW,
+  });
+  assert.equal(report.generatedAt, new Date(NOW).toISOString());
+});
