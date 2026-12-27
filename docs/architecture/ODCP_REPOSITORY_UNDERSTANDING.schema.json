@@ -108,7 +108,7 @@
         "transitiveDependents": { "$ref": "#/$defs/impactItemList" },
         "changedPathsNotInGraph": { "type": "array", "items": { "type": "string" } },
         "globalConfigurationChanges": { "type": "array", "items": { "type": "string" } },
-        "scope": { "enum": ["PROJECT_CONFIGURATION_CHANGE", "CHANGED_SOURCE_AND_REVERSE_DEPENDENCIES", "NO_CHANGESET_AVAILABLE"] },
+        "scope": { "enum": ["PROJECT_CONFIGURATION_CHANGE", "CHANGED_SOURCE_AND_REVERSE_DEPENDENCIES", "NO_CHANGED_FILES", "NO_CHANGESET_AVAILABLE"] },
         "changeEvidence": { "enum": ["BOUND_TO_BASE_AND_HEAD", "EXPLICIT_INPUT", "BASE_OR_HEAD_NOT_PROVIDED", "INVALID_REVISION", "DIFF_UNAVAILABLE"] },
         "changeEvidenceError": { "type": ["string", "null"] }
       }
