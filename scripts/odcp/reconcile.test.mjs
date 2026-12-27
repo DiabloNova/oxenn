@@ -89,6 +89,12 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   assert.equal(evidenceSchema.$id, 'urn:oxenn:odcp:verified-evidence:1');
   assert.ok(evidenceSchema.$defs.record.required.includes('subjectCommitSha') === false);
   assert.ok(evidenceSchema.$defs.record.required.includes('recordedAtCommitSha'));
+  const subjectShaPattern = evidenceSchema.$defs.record.properties.subjectCommitSha.pattern;
+  const recordedShaPattern = evidenceSchema.$defs.record.properties.recordedAtCommitSha.pattern;
+  assert.equal(subjectShaPattern, recordedShaPattern);
+  const schemaShaPattern = new RegExp(subjectShaPattern);
+  assert.equal(schemaShaPattern.test('0'.repeat(40)), false);
+  assert.equal(schemaShaPattern.test('a'.repeat(40)), true);
   const repositoryPathPattern = new RegExp(mappingSchema.$defs.mapping.properties.repositoryPaths.items.pattern);
   assert.equal(repositoryPathPattern.test('src/features/offers/service.ts'), true);
   assert.equal(repositoryPathPattern.test('C:/private/file.ts'), false);
