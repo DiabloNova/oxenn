@@ -7,6 +7,7 @@ import {
   validateRequirementMappings,
   validateVerifiedEvidence,
   validateEvidenceRecordingProvenance,
+  resolveEvidenceRecordingProvenance,
 } from './reconcile.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -299,6 +300,16 @@ test('evidence recorded in a later trusted commit remains bound to its exact sub
     }),
   });
   assert.deepEqual(errors, []);
+  const resolvedProvenance = resolveEvidenceRecordingProvenance([record], {
+    evidenceSourceCommitSha: sourceSha, findRecordingCommit: () => 'e'.repeat(40),
+    isAncestor: () => true,
+    readEvidenceAtCommit: () => ({
+      schemaVersion: 1, source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' }, records: [structuredClone(record)],
+    }),
+  });
+  assert.deepEqual(resolvedProvenance, {
+    errors: [], recordingCommits: { [record.id]: 'e'.repeat(40) },
+  });
   const circularIdentity = validateEvidenceRecordingProvenance([record], {
     evidenceSourceCommitSha: sourceSha, findRecordingCommit: () => HEAD,
     isAncestor: () => true, readEvidenceAtCommit: () => ({
@@ -352,7 +363,7 @@ test('evidence recorded in a later trusted commit remains bound to its exact sub
   assert.match(altered[0], /does not exactly match/);
 });
 
-test('evidence subject commit and evidence-recording commit are distinct revision identities', () => {
+test('evidence subject commit remains in the record while recording identity is external', () => {
   const mappings = registry();
   mappings.requirements[0] = reviewedEntry();
   const report = run(mappings, inventory(), {}, [verifiedRecord()]);
