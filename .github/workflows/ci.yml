@@ -246,7 +246,7 @@ jobs:
           node-version: 22
 
       - name: Test ODCP contracts and repository inventory
-        run: node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/repository-inventory.test.mjs
+        run: node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/reconcile.test.mjs
 
       - name: Generate commit-bound ODCP repository inventory
         env:
@@ -259,6 +259,31 @@ jobs:
         with:
           name: oxenn-odcp-inventory-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/oxenn-repository-inventory.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Generate requirement reconciliation report
+        if: success()
+        env:
+          ODCP_BUILD_AND_TEST_RESULT: ${{ needs.build-and-test.result }}
+          ODCP_UNIT_TESTS_RESULT: ${{ needs.unit-tests.result }}
+          ODCP_ISOLATION_SUITE_RESULT: ${{ needs.isolation-suite-gate.result }}
+        run: |
+          node scripts/odcp/reconcile.mjs \
+            --inventory "$RUNNER_TEMP/oxenn-repository-inventory.json" \
+            --output "$RUNNER_TEMP/oxenn-odcp-reconciliation.json" \
+            --head-sha "${{ github.event.pull_request.head.sha || github.sha }}" \
+            --build-result "$ODCP_BUILD_AND_TEST_RESULT" \
+            --unit-result "$ODCP_UNIT_TESTS_RESULT" \
+            --isolation-result "$ODCP_ISOLATION_SUITE_RESULT" \
+            --run-id "$GITHUB_RUN_ID"
+
+      - name: Upload ODCP requirement reconciliation
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: oxenn-odcp-reconciliation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/oxenn-odcp-reconciliation.json
           if-no-files-found: error
           retention-days: 14
 
