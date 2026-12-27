@@ -34,6 +34,7 @@ function inventory(overrides = {}) {
     revision: { checkedOutCommitSha: 'b'.repeat(40), sourceCommitSha: HEAD, binding: 'COMMIT_BOUND', ref: 'refs/pull/240/merge' },
     summary: { truncated: false, fileCount: 1 },
     files: [{ path: 'src/features/offers/service.ts', inspection: 'HASHED_AND_SCANNED', sha256: 'c'.repeat(64) }],
+    skippedEntries: [],
     ...overrides,
   };
 }
@@ -133,6 +134,19 @@ test('stale evidence and missing mapped paths are reported distinctly', () => {
   assert.equal(run(mappings).requirements[0].state, 'STALE_EVIDENCE');
   mappings.requirements[0] = reviewedEntry({ repositoryPaths: ['src/features/missing/service.ts'] });
   assert.equal(run(mappings).requirements[0].state, 'REPOSITORY_DRIFT');
+});
+
+
+test('a skipped inventory path remains incomplete rather than being called missing', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry();
+  const skipped = inventory({
+    files: [],
+    summary: { truncated: false, fileCount: 0 },
+    skippedEntries: [{ path: 'src/features/offers', reason: 'SYMLINK_NOT_FOLLOWED' }],
+  });
+  assert.equal(run(mappings, skipped).requirements[0].state, 'INVENTORY_INCOMPLETE');
+  assert.equal(run(mappings, skipped).requirements[0].repositoryPaths[0].status, 'SKIPPED');
 });
 
 test('unbound, stale, and truncated inventories cannot prove repository absence or presence', () => {
