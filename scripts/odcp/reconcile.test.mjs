@@ -90,7 +90,8 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   assert.equal(Object.hasOwn(mappingSchema.$defs.mapping.properties, 'evidence'), false);
   assert.equal(evidenceSchema.$id, 'urn:oxenn:odcp:verified-evidence:1');
   assert.ok(evidenceSchema.$defs.record.required.includes('subjectCommitSha') === false);
-  assert.ok(evidenceSchema.$defs.record.required.includes('recordedAtCommitSha'));
+  assert.equal(evidenceSchema.$defs.record.required.includes('recordedAtCommitSha'), false);
+  assert.equal(Object.hasOwn(evidenceSchema.$defs.record.properties, 'recordedAtCommitSha'), false);
   const repositoryPathPattern = new RegExp(mappingSchema.$defs.mapping.properties.repositoryPaths.items.pattern);
   assert.equal(repositoryPathPattern.test('src/features/offers/service.ts'), true);
   assert.equal(repositoryPathPattern.test('C:/private/file.ts'), false);
@@ -156,8 +157,7 @@ test('reviewed, current, commit-bound criterion evidence is reported within its 
     id: 'E-FR01-TEST', requirementId: 'FR-01', result: 'supports', revisionScope: 'commit', subjectCommitSha: HEAD,
     observedAt: '2026-12-27T09:30:00.000Z', sourceRef: 'CI run 52080637522 / test evidence record',
     reviewedBy: 'human-reviewer', reviewedAt: '2026-12-27T09:45:00.000Z', approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z',
-    recordedAtCommitSha: 'e'.repeat(40),
-  }]);
+    }]);
   assert.equal(report.requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
   assert.match(report.requirements[0].findings[0], /not production-readiness proof/);
 });
@@ -168,24 +168,17 @@ test('verified evidence requires a reviewed mapping even when the validator is c
     observedAt: '2026-12-27T09:30:00.000Z', sourceRef: 'test evidence',
     reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:45:00.000Z',
     approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z',
-    recordedAtCommitSha: 'e'.repeat(40),
-  };
+    };
   const errors = validateVerifiedEvidence([record], [{ id: 'FR-01' }], { now: NOW });
   assert.ok(errors.some((error) => /separately reviewed requirement mapping/.test(error)));
 });
 
-test('verified evidence SHA validation matches the lowercase schema contract', () => {
-  const mappings = registry();
-  mappings.requirements[0] = reviewedEntry();
-  const record = {
-    id: 'E-UPPERCASE-SHA', requirementId: 'FR-01', result: 'supports', revisionScope: 'independent',
-    observedAt: '2026-12-27T09:30:00.000Z', sourceRef: 'test evidence',
-    reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:45:00.000Z',
-    approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z',
-    recordedAtCommitSha: 'E'.repeat(40),
-  };
-  const errors = validateVerifiedEvidence([record], [{ id: 'FR-01' }], { now: NOW, mappingRegistry: mappings });
-  assert.ok(errors.some((error) => /recordedAtCommitSha/.test(error)));
+test('verified evidence records do not embed their own recording commit identity', () => {
+  const record = verifiedRecord();
+  assert.equal(Object.hasOwn(record, 'recordedAtCommitSha'), false);
+  assert.deepEqual(validateVerifiedEvidence([record], [{ id: 'FR-01' }], {
+    now: NOW, mappingRegistry: registry({ requirements: [reviewedEntry()] }),
+  }), []);
 });
 
 test('contradictory current evidence is surfaced rather than averaged away', () => {
@@ -195,8 +188,7 @@ test('contradictory current evidence is surfaced rather than averaged away', () 
     id, requirementId: 'FR-01', result: i === 0 ? 'supports' : 'contradicts', revisionScope: 'commit', subjectCommitSha: HEAD,
     observedAt: `2026-12-27T09:${String(30 + i).padStart(2, '0')}:00.000Z`, sourceRef: `test result ${id}`,
     reviewedBy: 'reviewer', reviewedAt: `2026-12-27T09:${String(45 + i).padStart(2, '0')}:00.000Z`, approvedBy: 'owner', approvedAt: `2026-12-27T09:${String(50 + i).padStart(2, '0')}:00.000Z`,
-    recordedAtCommitSha: 'e'.repeat(40),
-  }));
+    }));
   const report = run(mappings, inventory(), {}, records);
   assert.equal(report.requirements[0].state, 'CONFLICTED');
   assert.equal(report.summary.status, 'CONFLICTS_REQUIRE_REVIEW');
@@ -207,7 +199,7 @@ test('stale evidence and missing mapped paths are reported distinctly', () => {
   mappings.requirements[0] = reviewedEntry();
   const oldEvidence = [{ id: 'E-OLD', requirementId: 'FR-01', result: 'supports', revisionScope: 'commit', subjectCommitSha: HEAD,
     observedAt: '2026-10-01T00:00:00.000Z', sourceRef: 'old test', reviewedBy: 'reviewer', reviewedAt: '2026-10-01T00:01:00.000Z',
-    approvedBy: 'owner', approvedAt: '2026-10-01T00:02:00.000Z', recordedAtCommitSha: 'e'.repeat(40) }];
+    approvedBy: 'owner', approvedAt: '2026-10-01T00:02:00.000Z', }];
   assert.equal(run(mappings, inventory(), {}, oldEvidence).requirements[0].state, 'STALE_EVIDENCE');
   mappings.requirements[0] = reviewedEntry({ repositoryPaths: ['src/features/missing/service.ts'] });
   assert.equal(run(mappings).requirements[0].state, 'REPOSITORY_DRIFT');
@@ -277,7 +269,7 @@ test('explicitly revision-independent reviewed evidence can support a mapping', 
   mappings.requirements[0] = reviewedEntry();
   const records = [{ id: 'E-INDEPENDENT', requirementId: 'FR-01', result: 'supports', revisionScope: 'independent',
     observedAt: '2026-12-27T09:30:00.000Z', sourceRef: 'approved policy record', reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:45:00.000Z',
-    approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z', recordedAtCommitSha: 'e'.repeat(40) }];
+    approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z', }];
   assert.equal(run(mappings, inventory(), {}, records).requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
 });
 
@@ -287,18 +279,19 @@ function verifiedRecord(overrides = {}) {
     subjectCommitSha: HEAD, observedAt: '2026-12-27T09:30:00.000Z',
     sourceRef: 'reviewed evidence source', reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:40:00.000Z',
     approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z',
-    recordedAtCommitSha: 'e'.repeat(40), ...overrides,
+    ...overrides,
   };
 }
 
 test('evidence recorded in a later trusted commit remains bound to its exact subject snapshot', () => {
   const mappings = registry();
   mappings.requirements[0] = reviewedEntry();
-  const record = verifiedRecord({ subjectCommitSha: HEAD, recordedAtCommitSha: 'e'.repeat(40) });
+  const record = verifiedRecord({ subjectCommitSha: HEAD });
   const sourceSha = 'f'.repeat(40);
   const errors = validateEvidenceRecordingProvenance([record], {
     evidenceSourceCommitSha: sourceSha,
-    isAncestor: (recordedSha, trustedSha) => recordedSha === record.recordedAtCommitSha && trustedSha === sourceSha,
+    findRecordingCommit: () => 'e'.repeat(40),
+    isAncestor: (recordedSha, trustedSha) => recordedSha === 'e'.repeat(40) && trustedSha === sourceSha,
     readEvidenceAtCommit: () => ({
       schemaVersion: 1,
       source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' },
@@ -306,6 +299,13 @@ test('evidence recorded in a later trusted commit remains bound to its exact sub
     }),
   });
   assert.deepEqual(errors, []);
+  const circularIdentity = validateEvidenceRecordingProvenance([record], {
+    evidenceSourceCommitSha: sourceSha, findRecordingCommit: () => HEAD,
+    isAncestor: () => true, readEvidenceAtCommit: () => ({
+      schemaVersion: 1, source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' }, records: [structuredClone(record)],
+    }),
+  });
+  assert.match(circularIdentity[0], /must be separate commits/);
   const laterCommitReport = buildReconciliation({
     productSpec: spec, mappingRegistry: mappings, verifiedEvidence: [record],
     verifiedEvidenceSourceCommitSha: sourceSha,
@@ -313,6 +313,13 @@ test('evidence recorded in a later trusted commit remains bound to its exact sub
     inventory: inventory(), expectedHeadSha: HEAD, expectedTestedCommitSha: TESTED, now: NOW,
   });
   assert.equal(laterCommitReport.source.verifiedEvidenceSourceCommitSha, sourceSha);
+  const reportWithProvenance = buildReconciliation({
+    productSpec: spec, mappingRegistry: mappings, verifiedEvidence: [record],
+    verifiedEvidenceRecordingCommits: { [record.id]: 'e'.repeat(40) },
+    verifiedEvidenceSourceCommitSha: sourceSha, inventory: inventory(), expectedHeadSha: HEAD,
+    expectedTestedCommitSha: TESTED, now: NOW,
+  });
+  assert.equal(reportWithProvenance.requirements[0].evidence.records[0].recordedAtCommitSha, 'e'.repeat(40));
   assert.equal(laterCommitReport.requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
   const rejectedReport = buildReconciliation({
     productSpec: spec, mappingRegistry: mappings, verifiedEvidence: [record],
@@ -326,11 +333,11 @@ test('evidence recorded in a later trusted commit remains bound to its exact sub
   const wrongSubject = run(mappings, inventory(), {}, [verifiedRecord({ subjectCommitSha: 'f'.repeat(40) })]);
   assert.equal(wrongSubject.requirements[0].state, 'STALE_EVIDENCE');
   const unrecorded = validateEvidenceRecordingProvenance([record], {
-    evidenceSourceCommitSha: sourceSha, isAncestor: () => false, readEvidenceAtCommit: () => null,
+    evidenceSourceCommitSha: sourceSha, findRecordingCommit: () => 'e'.repeat(40), isAncestor: () => false, readEvidenceAtCommit: () => null,
   });
   assert.match(unrecorded[0], /not an ancestor/);
   const altered = validateEvidenceRecordingProvenance([record], {
-    evidenceSourceCommitSha: sourceSha, isAncestor: () => true,
+    evidenceSourceCommitSha: sourceSha, findRecordingCommit: () => 'e'.repeat(40), isAncestor: () => true,
     readEvidenceAtCommit: () => ({
       schemaVersion: 1,
       source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' },
@@ -346,7 +353,7 @@ test('evidence subject commit and evidence-recording commit are distinct revisio
   const report = run(mappings, inventory(), {}, [verifiedRecord()]);
   assert.equal(report.requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
   assert.equal(verifiedRecord().subjectCommitSha, HEAD);
-  assert.notEqual(verifiedRecord().recordedAtCommitSha, verifiedRecord().subjectCommitSha);
+  assert.equal(Object.hasOwn(verifiedRecord(), 'recordedAtCommitSha'), false);
   const wrongSubject = run(mappings, inventory(), {}, [verifiedRecord({ subjectCommitSha: 'f'.repeat(40) })]);
   assert.equal(wrongSubject.requirements[0].state, 'STALE_EVIDENCE');
 });
@@ -360,7 +367,7 @@ test('observation, review, and approval timestamps must be chronological and not
     verifiedRecord({ approvedAt: '2026-12-27T10:01:00.000Z' }),
     verifiedRecord({ reviewedAt: '2026-12-27T09:20:00.000Z' }),
     verifiedRecord({ approvedAt: '2026-12-27T09:35:00.000Z' }),
-    verifiedRecord({ recordedAtCommitSha: HEAD }),
+    verifiedRecord({ subjectCommitSha: 'e'.repeat(40) }),
   ]) {
     const report = run(mappings, inventory(), {}, [record]);
     assert.equal(report.summary.status, 'INVALID_VERIFIED_EVIDENCE');
