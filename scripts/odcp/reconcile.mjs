@@ -410,7 +410,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (verifiedEvidenceDocument.schemaVersion !== 1 || verifiedEvidenceDocument.source?.authority !== 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' || !Array.isArray(verifiedEvidenceDocument.records)) throw new Error('Verified evidence document failed its envelope contract');
     const evidenceSourceCommitSha = options['verified-evidence-source-sha'] || null;
     const evidenceSourceRoot = path.resolve(options['verified-evidence-source-root'] || root);
-    let verifiedEvidenceProvenanceErrors = [];
+    let verifiedEvidenceProvenanceErrors = verifiedEvidenceDocument.records.length > 0 && !options['verified-evidence-source-sha']
+      ? ['non-empty verified evidence requires a trusted Git source commit'] : [];
     let verifiedEvidenceRecordingCommits = {};
     if (evidenceSourceCommitSha) {
       const checkedOutEvidenceSourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim();
