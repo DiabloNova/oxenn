@@ -6,6 +6,7 @@ import {
   parseFunctionalRequirements,
   validateRequirementMappings,
   validateVerifiedEvidence,
+  validateEvidenceRecordingProvenance,
 } from './reconcile.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -276,6 +277,40 @@ function verifiedRecord(overrides = {}) {
     recordedAtCommitSha: 'e'.repeat(40), ...overrides,
   };
 }
+
+test('evidence recorded in a later trusted commit remains bound to its exact subject snapshot', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry();
+  const record = verifiedRecord({ subjectCommitSha: HEAD, recordedAtCommitSha: 'e'.repeat(40) });
+  const sourceSha = 'f'.repeat(40);
+  const errors = validateEvidenceRecordingProvenance([record], {
+    evidenceSourceCommitSha: sourceSha,
+    isAncestor: (recordedSha, trustedSha) => recordedSha === record.recordedAtCommitSha && trustedSha === sourceSha,
+    readEvidenceAtCommit: () => ({
+      schemaVersion: 1,
+      source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' },
+      records: [structuredClone(record)],
+    }),
+  });
+  assert.deepEqual(errors, []);
+  assert.equal(run(mappings, inventory(), {}, [record]).requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
+
+  const wrongSubject = run(mappings, inventory(), {}, [verifiedRecord({ subjectCommitSha: 'f'.repeat(40) })]);
+  assert.equal(wrongSubject.requirements[0].state, 'STALE_EVIDENCE');
+  const unrecorded = validateEvidenceRecordingProvenance([record], {
+    evidenceSourceCommitSha: sourceSha, isAncestor: () => false, readEvidenceAtCommit: () => null,
+  });
+  assert.match(unrecorded[0], /not an ancestor/);
+  const altered = validateEvidenceRecordingProvenance([record], {
+    evidenceSourceCommitSha: sourceSha, isAncestor: () => true,
+    readEvidenceAtCommit: () => ({
+      schemaVersion: 1,
+      source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' },
+      records: [{ ...record, result: 'inconclusive' }],
+    }),
+  });
+  assert.match(altered[0], /does not exactly match/);
+});
 
 test('evidence subject commit and evidence-recording commit are distinct revision identities', () => {
   const mappings = registry();
