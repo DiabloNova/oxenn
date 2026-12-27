@@ -151,7 +151,7 @@ function collectModuleReferences(sourceFile) {
       ts.isStringLiteralLike(node.argument.literal)) {
       add(node.argument.literal.text, 'import-type', node);
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      if (node.arguments.length === 1 && ts.isStringLiteralLike(node.arguments[0])) {
+      if (node.arguments.length >= 1 && ts.isStringLiteralLike(node.arguments[0])) {
         add(node.arguments[0].text, 'dynamic-import', node);
       } else {
         add(null, 'dynamic-import-nonliteral', node);
