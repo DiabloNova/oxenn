@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:oxenn:odcp:repository-inventory:1",
+  "$id": "urn:oxenn:odcp:repository-inventory:2",
   "title": "ODCP Repository Inventory",
   "description": "Commit-bound, metadata-only static inventory of an Oxenn repository snapshot.",
   "type": "object",
@@ -27,6 +27,9 @@
       "required": [
         "checkedOutCommitSha",
         "sourceCommitSha",
+        "analyzerRevisionSha",
+        "testedCommitSha",
+        "baseSha",
         "binding",
         "ref"
       ],
@@ -56,6 +59,27 @@
             "string",
             "null"
           ]
+        },
+        "analyzerRevisionSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "testedCommitSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "baseSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
         }
       }
     },
@@ -294,5 +318,6 @@
         }
       }
     }
-  }
+  },
+  "schemaVersion": 2
 }
