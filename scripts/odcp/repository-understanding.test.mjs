@@ -50,7 +50,17 @@ function analyze(root, changedFiles = ['src/domain/core.ts'], overrides = {}) {
 }
 
 test('keeps the versioned report schema aligned with emitted resolution and impact states', () => {
-  const schema = JSON.parse(fs.readFileSync(new URL('../../docs/architecture/ODCP_REPOSITORY_UNDERSTANDING.schema.json', import.meta.url), 'utf8'));
+  const schemaFiles = [
+    '../../docs/architecture/ODCP_REPOSITORY_UNDERSTANDING.schema.json',
+    '../../docs/architecture/ODCP_REPOSITORY_INVENTORY.schema.json',
+    '../../docs/architecture/ODCP_RECONCILIATION.schema.json',
+  ];
+  const schemas = schemaFiles.map((file) => JSON.parse(fs.readFileSync(new URL(file, import.meta.url), 'utf8')));
+  for (const schema of schemas) {
+    assert.equal(Object.hasOwn(schema, 'schemaVersion'), false, 'schemaVersion must not be a non-standard root keyword');
+    assert.equal(schema.properties.schemaVersion.const, 2, 'the report payload version remains constrained by the schema');
+  }
+  const schema = schemas[0];
   assert.equal(schema.$id, 'urn:oxenn:odcp:repository-understanding:2');
   const resolutions = schema.properties.edges.items.properties.resolution.enum;
   assert.ok(resolutions.includes('STATIC_ASSET'));
@@ -162,12 +172,13 @@ test('records literal and non-literal dynamic imports as distinct evidence', () 
   try {
     write('src/app/lazy.ts', [
       'export const literal = () => import("./target");',
-      'export const computed = (name: string) => import(name);',
+      'export const attributed = () => import("./target", { with: { type: "json" } });',
+      'export const computed = (name: string) => import(name);'
     ].join('\n'));
     write('src/app/target.ts', 'export const target = true;');
     const report = analyze(root, []);
-    assert.ok(report.edges.some((edge) => edge.kind === 'dynamic-import' &&
-      edge.to === 'src/app/target.ts' && edge.resolution === 'LOCAL'));
+    assert.equal(report.edges.filter((edge) => edge.kind === 'dynamic-import' &&
+      edge.to === 'src/app/target.ts' && edge.resolution === 'LOCAL').length, 2);
     assert.ok(report.edges.some((edge) => edge.kind === 'dynamic-import-nonliteral' &&
       edge.resolution === 'NON_LITERAL'));
     assert.equal(report.analysis.nonLiteralLoadCount, 1);
