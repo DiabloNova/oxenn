@@ -114,7 +114,7 @@ Collects deterministic, commit-bound repository facts through two complementary 
 - the Product Readiness Evidence Report for changed paths and CI evidence;
 - `scripts/odcp/repository-inventory.mjs` for a bounded static inventory of repository files and declarations.
 
-The repository inventory traverses the repository root and covers project configuration, documentation, App Router route handlers and exported HTTP methods, module-level Server Actions, exported Inngest function declarations, Drizzle tables/enums, migrations, services, repositories, provider adapters, UI/application code, tests, scripts, and CI workflows. Each file record includes a repository-relative path, category, byte size, SHA-256 hash, scan status, and limited declaration hints. It records both the checked-out commit (which may be a GitHub synthetic merge commit in PR CI) and the source PR head commit.
+The repository inventory traverses the exact source snapshot and covers project configuration, documentation, App Router route handlers and exported HTTP methods, module-level Server Actions, exported Inngest function declarations, Drizzle tables/enums, migrations, services, repositories, provider adapters, UI/application code, tests, scripts, and CI workflows. Each file record includes a repository-relative path, category, byte size, SHA-256 hash, scan status, and limited declaration hints. Its revision contract separately records the verified source snapshot, trusted analyzer revision, tested CI commit (which may be GitHub's synthetic merge commit in PR CI), and comparison base. The source checkout is verified with `git rev-parse HEAD` before inventory generation.
 
 The collector emits metadata only; it does not emit source bodies, follow symlinks, read excluded sensitive filenames or the three internal-only investor financial drafts, execute application code, invoke providers, or access runtime systems. It enforces a 2 MiB per-file limit, a 50,000-file limit, and a 50 MiB total-byte budget. Truncated or unbound snapshots are not complete evidence.
 
@@ -261,7 +261,7 @@ No database, microservice, new dependency, customer-facing runtime behavior, pro
 - The product/business portfolio source hierarchy is explicit; the Product Specification remains normative for functional MVP acceptance.
 - Stele is consulted for ODCP only through documents created specifically for ODCP architecture and development.
 - Repository inventory is deterministic for a fixed tree and bounded by explicit scan limits.
-- Every inventory records the checked-out commit; PR CI also records the source PR head separately.
+- Every inventory records and verifies the exact source snapshot, trusted analyzer revision, tested CI commit, and base SHA as separate identities.
 - File observations include SHA-256 hashes when files are within the configured inspection limit.
 - Source bodies, sensitive filename patterns, the three internal-only investor financial drafts, dependency/build directories, and symlink targets are excluded.
 - Route methods, Server Actions, Inngest declarations, and Drizzle objects are labeled as static hints, never runtime proof.
