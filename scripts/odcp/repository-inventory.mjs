@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -166,10 +167,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const options = argumentsOf(process.argv.slice(2));
     const inventoryRoot = path.resolve(options.root ?? process.cwd());
-    const inventory = buildRepositoryInventory({ root: inventoryRoot });
-    if (process.env.ODCP_CHECKED_OUT_COMMIT_SHA && inventory.revision.checkedOutCommitSha !== inventory.revision.sourceCommitSha) {
-      throw new Error('ODCP source snapshot checkout does not match the declared source commit');
+    const actualCheckoutSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: inventoryRoot, encoding: 'utf8' }).trim().toLowerCase();
+    const declaredCheckoutSha = process.env.ODCP_CHECKED_OUT_COMMIT_SHA || actualCheckoutSha;
+    if (actualCheckoutSha !== declaredCheckoutSha.toLowerCase()) {
+      throw new Error('ODCP source snapshot checkout does not match the declared checked-out commit');
     }
+    const inventory = buildRepositoryInventory({ root: inventoryRoot, checkedOutCommitSha: actualCheckoutSha });
+    if (inventory.revision.binding !== 'COMMIT_BOUND') throw new Error('ODCP inventory revision binding is incomplete');
     const output = JSON.stringify(inventory, null, 2) + '\n';
     if (options.output) {
       const destination = path.resolve(options.output);
