@@ -183,6 +183,14 @@ test('invalid mappings fail closed and unknown requirements cannot be added', ()
 });
 
 
+
+test('malformed non-object mapping entries fail closed without crashing report generation', () => {
+  const malformed = registry({ requirements: [null] });
+  const report = run(malformed);
+  assert.equal(report.summary.status, 'INVALID_MAPPING_REGISTRY');
+  assert.equal(report.requirements[0].state, 'INVALID_MAPPING_REGISTRY');
+});
+
 test('inconsistent inventory summaries are incomplete, not evidence of absence', () => {
   const mappings = registry();
   mappings.requirements[0] = reviewedEntry();
