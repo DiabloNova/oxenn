@@ -145,9 +145,10 @@ export function buildReconciliation({
     inventoryRevision.sourceCommitSha === expectedHeadSha;
   const inventoryStale = inventoryRevision.binding === 'COMMIT_BOUND' &&
     inventoryRevision.sourceCommitSha !== expectedHeadSha;
-  const inventoryTruncated = inventory?.summary?.truncated !== false;
+  const inventoryTruncated = inventory?.summary?.truncated === true;
   const inventoryUsable = inventoryBinding && !inventoryTruncated &&
-    Array.isArray(inventory?.files) && inventory.summary.fileCount === inventory.files.length;
+    inventory?.summary?.truncated === false && Array.isArray(inventory?.files) &&
+    Number.isSafeInteger(inventory.summary.fileCount) && inventory.summary.fileCount === inventory.files.length;
   const inventoryFiles = new Map((Array.isArray(inventory?.files) ? inventory.files : []).map((file) => [file.path, file]));
   const mappingById = new Map((Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).map((entry) => [entry.id, entry]));
   const reportRequirements = requirements.map((requirement) => {
@@ -157,6 +158,7 @@ export function buildReconciliation({
     if (!mapping || mapping.status === 'unmapped') return { ...base, state: 'UNMAPPED', findings: ['No human-reviewed requirement-to-capability mapping exists'] };
     if (!inventoryBinding) return { ...base, state: inventoryStale ? 'STALE_INVENTORY' : 'INVENTORY_UNBOUND', findings: ['Repository inventory is not bound to the expected PR head'] };
     if (inventoryTruncated) return { ...base, state: 'INVENTORY_TRUNCATED', findings: ['Truncated inventory cannot establish repository absence or completeness'] };
+    if (!inventoryUsable) return { ...base, state: 'INVENTORY_INCOMPLETE', findings: ['Inventory summary is missing or inconsistent with its file records'] };
 
     const paths = mapping.repositoryPaths.map((repositoryPath) => ({
       path: repositoryPath,
@@ -208,7 +210,7 @@ export function buildReconciliation({
   for (const item of reportRequirements) counts[item.state] = (counts[item.state] || 0) + 1;
   const ci = ciSummary(ciEvidence, expectedHeadSha);
   const inventoryState = !inventoryBinding ? (inventoryStale ? 'STALE' : 'UNBOUND') :
-    inventoryTruncated ? 'TRUNCATED' : 'COMMIT_BOUND_COMPLETE';
+    inventoryTruncated ? 'TRUNCATED' : !inventoryUsable ? 'INCOMPLETE' : 'COMMIT_BOUND_COMPLETE';
   const hasConflict = reportRequirements.some((item) => ['CONFLICTED', 'CONTRADICTED'].includes(item.state));
   const allSupported = reportRequirements.length > 0 &&
     reportRequirements.every((item) => item.state === 'SUPPORTED_BY_REVIEWED_EVIDENCE');
