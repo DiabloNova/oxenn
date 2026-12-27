@@ -13,6 +13,27 @@ const SHA_PATTERN = /^[a-f0-9]{40}$/;
 const CI_RESULTS = new Set(['success', 'failure', 'cancelled', 'skipped', 'unknown']);
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isNonEmpty = (value) => typeof value === 'string' && value.trim().length > 0;
+
+// JSON Schema's date-time format is RFC 3339, not JavaScript's broader Date.parse input.
+const RFC3339_DATE_TIME = /^(\\d{4})-(\\d{2})-(\\d{2})[Tt](\\d{2}):([0-5]\\d):([0-5]\\d)(?:\\.(\\d+))?([Zz]|([+-])(\\d{2}):([0-5]\\d))$/;
+function parseRfc3339DateTime(value) {
+  if (typeof value !== 'string') return null;
+  const match = RFC3339_DATE_TIME.exec(value);
+  if (!match) return null;
+  const [, yearText, monthText, dayText, hourText, , , , , , offsetHourText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const offsetHour = offsetHourText === undefined ? 0 : Number(offsetHourText);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth ||
+      hour > 23 || offsetHour > 23) return null;
+  const normalized = value.replace('t', 'T').replace(/z$/, 'Z');
+  const timestamp = Date.parse(normalized);
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
 const lexical = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function parseFunctionalRequirements(markdown) {
@@ -77,8 +98,10 @@ export function validateRequirementMappings(registry, requirements, { now = Date
     } else {
       if (!isNonEmpty(entry.capabilityId)) errors.push(prefix + '.capabilityId is required for reviewed mappings');
       if (!Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length === 0) errors.push(prefix + '.repositoryPaths must not be empty for reviewed mappings');
-      if (!isNonEmpty(entry.reviewedBy) || !isNonEmpty(entry.reviewedAt) ||
-          (!Number.isFinite(Date.parse(entry.reviewedAt)) || Date.parse(entry.reviewedAt) > now)) errors.push(prefix + ' reviewed mappings require a reviewer and a non-future timestamp');
+      const reviewedAt = parseRfc3339DateTime(entry.reviewedAt);
+      if (!isNonEmpty(entry.reviewedBy) || reviewedAt === null || reviewedAt > now) {
+        errors.push(prefix + ' reviewed mappings require a reviewer and a valid, non-future RFC 3339 date-time');
+      }
     }
   }
   for (const requirement of requirements) {
@@ -117,11 +140,11 @@ export function validateVerifiedEvidence(records, requirements, { now = Date.now
     if (record.revisionScope === 'independent' && Object.hasOwn(record, 'subjectCommitSha')) errors.push(prefix + ' independent evidence must not include subjectCommitSha');
     if (!isNonEmpty(record.sourceRef)) errors.push(prefix + '.sourceRef is required');
 
-    const observedAt = Date.parse(record.observedAt);
-    const reviewedAt = Date.parse(record.reviewedAt);
-    const approvedAt = Date.parse(record.approvedAt);
-    if (![observedAt, reviewedAt, approvedAt].every(Number.isFinite)) {
-      errors.push(prefix + ' observation, review, and approval dates must be valid timestamps');
+    const observedAt = parseRfc3339DateTime(record.observedAt);
+    const reviewedAt = parseRfc3339DateTime(record.reviewedAt);
+    const approvedAt = parseRfc3339DateTime(record.approvedAt);
+    if ([observedAt, reviewedAt, approvedAt].some((timestamp) => timestamp === null)) {
+      errors.push(prefix + ' observation, review, and approval values must be valid RFC 3339 date-time timestamps');
     } else if (observedAt > reviewedAt || reviewedAt > approvedAt || approvedAt > now) {
       errors.push(prefix + ' dates must satisfy observedAt <= reviewedAt <= approvedAt <= reference clock');
     }
