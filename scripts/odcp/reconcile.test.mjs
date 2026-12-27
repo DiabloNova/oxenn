@@ -81,7 +81,7 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   const requirements = parseFunctionalRequirements(canonicalSpec);
   assert.deepEqual(checkedInRegistry.requirements.map((entry) => entry.id), requirements.map((entry) => entry.id));
   assert.equal(requirements.length, 11);
-  assert.deepEqual(validateRequirementMappings(checkedInRegistry, requirements, { now: NOW }), []);
+  assert.deepEqual(validateRequirementMappings(checkedInRegistry, requirements, { now: Date.now() }), []);
   const firstReviewed = structuredClone(checkedInRegistry);
   firstReviewed.requirements[0] = reviewedEntry();
   assert.deepEqual(validateRequirementMappings(firstReviewed, requirements, { now: NOW }), []);
@@ -98,6 +98,19 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   assert.equal(repositoryPathPattern.test('src/..'), false);
   assert.equal(reportSchema.$id, 'urn:oxenn:odcp:reconciliation-report:3');
   assert.ok(reportSchema.properties.requirements.items.properties.repositoryPaths.items.properties.status.enum.includes('SKIPPED'));
+});
+
+test('the checked-in registry accepts a valid review timestamp newer than the synthetic fixture clock', () => {
+  const canonicalSpec = readFileSync(new URL('../../docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md', import.meta.url), 'utf8');
+  const checkedInRegistry = JSON.parse(readFileSync(new URL('../../docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json', import.meta.url), 'utf8'));
+  const requirements = parseFunctionalRequirements(canonicalSpec);
+  const registryNow = NOW + 86_400_000;
+  const recentReviewAt = new Date(registryNow - 1_000).toISOString();
+
+  assert.ok(Date.parse(recentReviewAt) > NOW, 'the regression fixture must be newer than the synthetic clock');
+  checkedInRegistry.requirements[0] = reviewedEntry({ reviewedAt: recentReviewAt });
+
+  assert.deepEqual(validateRequirementMappings(checkedInRegistry, requirements, { now: registryNow }), []);
 });
 
 test('parses all functional acceptance rows deterministically and rejects duplicates', () => {
