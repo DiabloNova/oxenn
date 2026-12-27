@@ -193,6 +193,28 @@ test('fails closed when the inventory is not bound to the requested source commi
   }
 });
 
+test('refuses to parse source content that no longer matches the inventory hash', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/index.ts', 'export const snapshot = "before";');
+    const inventory = buildRepositoryInventory({
+      root,
+      checkedOutCommitSha: HEAD,
+      sourceCommitSha: HEAD,
+    });
+    write('src/app/index.ts', 'export const snapshot = "after";');
+    const report = buildRepositoryUnderstanding({
+      root, inventory, expectedHeadSha: HEAD, changedFiles: [],
+    });
+    assert.equal(report.analysis.status, 'INCOMPLETE');
+    assert.equal(report.analysis.sourceFileCount, 0);
+    assert.ok(report.diagnostics.readFailures.some((item) =>
+      item.path === 'src/app/index.ts' && item.reason === 'SOURCE_HASH_MISMATCH'));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('rejects unsafe and duplicate inventory paths before graph construction', () => {
   const { root, write } = fixture();
   try {
