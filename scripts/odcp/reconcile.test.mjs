@@ -8,6 +8,7 @@ import {
   validateVerifiedEvidence,
   validateEvidenceRecordingProvenance,
   resolveEvidenceRecordingProvenance,
+  buildEvidenceRecordingCommitIndex,
 } from './reconcile.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -283,6 +284,33 @@ function verifiedRecord(overrides = {}) {
     ...overrides,
   };
 }
+
+test('Git history index derives a unique record-introduction commit and rejects ambiguous introductions', () => {
+  const record = verifiedRecord();
+  const root = '1'.repeat(40);
+  const first = '2'.repeat(40);
+  const later = '3'.repeat(40);
+  const divergent = '4'.repeat(40);
+  const documents = new Map([
+    [root, { schemaVersion: 1, source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' }, records: [] }],
+    [first, { schemaVersion: 1, source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' }, records: [record] }],
+    [later, { schemaVersion: 1, source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' }, records: [record] }],
+    [divergent, { schemaVersion: 1, source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' }, records: [record] }],
+  ]);
+  const parents = new Map([[root, []], [first, [root]], [later, [first]], [divergent, [root]]]);
+  const uniqueIndex = buildEvidenceRecordingCommitIndex({
+    commits: [root, first, later],
+    readEvidenceAtCommit: (sha) => documents.get(sha),
+    readParents: (sha) => parents.get(sha),
+  });
+  assert.equal(uniqueIndex(record), first);
+  const ambiguousIndex = buildEvidenceRecordingCommitIndex({
+    commits: [root, first, later, divergent],
+    readEvidenceAtCommit: (sha) => documents.get(sha),
+    readParents: (sha) => parents.get(sha),
+  });
+  assert.equal(ambiguousIndex(record), null);
+});
 
 test('evidence recorded in a later trusted commit remains bound to its exact subject snapshot', () => {
   const mappings = registry();
