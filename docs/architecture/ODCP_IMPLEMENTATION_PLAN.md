@@ -19,6 +19,7 @@ Complete the Oxenn Development Control Plane (ODCP) as an internal, evidence-dri
 |---|---|---|---|
 | 0. Authority and contract foundation | Source authority policy, delivery graph schema, task/dependency/readiness/evidence contracts | Owner-approved source boundaries and manual-only policy | Strict contract tests; unresolved authority conflicts remain explicit |
 | 1. Repository Reality & Evidence | Commit-bound file inventory, static declaration hints, source hashes, bounded JSON artifact, CI provenance | Phase 0 contracts and current post-PR-222 main baseline | Inventory schema and tests pass; CI artifact identifies checked-out SHA and PR head SHA; truncated/unbound output is rejected as complete evidence |
+| 1.5 Repository Understanding & Dependency Impact | TypeScript AST module graph, local/external import resolution, package declaration evidence, reverse dependency impact from exact base/head diff | Stable, complete repository inventory and installed TypeScript compiler API | Graph and schema tests pass; report is commit-bound; unresolved, non-literal, skipped, and incomplete edges remain explicit; no source bodies are emitted |
 | 2. Reconciliation & Drift | Deterministic FR-XX parser, strict human-reviewed mapping registry, repository-path drift checks, revision-aware evidence classification, workflow-level CI provenance, JSON report and schema | Stable inventory schema; Product Specification is normative for functional MVP acceptance | Every FR is represented exactly once; unmapped stays explicit; stale/conflicting/missing-path findings are typed; report and inventory are bound to the same PR head; no AI-only completion claims |
 | 3. Dependency-aware planning | DAG-based Ready/Blocked/Future classification, critical path and risk-aware work proposals | Reconciliation findings and task dependency graph are available | Deterministic plan; no implicit authorization or automatic task claiming |
 | 4. Bounded execution design | Human-triggered task envelope, exact paths, risk gates, branch/PR contract, independent verification protocol | Separately approved sandbox, credential, and recovery design | Reproducible task envelope; execution remains manual and R3/R4 require separate approval |
@@ -48,14 +49,19 @@ Complete the Oxenn Development Control Plane (ODCP) as an internal, evidence-dri
 - Strict mapping-registry and reconciliation-report schemas; initial mappings remain deliberately unmapped pending human review.
 - Exact-head repository-path checks, reviewed evidence freshness/conflict classification, and separate workflow-level CI provenance.
 - Focused tests and 14-day inventory/reconciliation artifacts in CI.
+- TypeScript compiler API-based static module graph for imports, exports, import types, literal dynamic imports, and literal require calls.
+- Local alias/relative resolution using the checked-in tsconfig; external package references classified against package.json declarations.
+- Reverse direct/transitive dependency impact for changed paths from the exact base/head comparison.
+- A strict report schema, bounded graph limits, focused tests, and a 14-day repository-understanding CI artifact.
 
-Phase 1 CI and its inventory artifact have passed on the preceding PR head. Phase 2 is implemented as an initial deterministic slice; it remains subject to CI on the resulting head and review of the generated artifact. Requirement mappings are not considered complete until a human reviews and records them.
+Phase 1 and Phase 2 foundations are implemented. Phase 1.5 now adds static AST-based repository understanding and reverse import-dependency impact; all new code and generated artifacts remain subject to CI on the resulting head. The graph is explicitly not a runtime call graph or proof of behavioral impact. Requirement mappings are not considered complete until a human reviews and records them.
 
 ## First usable ODCP release boundary
 
 The first usable release is a deterministic, read-only control plane that can:
 - validate delivery graph contracts;
 - inventory repository structure and static declarations at a specific commit;
+- map statically resolvable TypeScript/JavaScript module dependencies and estimate reverse import impact for a commit-bound change set;
 - preserve verification provenance and freshness;
 - produce machine-readable evidence artifacts;
 - support human-led reconciliation and planning.
@@ -82,4 +88,4 @@ It does not include:
 
 ## Immediate next work after the initial reconciliation slice
 
-Review FR-01 through FR-11 against the actual repository implementation and relevant test/verification records. Populate the mapping registry only with exact capability IDs, repository paths, rationale, reviewer, timestamp, and criterion-level evidence. Do not infer links from filenames or static declarations. Keep any uncertain criterion unmapped and surface contradictions for owner or specialist resolution. After this manual mapping review, extend reconciliation to ODCP-specific Stele task references, architecture/documentation drift, and dependency evidence. AI may suggest candidate links in a separate proposal, but it cannot accept or close them.
+Continue the manually governed FR-01 through FR-11 mapping review; do not infer acceptance from filenames, module edges, or static declarations. Extend repository understanding in separately scoped increments: (1) Drizzle schema/migration and SQL table relationships, (2) Next.js route-to-service/repository relationships, (3) Inngest event producer/consumer contracts, and (4) test-to-capability traceability. Each extractor must identify its evidence type and limitations. Then reconcile these signals with ODCP-specific Stele task references and architecture/documentation drift. AI may propose candidate links but cannot accept or close them.
