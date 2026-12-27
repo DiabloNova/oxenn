@@ -147,13 +147,18 @@ export function buildReconciliation({
     inventoryRevision.sourceCommitSha !== expectedHeadSha;
   const inventoryTruncated = inventory?.summary?.truncated === true;
   const inventoryFileRecords = Array.isArray(inventory?.files) ? inventory.files : [];
+  const skippedEntries = Array.isArray(inventory?.skippedEntries) ? inventory.skippedEntries : [];
   const inventoryFileRecordsValid = inventoryFileRecords.every((file) => isRecord(file) && isNonEmpty(file.path)) &&
     new Set(inventoryFileRecords.map((file) => file.path)).size === inventoryFileRecords.length;
+  const skippedEntriesValid = Array.isArray(inventory?.skippedEntries) &&
+    Number.isSafeInteger(inventory?.summary?.skippedEntryCount) &&
+    inventory.summary.skippedEntryCount === skippedEntries.length &&
+    skippedEntries.every((entry) => isRecord(entry) && isNonEmpty(entry.path) && isNonEmpty(entry.reason));
   const inventoryUsable = inventoryBinding && !inventoryTruncated &&
-    inventory?.summary?.truncated === false && inventoryFileRecordsValid &&
+    inventory?.summary?.truncated === false && inventoryFileRecordsValid && skippedEntriesValid &&
+    inventory?.scope?.fileContentIncluded === false && inventory?.scope?.staticAnalysisOnly === true &&
     Number.isSafeInteger(inventory.summary.fileCount) && inventory.summary.fileCount === inventoryFileRecords.length;
   const inventoryFiles = new Map(inventoryFileRecords.filter((file) => isRecord(file) && isNonEmpty(file.path)).map((file) => [file.path, file]));
-  const skippedEntries = Array.isArray(inventory?.skippedEntries) ? inventory.skippedEntries : [];
   const skippedPath = (repositoryPath) => skippedEntries.some((entry) => isRecord(entry) &&
     isNonEmpty(entry.path) && (repositoryPath === entry.path || repositoryPath.startsWith(entry.path + '/')));
   const mappingById = new Map((Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).filter(isRecord).map((entry) => [entry.id, entry]));
