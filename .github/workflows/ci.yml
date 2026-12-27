@@ -292,6 +292,7 @@ jobs:
       - name: Generate source-snapshot-bound repository inventory
         env:
           ODCP_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          ODCP_SOURCE_REF: ${{ github.event.pull_request.head.ref || github.ref }}
           ODCP_CHECKED_OUT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           ODCP_ANALYZER_REVISION_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           ODCP_TESTED_COMMIT_SHA: ${{ github.sha }}
@@ -391,7 +392,7 @@ jobs:
               analyzerRevisionSha: process.env.ANALYZER_REVISION_SHA,
             },
             evidence,
-            integrity: { algorithm: 'SHA-256', manifestSelfHash: 'OMITTED' },
+            integrity: { algorithm: 'SHA-256', manifestSelfHash: null },
           };
           fs.writeFileSync(process.env.RUNNER_TEMP + '/oxenn-odcp-evidence-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
           NODE
