@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "path": "docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md",
+    "authority": "NORMATIVE_FUNCTIONAL_ACCEPTANCE"
+  },
+  "requirements": [
+    {
+      "id": "FR-01",
+      "status": "unmapped",
+      "capabilityId": null,
+      "repositoryPaths": [],
+      "rationale": "No requirement-to-capability and requirement-to-code relationship has been explicitly reviewed and approved yet. Keep this requirement unmapped rather than infer implementation from filenames or static declarations.",
+      "reviewedBy": null,
+      "reviewedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "FR-02",
+      "status": "unmapped",
+      "capabilityId": null,
+      "repositoryPaths": [],
+      "rationale": "No requirement-to-capability and requirement-to-code relationship has been explicitly reviewed and approved yet. Keep this requirement unmapped rather than infer implementation from filenames or static declarations.",
+      "reviewedBy": null,
+      "reviewedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "FR-03",
+      "status": "unmapped",
+      "capabilityId": null,
+      "repositoryPaths": [],
+      "rationale": "No requirement-to-capability and requirement-to-code relationship has been explicitly reviewed and approved yet. Keep this requirement unmapped rather than infer implementation from filenames or static declarations.",
+      "reviewedBy": null,
+      "reviewedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "FR-04",
+      "status": "unmapped",
+      "capabilityId": null,
+      "repositoryPaths": [],
+      "rationale": "No requirement-to-capability and requirement-to-code relationship has been explicitly reviewed and approved yet. Keep this requirement unmapped rather than infer implementation from filenames or static declarations.",
+      "reviewedBy": null,
+      "reviewedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "FR-05",
+      "status": "unmapped",
+      "capabilityId": null,
+      "repositoryPaths": [],
+      "rationale": "No requirement-to-capability and requirement-to-code relationship has been explicitly reviewed and approved yet. Keep this requirement unmapped rather than infer implementation from filenames or static declarations.",
+      "reviewedBy": null,
+      "reviewedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "FR-06",
+      "status": "unmapped",
+      "capabilityId": null,
+      "repositoryPaths": [],
+      "rationale": "No requirement-to-capability and requirement-to-code relationship has been explicitly reviewed and approved yet. Keep this requirement unmapped rather than infer implementation from filenames or static declarations.",
+      "reviewedBy": null,
+      "reviewedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "FR-07",
+      "status": "unmapped",
+      "capabilityId": null,
+      "repositoryPaths": [],
+      "rationale": "No requirement-to-capability and requirement-to-code relationship has been explicitly reviewed and approved yet. Keep this requirement unmapped rather than infer implementation from filenames or static declarations.",
+      "reviewedBy": null,
+      "reviewedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "FR-08",
+      "status": "unmapped",
+      "capabilityId": null,
+      "repositoryPaths": [],
+      "rationale": "No requirement-to-capability and requirement-to-code relationship has been explicitly reviewed and approved yet. Keep this requirement unmapped rather than infer implementation from filenames or static declarations.",
+      "reviewedBy": null,
+      "reviewedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "FR-09",
+      "status": "unmapped",
+      "capabilityId": null,
+      "repositoryPaths": [],
+      "rationale": "No requirement-to-capability and requirement-to-code relationship has been explicitly reviewed and approved yet. Keep this requirement unmapped rather than infer implementation from filenames or static declarations.",
+      "reviewedBy": null,
+      "reviewedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "FR-10",
+      "status": "unmapped",
+      "capabilityId": null,
+      "repositoryPaths": [],
+      "rationale": "No requirement-to-capability and requirement-to-code relationship has been explicitly reviewed and approved yet. Keep this requirement unmapped rather than infer implementation from filenames or static declarations.",
+      "reviewedBy": null,
+      "reviewedAt": null,
+      "evidence": []
+    },
+    {
+      "id": "FR-11",
+      "status": "unmapped",
+      "capabilityId": null,
+      "repositoryPaths": [],
+      "rationale": "No requirement-to-capability and requirement-to-code relationship has been explicitly reviewed and approved yet. Keep this requirement unmapped rather than infer implementation from filenames or static declarations.",
+      "reviewedBy": null,
+      "reviewedAt": null,
+      "evidence": []
+    }
+  ]
+}
