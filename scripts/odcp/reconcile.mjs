@@ -63,8 +63,8 @@ export function validateRequirementMappings(registry, requirements) {
     if (!['unmapped', 'reviewed'].includes(entry.status)) errors.push(prefix + '.status must be unmapped or reviewed');
     if (!Array.isArray(entry.repositoryPaths) || new Set(entry.repositoryPaths).size !== entry.repositoryPaths.length ||
         !entry.repositoryPaths.every((value) => isNonEmpty(value) && value === value.trim() &&
-          !value.startsWith('/') && !value.includes('\\') &&
-          value.split('/').every((segment) => segment && segment !== '.' && segment !== '..'))) {
+          !value.startsWith('/') && !/^[A-Za-z]:/.test(value) && !/[\\*?]/.test(value) &&
+          !/[\\u0000-\\u001f]/.test(value) && value.split('/').every((segment) => segment && segment !== '.' && segment !== '..'))) {
       errors.push(prefix + '.repositoryPaths must contain safe repository-relative paths');
     }
     if (!isNonEmpty(entry.rationale)) errors.push(prefix + '.rationale is required');
@@ -153,6 +153,9 @@ export function buildReconciliation({
     inventory?.summary?.truncated === false && inventoryFileRecordsValid &&
     Number.isSafeInteger(inventory.summary.fileCount) && inventory.summary.fileCount === inventoryFileRecords.length;
   const inventoryFiles = new Map(inventoryFileRecords.filter((file) => isRecord(file) && isNonEmpty(file.path)).map((file) => [file.path, file]));
+  const skippedEntries = Array.isArray(inventory?.skippedEntries) ? inventory.skippedEntries : [];
+  const skippedPath = (repositoryPath) => skippedEntries.some((entry) => isRecord(entry) &&
+    isNonEmpty(entry.path) && (repositoryPath === entry.path || repositoryPath.startsWith(entry.path + '/')));
   const mappingById = new Map((Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).map((entry) => [entry.id, entry]));
   const reportRequirements = requirements.map((requirement) => {
     const mapping = mappingById.get(requirement.id);
@@ -165,15 +168,15 @@ export function buildReconciliation({
 
     const paths = mapping.repositoryPaths.map((repositoryPath) => ({
       path: repositoryPath,
-      status: !inventoryFiles.has(repositoryPath) ? 'MISSING' :
+      status: !inventoryFiles.has(repositoryPath) ? (skippedPath(repositoryPath) ? 'SKIPPED' : 'MISSING') :
         inventoryFiles.get(repositoryPath).inspection === 'HASHED_AND_SCANNED' &&
           /^[a-f0-9]{64}$/i.test(inventoryFiles.get(repositoryPath).sha256 || '') ? 'PRESENT' : 'INSPECTION_INCOMPLETE',
       sha256: inventoryFiles.get(repositoryPath)?.sha256 ?? null,
     }));
     const missing = paths.filter((item) => item.status === 'MISSING');
-    const incomplete = paths.filter((item) => item.status === 'INSPECTION_INCOMPLETE');
+    const incomplete = paths.filter((item) => item.status === 'INSPECTION_INCOMPLETE' || item.status === 'SKIPPED');
+    if (incomplete.length) return { ...base, repositoryPaths: paths, state: 'INVENTORY_INCOMPLETE', findings: incomplete.map((item) => 'Mapped path could not be verified from the inventory: ' + item.path) };
     if (missing.length) return { ...base, repositoryPaths: paths, state: 'REPOSITORY_DRIFT', findings: missing.map((item) => 'Mapped repository path is missing: ' + item.path) };
-    if (incomplete.length) return { ...base, repositoryPaths: paths, state: 'INVENTORY_INCOMPLETE', findings: incomplete.map((item) => 'Mapped path was not fully inspected: ' + item.path) };
 
     const evidence = deriveEvidenceState(mapping.evidence, {
       headSha: expectedHeadSha,
