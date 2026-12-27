@@ -4,15 +4,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const REPOSITORY_INVENTORY_SCHEMA_VERSION = 1;
-const ROOTS = ['.github/workflows', 'database/schema', 'database/migrations', 'drizzle', 'scripts', 'src/app', 'src/components', 'src/core', 'src/features', 'src/lib', 'tests'];
+const ROOTS = ['.'];
 const EXTENSIONS = new Set(['.cjs', '.js', '.jsx', '.json', '.md', '.mjs', '.sql', '.ts', '.tsx', '.yaml', '.yml']);
 const SKIP_DIRS = new Set(['.git', '.next', '.turbo', 'build', 'coverage', 'dist', 'node_modules', 'vendor']);
-const SENSITIVE = /^(?:\.env(?:\..*)?|.*\.(?:pem|key|p12|pfx)|secrets?\.(?:json|ya?ml))$/i;
+const SENSITIVE = /^(?:\.env(?:\..*)?|.*(?:secret|credential|private[-_.]?key).*\.(?:json|ya?ml|txt|pem|key)|.*\.(?:pem|key|p12|pfx))$/i;
+const INTERNAL_DRAFTS = new Set(['12-financials-funding.md', '13-funding-request-calculation.md', '14-investment-and-funding-request.md']);
+const INTERNAL_DRAFT_DIRECTORY = 'docs/investor_pitchdeck/investor_content/';
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_FILES = 50000;
+const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+const lexical = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-const sorted = (values) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+const sorted = (values) => [...new Set(values)].sort(lexical);
 const inside = (root, file) => {
   const rel = path.relative(root, file);
   return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
@@ -21,6 +25,7 @@ const relPath = (value) => value.split(path.sep).join('/');
 
 function category(file) {
   if (file.startsWith('.github/workflows/')) return 'ci-workflow';
+  if (file.startsWith('docs/')) return 'documentation';
   if (file.startsWith('database/schema/_legacy/')) return 'database-schema-legacy';
   if (file.startsWith('database/schema/')) return 'database-schema';
   if (file.startsWith('database/migrations/') || file.startsWith('drizzle/')) return 'database-migration';
@@ -77,7 +82,7 @@ function scanDirectory(root, directory, state) {
   if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
     state.skipped.push({ path: directory, reason: 'NOT_A_DIRECTORY_OR_SYMLINK' }); return;
   }
-  const entries = fs.readdirSync(absolute, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  const entries = fs.readdirSync(absolute, { withFileTypes: true }).sort((a, b) => lexical(a.name, b.name));
   for (const entry of entries) {
     if (state.truncated) return;
     if (SKIP_DIRS.has(entry.name)) continue;
@@ -87,9 +92,12 @@ function scanDirectory(root, directory, state) {
     if (entry.isSymbolicLink()) { state.skipped.push({ path: relative, reason: 'SYMLINK_NOT_FOLLOWED' }); continue; }
     if (entry.isDirectory()) { scanDirectory(root, relative, state); continue; }
     if (!entry.isFile() || SENSITIVE.test(entry.name)) { state.skipped.push({ path: relative, reason: 'NON_REGULAR_OR_SENSITIVE_NAME' }); continue; }
+    if (relative.startsWith(INTERNAL_DRAFT_DIRECTORY) && INTERNAL_DRAFTS.has(entry.name)) { state.skipped.push({ path: relative, reason: 'INTERNAL_ONLY_SOURCE' }); continue; }
     if (!EXTENSIONS.has(path.extname(entry.name).toLowerCase())) continue;
     if (state.files.length >= state.maxFiles) { state.truncated = true; return; }
     const stat = fs.statSync(target);
+    if (state.totalBytes + stat.size > state.maxTotalBytes) { state.truncated = true; return; }
+    state.totalBytes += stat.size;
     const record = { path: relative, category: category(relative), bytes: stat.size, sha256: null, inspection: 'SKIPPED_SIZE_LIMIT', declarations: { routeMethods: [], serverActions: [], backgroundJobs: [], databaseObjects: [] } };
     if (stat.size <= state.maxFileBytes) {
       const bytes = fs.readFileSync(target);
@@ -102,14 +110,15 @@ function scanDirectory(root, directory, state) {
   }
 }
 
-export function buildRepositoryInventory({ root = process.cwd(), checkedOutCommitSha = process.env.GITHUB_SHA ?? null, sourceCommitSha = process.env.ODCP_SOURCE_COMMIT ?? null, maxFileBytes = MAX_BYTES, maxFiles = MAX_FILES } = {}) {
+export function buildRepositoryInventory({ root = process.cwd(), checkedOutCommitSha = process.env.GITHUB_SHA ?? null, sourceCommitSha = process.env.ODCP_SOURCE_COMMIT ?? null, maxFileBytes = MAX_BYTES, maxFiles = MAX_FILES, maxTotalBytes = MAX_TOTAL_BYTES } = {}) {
   if (!Number.isSafeInteger(maxFileBytes) || maxFileBytes < 1) throw new TypeError('maxFileBytes must be a positive safe integer');
   if (!Number.isSafeInteger(maxFiles) || maxFiles < 1) throw new TypeError('maxFiles must be a positive safe integer');
+  if (!Number.isSafeInteger(maxTotalBytes) || maxTotalBytes < 1) throw new TypeError('maxTotalBytes must be a positive safe integer');
   const absoluteRoot = path.resolve(root);
   if (!fs.existsSync(absoluteRoot) || !fs.lstatSync(absoluteRoot).isDirectory() || fs.lstatSync(absoluteRoot).isSymbolicLink()) throw new Error('Repository root is not a regular directory: ' + root);
-  const state = { files: [], missingRoots: [], skipped: [], truncated: false, maxFileBytes, maxFiles };
+  const state = { files: [], missingRoots: [], skipped: [], truncated: false, maxFileBytes, maxFiles, maxTotalBytes, totalBytes: 0 };
   for (const directory of ROOTS) scanDirectory(absoluteRoot, directory, state);
-  state.files.sort((a, b) => a.path.localeCompare(b.path));
+  state.files.sort((a, b) => lexical(a.path, b.path));
   const categoryCounts = {};
   const declarationCounts = { routes: 0, serverActions: 0, backgroundJobs: 0, databaseObjects: 0 };
   for (const file of state.files) {
@@ -130,9 +139,9 @@ export function buildRepositoryInventory({ root = process.cwd(), checkedOutCommi
       ref: process.env.GITHUB_REF || null,
     },
     scope: { roots: [...ROOTS], excludedDirectoryNames: [...SKIP_DIRS].sort(), sensitiveFileNamesExcluded: true, fileContentIncluded: false, staticAnalysisOnly: true },
-    summary: { fileCount: state.files.length, categoryCounts, declarationCounts, missingRoots: sorted(state.missingRoots), skippedEntryCount: state.skipped.length, truncated: state.truncated, limits: { maxFileBytes, maxFiles } },
+    summary: { fileCount: state.files.length, categoryCounts, declarationCounts, missingRoots: sorted(state.missingRoots), skippedEntryCount: state.skipped.length, truncated: state.truncated, totalBytes: state.totalBytes, limits: { maxFileBytes, maxFiles, maxTotalBytes } },
     files: state.files,
-    skippedEntries: state.skipped.sort((a, b) => a.path.localeCompare(b.path)),
+    skippedEntries: state.skipped.sort((a, b) => lexical(a.path, b.path)),
   };
 }
 

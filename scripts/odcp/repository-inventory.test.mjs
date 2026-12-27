@@ -101,3 +101,32 @@ test('marks a file-count-limited snapshot as truncated', () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test('excludes internal-only investor draft bodies from repository inventory', () => {
+  const { root, write } = fixture();
+  try {
+    write('docs/investor_pitchdeck/investor_content/12-financials-funding.md', 'private funding figures');
+    write('docs/investor_pitchdeck/investor_content/04-product.md', 'approved product content');
+    const inventory = buildRepositoryInventory({ root });
+    assert.equal(inventory.files.some((file) => file.path.endsWith('12-financials-funding.md')), false);
+    assert.ok(inventory.skippedEntries.some((entry) => entry.reason === 'INTERNAL_ONLY_SOURCE'));
+    assert.equal(JSON.stringify(inventory).includes('private funding figures'), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('enforces a total byte budget and marks the snapshot truncated', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/core/a.ts', 'a'.repeat(20));
+    write('src/core/b.ts', 'b'.repeat(20));
+    const inventory = buildRepositoryInventory({ root, maxTotalBytes: 25 });
+    assert.equal(inventory.summary.totalBytes, 20);
+    assert.equal(inventory.summary.truncated, true);
+    assert.equal(inventory.files.length, 1);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

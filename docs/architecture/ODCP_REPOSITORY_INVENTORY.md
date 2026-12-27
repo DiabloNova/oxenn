@@ -24,7 +24,7 @@ The default output is JSON on stdout. The output option writes the same JSON to 
 
 ## Inventory scope
 
-The collector scans these explicit roots when present:
+The collector scans the repository root recursively with an explicit directory exclusion list. This includes application code, documentation, schemas, migrations, scripts, tests, workflow definitions, and root-level project configuration.
 - .github/workflows/
 - database/schema/ and database/migrations/
 - drizzle/
@@ -52,10 +52,11 @@ An inventory without a valid checked-out commit SHA is marked UNBOUND. It must n
 ## Safety and boundedness
 
 - Source contents are never emitted in the inventory.
+- The three internal-only investor financial drafts are excluded before file reads and hashing.
 - Sensitive filename patterns and non-allowlisted extensions are skipped.
 - Symlinks are never followed.
 - Generated/dependency/build directories are excluded.
-- Per-file and total-file limits are enforced; a truncated inventory exits non-zero and cannot be treated as complete.
+- Per-file, total-file, and total-byte limits are enforced (2 MiB per file, 50,000 files, 50 MiB total by default); a truncated inventory exits non-zero and cannot be treated as complete.
 - Oversized files retain path and size metadata but have no hash or declaration scan; this is reported as SKIPPED_SIZE_LIMIT.
 - Binary files are hashed when within limits but are not parsed.
 - The collector does not execute application code, tests, migrations, discovered scripts, network calls, or external providers.

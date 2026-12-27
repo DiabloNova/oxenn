@@ -103,7 +103,8 @@
         "missingRoots",
         "skippedEntryCount",
         "truncated",
-        "limits"
+        "limits",
+        "totalBytes"
       ],
       "properties": {
         "fileCount": {
@@ -163,7 +164,8 @@
           "additionalProperties": false,
           "required": [
             "maxFileBytes",
-            "maxFiles"
+            "maxFiles",
+            "maxTotalBytes"
           ],
           "properties": {
             "maxFileBytes": {
@@ -173,8 +175,16 @@
             "maxFiles": {
               "type": "integer",
               "minimum": 1
+            },
+            "maxTotalBytes": {
+              "type": "integer",
+              "minimum": 1
             }
           }
+        },
+        "totalBytes": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     },
