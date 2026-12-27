@@ -15,6 +15,7 @@ const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_FILES = 50000;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+const ZERO_SHA = '0'.repeat(40);
 const lexical = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 const sorted = (values) => [...new Set(values)].sort(lexical);
@@ -97,8 +98,9 @@ function scanDirectory(root, directory, state) {
     if (!EXTENSIONS.has(path.extname(entry.name).toLowerCase())) continue;
     if (state.files.length >= state.maxFiles) { state.truncated = true; return; }
     const stat = fs.statSync(target);
-    if (state.totalBytes + stat.size > state.maxTotalBytes) { state.truncated = true; return; }
-    state.totalBytes += stat.size;
+    const inspectedBytes = stat.size <= state.maxFileBytes ? stat.size : 0;
+    if (state.totalBytes + inspectedBytes > state.maxTotalBytes) { state.truncated = true; return; }
+    state.totalBytes += inspectedBytes;
     const record = { path: relative, category: category(relative), bytes: stat.size, sha256: null, inspection: 'SKIPPED_SIZE_LIMIT', declarations: { routeMethods: [], serverActions: [], backgroundJobs: [], databaseObjects: [] } };
     if (stat.size <= state.maxFileBytes) {
       const bytes = fs.readFileSync(target);
@@ -129,7 +131,7 @@ export function buildRepositoryInventory({ root = process.cwd(), checkedOutCommi
     declarationCounts.backgroundJobs += file.declarations.backgroundJobs.length;
     declarationCounts.databaseObjects += file.declarations.databaseObjects.length;
   }
-  const validSha = (value) => typeof value === 'string' && /^[a-f0-9]{40}$/i.test(value);
+  const validSha = (value) => typeof value === 'string' && /^[a-f0-9]{40}$/i.test(value) && value.toLowerCase() !== ZERO_SHA;
   return {
     schemaVersion: REPOSITORY_INVENTORY_SCHEMA_VERSION,
     repositoryRoot: '.',
