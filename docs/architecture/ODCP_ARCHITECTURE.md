@@ -251,6 +251,7 @@ The current PR #240 implementation scope is:
 6. Add the deterministic FR-XX reconciliation engine, strict mapping/report schemas, human-reviewed mapping registry, and a commit-bound reconciliation artifact.
 7. Keep all mappings explicit and initially unmapped; never infer acceptance from paths, declarations, or workflow-level CI.
 8. Keep the collector and reconciler read-only and separate from task selection, task authorization, code execution, and release operations.
+9. Add a bounded TypeScript AST module graph, package-reference classification, and reverse dependency-impact report; keep unresolved/dynamic references and analysis limits explicit.
 
 No database, microservice, new dependency, customer-facing runtime behavior, production integration, or automatic code execution is introduced.
 
@@ -266,6 +267,11 @@ No database, microservice, new dependency, customer-facing runtime behavior, pro
 - Route methods, Server Actions, Inngest declarations, and Drizzle objects are labeled as static hints, never runtime proof.
 - Missing roots, skipped files, oversized files, unbound revisions, and truncated scans remain explicit.
 - The inventory conforms to the versioned JSON Schema and focused Node tests pass.
+- Repository Understanding validates the inventory's source-head binding and emits no source bodies.
+- The module graph uses the checked-in TypeScript configuration and identifies imports, re-exports, import types, literal dynamic imports, and literal require references.
+- Local, external, built-in, unresolved, and non-literal module references remain distinct.
+- Dependency impact is derived from an exact base/head change set and reports direct and transitive reverse import dependents.
+- Missing change evidence, parse diagnostics, unresolved references, skipped source files, and analysis limits are represented as partial/incomplete evidence, not success.
 - CI runs all ODCP tests and retains commit-specific inventory and reconciliation artifacts.
 - The reconciliation report parses every functional acceptance row in the normative Product Specification and validates a one-to-one mapping registry.
 - Requirement-to-code mappings require a recorded human review, rationale, exact repository paths, and revision-aware evidence.
@@ -278,7 +284,7 @@ No database, microservice, new dependency, customer-facing runtime behavior, pro
 - No agent framework, database, service, or production credential is added.
 ## 10. Known limitations and next decisions
 
-The initial code validates delivery contracts, inventories the repository, and reconciles explicit Product Specification requirement mappings against repository and evidence snapshots. It does not yet synchronize Stele, construct a complete TypeScript semantic graph, automatically discover or approve requirement-to-code traceability, reconcile all roadmap and architecture claims, run agents, or collect runtime/production evidence. These are later phases and require separately scoped implementation.
+The initial code validates delivery contracts, inventories the repository, builds a bounded TypeScript AST module-import graph, computes reverse import impact for changed paths, and reconciles explicit Product Specification mappings against repository and evidence snapshots. It does not yet construct a complete semantic/call/data-flow graph, infer database/API/event/business relationships, synchronize Stele, automatically discover or approve requirement-to-code traceability, reconcile all roadmap and architecture claims, run agents, or collect runtime/production evidence. Domain-specific extractors and independent behavioral verification remain later, separately scoped phases.
 
 Before any autonomous execution is even considered, the owner must separately approve:
 - the exact agent runtime and model/provider policy;
