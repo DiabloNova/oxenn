@@ -417,6 +417,47 @@ test('observation, review, and approval timestamps must be chronological and not
   }
 });
 
+test('verified evidence timestamps must use valid RFC 3339 date-time values', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry();
+  for (const field of ['observedAt', 'reviewedAt', 'approvedAt']) {
+    for (const invalidValue of [
+      '2026-12-27',
+      '2026-02-30T09:30:00.000Z',
+      '2026-12-27 09:30:00Z',
+      '2026-12-27T24:00:00Z',
+      '2026-12-27T09:30:00',
+    ]) {
+      const report = run(mappings, inventory(), {}, [verifiedRecord({ [field]: invalidValue })]);
+      assert.equal(report.summary.status, 'INVALID_VERIFIED_EVIDENCE', field + ': ' + invalidValue);
+      assert.equal(report.requirements[0].state, 'INVALID_VERIFIED_EVIDENCE');
+    }
+  }
+
+  const validOffsetTimestamp = verifiedRecord({
+    observedAt: '2026-12-27T10:30:00+01:00',
+    reviewedAt: '2026-12-27T09:40:00Z',
+    approvedAt: '2026-12-27T09:50:00.123456Z',
+  });
+  assert.equal(run(mappings, inventory(), {}, [validOffsetTimestamp]).summary.status, 'PASS');
+});
+
+test('reviewed mapping timestamps must use valid RFC 3339 date-time values', () => {
+  const mappings = registry();
+  for (const invalidValue of [
+    '2026-12-27',
+    '2026-02-30T09:00:00.000Z',
+    '2026-12-27 09:00:00Z',
+    '2026-12-27T09:00:00',
+  ]) {
+    mappings.requirements[0] = reviewedEntry({ reviewedAt: invalidValue });
+    assert.equal(run(mappings).summary.status, 'INVALID_MAPPING_REGISTRY', invalidValue);
+  }
+
+  mappings.requirements[0] = reviewedEntry({ reviewedAt: '2026-12-27T09:00:00+00:00' });
+  assert.equal(run(mappings).summary.status, 'PASS');
+});
+
 test('mapping review timestamps are checked against the injected reference clock', () => {
   const mappings = registry();
   mappings.requirements[0] = reviewedEntry({ reviewedAt: '2026-12-27T10:01:00.000Z' });
