@@ -136,19 +136,13 @@
           "additionalProperties": false,
           "required": [
             "runId",
-            "headSha",
+            "testedCommitSha",
             "status",
             "checks",
             "scope"
           ],
           "properties": {
             "runId": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "headSha": {
               "type": [
                 "string",
                 "null"
@@ -193,6 +187,13 @@
             },
             "scope": {
               "const": "WORKFLOW_LEVEL_ONLY_NOT_REQUIREMENT_LEVEL_PROOF"
+            },
+            "testedCommitSha": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[a-f0-9]{40}$"
             }
           }
         },
