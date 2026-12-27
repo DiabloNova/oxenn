@@ -250,7 +250,7 @@ function globalConfigurationPath(file) {
   return /^(?:package\.json|pnpm-lock\.yaml|tsconfig(?:\.[^/]+)?\.json|next\.config\.[^/]+|vitest\.config\.[^/]+|eslint\.config\.[^/]+|drizzle(?:\.[^/]+)?\.config\.[^/]+|\.github\/workflows\/.+\.ya?ml)$/.test(file);
 }
 
-function analyzeImpact(changedFiles, nodes, edges) {
+function analyzeImpact(changedFiles, nodes, edges, changeEvidence) {
   const nodePaths = new Set(nodes.map((node) => node.path));
   const reverse = new Map();
   for (const edge of edges) {
@@ -289,7 +289,9 @@ function analyzeImpact(changedFiles, nodes, edges) {
     changedPathsNotInGraph: sorted(changedPathsNotInGraph),
     globalConfigurationChanges,
     scope: globalConfigurationChanges.length ? 'PROJECT_CONFIGURATION_CHANGE' :
-      changedFiles.length ? 'CHANGED_SOURCE_AND_REVERSE_DEPENDENCIES' : 'NO_CHANGESET_AVAILABLE',
+      changedFiles.length ? 'CHANGED_SOURCE_AND_REVERSE_DEPENDENCIES' :
+        (changeEvidence === 'BOUND_TO_BASE_AND_HEAD' || changeEvidence === 'EXPLICIT_INPUT')
+          ? 'NO_CHANGED_FILES' : 'NO_CHANGESET_AVAILABLE',
   };
 }
 
@@ -401,7 +403,7 @@ export function buildRepositoryUnderstanding({
   const gitChanges = changedFiles === null
     ? changedPathsFromGit(absoluteRoot, baseSha, expectedHeadSha)
     : { state: 'EXPLICIT_INPUT', paths: sorted(changedFiles) };
-  const impact = analyzeImpact(gitChanges.paths, nodes, edges);
+  const impact = analyzeImpact(gitChanges.paths, nodes, edges, gitChanges.state);
   const unresolvedLocal = edges.filter((edge) => edge.resolution === 'UNRESOLVED_LOCAL');
   const unresolvedExternal = edges.filter((edge) => edge.resolution === 'UNRESOLVED_EXTERNAL');
   const nonLiteral = edges.filter((edge) => edge.resolution === 'NON_LITERAL');
