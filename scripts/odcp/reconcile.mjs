@@ -61,7 +61,7 @@ export function validateRequirementMappings(registry, requirements) {
       entries.set(entry.id, entry);
     }
     if (!['unmapped', 'reviewed'].includes(entry.status)) errors.push(prefix + '.status must be unmapped or reviewed');
-    if (!Array.isArray(entry.repositoryPaths) ||
+    if (!Array.isArray(entry.repositoryPaths) || new Set(entry.repositoryPaths).size !== entry.repositoryPaths.length ||
         !entry.repositoryPaths.every((value) => isNonEmpty(value) && value === value.trim() &&
           !value.startsWith('/') && !value.includes('\\') &&
           value.split('/').every((segment) => segment && segment !== '.' && segment !== '..'))) {
@@ -146,10 +146,13 @@ export function buildReconciliation({
   const inventoryStale = inventoryRevision.binding === 'COMMIT_BOUND' &&
     inventoryRevision.sourceCommitSha !== expectedHeadSha;
   const inventoryTruncated = inventory?.summary?.truncated === true;
+  const inventoryFileRecords = Array.isArray(inventory?.files) ? inventory.files : [];
+  const inventoryFileRecordsValid = inventoryFileRecords.every((file) => isRecord(file) && isNonEmpty(file.path)) &&
+    new Set(inventoryFileRecords.map((file) => file.path)).size === inventoryFileRecords.length;
   const inventoryUsable = inventoryBinding && !inventoryTruncated &&
-    inventory?.summary?.truncated === false && Array.isArray(inventory?.files) &&
-    Number.isSafeInteger(inventory.summary.fileCount) && inventory.summary.fileCount === inventory.files.length;
-  const inventoryFiles = new Map((Array.isArray(inventory?.files) ? inventory.files : []).map((file) => [file.path, file]));
+    inventory?.summary?.truncated === false && inventoryFileRecordsValid &&
+    Number.isSafeInteger(inventory.summary.fileCount) && inventory.summary.fileCount === inventoryFileRecords.length;
+  const inventoryFiles = new Map(inventoryFileRecords.filter((file) => isRecord(file) && isNonEmpty(file.path)).map((file) => [file.path, file]));
   const mappingById = new Map((Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).map((entry) => [entry.id, entry]));
   const reportRequirements = requirements.map((requirement) => {
     const mapping = mappingById.get(requirement.id);
