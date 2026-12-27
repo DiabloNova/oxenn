@@ -56,11 +56,12 @@ function reviewedEntry(overrides = {}) {
   };
 }
 
-function run(mapping = registry(), repoInventory = inventory(), ci = {}, verifiedEvidence = []) {
+function run(mapping = registry(), repoInventory = inventory(), ci = {}, verifiedEvidence = [], verifiedEvidencePath = 'docs/architecture/ODCP_VERIFIED_EVIDENCE.json') {
   return buildReconciliation({
     productSpec: spec,
     mappingRegistry: mapping,
     verifiedEvidence,
+    verifiedEvidencePath,
     inventory: repoInventory,
     expectedHeadSha: HEAD,
     expectedTestedCommitSha: TESTED,
@@ -105,6 +106,13 @@ test('parses all functional acceptance rows deterministically and rejects duplic
   ]);
   assert.throws(() => parseFunctionalRequirements(spec + '\n| FR-01 | Duplicate. |'), /Duplicate functional requirement/);
   assert.throws(() => parseFunctionalRequirements('# no acceptance rows'), /No functional acceptance criteria/);
+});
+
+test('reconciliation report records the actual verified-evidence input path', () => {
+  const defaultReport = run();
+  assert.equal(defaultReport.source.verifiedEvidence, 'docs/architecture/ODCP_VERIFIED_EVIDENCE.json');
+  const customReport = run(registry(), inventory(), {}, [], 'tmp/reviewed-evidence.json');
+  assert.equal(customReport.source.verifiedEvidence, 'tmp/reviewed-evidence.json');
 });
 
 test('unmapped requirements remain unknown even when workflow-level CI passes', () => {
