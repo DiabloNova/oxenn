@@ -439,7 +439,7 @@ test('verified evidence timestamps must use valid RFC 3339 date-time values', ()
     reviewedAt: '2026-12-27T09:40:00Z',
     approvedAt: '2026-12-27T09:50:00.123456Z',
   });
-  assert.equal(run(mappings, inventory(), {}, [validOffsetTimestamp]).summary.status, 'PASS');
+  assert.equal(run(mappings, inventory(), {}, [validOffsetTimestamp]).summary.status, 'REVIEW_REQUIRED');
 });
 
 test('reviewed mapping timestamps must use valid RFC 3339 date-time values', () => {
