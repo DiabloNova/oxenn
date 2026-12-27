@@ -86,7 +86,7 @@ export function validateRequirementMappings(registry, requirements, { now = Date
 }
 
 
-const EVIDENCE_SHA_PATTERN = /^[a-f0-9]{40}$/i;
+const EVIDENCE_SHA_PATTERN = /^(?!0{40}$)[a-f0-9]{40}$/;
 const VERIFIED_EVIDENCE_KEYS = new Set([
   'id', 'requirementId', 'result', 'revisionScope', 'subjectCommitSha',
   'observedAt', 'sourceRef', 'reviewedBy', 'reviewedAt',
