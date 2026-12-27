@@ -62,10 +62,11 @@ test('collects deterministic, commit-bound metadata without returning source con
 
 test('does not follow symlinks and reports files over the inspection limit', () => {
   const { root, write } = fixture();
+  let external = null;
   try {
     write('src/core/large.ts', 'x'.repeat(32));
     write('src/core/normal.ts', 'export const normal = true;');
-    const external = fs.mkdtempSync(path.join(os.tmpdir(), 'oxenn-odcp-external-'));
+    external = fs.mkdtempSync(path.join(os.tmpdir(), 'oxenn-odcp-external-'));
     fs.writeFileSync(path.join(external, 'secret.ts'), 'must not be followed');
     fs.symlinkSync(external, path.join(root, 'src/core/linked'), 'dir');
     const inventory = buildRepositoryInventory({ root, maxFileBytes: 16 });
@@ -74,8 +75,8 @@ test('does not follow symlinks and reports files over the inspection limit', () 
     assert.equal(large.sha256, null);
     assert.equal(inventory.files.some((file) => file.path.includes('secret.ts')), false);
     assert.ok(inventory.skippedEntries.some((entry) => entry.reason === 'SYMLINK_NOT_FOLLOWED'));
-    fs.rmSync(external, { recursive: true, force: true });
   } finally {
+    if (external) fs.rmSync(external, { recursive: true, force: true });
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
@@ -88,6 +89,12 @@ test('fails closed on invalid limits and marks missing or invalid commit binding
     assert.equal(inventory.revision.checkedOutCommitSha, null);
     assert.equal(inventory.revision.binding, 'UNBOUND');
     assert.equal(inventory.revision.sourceCommitSha, null);
+    const zeroSha = '0'.repeat(40);
+    const zeroBound = buildRepositoryInventory({ root, checkedOutCommitSha: zeroSha, sourceCommitSha: zeroSha, analyzerRevisionSha: 'c'.repeat(40), baseSha: zeroSha });
+    assert.equal(zeroBound.revision.checkedOutCommitSha, null);
+    assert.equal(zeroBound.revision.sourceCommitSha, null);
+    assert.equal(zeroBound.revision.baseSha, null);
+    assert.equal(zeroBound.revision.binding, 'UNBOUND');
     const mismatched = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'b'.repeat(40), analyzerRevisionSha: 'c'.repeat(40) });
     assert.equal(mismatched.revision.binding, 'UNBOUND');
     const missingAnalyzer = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'a'.repeat(40) });
@@ -110,6 +117,25 @@ test('marks a file-count-limited snapshot as truncated', () => {
   }
 });
 
+
+test('oversized skipped files do not consume the aggregate inspected-byte budget', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/core/large.ts', 'x'.repeat(32));
+    write('src/core/normal.ts', 'y'.repeat(20));
+    const inventory = buildRepositoryInventory({ root, maxFileBytes: 16, maxTotalBytes: 25 });
+    const large = inventory.files.find((file) => file.path === 'src/core/large.ts');
+    const normal = inventory.files.find((file) => file.path === 'src/core/normal.ts');
+    assert.equal(large.inspection, 'SKIPPED_SIZE_LIMIT');
+    assert.equal(large.bytes, 32);
+    assert.equal(large.sha256, null);
+    assert.equal(normal.inspection, 'HASHED_AND_SCANNED');
+    assert.equal(inventory.summary.totalBytes, 20);
+    assert.equal(inventory.summary.truncated, false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('excludes internal-only investor draft bodies from repository inventory', () => {
   const { root, write } = fixture();
