@@ -1,0 +1,71 @@
+---
+visibility: internal
+---
+
+# ODCP Repository Reality & Evidence Inventory
+
+**Version:** 0.1.0  
+**Status:** Initial deterministic implementation in PR #240  
+**Execution policy:** Read-only, static, manual-only
+
+## Purpose
+
+The repository inventory establishes a reproducible snapshot of what is statically present in the Oxenn repository. It is the evidence input for later requirement reconciliation and dependency-aware planning. It does not determine whether a feature works, is secure, is connected to a live provider, or is production-ready.
+
+## Implementation
+
+The collector is scripts/odcp/repository-inventory.mjs. It uses only Node.js built-ins.
+
+Run it with Node.js:
+- node scripts/odcp/repository-inventory.mjs
+- node scripts/odcp/repository-inventory.mjs --output /path/to/repository-inventory.json
+
+The default output is JSON on stdout. The output option writes the same JSON to a file. Unknown arguments and invalid limits fail closed. A truncated scan exits with a non-zero status.
+
+## Inventory scope
+
+The collector scans these explicit roots when present:
+- .github/workflows/
+- database/schema/ and database/migrations/
+- drizzle/
+- scripts/
+- src/app/, src/components/, src/core/, src/features/, and src/lib/
+- tests/
+
+It records normalized repository-relative paths, file categories, byte sizes, SHA-256 hashes, scan status, and statically recognizable declarations for:
+- Next.js Route Handler HTTP method exports, including destructured exports;
+- module-level Server Action declarations;
+- exported Inngest createFunction declarations;
+- Drizzle table and enum declarations;
+- CI workflow files, migrations, tests, services, repositories, providers/adapters, UI, platform core, and shared libraries.
+
+The machine-readable output contract is ODCP_REPOSITORY_INVENTORY.schema.json.
+
+## Evidence and revision binding
+
+The inventory records both:
+- checkedOutCommitSha: the exact revision whose working tree was scanned (in a pull-request workflow this can be GitHub's synthetic merge commit);
+- sourceCommitSha: the pull request head commit, when supplied by CI.
+
+An inventory without a valid checked-out commit SHA is marked UNBOUND. It must not be used as current commit-specific evidence. File hashes bind individual file observations to the checked-out snapshot.
+
+## Safety and boundedness
+
+- Source contents are never emitted in the inventory.
+- Sensitive filename patterns and non-allowlisted extensions are skipped.
+- Symlinks are never followed.
+- Generated/dependency/build directories are excluded.
+- Per-file and total-file limits are enforced; a truncated inventory exits non-zero and cannot be treated as complete.
+- Oversized files retain path and size metadata but have no hash or declaration scan; this is reported as SKIPPED_SIZE_LIMIT.
+- Binary files are hashed when within limits but are not parsed.
+- The collector does not execute application code, tests, migrations, discovered scripts, network calls, or external providers.
+
+## Interpretation rules
+
+HASHED_AND_SCANNED means only that bounded static text inspection and hashing completed. A route declaration is not proof of authorization, persistence, response correctness, or reachability. A Server Action declaration is not proof of authentication or tenant isolation. A job declaration is not proof that a scheduler is connected or that the job ran. A schema declaration is not proof that a migration was applied to any database. A test file is not proof that a test passed. A workflow file is not proof that a workflow ran successfully.
+
+The inventory is a navigation and provenance artifact. Verification requires separate, commit-matched test/CI/runtime evidence. UNKNOWN, SKIPPED, TRUNCATED, and missing roots must remain visible; none may be silently converted into zero or success.
+
+## Known limits
+
+This first collector is deliberately syntax-light and deterministic. It does not build a TypeScript AST, resolve imports, construct a call graph, infer dependency injection, inspect runtime registration, prove route reachability, validate API semantics, or map declarations to product requirements. Regex-derived declarations are static hints and must be reviewed before being promoted into stronger evidence. Those capabilities belong to later, separately tested reconciliation work.

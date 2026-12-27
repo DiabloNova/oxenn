@@ -18,7 +18,7 @@ OXENN is a TypeScript/Next.js application whose product architecture is organize
 ## Core architecture areas
 
 ### [Oxenn Development Control Plane (ODCP)](./ODCP_ARCHITECTURE.md)
-Internal, manual-only engineering control plane. See the [source authority policy](./ODCP_SOURCE_AUTHORITY.md), [implementation plan](./ODCP_IMPLEMENTATION_PLAN.md), and [delivery contract schema](./ODCP_DELIVERY_CONTRACT.schema.json). ODCP is not a customer-facing product domain and does not autonomously select, authorize, merge, or deploy work.
+Internal, manual-only engineering control plane. See the [source authority policy](./ODCP_SOURCE_AUTHORITY.md), [implementation plan](./ODCP_IMPLEMENTATION_PLAN.md), [repository inventory design](./ODCP_REPOSITORY_INVENTORY.md), [repository inventory schema](./ODCP_REPOSITORY_INVENTORY.schema.json), and [delivery contract schema](./ODCP_DELIVERY_CONTRACT.schema.json). ODCP is not a customer-facing product domain and does not autonomously select, authorize, merge, or deploy work.
 
 ### [Product architecture](./OXENN_PRODUCT_ARCHITECTURE.md)
 The nine product domains, service catalog, cross-cutting platform capabilities, execution boundaries, and product/technical principles.

@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { buildRepositoryInventory } from './repository-inventory.mjs';
+
+function fixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oxenn-odcp-inventory-'));
+  const write = (relativePath, content) => {
+    const destination = path.join(root, relativePath);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, content);
+  };
+  return { root, write };
+}
+
+test('collects deterministic, commit-bound metadata without returning source contents', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/api/health/route.ts', [
+      'export async function GET() { return Response.json({ ok: true }); }',
+      'export const { POST, PUT: PATCH } = handlers;',
+    ].join('\n'));
+    write('src/app/actions/account.ts', '"use server";\nexport async function updateAccount() {}\nexport const removeAccount = async () => {};');
+    write('src/lib/inngest/functions.ts', 'export const syncWorkspace = inngest.createFunction({}, {}, async () => {});');
+    write('database/schema/users.ts', 'export const users = pgTable("users", {});\nexport const state = pgEnum("state", []);');
+    write('tests/account.test.ts', 'test("account", () => {});');
+    write('.github/workflows/ci.yml', 'name: CI');
+    write('.env', 'DO_NOT_READ=secret');
+    write('src/app/api/health/ignored.txt', 'ignored');
+
+    const first = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'b'.repeat(40) });
+    const second = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'b'.repeat(40) });
+    assert.deepEqual(first, second);
+    assert.equal(first.revision.binding, 'COMMIT_BOUND');
+    assert.equal(first.files.some((file) => file.path === '.env'), false);
+    assert.equal(first.files.some((file) => file.path.endsWith('ignored.txt')), false);
+    assert.equal(JSON.stringify(first).includes('DO_NOT_READ'), false);
+    assert.equal(JSON.stringify(first).includes('return Response.json'), false);
+
+    const route = first.files.find((file) => file.path === 'src/app/api/health/route.ts');
+    assert.deepEqual(route.declarations.routeMethods, ['GET', 'PATCH', 'POST']);
+    const actions = first.files.find((file) => file.path === 'src/app/actions/account.ts');
+    assert.deepEqual(actions.declarations.serverActions, ['removeAccount', 'updateAccount']);
+    const job = first.files.find((file) => file.path === 'src/lib/inngest/functions.ts');
+    assert.deepEqual(job.declarations.backgroundJobs, ['syncWorkspace']);
+    const schema = first.files.find((file) => file.path === 'database/schema/users.ts');
+    assert.deepEqual(schema.declarations.databaseObjects, ['state', 'users']);
+    assert.equal(first.summary.declarationCounts.routes, 1);
+    assert.equal(first.summary.declarationCounts.serverActions, 2);
+    assert.equal(first.summary.declarationCounts.backgroundJobs, 1);
+    assert.equal(first.summary.declarationCounts.databaseObjects, 2);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('does not follow symlinks and reports files over the inspection limit', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/core/large.ts', 'x'.repeat(32));
+    write('src/core/normal.ts', 'export const normal = true;');
+    const external = fs.mkdtempSync(path.join(os.tmpdir(), 'oxenn-odcp-external-'));
+    fs.writeFileSync(path.join(external, 'secret.ts'), 'must not be followed');
+    fs.symlinkSync(external, path.join(root, 'src/core/linked'), 'dir');
+    const inventory = buildRepositoryInventory({ root, maxFileBytes: 16 });
+    const large = inventory.files.find((file) => file.path === 'src/core/large.ts');
+    assert.equal(large.inspection, 'SKIPPED_SIZE_LIMIT');
+    assert.equal(large.sha256, null);
+    assert.equal(inventory.files.some((file) => file.path.includes('secret.ts')), false);
+    assert.ok(inventory.skippedEntries.some((entry) => entry.reason === 'SYMLINK_NOT_FOLLOWED'));
+    fs.rmSync(external, { recursive: true, force: true });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('fails closed on invalid limits and marks missing or invalid commit binding', () => {
+  const { root } = fixture();
+  try {
+    assert.throws(() => buildRepositoryInventory({ root, maxFiles: 0 }), /maxFiles/);
+    const inventory = buildRepositoryInventory({ root, checkedOutCommitSha: 'not-a-sha', sourceCommitSha: null });
+    assert.equal(inventory.revision.checkedOutCommitSha, null);
+    assert.equal(inventory.revision.binding, 'UNBOUND');
+    assert.equal(inventory.revision.sourceCommitSha, null);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('marks a file-count-limited snapshot as truncated', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/core/a.ts', 'export const a = 1;');
+    write('src/core/b.ts', 'export const b = 2;');
+    const inventory = buildRepositoryInventory({ root, maxFiles: 1 });
+    assert.equal(inventory.files.length, 1);
+    assert.equal(inventory.summary.truncated, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

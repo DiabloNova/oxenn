@@ -40,7 +40,9 @@ This policy does not authorize automatic Stele synchronization. Any future conne
 - Git commit/tree: repository file and code reality at the inspected commit.
 - GitHub Actions: outcome of named jobs/checks, exact commit SHA, and workflow run.
 - Tests: evidence only for the behavior they assert.
-- Other repository product/technical specifications: artifacts to reconcile, not a silent override of the approved content source.
+- Functional MVP acceptance: `docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md` remains normative for functional acceptance criteria; it does not prove implementation.
+- Product technical target: `docs/architecture/OXENN_PRODUCT_ARCHITECTURE.md` is a target architecture to reconcile against repository evidence, not proof of implementation.
+- Investor content remains the primary approved source for product/business narrative, market, commercial, roadmap, progress, and team context. Conflicts between the functional specification and investor content must be recorded and escalated rather than silently resolved.
 - PR descriptions and review comments: review context, not proof of runtime behavior.
 
 ## Conflict handling

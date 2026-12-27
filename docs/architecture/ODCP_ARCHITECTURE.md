@@ -4,10 +4,10 @@ visibility: internal
 
 # Oxenn Development Control Plane (ODCP) — Architecture
 
-**Version:** 0.1.0  
-**Status:** Initial implementation architecture for PR #222  
+**Version:** 0.2.0  
+**Status:** Architecture baseline extended in PR #240  
 **Initial source-audit baseline:** PR #222 branch at `39285bcca82fcc49bdfafdc2a413d78da63fe163` (before ODCP implementation commits)  
-**Implementation branch:** `productization/phase-1-ws0-baseline-2026-12-17`; the live head is tracked by PR #222 and must not be inferred from the audit baseline  
+**Implementation branch:** `feat/odcp-architecture-foundation`; current revision is tracked by PR #240  
 **Architecture class:** Internal engineering control plane; not a customer-facing Oxenn product domain  
 **Execution policy:** Manual-only; no autopilot
 
@@ -64,18 +64,18 @@ The market documents identify physical-product sellers, digital-product sellers,
 
 | Concern | Canonical authority | ODCP treatment |
 |---|---|---|
-| Product requirements and MVP acceptance | `docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md` and owner decisions KNOW-66, KNOW-25, KNOW-64 | Read as normative intent; do not infer implementation |
-| Product domain and technical target architecture | `docs/architecture/OXENN_PRODUCT_ARCHITECTURE.md` and relevant owner-approved Stele decisions | Use as target architecture; revalidate dated repository baselines |
-| Product narrative for investors | `docs/investor_pichdeck/investor_content/` (actual checked-in path) | Use as product-context and communication evidence; it does not silently supersede the canonical specification |
+| Functional MVP requirements and acceptance | `docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md` | Normative for functional MVP acceptance; its contents are not evidence of implementation |
+| Product domain and technical target architecture | `docs/architecture/OXENN_PRODUCT_ARCHITECTURE.md` | Target architecture to reconcile against current repository evidence; not proof of implementation |
+| Product narrative for investors | `docs/investor_pitchdeck/investor_content/` (actual checked-in path) | Use as product-context and communication evidence; it does not silently supersede the canonical specification |
 | Investor package supplements | `docs/business/investor/` | Supporting context; check date and status before relying on claims |
-| Strategic market/product sequence | `docs/investor_pichdeck/investor_content/09-roadmap.md` | Strategic sequencing, not a calendar or engineering task graph |
-| Product progress narrative | `docs/investor_pichdeck/investor_content/10-progress.md` | Claims must be checked against commit-specific repository and CI evidence |
-| Engineering delivery decisions and dependencies | Stele project `oxenn-59hxc` | Shared decision/task graph; preserve IDs and provenance |
+| Strategic market/product sequence | `docs/investor_pitchdeck/investor_content/09-roadmap.md` | Strategic sequencing, not a calendar or engineering task graph |
+| Product progress narrative | `docs/investor_pitchdeck/investor_content/10-progress.md` | Claims must be checked against commit-specific repository and CI evidence |
+| ODCP engineering architecture and development decisions | Only Stele documents created specifically for ODCP in project `oxenn-59hxc` | Preserve ODCP document IDs and provenance; do not consult unrelated Stele product/task records or synchronize automatically |
 | Source code and repository structure | Git commit/tree in `DiabloNova/oxenn` | Ground truth for repository reality at that commit |
 | Verification | GitHub Actions runs, test results, and explicitly authorized runtime evidence | Record exact run/commit/environment; skipped is not passed |
 | Change proposal and review | GitHub pull requests and review threads | PR is the review boundary; no agent merge |
 
-The investor-content folder name in the repository is currently `investor_pichdeck/investor_content`, not the hyphenated path used in the request. ODCP references the checked-in path without renaming it in this change.
+PR #240 corrects the historical misspelling in the repository path. The canonical directory is now `docs/investor_pitchdeck/investor_content/`; ODCP references this exact path.
 
 ### 2.3 Conflict handling
 
@@ -109,17 +109,16 @@ Stele is the existing durable graph for decisions, tasks, risks, and project rel
 
 ### 4.2 Repository Reality & Evidence Collector
 
-Collects commit-specific, deterministic facts from:
-- repository paths and ownership boundaries;
-- Next.js Route Handlers and exported HTTP methods;
-- module-level Server Actions;
-- background job declarations;
-- Drizzle schema declarations and migration metadata;
-- repositories, services, providers, adapters, and integrations;
-- tests and CI workflows;
-- PR changed paths and review state.
+Collects deterministic, commit-bound repository facts through two complementary collectors:
 
-The PR #222 Product Readiness Evidence Report is the first collector. Its current scope is intentionally narrower than a semantic call graph or runtime inventory. Static scans must disclose detection limits and must never promote a heuristic match into proof of behavior.
+- the Product Readiness Evidence Report for changed paths and CI evidence;
+- `scripts/odcp/repository-inventory.mjs` for a bounded static inventory of repository files and declarations.
+
+The repository inventory covers App Router route handlers and exported HTTP methods, module-level Server Actions, exported Inngest function declarations, Drizzle tables/enums, migrations, services, repositories, provider adapters, UI/application code, tests, scripts, and CI workflows. Each file record includes a repository-relative path, category, byte size, SHA-256 hash, scan status, and limited declaration hints. It records both the checked-out commit (which may be a GitHub synthetic merge commit in PR CI) and the source PR head commit.
+
+The collector emits metadata only; it does not emit source bodies, follow symlinks, read excluded sensitive filenames, execute application code, invoke providers, or access runtime systems. File-count and file-size limits are explicit. A truncated or unbound snapshot is not complete evidence.
+
+Static declaration matching is navigation evidence, not proof of behavior. It does not prove route reachability, authorization, persistence, tenant isolation, scheduler registration, migration application, test success, or production readiness. AST/import/call-graph analysis and requirement mapping remain later phases.
 
 ### 4.3 Evidence Ledger
 
@@ -226,32 +225,39 @@ The owner selected LangGraph as the orchestration direction for Oxenn AI workflo
 - Preserve failures, skipped checks, and missing evidence as distinct outcomes.
 - Require final diff and repository-state review before task completion.
 
-## 8. Initial implementation in PR #222
+## 8. Implemented foundation and current PR #240 scope
 
-This PR is the first bounded ODCP foundation, not a complete autonomous development system:
-1. Retain the Product Readiness Evidence Report as the initial repository collector.
-2. Improve static route inventory to recognize destructured Next.js handler exports.
-3. Introduce a machine-readable delivery-graph contract with strict manual-only execution semantics.
-4. Add deterministic validation for unique task IDs, safe repository paths, valid risk classes, required acceptance/verification criteria, dependency references, and DAG cycles.
-5. Add pure readiness/evidence classification functions with tests. No LLM is permitted to set authorization or evidence state.
-6. Run the contract tests in the existing CI evidence job.
+PR #222 was merged and supplies the initial delivery-contract and evidence-classification foundation. PR #240 extends that foundation on the post-merge `main` baseline.
+
+The current PR #240 implementation scope is:
+
+1. Preserve the owner-source authority boundary and the corrected `docs/investor_pitchdeck/investor_content/` path.
+2. Retain the strict delivery graph, task dependency, readiness, and evidence-freshness contracts.
+3. Add a deterministic repository inventory with commit binding, file hashes, categories, declaration hints, bounded scanning, and a machine-readable JSON Schema.
+4. Add focused tests for route-method exports, Server Actions, Inngest declarations, Drizzle objects, deterministic output, sensitive-name exclusions, symlink handling, size/file limits, and unbound evidence.
+5. Run the complete ODCP test set in CI and publish the inventory as a short-retention workflow artifact.
+6. Keep the collector read-only and separate from task selection, task authorization, code execution, and release operations.
 
 No database, microservice, new dependency, customer-facing runtime behavior, production integration, or automatic code execution is introduced.
 
 ## 9. Acceptance criteria
 
 - ODCP is explicitly separated from the customer product architecture.
-- Current product requirements and the investor product narrative are reconciled without allowing investor copy to silently override the canonical Product Specification.
-- Stele remains the durable task/decision graph; GitHub remains the source of repository and PR truth.
-- Evidence records are commit/environment-bound and freshness-aware.
-- Capability status is orthogonal across implementation, verification, runtime, freshness, and release.
+- The product/business portfolio source hierarchy is explicit; the Product Specification remains normative for functional MVP acceptance.
+- Stele is consulted for ODCP only through documents created specifically for ODCP architecture and development.
+- Repository inventory is deterministic for a fixed tree and bounded by explicit scan limits.
+- Every inventory records the checked-out commit; PR CI also records the source PR head separately.
+- File observations include SHA-256 hashes when files are within the configured inspection limit.
+- Source bodies, sensitive filename patterns, dependency/build directories, and symlink targets are excluded.
+- Route methods, Server Actions, Inngest declarations, and Drizzle objects are labeled as static hints, never runtime proof.
+- Missing roots, skipped files, oversized files, unbound revisions, and truncated scans remain explicit.
+- The inventory conforms to the versioned JSON Schema and focused Node tests pass.
+- CI runs all ODCP tests and retains a commit-specific inventory artifact.
 - Unknown, stale, contradictory, skipped, failed, mock, and live states remain distinct.
 - Task dependencies are validated as a DAG.
 - No task is executable without explicit owner authorization.
 - R3/R4 work requires additional human approval.
 - No agent framework, database, service, or production credential is added.
-- The existing PR #222 changes are preserved and the final diff is limited to ODCP plus its directly coupled evidence-collector improvement.
-
 ## 10. Known limitations and next decisions
 
 The initial code validates a delivery contract and classifies supplied evidence; it does not yet synchronize Stele automatically, construct a complete TypeScript semantic graph, infer requirement-to-code traceability, run agents, or collect runtime/production evidence. These are later phases and require separately scoped implementation.
