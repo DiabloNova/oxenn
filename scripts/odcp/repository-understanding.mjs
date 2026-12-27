@@ -86,7 +86,7 @@ function packageNameFromSpecifier(specifier) {
   return value.split('/')[0];
 }
 
-function packageMetadata(resolvedPath, root) {
+function packageMetadata(resolvedPath) {
   const segments = path.resolve(resolvedPath).split(path.sep);
   let nodeModulesIndex = -1;
   for (let index = 0; index < segments.length; index += 1) {
@@ -200,7 +200,7 @@ function resolveReference({ reference, importer, absoluteImporter, root, options
       dependencyDeclaration: null,
     };
   }
-  const metadata = packageMetadata(resolvedPath, root);
+  const metadata = packageMetadata(resolvedPath);
   const packageName = packageNameFromSpecifier(specifier) || metadata.name;
   const packageVersion = metadata.name === packageName ? metadata.version : null;
   return {
