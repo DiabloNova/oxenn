@@ -93,10 +93,11 @@ const VERIFIED_EVIDENCE_KEYS = new Set([
   'approvedBy', 'approvedAt', 'recordedAtCommitSha',
 ]);
 
-export function validateVerifiedEvidence(records, requirements, { now = Date.now() } = {}) {
+export function validateVerifiedEvidence(records, requirements, { now = Date.now(), mappingRegistry } = {}) {
   const errors = [];
   if (!Array.isArray(records)) return ['verified evidence records must be an array'];
   const requirementIds = new Set(requirements.map((item) => item.id));
+  const mappingById = new Map((Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).filter(isRecord).map((entry) => [entry.id, entry]));
   const evidenceIds = new Set();
   for (const [index, record] of records.entries()) {
     const prefix = 'verifiedEvidence[' + index + ']';
@@ -107,6 +108,7 @@ export function validateVerifiedEvidence(records, requirements, { now = Date.now
     if (!isNonEmpty(record.id) || evidenceIds.has(record.id)) errors.push(prefix + '.id must be unique and non-empty');
     else evidenceIds.add(record.id);
     if (!requirementIds.has(record.requirementId)) errors.push(prefix + '.requirementId references an unknown requirement');
+    else if (mappingById.size && mappingById.get(record.requirementId)?.status !== 'reviewed') errors.push(prefix + ' requires a separately reviewed requirement mapping');
     if (!['supports', 'contradicts', 'inconclusive'].includes(record.result)) errors.push(prefix + '.result is invalid');
     if (!['commit', 'independent'].includes(record.revisionScope)) errors.push(prefix + '.revisionScope is invalid');
     if (record.revisionScope === 'commit' && !EVIDENCE_SHA_PATTERN.test(record.subjectCommitSha || '')) errors.push(prefix + ' commit-scoped evidence requires subjectCommitSha');
@@ -163,7 +165,8 @@ export function buildReconciliation({
   const referenceTime = now === undefined ? clock() : now;
   if (!Number.isFinite(referenceTime)) throw new TypeError('reference clock must return a finite timestamp');
   const requirements = parseFunctionalRequirements(productSpec);
-  const mappingErrors = [...validateRequirementMappings(mappingRegistry, requirements, { now: referenceTime }), ...validateVerifiedEvidence(verifiedEvidence, requirements, { now: referenceTime })];
+  const mappingErrors = validateRequirementMappings(mappingRegistry, requirements, { now: referenceTime });
+  const evidenceErrors = validateVerifiedEvidence(verifiedEvidence, requirements, { now: referenceTime, mappingRegistry });
   const inventoryRevision = inventory?.revision || {};
   const inventoryBinding = inventory?.schemaVersion === 2 && inventoryRevision.binding === 'COMMIT_BOUND' &&
     SHA_PATTERN.test(inventoryRevision.checkedOutCommitSha || '') &&
@@ -196,6 +199,7 @@ export function buildReconciliation({
     const mapping = mappingById.get(requirement.id);
     const base = { ...requirement, mappingStatus: ['unmapped', 'reviewed'].includes(mapping?.status) ? mapping.status : 'missing', repositoryPaths: [], evidence: { state: 'UNKNOWN', currentEvidenceIds: [], staleEvidenceIds: [], invalidEvidenceIds: [], records: [] } };
     if (mappingErrors.length) return { ...base, state: 'INVALID_MAPPING_REGISTRY', findings: ['Mapping registry failed validation'] };
+    if (evidenceErrors.length) return { ...base, state: 'INVALID_VERIFIED_EVIDENCE', findings: ['Independent verified-evidence records failed validation'] };
     if (!mapping || mapping.status === 'unmapped') return { ...base, state: 'UNMAPPED', findings: ['No human-reviewed requirement-to-capability mapping exists'] };
     if (!inventoryBinding) return { ...base, state: inventoryStale ? 'STALE_INVENTORY' : 'INVENTORY_UNBOUND', findings: ['Repository inventory is not bound to the expected PR head'] };
     if (inventoryTruncated) return { ...base, state: 'INVENTORY_TRUNCATED', findings: ['Truncated inventory cannot establish repository absence or completeness'] };
@@ -269,6 +273,7 @@ export function buildReconciliation({
   const allSupported = reportRequirements.length > 0 &&
     reportRequirements.every((item) => item.state === 'SUPPORTED_BY_REVIEWED_EVIDENCE');
   const status = mappingErrors.length ? 'INVALID_MAPPING_REGISTRY' :
+    evidenceErrors.length ? 'INVALID_VERIFIED_EVIDENCE' :
     !inventoryUsable ? 'REPOSITORY_EVIDENCE_UNAVAILABLE' :
     hasConflict ? 'CONFLICTS_REQUIRE_REVIEW' :
     allSupported ? 'ALL_REQUIREMENTS_SUPPORTED_BY_REVIEWED_EVIDENCE' : 'REVIEW_REQUIRED';
@@ -306,6 +311,8 @@ export function buildReconciliation({
       stateCounts: counts,
       mappingRegistryValid: mappingErrors.length === 0,
       mappingErrors,
+      verifiedEvidenceValid: evidenceErrors.length === 0,
+      verifiedEvidenceErrors: evidenceErrors,
     },
     requirements: reportRequirements,
     interpretation: [
@@ -364,7 +371,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.writeFileSync(destination, JSON.stringify(report, null, 2) + '\n', 'utf8');
     process.stdout.write('ODCP reconciliation report written to ' + destination + '\n');
-    if (report.summary.status === 'INVALID_MAPPING_REGISTRY' || report.summary.status === 'REPOSITORY_EVIDENCE_UNAVAILABLE') process.exitCode = 2;
+    if (report.summary.status === 'INVALID_MAPPING_REGISTRY' || report.summary.status === 'INVALID_VERIFIED_EVIDENCE' || report.summary.status === 'REPOSITORY_EVIDENCE_UNAVAILABLE') process.exitCode = 2;
   } catch (error) {
     process.stderr.write((error instanceof Error ? error.message : String(error)) + '\n');
     process.exitCode = 1;
