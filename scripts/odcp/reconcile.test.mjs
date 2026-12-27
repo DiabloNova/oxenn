@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   buildReconciliation,
   parseFunctionalRequirements,
@@ -63,6 +64,22 @@ function run(mapping = registry(), repoInventory = inventory(), ci = {}) {
     now: NOW,
   });
 }
+
+
+test('checked-in registry covers every canonical FR row and both schemas are valid JSON', () => {
+  const canonicalSpec = readFileSync(new URL('../../docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md', import.meta.url), 'utf8');
+  const checkedInRegistry = JSON.parse(readFileSync(new URL('../../docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json', import.meta.url), 'utf8'));
+  const mappingSchema = JSON.parse(readFileSync(new URL('../../docs/architecture/ODCP_REQUIREMENT_MAPPINGS.schema.json', import.meta.url), 'utf8'));
+  const reportSchema = JSON.parse(readFileSync(new URL('../../docs/architecture/ODCP_RECONCILIATION.schema.json', import.meta.url), 'utf8'));
+  const requirements = parseFunctionalRequirements(canonicalSpec);
+  assert.deepEqual(checkedInRegistry.requirements.map((entry) => entry.id), requirements.map((entry) => entry.id));
+  assert.equal(requirements.length, 11);
+  assert.equal(checkedInRegistry.requirements.every((entry) => entry.status === 'unmapped'), true);
+  assert.deepEqual(validateRequirementMappings(checkedInRegistry, requirements), []);
+  assert.equal(mappingSchema.$id, 'urn:oxenn:odcp:requirement-mappings:1');
+  assert.equal(reportSchema.$id, 'urn:oxenn:odcp:reconciliation-report:1');
+  assert.ok(reportSchema.properties.requirements.items.properties.repositoryPaths.items.properties.status.enum.includes('SKIPPED'));
+});
 
 test('parses all functional acceptance rows deterministically and rejects duplicates', () => {
   assert.deepEqual(parseFunctionalRequirements(spec), [
