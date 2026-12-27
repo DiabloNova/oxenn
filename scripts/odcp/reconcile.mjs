@@ -160,9 +160,9 @@ export function validateEvidenceRecordingProvenance(records, {
       errors.push(prefix + ' recording commit does not contain a valid verified-evidence document');
       continue;
     }
-    const recordedVersion = historicalDocument.records.find((item) => item?.id === record.id);
-    if (!isDeepStrictEqual(recordedVersion, record)) {
-      errors.push(prefix + ' does not exactly match the record stored at recordedAtCommitSha');
+    const matchingVersions = historicalDocument.records.filter((item) => item?.id === record.id);
+    if (matchingVersions.length !== 1 || !isDeepStrictEqual(matchingVersions[0], record)) {
+      errors.push(prefix + ' does not exactly match one unique record stored at recordedAtCommitSha');
     }
   }
   return [...new Set(errors)];
