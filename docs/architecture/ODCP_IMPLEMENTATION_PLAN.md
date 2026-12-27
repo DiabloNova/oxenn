@@ -54,7 +54,7 @@ Complete the Oxenn Development Control Plane (ODCP) as an internal, evidence-dri
 - Reverse direct/transitive dependency impact for changed paths from the exact base/head comparison.
 - A strict report schema, bounded graph limits, focused tests, and a 14-day repository-understanding CI artifact.
 
-Phase 1, Phase 1.5, and Phase 2 now use distinct revision identities. ODCP and Product Readiness run as independent jobs; their analyzer code is checked out from the trusted base while source snapshots are separate data inputs. The new workflow and contract changes remain subject to CI on the resulting head. The graph is explicitly not a runtime call graph or proof of behavioral impact. Requirement mappings are not considered complete until a human reviews and records them.
+Phase 1, Phase 1.5, and Phase 2 now use distinct revision identities. ODCP and Product Readiness run as independent jobs. The initial implementation uses a restricted PR-branch bootstrap analyzer because the analyzer does not yet exist on base; later PRs automatically select the base analyzer once the foundation is merged. The new workflow and contract changes remain subject to CI on the resulting head. The graph is explicitly not a runtime call graph or proof of behavioral impact. Requirement mappings are not considered complete until a human reviews and records them.
 
 ## First usable ODCP release boundary
 
