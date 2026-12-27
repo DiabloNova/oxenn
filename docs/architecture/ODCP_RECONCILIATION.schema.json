@@ -383,6 +383,5 @@
         "type": "string"
       }
     }
-  },
-  "schemaVersion": 2
+  }
 }
