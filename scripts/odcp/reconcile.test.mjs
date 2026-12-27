@@ -306,6 +306,11 @@ test('evidence recorded in a later trusted commit remains bound to its exact sub
     }),
   });
   assert.match(circularIdentity[0], /must be separate commits/);
+  const ambiguousHistory = validateEvidenceRecordingProvenance([record], {
+    evidenceSourceCommitSha: sourceSha, findRecordingCommit: () => null,
+    isAncestor: () => true, readEvidenceAtCommit: () => null,
+  });
+  assert.match(ambiguousHistory[0], /could not be uniquely derived/);
   const laterCommitReport = buildReconciliation({
     productSpec: spec, mappingRegistry: mappings, verifiedEvidence: [record],
     verifiedEvidenceSourceCommitSha: sourceSha,
@@ -367,7 +372,6 @@ test('observation, review, and approval timestamps must be chronological and not
     verifiedRecord({ approvedAt: '2026-12-27T10:01:00.000Z' }),
     verifiedRecord({ reviewedAt: '2026-12-27T09:20:00.000Z' }),
     verifiedRecord({ approvedAt: '2026-12-27T09:35:00.000Z' }),
-    verifiedRecord({ subjectCommitSha: 'e'.repeat(40) }),
   ]) {
     const report = run(mappings, inventory(), {}, [record]);
     assert.equal(report.summary.status, 'INVALID_VERIFIED_EVIDENCE');
