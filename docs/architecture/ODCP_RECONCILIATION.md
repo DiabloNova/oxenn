@@ -26,7 +26,7 @@ It emits a machine-readable report. It does not change product specifications, c
 1. Product Specification functional acceptance rows (\`FR-XX\`).
 2. \`ODCP_REQUIREMENT_MAPPINGS.json\`, a manually curated registry. Each mapping must record capability ID, exact repository-relative paths, rationale, reviewer and timestamp. No mapping is inferred from file names, category labels, or static declarations.
 3. The versioned repository inventory. The inventory must be complete, commit-bound, and its \`sourceCommitSha\` must equal the expected PR head. A synthetic merge SHA is retained separately as the checked-out revision.
-4. Workflow-level CI results for Build and Test, Unit Tests, and the PostgreSQL Isolation Suite. These are bound to the same PR head and explicitly are not requirement-level proof.
+5. Workflow-level CI results for Build and Test, Unit Tests, and the PostgreSQL Isolation Suite. These are bound to the same PR head and explicitly are not requirement-level proof.
 
 ## Requirement states
 
@@ -48,7 +48,7 @@ Missing information remains unknown. A CI pass, source file, route declaration, 
 
 ## Evidence rules
 
-Evidence records must be explicitly human-reviewed and identify a source reference, result, observation time, reviewer and review time. Revision-scoped evidence must match the expected PR head. Revision-independent evidence must explicitly declare that scope and must not include a commit SHA. The existing ODCP evidence-freshness contract is reused; stale or malformed evidence is not promoted.
+Evidence records must live in `ODCP_VERIFIED_EVIDENCE.json`, separate from the mapping registry. Each record must identify a source reference, result, observation time, reviewer/review time, approver/approval time, `subjectCommitSha`, and `recordedAtCommitSha`. The required chronology is `observedAt <= reviewedAt <= approvedAt <= reference clock`. The reference clock is injectable in tests. Commit-scoped evidence must match the exact expected PR head; `recordedAtCommitSha` independently identifies the commit that records the evidence and may differ from the subject commit. Revision-independent evidence must explicitly declare that scope and omit `subjectCommitSha`. The existing ODCP freshness contract is reused; stale or malformed evidence is not promoted.
 
 The engine preserves contradictory observations. It does not average evidence, infer confidence, or convert absence into failure.
 
@@ -64,4 +64,4 @@ The initial registry intentionally leaves every MVP criterion unmapped. This is 
 - Workflow CI success is run-level evidence only; it does not prove each FR passed.
 - Runtime and production-live remain \`UNKNOWN\` unless separately established by controlled evidence.
 - The engine is deterministic and read-only. It does not select or claim tasks, write Stele, create branches, approve PRs, merge, deploy, or invoke paid providers.
-- Mapping reviewer fields are provenance metadata, not an authentication or authorization mechanism.
+- Mapping reviewer fields are provenance metadata, not an authentication or authorization mechanism. Evidence reviewer and approver fields are likewise declarations; they do not cryptographically authenticate a person or signature.
