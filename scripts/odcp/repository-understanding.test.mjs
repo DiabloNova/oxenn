@@ -106,6 +106,7 @@ test('classifies framework-managed CSS and asset imports separately from unresol
       edge.resolution === 'STATIC_ASSET'));
     assert.equal(report.analysis.unresolvedLocalCount, 0);
     assert.equal(report.analysis.status, 'COMPLETE');
+    assert.equal(report.impact.scope, 'NO_CHANGED_FILES');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
