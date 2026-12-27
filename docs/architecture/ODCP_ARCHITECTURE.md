@@ -118,7 +118,7 @@ The repository inventory traverses the repository root and covers project config
 
 The collector emits metadata only; it does not emit source bodies, follow symlinks, read excluded sensitive filenames or the three internal-only investor financial drafts, execute application code, invoke providers, or access runtime systems. It enforces a 2 MiB per-file limit, a 50,000-file limit, and a 50 MiB total-byte budget. Truncated or unbound snapshots are not complete evidence.
 
-Static declaration matching is navigation evidence, not proof of behavior. It does not prove route reachability, authorization, persistence, tenant isolation, scheduler registration, migration application, test success, or production readiness. AST/import/call-graph analysis and requirement mapping remain later phases.
+Static declaration matching is navigation evidence, not proof of behavior. It does not prove route reachability, authorization, persistence, tenant isolation, scheduler registration, migration application, test success, or production readiness. Requirement mappings are maintained separately and must be explicitly human-reviewed.
 
 ### 4.3 Evidence Ledger
 
@@ -148,7 +148,9 @@ Compares approved intent, Stele task state, repository inventory, verification e
 - `PR_CONFLICT`
 - `STALE_EVIDENCE`
 
-Each finding includes affected requirement/task IDs, source references, confidence, last-checked commit, impact, and recommended next investigation. A recommendation is not a task authorization.
+The first deterministic implementation compares the Product Specification's functional acceptance rows (FR-XX) with a strict, human-reviewed mapping registry, the exact-PR-head repository inventory, and workflow-level CI provenance. It reports unmapped requirements, invalid mappings, missing mapped paths, incomplete/stale inventory, stale or contradictory evidence, and supported evidence. Workflow-level CI success is never treated as requirement-level proof. The initial registry intentionally leaves all FR-01 through FR-11 unmapped until each mapping is reviewed; this is an explicit unknown state, not a claim that no implementation exists.
+
+Each finding includes affected requirement IDs and evidence references. The initial slice does not yet reconcile Stele task records, documentation claims, dependency graph edges, architecture conflicts, or runtime traces. These remain subsequent integrations. A recommendation is not a task authorization.
 
 ### 4.5 Dependency-Aware Planner
 
@@ -236,7 +238,9 @@ The current PR #240 implementation scope is:
 3. Add a deterministic repository inventory with commit binding, file hashes, categories, declaration hints, bounded scanning, and a machine-readable JSON Schema.
 4. Add focused tests for route-method exports, Server Actions, Inngest declarations, Drizzle objects, deterministic output, sensitive-name exclusions, symlink handling, size/file limits, and unbound evidence.
 5. Run the complete ODCP test set in CI and publish the inventory as a short-retention workflow artifact.
-6. Keep the collector read-only and separate from task selection, task authorization, code execution, and release operations.
+6. Add the deterministic FR-XX reconciliation engine, strict mapping/report schemas, human-reviewed mapping registry, and a commit-bound reconciliation artifact.
+7. Keep all mappings explicit and initially unmapped; never infer acceptance from paths, declarations, or workflow-level CI.
+8. Keep the collector and reconciler read-only and separate from task selection, task authorization, code execution, and release operations.
 
 No database, microservice, new dependency, customer-facing runtime behavior, production integration, or automatic code execution is introduced.
 
@@ -252,7 +256,11 @@ No database, microservice, new dependency, customer-facing runtime behavior, pro
 - Route methods, Server Actions, Inngest declarations, and Drizzle objects are labeled as static hints, never runtime proof.
 - Missing roots, skipped files, oversized files, unbound revisions, and truncated scans remain explicit.
 - The inventory conforms to the versioned JSON Schema and focused Node tests pass.
-- CI runs all ODCP tests and retains a commit-specific inventory artifact.
+- CI runs all ODCP tests and retains commit-specific inventory and reconciliation artifacts.
+- The reconciliation report parses every functional acceptance row in the normative Product Specification and validates a one-to-one mapping registry.
+- Requirement-to-code mappings require a recorded human review, rationale, exact repository paths, and revision-aware evidence.
+- Workflow-level CI evidence is bound to the PR head and never upgrades a requirement to supported.
+- Missing mappings, missing paths, incomplete/truncated/stale inventory, stale evidence, contradictions, and unknown states remain distinct.
 - Unknown, stale, contradictory, skipped, failed, mock, and live states remain distinct.
 - Task dependencies are validated as a DAG.
 - No task is executable without explicit owner authorization.
@@ -260,7 +268,7 @@ No database, microservice, new dependency, customer-facing runtime behavior, pro
 - No agent framework, database, service, or production credential is added.
 ## 10. Known limitations and next decisions
 
-The initial code validates a delivery contract and classifies supplied evidence; it does not yet synchronize Stele automatically, construct a complete TypeScript semantic graph, infer requirement-to-code traceability, run agents, or collect runtime/production evidence. These are later phases and require separately scoped implementation.
+The initial code validates delivery contracts, inventories the repository, and reconciles explicit Product Specification requirement mappings against repository and evidence snapshots. It does not yet synchronize Stele, construct a complete TypeScript semantic graph, automatically discover or approve requirement-to-code traceability, reconcile all roadmap and architecture claims, run agents, or collect runtime/production evidence. These are later phases and require separately scoped implementation.
 
 Before any autonomous execution is even considered, the owner must separately approve:
 - the exact agent runtime and model/provider policy;
