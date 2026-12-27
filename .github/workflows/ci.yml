@@ -286,6 +286,31 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "trust=$trust" >> "$GITHUB_OUTPUT"
 
+      - name: Select trusted verified-evidence source
+        id: verified-evidence-source
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          evidence_root="$GITHUB_WORKSPACE/analyzer-base"
+          evidence_file="$evidence_root/docs/architecture/ODCP_VERIFIED_EVIDENCE.json"
+          if [ ! -f "$evidence_file" ]; then
+            # Bootstrap only: never fall back to evidence supplied by the PR.
+            evidence_file="$RUNNER_TEMP/oxenn-empty-verified-evidence.json"
+            cat > "$evidence_file" <<'JSON'
+          {
+            "schemaVersion": 1,
+            "source": {
+              "authority": "INDEPENDENT_HUMAN_VERIFIED_EVIDENCE",
+              "description": "Empty bootstrap source; PR-provided evidence is not trusted."
+            },
+            "records": []
+          }
+          JSON
+          fi
+          echo "path=$evidence_file" >> "$GITHUB_OUTPUT"
+          echo "root=$evidence_root" >> "$GITHUB_OUTPUT"
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+
       - name: Install pnpm
         run: corepack enable pnpm
 
@@ -379,6 +404,9 @@ jobs:
           node "$ANALYZER_ROOT/scripts/odcp/reconcile.mjs" \
             --root "$GITHUB_WORKSPACE/snapshot" \
             --inventory "$RUNNER_TEMP/oxenn-repository-inventory.json" \
+            --verified-evidence "${{ steps.verified-evidence-source.outputs.path }}" \
+            --verified-evidence-source-root "${{ steps.verified-evidence-source.outputs.root }}" \
+            --verified-evidence-source-sha "${{ steps.verified-evidence-source.outputs.sha }}" \
             --output "$RUNNER_TEMP/oxenn-odcp-reconciliation.json" \
             --head-sha "${{ github.event.pull_request.head.sha || github.sha }}" \
             --tested-commit-sha "${{ github.sha }}" \
