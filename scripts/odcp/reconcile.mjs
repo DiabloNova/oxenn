@@ -7,7 +7,7 @@ import { deriveEvidenceState } from './contracts.mjs';
 export const RECONCILIATION_SCHEMA_VERSION = 2;
 export const PRODUCT_SPEC_PATH = 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md';
 export const MAPPING_REGISTRY_PATH = 'docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json';
-const SHA_PATTERN = /^[a-f0-9]{40}$/i;
+const SHA_PATTERN = /^[a-f0-9]{40};
 const CI_RESULTS = new Set(['success', 'failure', 'cancelled', 'skipped', 'unknown']);
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isNonEmpty = (value) => typeof value === 'string' && value.trim().length > 0;
@@ -86,7 +86,7 @@ export function validateRequirementMappings(registry, requirements, { now = Date
 }
 
 
-const EVIDENCE_SHA_PATTERN = /^[a-f0-9]{40}$/i;
+const EVIDENCE_SHA_PATTERN = /^[a-f0-9]{40};
 const VERIFIED_EVIDENCE_KEYS = new Set([
   'id', 'requirementId', 'result', 'revisionScope', 'subjectCommitSha',
   'observedAt', 'sourceRef', 'reviewedBy', 'reviewedAt',
@@ -108,7 +108,7 @@ export function validateVerifiedEvidence(records, requirements, { now = Date.now
     if (!isNonEmpty(record.id) || evidenceIds.has(record.id)) errors.push(prefix + '.id must be unique and non-empty');
     else evidenceIds.add(record.id);
     if (!requirementIds.has(record.requirementId)) errors.push(prefix + '.requirementId references an unknown requirement');
-    else if (mappingById.size && mappingById.get(record.requirementId)?.status !== 'reviewed') errors.push(prefix + ' requires a separately reviewed requirement mapping');
+    else if (mappingById.get(record.requirementId)?.status !== 'reviewed') errors.push(prefix + ' requires a separately reviewed requirement mapping');
     if (!['supports', 'contradicts', 'inconclusive'].includes(record.result)) errors.push(prefix + '.result is invalid');
     if (!['commit', 'independent'].includes(record.revisionScope)) errors.push(prefix + '.revisionScope is invalid');
     if (record.revisionScope === 'commit' && !EVIDENCE_SHA_PATTERN.test(record.subjectCommitSha || '')) errors.push(prefix + ' commit-scoped evidence requires subjectCommitSha');

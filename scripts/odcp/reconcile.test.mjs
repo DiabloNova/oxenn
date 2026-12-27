@@ -5,6 +5,7 @@ import {
   buildReconciliation,
   parseFunctionalRequirements,
   validateRequirementMappings,
+  validateVerifiedEvidence,
 } from './reconcile.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -139,13 +140,39 @@ test('reviewed, current, commit-bound criterion evidence is reported within its 
   assert.match(report.requirements[0].findings[0], /not production-readiness proof/);
 });
 
+test('verified evidence requires a reviewed mapping even when the validator is called independently', () => {
+  const record = {
+    id: 'E-INDEPENDENT-CHECK', requirementId: 'FR-01', result: 'supports', revisionScope: 'independent',
+    observedAt: '2026-12-27T09:30:00.000Z', sourceRef: 'test evidence',
+    reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:45:00.000Z',
+    approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z',
+    recordedAtCommitSha: 'e'.repeat(40),
+  };
+  const errors = validateVerifiedEvidence([record], [{ id: 'FR-01' }], { now: NOW });
+  assert.ok(errors.some((error) => /separately reviewed requirement mapping/.test(error)));
+});
+
+test('verified evidence SHA validation matches the lowercase schema contract', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry();
+  const record = {
+    id: 'E-UPPERCASE-SHA', requirementId: 'FR-01', result: 'supports', revisionScope: 'independent',
+    observedAt: '2026-12-27T09:30:00.000Z', sourceRef: 'test evidence',
+    reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:45:00.000Z',
+    approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z',
+    recordedAtCommitSha: 'E'.repeat(40),
+  };
+  const errors = validateVerifiedEvidence([record], [{ id: 'FR-01' }], { now: NOW, mappingRegistry: mappings });
+  assert.ok(errors.some((error) => /recordedAtCommitSha/.test(error)));
+});
+
 test('contradictory current evidence is surfaced rather than averaged away', () => {
   const mappings = registry();
   mappings.requirements[0] = reviewedEntry();
   const records = ['E-SUPPORT', 'E-CONTRADICT'].map((id, i) => ({
     id, requirementId: 'FR-01', result: i === 0 ? 'supports' : 'contradicts', revisionScope: 'commit', subjectCommitSha: HEAD,
-    observedAt: `2026-12-27T09:3${i}00:00.000Z`, sourceRef: `test result ${id}`,
-    reviewedBy: 'reviewer', reviewedAt: `2026-12-27T09:4${i}5:00.000Z`, approvedBy: 'owner', approvedAt: `2026-12-27T09:5${i}0:00.000Z`,
+    observedAt: `2026-12-27T09:${String(30 + i).padStart(2, '0')}:00.000Z`, sourceRef: `test result ${id}`,
+    reviewedBy: 'reviewer', reviewedAt: `2026-12-27T09:${String(45 + i).padStart(2, '0')}:00.000Z`, approvedBy: 'owner', approvedAt: `2026-12-27T09:${String(50 + i).padStart(2, '0')}:00.000Z`,
     recordedAtCommitSha: 'e'.repeat(40),
   }));
   const report = run(mappings, inventory(), {}, records);
