@@ -191,7 +191,9 @@ function resolveReference({ reference, importer, absoluteImporter, root, options
     };
   }
   const resolvedPath = path.resolve(result.resolvedFileName);
-  if (inside(root, resolvedPath)) {
+  const resolvedSegments = path.relative(root, resolvedPath).split(path.sep);
+  const isInstalledDependency = resolvedSegments.includes('node_modules');
+  if (inside(root, resolvedPath) && !isInstalledDependency) {
     const target = posix(path.relative(root, resolvedPath));
     return {
       ...reference,
