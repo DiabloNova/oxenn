@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 export const REPOSITORY_INVENTORY_SCHEMA_VERSION = 1;
 const ROOTS = ['.'];
-const EXTENSIONS = new Set(['.cjs', '.js', '.jsx', '.json', '.md', '.mjs', '.sql', '.ts', '.tsx', '.yaml', '.yml']);
+const EXTENSIONS = new Set(['.cjs', '.cts', '.js', '.jsx', '.json', '.md', '.mjs', '.mts', '.sql', '.ts', '.tsx', '.yaml', '.yml']);
 const SKIP_DIRS = new Set(['.git', '.next', '.turbo', 'build', 'coverage', 'dist', 'node_modules', 'vendor']);
 const SENSITIVE = /^(?:\.env(?:\..*)?|.*(?:secret|credential|private[-_.]?key).*\.(?:json|ya?ml|txt|pem|key)|.*\.(?:pem|key|p12|pfx))$/i;
 const INTERNAL_DRAFTS = new Set(['12-financials-funding.md', '13-funding-request-calculation.md', '14-investment-and-funding-request.md']);
