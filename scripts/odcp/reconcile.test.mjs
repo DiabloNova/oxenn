@@ -78,6 +78,10 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   assert.deepEqual(validateRequirementMappings(checkedInRegistry, requirements), []);
   assert.match(run(checkedInRegistry).source.mappingRegistrySha256, /^[a-f0-9]{64}$/);
   assert.equal(mappingSchema.$id, 'urn:oxenn:odcp:requirement-mappings:1');
+  const repositoryPathPattern = new RegExp(mappingSchema.$defs.mapping.properties.repositoryPaths.items.pattern);
+  assert.equal(repositoryPathPattern.test('src/features/offers/service.ts'), true);
+  assert.equal(repositoryPathPattern.test('C:/private/file.ts'), false);
+  assert.equal(repositoryPathPattern.test('src/features/**'), false);
   assert.equal(reportSchema.$id, 'urn:oxenn:odcp:reconciliation-report:1');
   assert.ok(reportSchema.properties.requirements.items.properties.repositoryPaths.items.properties.status.enum.includes('SKIPPED'));
 });
