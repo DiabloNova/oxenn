@@ -355,13 +355,23 @@ export function buildRepositoryUnderstanding({
       readFailures.push({ path: record.path, reason: 'PATH_OUTSIDE_REPOSITORY' });
       continue;
     }
-    let source;
+    let sourceBytes;
     try {
-      source = fs.readFileSync(absolutePath, 'utf8');
+      sourceBytes = fs.readFileSync(absolutePath);
     } catch {
       readFailures.push({ path: record.path, reason: 'SOURCE_UNAVAILABLE' });
       continue;
     }
+    const observedHash = crypto.createHash('sha256').update(sourceBytes).digest('hex');
+    if (observedHash !== record.sha256 || sourceBytes.length !== record.bytes) {
+      readFailures.push({ path: record.path, reason: 'SOURCE_HASH_MISMATCH' });
+      continue;
+    }
+    if (sourceBytes.includes(0)) {
+      readFailures.push({ path: record.path, reason: 'SOURCE_CONTENT_CHANGED_TO_BINARY' });
+      continue;
+    }
+    const source = sourceBytes.toString('utf8');
     const sourceFile = ts.createSourceFile(absolutePath, source, ts.ScriptTarget.Latest, true, scriptKind(record.path));
     nodes.push({ path: record.path, category: record.category, bytes: record.bytes, sha256: record.sha256 });
     for (const diagnostic of sourceFile.parseDiagnostics.slice(0, 20)) {
