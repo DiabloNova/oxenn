@@ -178,7 +178,7 @@ function resolveReference({ reference, importer, absoluteImporter, root, options
   if (BUILTINS.has(specifier)) {
     return { ...reference, from: importer, to: null, resolution: 'NODE_BUILTIN', packageName: null, packageVersion: null, dependencyDeclaration: null };
   }
-  if ((specifier.startsWith('.') || specifier.startsWith('@/')) &&
+  if ((specifier.startsWith('.') || specifier.startsWith('/') || specifier.startsWith('@/')) &&
       STATIC_ASSET_EXTENSIONS.has(path.extname(specifier).toLowerCase())) {
     return { ...reference, from: importer, to: null, resolution: 'STATIC_ASSET', packageName: null, packageVersion: null, dependencyDeclaration: null };
   }
