@@ -8,6 +8,7 @@ import {
 } from './reconcile.mjs';
 
 const HEAD = 'a'.repeat(40);
+const TESTED = 'd'.repeat(40);
 const NOW = Date.parse('2026-12-27T10:00:00.000Z');
 const spec = [
   '# Product specification',
@@ -31,8 +32,8 @@ function registry(overrides = {}) {
 
 function inventory(overrides = {}) {
   return {
-    schemaVersion: 1,
-    revision: { checkedOutCommitSha: 'b'.repeat(40), sourceCommitSha: HEAD, binding: 'COMMIT_BOUND', ref: 'refs/pull/240/merge' },
+    schemaVersion: 2,
+    revision: { checkedOutCommitSha: HEAD, sourceCommitSha: HEAD, analyzerRevisionSha: 'c'.repeat(40), testedCommitSha: TESTED, baseSha: 'b'.repeat(40), binding: 'COMMIT_BOUND', ref: 'refs/pull/240/head' },
     scope: { fileContentIncluded: false, staticAnalysisOnly: true },
     summary: { truncated: false, fileCount: 1, skippedEntryCount: 0 },
     files: [{ path: 'src/features/offers/service.ts', inspection: 'HASHED_AND_SCANNED', sha256: 'c'.repeat(64) }],
@@ -61,7 +62,8 @@ function run(mapping = registry(), repoInventory = inventory(), ci = {}) {
     mappingRegistry: mapping,
     inventory: repoInventory,
     expectedHeadSha: HEAD,
-    ciEvidence: { runId: '52080637522', headSha: HEAD, buildAndTest: 'success', unitTests: 'success', isolationSuite: 'success', ...ci },
+    expectedTestedCommitSha: TESTED,
+    ciEvidence: { runId: '52080637522', testedCommitSha: TESTED, buildAndTest: 'success', unitTests: 'success', isolationSuite: 'success', ...ci },
     now: NOW,
   });
 }
@@ -84,7 +86,7 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   assert.equal(repositoryPathPattern.test('C:/private/file.ts'), false);
   assert.equal(repositoryPathPattern.test('src/features/**'), false);
   assert.equal(repositoryPathPattern.test('src/..'), false);
-  assert.equal(reportSchema.$id, 'urn:oxenn:odcp:reconciliation-report:1');
+  assert.equal(reportSchema.$id, 'urn:oxenn:odcp:reconciliation-report:2');
   assert.ok(reportSchema.properties.requirements.items.properties.repositoryPaths.items.properties.status.enum.includes('SKIPPED'));
 });
 
@@ -213,7 +215,7 @@ test('inconsistent inventory summaries are incomplete, not evidence of absence',
 });
 
 test('workflow evidence must identify the same PR head and never acts as requirement proof', () => {
-  const report = run(registry(), inventory(), { headSha: 'e'.repeat(40) });
+  const report = run(registry(), inventory(), { testedCommitSha: 'e'.repeat(40) });
   assert.equal(report.verification.ci.status, 'UNBOUND');
   assert.equal(report.requirements[0].state, 'UNMAPPED');
 });
