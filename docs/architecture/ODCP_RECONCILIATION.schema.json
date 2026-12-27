@@ -260,7 +260,8 @@
                   "enum": [
                     "MISSING",
                     "PRESENT",
-                    "INSPECTION_INCOMPLETE"
+                    "INSPECTION_INCOMPLETE",
+                    "SKIPPED"
                   ]
                 },
                 "sha256": {
