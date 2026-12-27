@@ -60,8 +60,8 @@ The workflow verifies the analyzer checkout revision, and the CLI independently 
 - Sensitive filename patterns and non-allowlisted extensions are skipped.
 - Symlinks are never followed.
 - Generated/dependency/build directories are excluded.
-- Per-file, total-file, and total-byte limits are enforced (2 MiB per file, 50,000 files, 50 MiB total by default); a truncated inventory exits non-zero and cannot be treated as complete.
-- Oversized files retain path and size metadata but have no hash or declaration scan; this is reported as SKIPPED_SIZE_LIMIT.
+- Per-file, total-file, and aggregate inspected-byte limits are enforced (2 MiB per file, 50,000 files, 50 MiB inspected bytes by default); a truncated inventory exits non-zero and cannot be treated as complete.
+- `summary.totalBytes` counts bytes admitted to hashing/static inspection. Oversized files retain their observed path and size in each file record but have no hash or declaration scan and do not consume the inspected-byte budget; this is reported as SKIPPED_SIZE_LIMIT.
 - Binary files are hashed when within limits but are not parsed.
 - The collector does not execute application code, tests, migrations, discovered scripts, network calls, or external providers.
 
