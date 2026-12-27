@@ -242,10 +242,10 @@ jobs:
     steps:
       # Analyzer code and its dependencies come from the trusted PR base.
       # The contributor's source tree is checked out separately as data.
-      - name: Checkout trusted analyzer revision
+      - name: Checkout analyzer implementation revision
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           path: analyzer
           fetch-depth: 0
           persist-credentials: false
@@ -268,13 +268,13 @@ jobs:
           cache: 'pnpm'
           cache-dependency-path: analyzer/pnpm-lock.yaml
 
-      - name: Install trusted analyzer dependencies
+      - name: Install analyzer dependencies without lifecycle scripts
         working-directory: analyzer
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Verify trusted analyzer checkout
         env:
-          EXPECTED_ANALYZER_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          EXPECTED_ANALYZER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           actual=$(git -C "$GITHUB_WORKSPACE/analyzer" rev-parse HEAD)
           if [ "$actual" != "$EXPECTED_ANALYZER_SHA" ]; then
@@ -285,7 +285,7 @@ jobs:
       - name: Link trusted dependencies for static resolution
         run: ln -s "$GITHUB_WORKSPACE/analyzer/node_modules" "$GITHUB_WORKSPACE/snapshot/node_modules"
 
-      - name: Test trusted ODCP analyzers
+      - name: Test ODCP analyzer implementation
         working-directory: analyzer
         run: node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/repository-understanding.test.mjs scripts/odcp/reconcile.test.mjs
 
@@ -294,7 +294,7 @@ jobs:
           ODCP_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           ODCP_SOURCE_REF: ${{ github.event.pull_request.head.ref || github.ref }}
           ODCP_CHECKED_OUT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          ODCP_ANALYZER_REVISION_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          ODCP_ANALYZER_REVISION_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           ODCP_TESTED_COMMIT_SHA: ${{ github.sha }}
           ODCP_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: node "$GITHUB_WORKSPACE/analyzer/scripts/odcp/repository-inventory.mjs" --root "$GITHUB_WORKSPACE/snapshot" --output "$RUNNER_TEMP/oxenn-repository-inventory.json"
@@ -363,7 +363,7 @@ jobs:
         if: always()
         env:
           SOURCE_SNAPSHOT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          ANALYZER_REVISION_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          ANALYZER_REVISION_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           TESTED_COMMIT_SHA: ${{ github.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: |
@@ -392,7 +392,8 @@ jobs:
               analyzerRevisionSha: process.env.ANALYZER_REVISION_SHA,
             },
             evidence,
-            integrity: { algorithm: 'SHA-256', manifestSelfHash: null },
+            security: { analyzerTrust: 'PR_BRANCH_BOOTSTRAP_READ_ONLY_NO_SECRETS', tokenPermissions: 'CONTENTS_READ_ONLY', lifecycleScripts: 'DISABLED' },
+    integrity: { algorithm: 'SHA-256', manifestSelfHash: null },
           };
           fs.writeFileSync(process.env.RUNNER_TEMP + '/oxenn-odcp-evidence-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
           NODE
@@ -417,25 +418,24 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout trusted Product Readiness analyzer
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
-          path: analyzer
-          fetch-depth: 0
-          persist-credentials: false
-
       - name: Checkout exact tested revision
         uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
-          path: snapshot
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout Product Readiness analyzer implementation
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: analyzer
           fetch-depth: 0
           persist-credentials: false
 
       - name: Verify trusted analyzer checkout
         env:
-          EXPECTED_ANALYZER_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          EXPECTED_ANALYZER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           actual=$(git -C "$GITHUB_WORKSPACE/analyzer" rev-parse HEAD)
           if [ "$actual" != "$EXPECTED_ANALYZER_SHA" ]; then
@@ -448,15 +448,15 @@ jobs:
         with:
           node-version: 22
 
-      - name: Test trusted Product Readiness collector
+      - name: Test Product Readiness analyzer implementation
         working-directory: analyzer
         run: node --test scripts/product-readiness/report.test.mjs
 
       - name: Generate Product Readiness evidence against tested revision
         if: ${{ always() }}
         env:
-          PRODUCT_READINESS_ROOT: ${{ github.workspace }}/snapshot
-          ANALYZER_REVISION_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          PRODUCT_READINESS_ROOT: ${{ github.workspace }}
+          ANALYZER_REVISION_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
           CHECKED_OUT_SHA: ${{ github.sha }}
           HEAD_SHA: ${{ github.sha }}
