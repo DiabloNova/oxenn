@@ -32,8 +32,8 @@ test('collects deterministic, commit-bound metadata without returning source con
     write('.env', 'DO_NOT_READ=secret');
     write('src/app/api/health/ignored.txt', 'ignored');
 
-    const first = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'b'.repeat(40) });
-    const second = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'b'.repeat(40) });
+    const first = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'a'.repeat(40), analyzerRevisionSha: 'c'.repeat(40) });
+    const second = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'a'.repeat(40), analyzerRevisionSha: 'c'.repeat(40) });
     assert.deepEqual(first, second);
     assert.equal(first.revision.binding, 'COMMIT_BOUND');
     assert.equal(first.files.some((file) => file.path === '.env'), false);
