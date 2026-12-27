@@ -33,7 +33,8 @@ function inventory(overrides = {}) {
   return {
     schemaVersion: 1,
     revision: { checkedOutCommitSha: 'b'.repeat(40), sourceCommitSha: HEAD, binding: 'COMMIT_BOUND', ref: 'refs/pull/240/merge' },
-    summary: { truncated: false, fileCount: 1 },
+    scope: { fileContentIncluded: false, staticAnalysisOnly: true },
+    summary: { truncated: false, fileCount: 1, skippedEntryCount: 0 },
     files: [{ path: 'src/features/offers/service.ts', inspection: 'HASHED_AND_SCANNED', sha256: 'c'.repeat(64) }],
     skippedEntries: [],
     ...overrides,
@@ -165,11 +166,19 @@ test('a skipped inventory path remains incomplete rather than being called missi
   mappings.requirements[0] = reviewedEntry();
   const skipped = inventory({
     files: [],
-    summary: { truncated: false, fileCount: 0 },
+    summary: { truncated: false, fileCount: 0, skippedEntryCount: 1 },
     skippedEntries: [{ path: 'src/features/offers', reason: 'SYMLINK_NOT_FOLLOWED' }],
   });
   assert.equal(run(mappings, skipped).requirements[0].state, 'INVENTORY_INCOMPLETE');
   assert.equal(run(mappings, skipped).requirements[0].repositoryPaths[0].status, 'SKIPPED');
+});
+
+
+test('missing skipped-entry provenance makes the repository snapshot incomplete', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry();
+  const malformed = inventory({ skippedEntries: undefined });
+  assert.equal(run(mappings, malformed).requirements[0].state, 'INVENTORY_INCOMPLETE');
 });
 
 test('unbound, stale, and truncated inventories cannot prove repository absence or presence', () => {
