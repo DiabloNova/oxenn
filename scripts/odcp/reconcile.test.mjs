@@ -262,6 +262,7 @@ test('observation, review, and approval timestamps must be chronological and not
     verifiedRecord({ approvedAt: '2026-12-27T10:01:00.000Z' }),
     verifiedRecord({ reviewedAt: '2026-12-27T09:20:00.000Z' }),
     verifiedRecord({ approvedAt: '2026-12-27T09:35:00.000Z' }),
+    verifiedRecord({ recordedAtCommitSha: HEAD }),
   ]) {
     const report = run(mappings, inventory(), {}, [record]);
     assert.equal(report.summary.status, 'INVALID_VERIFIED_EVIDENCE');
