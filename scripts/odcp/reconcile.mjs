@@ -31,7 +31,7 @@ export function parseFunctionalRequirements(markdown) {
   return requirements.sort((a, b) => lexical(a.id, b.id));
 }
 
-export function validateRequirementMappings(registry, requirements) {
+export function validateRequirementMappings(registry, requirements, { now = Date.now() } = {}) {
   const errors = [];
   if (!isRecord(registry)) return ['mapping registry must be an object'];
   for (const key of Object.keys(registry)) {
@@ -52,7 +52,7 @@ export function validateRequirementMappings(registry, requirements) {
   for (const [index, entry] of registry.requirements.entries()) {
     const prefix = 'requirements[' + index + ']';
     if (!isRecord(entry)) { errors.push(prefix + ' must be an object'); continue; }
-    const allowed = ['id', 'status', 'capabilityId', 'repositoryPaths', 'rationale', 'reviewedBy', 'reviewedAt', 'evidence'];
+    const allowed = ['id', 'status', 'capabilityId', 'repositoryPaths', 'rationale', 'reviewedBy', 'reviewedAt'];
     for (const key of Object.keys(entry)) if (!allowed.includes(key)) errors.push(prefix + ' has unknown property: ' + key);
     if (!isNonEmpty(entry.id) || !/^FR-\d{2}$/.test(entry.id)) errors.push(prefix + '.id must be a functional requirement ID');
     else {
@@ -68,43 +68,62 @@ export function validateRequirementMappings(registry, requirements) {
       errors.push(prefix + '.repositoryPaths must contain safe repository-relative paths');
     }
     if (!isNonEmpty(entry.rationale)) errors.push(prefix + '.rationale is required');
-    if (!Array.isArray(entry.evidence)) errors.push(prefix + '.evidence must be an array');
-    else {
-      const evidenceIds = new Set();
-      for (const [evidenceIndex, evidence] of entry.evidence.entries()) {
-        const evidencePrefix = prefix + '.evidence[' + evidenceIndex + ']';
-        if (!isRecord(evidence)) { errors.push(evidencePrefix + ' must be an object'); continue; }
-        for (const key of Object.keys(evidence)) {
-          if (!['id', 'result', 'observedAt', 'revisionScope', 'commitSha', 'sourceRef', 'reviewedBy', 'reviewedAt'].includes(key)) {
-            errors.push(evidencePrefix + ' has unknown property: ' + key);
-          }
-        }
-        if (!isNonEmpty(evidence.id) || evidenceIds.has(evidence.id)) errors.push(evidencePrefix + '.id must be unique and non-empty');
-        else evidenceIds.add(evidence.id);
-        if (!['supports', 'contradicts', 'inconclusive'].includes(evidence.result)) errors.push(evidencePrefix + '.result is invalid');
-        if (!['commit', 'independent'].includes(evidence.revisionScope)) errors.push(evidencePrefix + '.revisionScope is invalid');
-        if (evidence.revisionScope === 'commit' && !SHA_PATTERN.test(evidence.commitSha || '')) errors.push(evidencePrefix + ' commit-scoped evidence requires a full commit SHA');
-        if (evidence.revisionScope === 'independent' && Object.hasOwn(evidence, 'commitSha')) errors.push(evidencePrefix + ' independent evidence must not include commitSha');
-        if (!isNonEmpty(evidence.observedAt) || !Number.isFinite(Date.parse(evidence.observedAt))) errors.push(evidencePrefix + '.observedAt must be a valid timestamp');
-        if (!isNonEmpty(evidence.sourceRef)) errors.push(evidencePrefix + '.sourceRef is required');
-        if (!isNonEmpty(evidence.reviewedBy) || !isNonEmpty(evidence.reviewedAt) ||
-            !Number.isFinite(Date.parse(evidence.reviewedAt))) errors.push(evidencePrefix + ' requires a recorded human review');
-      }
-    }
     if (entry.status === 'unmapped') {
-      if (entry.capabilityId !== null || !Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length !== 0 ||
-          !Array.isArray(entry.evidence) || entry.evidence.length !== 0 || entry.reviewedBy !== null || entry.reviewedAt !== null) {
+      if (entry.capabilityId !== null || !Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length !== 0 || entry.reviewedBy !== null || entry.reviewedAt !== null) {
         errors.push(prefix + ' unmapped entries cannot contain an asserted capability, paths, evidence, or review');
       }
     } else {
       if (!isNonEmpty(entry.capabilityId)) errors.push(prefix + '.capabilityId is required for reviewed mappings');
       if (!Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length === 0) errors.push(prefix + '.repositoryPaths must not be empty for reviewed mappings');
       if (!isNonEmpty(entry.reviewedBy) || !isNonEmpty(entry.reviewedAt) ||
-          !Number.isFinite(Date.parse(entry.reviewedAt))) errors.push(prefix + ' reviewed mappings require a reviewer and timestamp');
+          (!Number.isFinite(Date.parse(entry.reviewedAt)) || Date.parse(entry.reviewedAt) > now)) errors.push(prefix + ' reviewed mappings require a reviewer and a non-future timestamp');
     }
   }
   for (const requirement of requirements) {
     if (!entries.has(requirement.id)) errors.push('missing mapping entry for ' + requirement.id);
+  }
+  return [...new Set(errors)];
+}
+
+
+const EVIDENCE_SHA_PATTERN = /^[a-f0-9]{40}$/i;
+const VERIFIED_EVIDENCE_KEYS = new Set([
+  'id', 'requirementId', 'result', 'revisionScope', 'subjectCommitSha',
+  'observedAt', 'sourceRef', 'reviewedBy', 'reviewedAt',
+  'approvedBy', 'approvedAt', 'recordedAtCommitSha',
+]);
+
+export function validateVerifiedEvidence(records, requirements, { now = Date.now() } = {}) {
+  const errors = [];
+  if (!Array.isArray(records)) return ['verified evidence records must be an array'];
+  const requirementIds = new Set(requirements.map((item) => item.id));
+  const evidenceIds = new Set();
+  for (const [index, record] of records.entries()) {
+    const prefix = 'verifiedEvidence[' + index + ']';
+    if (!isRecord(record)) { errors.push(prefix + ' must be an object'); continue; }
+    for (const key of Object.keys(record)) {
+      if (!VERIFIED_EVIDENCE_KEYS.has(key)) errors.push(prefix + ' has unknown property: ' + key);
+    }
+    if (!isNonEmpty(record.id) || evidenceIds.has(record.id)) errors.push(prefix + '.id must be unique and non-empty');
+    else evidenceIds.add(record.id);
+    if (!requirementIds.has(record.requirementId)) errors.push(prefix + '.requirementId references an unknown requirement');
+    if (!['supports', 'contradicts', 'inconclusive'].includes(record.result)) errors.push(prefix + '.result is invalid');
+    if (!['commit', 'independent'].includes(record.revisionScope)) errors.push(prefix + '.revisionScope is invalid');
+    if (record.revisionScope === 'commit' && !EVIDENCE_SHA_PATTERN.test(record.subjectCommitSha || '')) errors.push(prefix + ' commit-scoped evidence requires subjectCommitSha');
+    if (record.revisionScope === 'independent' && Object.hasOwn(record, 'subjectCommitSha')) errors.push(prefix + ' independent evidence must not include subjectCommitSha');
+    if (!EVIDENCE_SHA_PATTERN.test(record.recordedAtCommitSha || '')) errors.push(prefix + '.recordedAtCommitSha must identify the evidence-recording commit');
+    if (!isNonEmpty(record.sourceRef)) errors.push(prefix + '.sourceRef is required');
+
+    const observedAt = Date.parse(record.observedAt);
+    const reviewedAt = Date.parse(record.reviewedAt);
+    const approvedAt = Date.parse(record.approvedAt);
+    if (![observedAt, reviewedAt, approvedAt].every(Number.isFinite)) {
+      errors.push(prefix + ' observation, review, and approval dates must be valid timestamps');
+    } else if (observedAt > reviewedAt || reviewedAt > approvedAt || approvedAt > now) {
+      errors.push(prefix + ' dates must satisfy observedAt <= reviewedAt <= approvedAt <= reference clock');
+    }
+    if (!isNonEmpty(record.reviewedBy)) errors.push(prefix + '.reviewedBy is required');
+    if (!isNonEmpty(record.approvedBy)) errors.push(prefix + '.approvedBy is required');
   }
   return [...new Set(errors)];
 }
@@ -131,16 +150,20 @@ function ciSummary(ciEvidence, expectedTestedCommitSha) {
 export function buildReconciliation({
   productSpec,
   mappingRegistry,
+  verifiedEvidence = [],
   inventory,
   expectedHeadSha,
   expectedTestedCommitSha = null,
   ciEvidence = {},
-  now = Date.now(),
+  now,
+  clock = () => Date.now(),
   maxEvidenceAgeMs,
 } = {}) {
   if (!SHA_PATTERN.test(expectedHeadSha || '')) throw new TypeError('expectedHeadSha must be a full 40-character commit SHA');
+  const referenceTime = now === undefined ? clock() : now;
+  if (!Number.isFinite(referenceTime)) throw new TypeError('reference clock must return a finite timestamp');
   const requirements = parseFunctionalRequirements(productSpec);
-  const mappingErrors = validateRequirementMappings(mappingRegistry, requirements);
+  const mappingErrors = [...validateRequirementMappings(mappingRegistry, requirements, { now: referenceTime }), ...validateVerifiedEvidence(verifiedEvidence, requirements, { now: referenceTime })];
   const inventoryRevision = inventory?.revision || {};
   const inventoryBinding = inventory?.schemaVersion === 2 && inventoryRevision.binding === 'COMMIT_BOUND' &&
     SHA_PATTERN.test(inventoryRevision.checkedOutCommitSha || '') &&
@@ -190,9 +213,13 @@ export function buildReconciliation({
     if (incomplete.length) return { ...base, repositoryPaths: paths, state: 'INVENTORY_INCOMPLETE', findings: incomplete.map((item) => 'Mapped path could not be verified from the inventory: ' + item.path) };
     if (missing.length) return { ...base, repositoryPaths: paths, state: 'REPOSITORY_DRIFT', findings: missing.map((item) => 'Mapped repository path is missing: ' + item.path) };
 
-    const evidence = deriveEvidenceState(mapping.evidence, {
+    const requirementEvidence = verifiedEvidence.filter((record) => record.requirementId === requirement.id).map((record) => ({
+      ...record,
+      ...(record.revisionScope === 'commit' ? { commitSha: record.subjectCommitSha } : {}),
+    }));
+    const evidence = deriveEvidenceState(requirementEvidence, {
       headSha: expectedHeadSha,
-      now,
+      now: referenceTime,
       ...(maxEvidenceAgeMs === undefined ? {} : { maxAgeMs: maxEvidenceAgeMs }),
     });
     const findings = [];
@@ -238,12 +265,14 @@ export function buildReconciliation({
     allSupported ? 'ALL_REQUIREMENTS_SUPPORTED_BY_REVIEWED_EVIDENCE' : 'REVIEW_REQUIRED';
   return {
     schemaVersion: RECONCILIATION_SCHEMA_VERSION,
-    generatedAt: new Date(now).toISOString(),
+    generatedAt: new Date(referenceTime).toISOString(),
     source: {
       productSpecification: PRODUCT_SPEC_PATH,
       productSpecificationSha256: crypto.createHash('sha256').update(productSpec).digest('hex'),
       mappingRegistry: MAPPING_REGISTRY_PATH,
       mappingRegistrySha256: crypto.createHash('sha256').update(JSON.stringify(mappingRegistry)).digest('hex'),
+      verifiedEvidence: 'docs/architecture/ODCP_VERIFIED_EVIDENCE.json',
+      verifiedEvidenceSha256: crypto.createHash('sha256').update(JSON.stringify(verifiedEvidence)).digest('hex'),
       authority: 'PRODUCT_SPECIFICATION_NORMATIVE_FOR_FUNCTIONAL_MVP_ACCEPTANCE',
     },
     revision: {
@@ -273,7 +302,7 @@ export function buildReconciliation({
     interpretation: [
       'A repository path or static declaration is a navigation signal, not proof of behavior.',
       'Workflow-level CI success is not requirement-level acceptance evidence.',
-      'Only explicitly human-reviewed evidence records are evaluated; evidence must match the target revision or declare itself revision-independent.',
+      'Only independently recorded, reviewed, and approved evidence is evaluated; subjectCommitSha identifies the commit under review, while recordedAtCommitSha identifies the separate commit that records the evidence.',
       'Missing mappings and evidence remain unknown; they are never converted into failed or completed requirements.',
       'Runtime and production-live states remain UNKNOWN unless separately verified by controlled evidence.',
     ],
@@ -282,7 +311,7 @@ export function buildReconciliation({
 
 function parseArguments(argv) {
   const options = {};
-  const allowed = new Set(['--inventory', '--output', '--head-sha', '--tested-commit-sha', '--build-result', '--unit-result', '--isolation-result', '--run-id', '--root']);
+  const allowed = new Set(['--inventory', '--verified-evidence', '--output', '--head-sha', '--tested-commit-sha', '--build-result', '--unit-result', '--isolation-result', '--run-id', '--root']);
   for (let index = 0; index < argv.length; index += 1) {
     const key = argv[index];
     if (!allowed.has(key)) throw new Error('Unknown argument: ' + key);
@@ -304,9 +333,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const productSpec = fs.readFileSync(path.join(root, PRODUCT_SPEC_PATH), 'utf8');
     const mappingRegistry = JSON.parse(fs.readFileSync(path.join(root, MAPPING_REGISTRY_PATH), 'utf8'));
     const inventory = JSON.parse(fs.readFileSync(path.resolve(options.inventory), 'utf8'));
+    const evidencePath = path.resolve(root, options['verified-evidence'] || 'docs/architecture/ODCP_VERIFIED_EVIDENCE.json');
+    const verifiedEvidenceDocument = JSON.parse(fs.readFileSync(evidencePath, 'utf8'));
+    if (verifiedEvidenceDocument.schemaVersion !== 1 || verifiedEvidenceDocument.source?.authority !== 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' || !Array.isArray(verifiedEvidenceDocument.records)) throw new Error('Verified evidence document failed its envelope contract');
     const report = buildReconciliation({
       productSpec,
       mappingRegistry,
+      verifiedEvidence: verifiedEvidenceDocument.records,
       inventory,
       expectedHeadSha: options['head-sha'],
       expectedTestedCommitSha: options['tested-commit-sha'],
