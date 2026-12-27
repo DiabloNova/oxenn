@@ -88,6 +88,10 @@ test('fails closed on invalid limits and marks missing or invalid commit binding
     assert.equal(inventory.revision.checkedOutCommitSha, null);
     assert.equal(inventory.revision.binding, 'UNBOUND');
     assert.equal(inventory.revision.sourceCommitSha, null);
+    const mismatched = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'b'.repeat(40), analyzerRevisionSha: 'c'.repeat(40) });
+    assert.equal(mismatched.revision.binding, 'UNBOUND');
+    const missingAnalyzer = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'a'.repeat(40) });
+    assert.equal(missingAnalyzer.revision.binding, 'UNBOUND');
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
