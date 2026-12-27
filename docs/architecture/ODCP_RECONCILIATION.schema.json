@@ -29,7 +29,8 @@
         "productSpecification",
         "productSpecificationSha256",
         "mappingRegistry",
-        "authority"
+        "authority",
+        "mappingRegistrySha256"
       ],
       "properties": {
         "productSpecification": {
@@ -44,6 +45,10 @@
         },
         "authority": {
           "const": "PRODUCT_SPECIFICATION_NORMATIVE_FOR_FUNCTIONAL_MVP_ACCEPTANCE"
+        },
+        "mappingRegistrySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         }
       }
     },
