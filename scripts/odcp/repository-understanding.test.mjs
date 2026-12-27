@@ -38,6 +38,7 @@ function analyze(root, changedFiles = ['src/domain/core.ts'], overrides = {}) {
     root,
     checkedOutCommitSha: HEAD,
     sourceCommitSha: HEAD,
+    analyzerRevisionSha: 'c'.repeat(40),
   });
   return buildRepositoryUnderstanding({
     root,
@@ -50,7 +51,7 @@ function analyze(root, changedFiles = ['src/domain/core.ts'], overrides = {}) {
 
 test('keeps the versioned report schema aligned with emitted resolution and impact states', () => {
   const schema = JSON.parse(fs.readFileSync(new URL('../../docs/architecture/ODCP_REPOSITORY_UNDERSTANDING.schema.json', import.meta.url), 'utf8'));
-  assert.equal(schema.$id, 'urn:oxenn:odcp:repository-understanding:1');
+  assert.equal(schema.$id, 'urn:oxenn:odcp:repository-understanding:2');
   const resolutions = schema.properties.edges.items.properties.resolution.enum;
   assert.ok(resolutions.includes('STATIC_ASSET'));
   assert.ok(resolutions.includes('UNRESOLVED_LOCAL'));
@@ -201,6 +202,7 @@ test('refuses to parse source content that no longer matches the inventory hash'
       root,
       checkedOutCommitSha: HEAD,
       sourceCommitSha: HEAD,
+    analyzerRevisionSha: 'c'.repeat(40),
     });
     write('src/app/index.ts', 'export const snapshot = "after";');
     const report = buildRepositoryUnderstanding({
@@ -223,6 +225,7 @@ test('rejects unsafe and duplicate inventory paths before graph construction', (
       root,
       checkedOutCommitSha: HEAD,
       sourceCommitSha: HEAD,
+    analyzerRevisionSha: 'c'.repeat(40),
     });
     const unsafe = structuredClone(inventory);
     unsafe.files[0].path = '../outside.ts';
