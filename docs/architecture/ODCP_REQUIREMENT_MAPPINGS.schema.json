@@ -4,63 +4,162 @@
   "title": "ODCP Requirement Mapping Registry",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "source", "requirements"],
+  "required": [
+    "schemaVersion",
+    "source",
+    "requirements"
+  ],
   "properties": {
-    "schemaVersion": { "const": 1 },
+    "schemaVersion": {
+      "const": 1
+    },
     "source": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path", "authority"],
+      "required": [
+        "path",
+        "authority"
+      ],
       "properties": {
-        "path": { "const": "docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md" },
-        "authority": { "const": "NORMATIVE_FUNCTIONAL_ACCEPTANCE" }
+        "path": {
+          "const": "docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md"
+        },
+        "authority": {
+          "const": "NORMATIVE_FUNCTIONAL_ACCEPTANCE"
+        }
       }
     },
     "requirements": {
       "type": "array",
-      "items": { "$ref": "#/$defs/mapping" }
+      "items": {
+        "$ref": "#/$defs/mapping"
+      }
     }
   },
   "$defs": {
     "mapping": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "status", "capabilityId", "repositoryPaths", "rationale", "reviewedBy", "reviewedAt", "evidence"],
+      "required": [
+        "id",
+        "status",
+        "capabilityId",
+        "repositoryPaths",
+        "rationale",
+        "reviewedBy",
+        "reviewedAt",
+        "evidence"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^FR-[0-9]{2}$" },
-        "status": { "enum": ["unmapped", "reviewed"] },
-        "capabilityId": { "type": ["string", "null"] },
+        "id": {
+          "type": "string",
+          "pattern": "^FR-[0-9]{2}$"
+        },
+        "status": {
+          "enum": [
+            "unmapped",
+            "reviewed"
+          ]
+        },
+        "capabilityId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "repositoryPaths": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?/)(?!.*\\\\).+$" }
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?![A-Za-z]:)(?!.*[*?])(?!.*[\\u0000-\\u001F])(?!.*(?:^|/)\\.\\.?/)(?!.*\\\\).+$"
+          }
         },
-        "rationale": { "type": "string", "minLength": 1 },
-        "reviewedBy": { "type": ["string", "null"] },
-        "reviewedAt": { "type": ["string", "null"], "format": "date-time" },
-        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } }
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewedBy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reviewedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
       },
       "allOf": [
         {
-          "if": { "properties": { "status": { "const": "unmapped" } }, "required": ["status"] },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unmapped"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
           "then": {
             "properties": {
-              "capabilityId": { "type": "null" },
-              "repositoryPaths": { "maxItems": 0 },
-              "reviewedBy": { "type": "null" },
-              "reviewedAt": { "type": "null" },
-              "evidence": { "maxItems": 0 }
+              "capabilityId": {
+                "type": "null"
+              },
+              "repositoryPaths": {
+                "maxItems": 0
+              },
+              "reviewedBy": {
+                "type": "null"
+              },
+              "reviewedAt": {
+                "type": "null"
+              },
+              "evidence": {
+                "maxItems": 0
+              }
             }
           }
         },
         {
-          "if": { "properties": { "status": { "const": "reviewed" } }, "required": ["status"] },
+          "if": {
+            "properties": {
+              "status": {
+                "const": "reviewed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
           "then": {
             "properties": {
-              "capabilityId": { "type": "string", "minLength": 1 },
-              "repositoryPaths": { "minItems": 1 },
-              "reviewedBy": { "type": "string", "minLength": 1 },
-              "reviewedAt": { "type": "string", "format": "date-time" }
+              "capabilityId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "repositoryPaths": {
+                "minItems": 1
+              },
+              "reviewedBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reviewedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
             }
           }
         }
@@ -69,25 +168,90 @@
     "evidence": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "result", "observedAt", "revisionScope", "sourceRef", "reviewedBy", "reviewedAt"],
+      "required": [
+        "id",
+        "result",
+        "observedAt",
+        "revisionScope",
+        "sourceRef",
+        "reviewedBy",
+        "reviewedAt"
+      ],
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "result": { "enum": ["supports", "contradicts", "inconclusive"] },
-        "observedAt": { "type": "string", "format": "date-time" },
-        "revisionScope": { "enum": ["commit", "independent"] },
-        "commitSha": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
-        "sourceRef": { "type": "string", "minLength": 1 },
-        "reviewedBy": { "type": "string", "minLength": 1 },
-        "reviewedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result": {
+          "enum": [
+            "supports",
+            "contradicts",
+            "inconclusive"
+          ]
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revisionScope": {
+          "enum": [
+            "commit",
+            "independent"
+          ]
+        },
+        "commitSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "sourceRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewedBy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "allOf": [
         {
-          "if": { "properties": { "revisionScope": { "const": "commit" } }, "required": ["revisionScope"] },
-          "then": { "required": ["commitSha"] }
+          "if": {
+            "properties": {
+              "revisionScope": {
+                "const": "commit"
+              }
+            },
+            "required": [
+              "revisionScope"
+            ]
+          },
+          "then": {
+            "required": [
+              "commitSha"
+            ]
+          }
         },
         {
-          "if": { "properties": { "revisionScope": { "const": "independent" } }, "required": ["revisionScope"] },
-          "then": { "not": { "required": ["commitSha"] } }
+          "if": {
+            "properties": {
+              "revisionScope": {
+                "const": "independent"
+              }
+            },
+            "required": [
+              "revisionScope"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "commitSha"
+              ]
+            }
+          }
         }
       ]
     }
