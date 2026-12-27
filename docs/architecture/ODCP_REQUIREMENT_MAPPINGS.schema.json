@@ -47,8 +47,7 @@
         "repositoryPaths",
         "rationale",
         "reviewedBy",
-        "reviewedAt",
-        "evidence"
+        "reviewedAt"
       ],
       "properties": {
         "id": {
@@ -92,12 +91,6 @@
             "null"
           ],
           "format": "date-time"
-        },
-        "evidence": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/evidence"
-          }
         }
       },
       "allOf": [
@@ -160,96 +153,6 @@
                 "type": "string",
                 "format": "date-time"
               }
-            }
-          }
-        }
-      ]
-    },
-    "evidence": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "result",
-        "observedAt",
-        "revisionScope",
-        "sourceRef",
-        "reviewedBy",
-        "reviewedAt"
-      ],
-      "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "result": {
-          "enum": [
-            "supports",
-            "contradicts",
-            "inconclusive"
-          ]
-        },
-        "observedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "revisionScope": {
-          "enum": [
-            "commit",
-            "independent"
-          ]
-        },
-        "commitSha": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{40}$"
-        },
-        "sourceRef": {
-          "type": "string",
-          "minLength": 1
-        },
-        "reviewedBy": {
-          "type": "string",
-          "minLength": 1
-        },
-        "reviewedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "revisionScope": {
-                "const": "commit"
-              }
-            },
-            "required": [
-              "revisionScope"
-            ]
-          },
-          "then": {
-            "required": [
-              "commitSha"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "revisionScope": {
-                "const": "independent"
-              }
-            },
-            "required": [
-              "revisionScope"
-            ]
-          },
-          "then": {
-            "not": {
-              "required": [
-                "commitSha"
-              ]
             }
           }
         }
