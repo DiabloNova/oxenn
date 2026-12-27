@@ -51,8 +51,7 @@
         "reviewedBy",
         "reviewedAt",
         "approvedBy",
-        "approvedAt",
-        "recordedAtCommitSha"
+        "approvedAt"
       ],
       "properties": {
         "id": {
@@ -103,10 +102,6 @@
         "approvedAt": {
           "type": "string",
           "format": "date-time"
-        },
-        "recordedAtCommitSha": {
-          "type": "string",
-          "pattern": "^[a-f0-9]{40}$"
         }
       },
       "allOf": [
