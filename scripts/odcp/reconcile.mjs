@@ -156,7 +156,7 @@ export function buildReconciliation({
   const skippedEntries = Array.isArray(inventory?.skippedEntries) ? inventory.skippedEntries : [];
   const skippedPath = (repositoryPath) => skippedEntries.some((entry) => isRecord(entry) &&
     isNonEmpty(entry.path) && (repositoryPath === entry.path || repositoryPath.startsWith(entry.path + '/')));
-  const mappingById = new Map((Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).map((entry) => [entry.id, entry]));
+  const mappingById = new Map((Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).filter(isRecord).map((entry) => [entry.id, entry]));
   const reportRequirements = requirements.map((requirement) => {
     const mapping = mappingById.get(requirement.id);
     const base = { ...requirement, mappingStatus: ['unmapped', 'reviewed'].includes(mapping?.status) ? mapping.status : 'missing', repositoryPaths: [], evidence: { state: 'UNKNOWN', currentEvidenceIds: [], staleEvidenceIds: [], invalidEvidenceIds: [] } };
