@@ -142,7 +142,7 @@ export function buildRepositoryInventory({ root = process.cwd(), checkedOutCommi
       binding: validSha(checkedOutCommitSha) && validSha(sourceCommitSha) &&
         checkedOutCommitSha.toLowerCase() === sourceCommitSha.toLowerCase() && validSha(analyzerRevisionSha)
         ? 'COMMIT_BOUND' : 'UNBOUND',
-      ref: process.env.GITHUB_REF || null,
+      ref: process.env.ODCP_SOURCE_REF || process.env.GITHUB_REF || null,
     },
     scope: { roots: [...ROOTS], excludedDirectoryNames: [...SKIP_DIRS].sort(), sensitiveFileNamesExcluded: true, fileContentIncluded: false, staticAnalysisOnly: true },
     summary: { fileCount: state.files.length, categoryCounts, declarationCounts, missingRoots: sorted(state.missingRoots), skippedEntryCount: state.skipped.length, truncated: state.truncated, totalBytes: state.totalBytes, limits: { maxFileBytes, maxFiles, maxTotalBytes } },
