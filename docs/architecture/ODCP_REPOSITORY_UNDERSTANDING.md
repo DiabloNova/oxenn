@@ -32,13 +32,14 @@ The implementation reuses the installed TypeScript compiler API and the existing
 
 The command consumes the JSON artifact produced by \`repository-inventory.mjs\`. It refuses to analyze an inventory unless:
 - the inventory schema version is supported;
-- the source PR/head SHA exactly matches the requested head SHA;
-- the checked-out commit SHA is valid and the inventory is commit-bound;
+- the source snapshot SHA and checked-out SHA both exactly match the requested source head;
+- the analyzer revision SHA is valid and recorded;
+- the inventory is commit-bound to the exact scanned tree;
 - the inventory is not truncated;
 - file and skipped-entry counts are internally consistent;
 - the inventory explicitly declares metadata-only/static-analysis scope.
 
-The report records the inventory hash, TypeScript configuration hash, package manifest hash, source head, checked-out commit, and optional base commit. Before parsing each source file, the engine recomputes its SHA-256 and byte length and rejects any mismatch with the inventory snapshot. Source bodies are read locally for AST parsing but are never copied into the report or artifact.
+The report records the inventory hash, TypeScript configuration hash, package manifest hash, source snapshot, trusted analyzer revision, tested CI commit, and optional base commit. Before parsing each source file, the engine recomputes its SHA-256 and byte length and rejects any mismatch with the inventory snapshot. Source bodies are read locally for AST parsing but are never copied into the report or artifact.
 
 ## Graph model
 
@@ -83,7 +84,7 @@ The engine constructs reverse adjacency from local module edges. Given a changed
 - cycles are guarded by a visited set;
 - a dependent reached through multiple paths is reported once at its shortest discovered depth.
 
-For pull requests and pushes, the CLI can derive the change set from \`git diff --name-status --find-renames BASE...HEAD\`. The CI job supplies the event base SHA and source head SHA. If the comparison cannot be established, the report records \`DIFF_UNAVAILABLE\`; it does not claim that no files changed.
+For pull requests and pushes, the CLI can derive the change set from \`git diff --name-status --find-renames BASE...HEAD\`. The ODCP evidence job supplies the event base SHA and source head SHA while keeping the tested CI commit separate. If the comparison cannot be established, the report records \`DIFF_UNAVAILABLE\`; it does not claim that no files changed.
 
 Project-wide configuration changes (including package manifests/lockfiles, TypeScript, Next.js, Vitest, ESLint, Drizzle configuration, and GitHub Actions workflows) are identified separately as \`PROJECT_CONFIGURATION_CHANGE\`. This is a broad impact signal, not an invented list of every affected source file.
 
@@ -133,7 +134,8 @@ node scripts/odcp/repository-understanding.mjs \\
   --inventory ./repository-inventory.json \\
   --output ./repository-understanding.json \\
   --head-sha <40-character-source-head-sha> \\
-  --base-sha <40-character-base-sha>
+  --base-sha <40-character-base-sha> \\
+  --root <source-snapshot-directory>
 \`\`\`
 
 The command writes a machine-readable report. The JSON Schema is \`ODCP_REPOSITORY_UNDERSTANDING.schema.json\`.
