@@ -245,8 +245,8 @@ jobs:
         with:
           node-version: 22
 
-      - name: Test ODCP contracts and repository inventory
-        run: node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/reconcile.test.mjs
+      - name: Test ODCP contracts and repository analysis
+        run: node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/repository-understanding.test.mjs scripts/odcp/reconcile.test.mjs
 
       - name: Generate commit-bound ODCP repository inventory
         env:
@@ -259,6 +259,31 @@ jobs:
         with:
           name: oxenn-odcp-inventory-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/oxenn-repository-inventory.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Generate ODCP repository understanding and dependency impact
+        if: success()
+        env:
+          ODCP_SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          ODCP_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+        run: |
+          args=(
+            --inventory "$RUNNER_TEMP/oxenn-repository-inventory.json"
+            --output "$RUNNER_TEMP/oxenn-repository-understanding.json"
+            --head-sha "$ODCP_SOURCE_HEAD"
+          )
+          if [[ "$ODCP_BASE_SHA" =~ ^[a-f0-9]{40}$ ]] && [[ "$ODCP_BASE_SHA" != "0000000000000000000000000000000000000000" ]]; then
+            args+=(--base-sha "$ODCP_BASE_SHA")
+          fi
+          node scripts/odcp/repository-understanding.mjs "${args[@]}"
+
+      - name: Upload ODCP repository understanding and impact report
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: oxenn-odcp-understanding-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/oxenn-repository-understanding.json
           if-no-files-found: error
           retention-days: 14
 
