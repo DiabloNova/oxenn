@@ -77,7 +77,7 @@
           "line": { "type": "integer", "minimum": 1 },
           "from": { "type": "string", "minLength": 1 },
           "to": { "type": ["string", "null"] },
-          "resolution": { "enum": ["LOCAL", "LOCAL_NOT_IN_INVENTORY", "EXTERNAL_PACKAGE", "NODE_BUILTIN", "UNRESOLVED_LOCAL", "UNRESOLVED_EXTERNAL", "NON_LITERAL"] },
+          "resolution": { "enum": ["LOCAL", "LOCAL_NOT_IN_INVENTORY", "EXTERNAL_PACKAGE", "NODE_BUILTIN", "STATIC_ASSET", "UNRESOLVED_LOCAL", "UNRESOLVED_EXTERNAL", "NON_LITERAL"] },
           "packageName": { "type": ["string", "null"] },
           "packageVersion": { "type": ["string", "null"] },
           "dependencyDeclaration": { "type": ["string", "null"] }
