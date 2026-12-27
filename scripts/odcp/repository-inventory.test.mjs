@@ -26,6 +26,8 @@ test('collects deterministic, commit-bound metadata without returning source con
     write('src/lib/inngest/functions.ts', 'export const syncWorkspace = inngest.createFunction({}, {}, async () => {});');
     write('database/schema/users.ts', 'export const users = pgTable("users", {});\nexport const state = pgEnum("state", []);');
     write('tests/account.test.ts', 'test("account", () => {});');
+    write('src/core/module.mts', 'export const modernModule = true;');
+    write('src/core/legacy.cts', 'export const legacyModule = true;');
     write('.github/workflows/ci.yml', 'name: CI');
     write('.env', 'DO_NOT_READ=secret');
     write('src/app/api/health/ignored.txt', 'ignored');
@@ -36,6 +38,8 @@ test('collects deterministic, commit-bound metadata without returning source con
     assert.equal(first.revision.binding, 'COMMIT_BOUND');
     assert.equal(first.files.some((file) => file.path === '.env'), false);
     assert.equal(first.files.some((file) => file.path.endsWith('ignored.txt')), false);
+    assert.equal(first.files.some((file) => file.path === 'src/core/module.mts'), true);
+    assert.equal(first.files.some((file) => file.path === 'src/core/legacy.cts'), true);
     assert.equal(JSON.stringify(first).includes('DO_NOT_READ'), false);
     assert.equal(JSON.stringify(first).includes('return Response.json'), false);
 
