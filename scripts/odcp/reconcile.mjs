@@ -146,7 +146,9 @@ export function buildReconciliation({
     SHA_PATTERN.test(inventoryRevision.checkedOutCommitSha || '') &&
     inventoryRevision.checkedOutCommitSha === expectedHeadSha &&
     inventoryRevision.sourceCommitSha === expectedHeadSha &&
-    SHA_PATTERN.test(inventoryRevision.analyzerRevisionSha || '');
+    SHA_PATTERN.test(inventoryRevision.analyzerRevisionSha || '') &&
+    SHA_PATTERN.test(expectedTestedCommitSha || '') &&
+    inventoryRevision.testedCommitSha === expectedTestedCommitSha;
   const inventoryStale = inventoryRevision.binding === 'COMMIT_BOUND' &&
     (inventoryRevision.sourceCommitSha !== expectedHeadSha || inventoryRevision.checkedOutCommitSha !== expectedHeadSha);
   const inventoryTruncated = inventory?.summary?.truncated === true;
