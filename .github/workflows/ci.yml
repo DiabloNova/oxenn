@@ -416,24 +416,46 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout tested revision with history for PR diff
+      - name: Checkout trusted Product Readiness analyzer
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: analyzer
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout exact tested revision
         uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
+          path: snapshot
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Verify trusted analyzer checkout
+        env:
+          EXPECTED_ANALYZER_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          actual=$(git -C "$GITHUB_WORKSPACE/analyzer" rev-parse HEAD)
+          if [ "$actual" != "$EXPECTED_ANALYZER_SHA" ]; then
+            echo "::error::Product Readiness analyzer checkout does not match the declared analyzer revision."
+            exit 1
+          fi
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v7
         with:
           node-version: 22
 
-      - name: Test product readiness evidence collector
+      - name: Test trusted Product Readiness collector
+        working-directory: analyzer
         run: node --test scripts/product-readiness/report.test.mjs
 
-      - name: Generate product readiness evidence
+      - name: Generate Product Readiness evidence against tested revision
         if: ${{ always() }}
         env:
+          PRODUCT_READINESS_ROOT: ${{ github.workspace }}/snapshot
+          ANALYZER_REVISION_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
           CHECKED_OUT_SHA: ${{ github.sha }}
           HEAD_SHA: ${{ github.sha }}
@@ -442,7 +464,7 @@ jobs:
           UNIT_TESTS_RESULT: ${{ needs.unit-tests.result }}
           ISOLATION_SUITE_RESULT: ${{ needs.isolation-suite-gate.result }}
           PRODUCT_READINESS_OUTPUT_DIR: ${{ runner.temp }}/oxenn-product-readiness
-        run: node scripts/product-readiness/report.mjs
+        run: node "$GITHUB_WORKSPACE/analyzer/scripts/product-readiness/report.mjs"
 
       - name: Publish readiness report artifact
         if: always()
