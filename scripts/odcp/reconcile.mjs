@@ -429,7 +429,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         findRecordingCommit: (record) => {
           const history = execFileSync('git', [
             'log', '--reverse', '--full-history', '--format=%H', evidenceSourceCommitSha, '--', evidenceSourceRelativePath,
-          ], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim().split(/\\r?\\n/).filter(Boolean);
+          ], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim().split(/\r?\n/).filter(Boolean);
           const introductions = [];
           for (const commitSha of history) {
             let document;
@@ -439,7 +439,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
             if (versions.length !== 1 || !isDeepStrictEqual(versions[0], record)) continue;
             const parents = execFileSync('git', ['rev-list', '--parents', '-n', '1', commitSha], {
               cwd: evidenceSourceRoot, encoding: 'utf8',
-            }).trim().split(/\\s+/).slice(1);
+            }).trim().split(/\s+/).slice(1);
             const existedInParent = parents.some((parentSha) => {
               try {
                 const parentDocument = readEvidenceAtCommit(parentSha);
