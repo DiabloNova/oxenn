@@ -32,7 +32,7 @@ function inventory(overrides = {}) {
   return {
     schemaVersion: 1,
     revision: { checkedOutCommitSha: 'b'.repeat(40), sourceCommitSha: HEAD, binding: 'COMMIT_BOUND', ref: 'refs/pull/240/merge' },
-    summary: { truncated: false },
+    summary: { truncated: false, fileCount: 1 },
     files: [{ path: 'src/features/offers/service.ts', inspection: 'HASHED_AND_SCANNED', sha256: 'c'.repeat(64) }],
     ...overrides,
   };
@@ -148,6 +148,14 @@ test('invalid mappings fail closed and unknown requirements cannot be added', ()
   const malformed = registry({ requirements: [reviewedEntry({ repositoryPaths: ['../escape'] })] });
   assert.ok(validateRequirementMappings(malformed, requirements).length > 0);
   assert.equal(run(malformed).summary.status, 'INVALID_MAPPING_REGISTRY');
+});
+
+
+test('inconsistent inventory summaries are incomplete, not evidence of absence', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry();
+  const malformed = inventory({ summary: { truncated: false, fileCount: 2 } });
+  assert.equal(run(mappings, malformed).requirements[0].state, 'INVENTORY_INCOMPLETE');
 });
 
 test('workflow evidence must identify the same PR head and never acts as requirement proof', () => {
