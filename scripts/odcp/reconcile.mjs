@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveEvidenceState } from './contracts.mjs';
 
-export const RECONCILIATION_SCHEMA_VERSION = 1;
+export const RECONCILIATION_SCHEMA_VERSION = 2;
 export const PRODUCT_SPEC_PATH = 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md';
 export const MAPPING_REGISTRY_PATH = 'docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json';
 const SHA_PATTERN = /^[a-f0-9]{40}$/i;
@@ -109,18 +109,19 @@ export function validateRequirementMappings(registry, requirements) {
   return [...new Set(errors)];
 }
 
-function ciSummary(ciEvidence, expectedHeadSha) {
+function ciSummary(ciEvidence, expectedTestedCommitSha) {
   const checks = ['buildAndTest', 'unitTests', 'isolationSuite'].map((name) => ({
     name,
     result: CI_RESULTS.has(ciEvidence?.[name]) ? ciEvidence[name] : 'unknown',
   }));
-  const bound = ciEvidence?.headSha === expectedHeadSha && isNonEmpty(ciEvidence?.runId);
+  const bound = SHA_PATTERN.test(expectedTestedCommitSha || '') &&
+    ciEvidence?.testedCommitSha === expectedTestedCommitSha && isNonEmpty(ciEvidence?.runId);
   const status = !bound ? 'UNBOUND' :
     checks.every((check) => check.result === 'success') ? 'PASS' :
     checks.some((check) => check.result === 'failure' || check.result === 'cancelled') ? 'FAIL' : 'INCOMPLETE';
   return {
     runId: bound ? String(ciEvidence.runId) : null,
-    headSha: bound ? expectedHeadSha : null,
+    testedCommitSha: bound ? expectedTestedCommitSha : null,
     status,
     checks,
     scope: 'WORKFLOW_LEVEL_ONLY_NOT_REQUIREMENT_LEVEL_PROOF',
@@ -132,6 +133,7 @@ export function buildReconciliation({
   mappingRegistry,
   inventory,
   expectedHeadSha,
+  expectedTestedCommitSha = null,
   ciEvidence = {},
   now = Date.now(),
   maxEvidenceAgeMs,
@@ -140,11 +142,13 @@ export function buildReconciliation({
   const requirements = parseFunctionalRequirements(productSpec);
   const mappingErrors = validateRequirementMappings(mappingRegistry, requirements);
   const inventoryRevision = inventory?.revision || {};
-  const inventoryBinding = inventory?.schemaVersion === 1 && inventoryRevision.binding === 'COMMIT_BOUND' &&
+  const inventoryBinding = inventory?.schemaVersion === 2 && inventoryRevision.binding === 'COMMIT_BOUND' &&
     SHA_PATTERN.test(inventoryRevision.checkedOutCommitSha || '') &&
-    inventoryRevision.sourceCommitSha === expectedHeadSha;
+    inventoryRevision.checkedOutCommitSha === expectedHeadSha &&
+    inventoryRevision.sourceCommitSha === expectedHeadSha &&
+    SHA_PATTERN.test(inventoryRevision.analyzerRevisionSha || '');
   const inventoryStale = inventoryRevision.binding === 'COMMIT_BOUND' &&
-    inventoryRevision.sourceCommitSha !== expectedHeadSha;
+    (inventoryRevision.sourceCommitSha !== expectedHeadSha || inventoryRevision.checkedOutCommitSha !== expectedHeadSha);
   const inventoryTruncated = inventory?.summary?.truncated === true;
   const inventoryFileRecords = Array.isArray(inventory?.files) ? inventory.files : [];
   const skippedEntries = Array.isArray(inventory?.skippedEntries) ? inventory.skippedEntries : [];
@@ -219,7 +223,7 @@ export function buildReconciliation({
 
   const counts = {};
   for (const item of reportRequirements) counts[item.state] = (counts[item.state] || 0) + 1;
-  const ci = ciSummary(ciEvidence, expectedHeadSha);
+  const ci = ciSummary(ciEvidence, expectedTestedCommitSha);
   const inventoryState = !inventoryBinding ? (inventoryStale ? 'STALE' : 'UNBOUND') :
     inventoryTruncated ? 'TRUNCATED' : !inventoryUsable ? 'INCOMPLETE' : 'COMMIT_BOUND_COMPLETE';
   const hasConflict = reportRequirements.some((item) => ['CONFLICTED', 'CONTRADICTED'].includes(item.state));
@@ -243,6 +247,10 @@ export function buildReconciliation({
       expectedHeadSha,
       checkedOutCommitSha: inventoryRevision.checkedOutCommitSha || null,
       sourceCommitSha: inventoryRevision.sourceCommitSha || null,
+      analyzerRevisionSha: inventoryRevision.analyzerRevisionSha || null,
+      testedCommitSha: inventoryRevision.testedCommitSha || null,
+      expectedTestedCommitSha: SHA_PATTERN.test(expectedTestedCommitSha || '') ? expectedTestedCommitSha : null,
+      baseSha: inventoryRevision.baseSha || null,
       inventoryBinding: inventoryState,
     },
     verification: {
@@ -271,7 +279,7 @@ export function buildReconciliation({
 
 function parseArguments(argv) {
   const options = {};
-  const allowed = new Set(['--inventory', '--output', '--head-sha', '--build-result', '--unit-result', '--isolation-result', '--run-id']);
+  const allowed = new Set(['--inventory', '--output', '--head-sha', '--tested-commit-sha', '--build-result', '--unit-result', '--isolation-result', '--run-id', '--root']);
   for (let index = 0; index < argv.length; index += 1) {
     const key = argv[index];
     if (!allowed.has(key)) throw new Error('Unknown argument: ' + key);
@@ -280,7 +288,7 @@ function parseArguments(argv) {
     options[key.slice(2)] = value;
     index += 1;
   }
-  for (const required of ['inventory', 'output', 'head-sha']) {
+  for (const required of ['inventory', 'output', 'head-sha', 'tested-commit-sha']) {
     if (!options[required]) throw new Error('--' + required + ' is required');
   }
   return options;
@@ -289,7 +297,7 @@ function parseArguments(argv) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const options = parseArguments(process.argv.slice(2));
-    const root = process.cwd();
+    const root = path.resolve(options.root || process.cwd());
     const productSpec = fs.readFileSync(path.join(root, PRODUCT_SPEC_PATH), 'utf8');
     const mappingRegistry = JSON.parse(fs.readFileSync(path.join(root, MAPPING_REGISTRY_PATH), 'utf8'));
     const inventory = JSON.parse(fs.readFileSync(path.resolve(options.inventory), 'utf8'));
@@ -298,8 +306,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       mappingRegistry,
       inventory,
       expectedHeadSha: options['head-sha'],
+      expectedTestedCommitSha: options['tested-commit-sha'],
       ciEvidence: {
-        headSha: options['head-sha'],
+        testedCommitSha: options['tested-commit-sha'],
         runId: options['run-id'] || process.env.GITHUB_RUN_ID || null,
         buildAndTest: options['build-result'] || 'unknown',
         unitTests: options['unit-result'] || 'unknown',
