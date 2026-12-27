@@ -23,8 +23,8 @@ function registry(overrides = {}) {
     schemaVersion: 1,
     source: { path: 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md', authority: 'NORMATIVE_FUNCTIONAL_ACCEPTANCE' },
     requirements: [
-      { id: 'FR-01', status: 'unmapped', capabilityId: null, repositoryPaths: [], rationale: 'Not yet reviewed.', reviewedBy: null, reviewedAt: null, evidence: [] },
-      { id: 'FR-02', status: 'unmapped', capabilityId: null, repositoryPaths: [], rationale: 'Not yet reviewed.', reviewedBy: null, reviewedAt: null, evidence: [] },
+      { id: 'FR-01', status: 'unmapped', capabilityId: null, repositoryPaths: [], rationale: 'Not yet reviewed.', reviewedBy: null, reviewedAt: null },
+      { id: 'FR-02', status: 'unmapped', capabilityId: null, repositoryPaths: [], rationale: 'Not yet reviewed.', reviewedBy: null, reviewedAt: null },
     ],
     ...overrides,
   };
