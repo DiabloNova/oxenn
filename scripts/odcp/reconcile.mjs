@@ -92,7 +92,7 @@ const EVIDENCE_SHA_PATTERN = /^[a-f0-9]{40}$/;
 const VERIFIED_EVIDENCE_KEYS = new Set([
   'id', 'requirementId', 'result', 'revisionScope', 'subjectCommitSha',
   'observedAt', 'sourceRef', 'reviewedBy', 'reviewedAt',
-  'approvedBy', 'approvedAt', 'recordedAtCommitSha',
+  'approvedBy', 'approvedAt',
 ]);
 
 export function validateVerifiedEvidence(records, requirements, { now = Date.now(), mappingRegistry } = {}) {
@@ -114,9 +114,7 @@ export function validateVerifiedEvidence(records, requirements, { now = Date.now
     if (!['supports', 'contradicts', 'inconclusive'].includes(record.result)) errors.push(prefix + '.result is invalid');
     if (!['commit', 'independent'].includes(record.revisionScope)) errors.push(prefix + '.revisionScope is invalid');
     if (record.revisionScope === 'commit' && !EVIDENCE_SHA_PATTERN.test(record.subjectCommitSha || '')) errors.push(prefix + ' commit-scoped evidence requires subjectCommitSha');
-    if (record.revisionScope === 'commit' && record.subjectCommitSha === record.recordedAtCommitSha) errors.push(prefix + ' subjectCommitSha and recordedAtCommitSha must identify separate commits');
     if (record.revisionScope === 'independent' && Object.hasOwn(record, 'subjectCommitSha')) errors.push(prefix + ' independent evidence must not include subjectCommitSha');
-    if (!EVIDENCE_SHA_PATTERN.test(record.recordedAtCommitSha || '')) errors.push(prefix + '.recordedAtCommitSha must identify the evidence-recording commit');
     if (!isNonEmpty(record.sourceRef)) errors.push(prefix + '.sourceRef is required');
 
     const observedAt = Date.parse(record.observedAt);
@@ -133,39 +131,54 @@ export function validateVerifiedEvidence(records, requirements, { now = Date.now
   return [...new Set(errors)];
 }
 
-export function validateEvidenceRecordingProvenance(records, {
-  evidenceSourceCommitSha,
-  isAncestor,
-  readEvidenceAtCommit,
+export function resolveEvidenceRecordingProvenance(records, {
+  evidenceSourceCommitSha, findRecordingCommit, isAncestor, readEvidenceAtCommit,
 } = {}) {
   const errors = [];
-  if (!SHA_PATTERN.test(evidenceSourceCommitSha || '')) return ['verified evidence source must identify a full commit SHA'];
-  if (typeof isAncestor !== 'function' || typeof readEvidenceAtCommit !== 'function') {
-    return ['verified evidence provenance requires commit ancestry and historical source readers'];
+  const recordingCommits = {};
+  if (!SHA_PATTERN.test(evidenceSourceCommitSha || '')) return { errors: ['verified evidence source must identify a full commit SHA'], recordingCommits };
+  if (typeof findRecordingCommit !== 'function' || typeof isAncestor !== 'function' || typeof readEvidenceAtCommit !== 'function') {
+    return { errors: ['verified evidence provenance requires Git-history, commit ancestry, and historical source readers'], recordingCommits };
   }
   for (const [index, record] of records.entries()) {
     const prefix = 'verifiedEvidence[' + index + ']';
-    if (!isRecord(record) || !SHA_PATTERN.test(record.recordedAtCommitSha || '')) continue;
+    if (!isRecord(record) || !isNonEmpty(record.id)) continue;
+    let recordingSha = null;
+    try { recordingSha = findRecordingCommit(record, evidenceSourceCommitSha); } catch {}
+    if (!SHA_PATTERN.test(recordingSha || '')) {
+      errors.push(prefix + ' recording commit could not be uniquely derived from trusted Git history');
+      continue;
+    }
+    if (record.revisionScope === 'commit' && recordingSha === record.subjectCommitSha) {
+      errors.push(prefix + ' subject commit and evidence-recording commit must be separate commits');
+      continue;
+    }
     let ancestor = false;
-    try { ancestor = isAncestor(record.recordedAtCommitSha, evidenceSourceCommitSha) === true; } catch {}
+    try { ancestor = isAncestor(recordingSha, evidenceSourceCommitSha) === true; } catch {}
     if (!ancestor) {
-      errors.push(prefix + '.recordedAtCommitSha is not an ancestor of the trusted evidence source commit');
+      errors.push(prefix + ' derived recording commit is not an ancestor of the trusted evidence source commit');
       continue;
     }
     let historicalDocument;
-    try { historicalDocument = readEvidenceAtCommit(record.recordedAtCommitSha); } catch {}
+    try { historicalDocument = readEvidenceAtCommit(recordingSha); } catch {}
     if (!isRecord(historicalDocument) || historicalDocument.schemaVersion !== 1 ||
         historicalDocument.source?.authority !== 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' ||
         !Array.isArray(historicalDocument.records)) {
-      errors.push(prefix + ' recording commit does not contain a valid verified-evidence document');
+      errors.push(prefix + ' derived recording commit does not contain a valid verified-evidence document');
       continue;
     }
     const matchingVersions = historicalDocument.records.filter((item) => item?.id === record.id);
     if (matchingVersions.length !== 1 || !isDeepStrictEqual(matchingVersions[0], record)) {
-      errors.push(prefix + ' does not exactly match one unique record stored at recordedAtCommitSha');
+      errors.push(prefix + ' does not exactly match one unique record stored in the derived historical commit');
+      continue;
     }
+    recordingCommits[record.id] = recordingSha;
   }
-  return [...new Set(errors)];
+  return { errors: [...new Set(errors)], recordingCommits };
+}
+
+export function validateEvidenceRecordingProvenance(records, options = {}) {
+  return resolveEvidenceRecordingProvenance(records, options).errors;
 }
 
 function ciSummary(ciEvidence, expectedTestedCommitSha) {
@@ -200,6 +213,7 @@ export function buildReconciliation({
   clock = () => Date.now(),
   maxEvidenceAgeMs,
   verifiedEvidenceProvenanceErrors = [],
+  verifiedEvidenceRecordingCommits = {},
   verifiedEvidenceSourceCommitSha = null,
 } = {}) {
   if (!SHA_PATTERN.test(expectedHeadSha || '')) throw new TypeError('expectedHeadSha must be a full 40-character commit SHA');
@@ -294,7 +308,7 @@ export function buildReconciliation({
           id: record.id,
           revisionScope: record.revisionScope,
           subjectCommitSha: record.subjectCommitSha ?? null,
-          recordedAtCommitSha: record.recordedAtCommitSha,
+          recordedAtCommitSha: verifiedEvidenceRecordingCommits[record.id] ?? null,
           observedAt: record.observedAt,
           reviewedAt: record.reviewedAt,
           approvedAt: record.approvedAt,
@@ -360,7 +374,7 @@ export function buildReconciliation({
     interpretation: [
       'A repository path or static declaration is a navigation signal, not proof of behavior.',
       'Workflow-level CI success is not requirement-level acceptance evidence.',
-      'Only independently recorded, reviewed, and approved evidence is evaluated; subjectCommitSha identifies the commit under review, while recordedAtCommitSha identifies the separate commit that records the evidence.',
+      'Only independently recorded, reviewed, and approved evidence is evaluated; subjectCommitSha identifies the commit under review, while the reporting-only recordedAtCommitSha is derived from trusted Git history and is not embedded in the evidence record.',
       'Missing mappings and evidence remain unknown; they are never converted into failed or completed requirements.',
       'Runtime and production-live states remain UNKNOWN unless separately verified by controlled evidence.',
     ],
@@ -397,6 +411,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const evidenceSourceCommitSha = options['verified-evidence-source-sha'] || null;
     const evidenceSourceRoot = path.resolve(options['verified-evidence-source-root'] || root);
     let verifiedEvidenceProvenanceErrors = [];
+    let verifiedEvidenceRecordingCommits = {};
     if (evidenceSourceCommitSha) {
       const checkedOutEvidenceSourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim();
       if (checkedOutEvidenceSourceSha !== evidenceSourceCommitSha) throw new Error('Trusted verified-evidence checkout does not match its declared source commit');
@@ -405,19 +420,47 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
           (evidenceSourceRelativePath.startsWith('..') || path.isAbsolute(evidenceSourceRelativePath))) {
         throw new Error('Non-empty verified evidence must be inside the trusted evidence-source checkout');
       }
-      verifiedEvidenceProvenanceErrors = validateEvidenceRecordingProvenance(verifiedEvidenceDocument.records, {
+      const readEvidenceAtCommit = (commitSha) => {
+        const content = execFileSync('git', ['show', commitSha + ':' + evidenceSourceRelativePath], { cwd: evidenceSourceRoot, encoding: 'utf8' });
+        return JSON.parse(content);
+      };
+      const provenance = resolveEvidenceRecordingProvenance(verifiedEvidenceDocument.records, {
         evidenceSourceCommitSha,
-        isAncestor: (recordedSha, sourceSha) => {
+        findRecordingCommit: (record) => {
+          const history = execFileSync('git', [
+            'log', '--reverse', '--full-history', '--format=%H', evidenceSourceCommitSha, '--', evidenceSourceRelativePath,
+          ], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim().split(/\\r?\\n/).filter(Boolean);
+          const introductions = [];
+          for (const commitSha of history) {
+            let document;
+            try { document = readEvidenceAtCommit(commitSha); } catch { continue; }
+            if (!isRecord(document) || !Array.isArray(document.records)) continue;
+            const versions = document.records.filter((item) => item?.id === record.id);
+            if (versions.length !== 1 || !isDeepStrictEqual(versions[0], record)) continue;
+            const parents = execFileSync('git', ['rev-list', '--parents', '-n', '1', commitSha], {
+              cwd: evidenceSourceRoot, encoding: 'utf8',
+            }).trim().split(/\\s+/).slice(1);
+            const existedInParent = parents.some((parentSha) => {
+              try {
+                const parentDocument = readEvidenceAtCommit(parentSha);
+                return Array.isArray(parentDocument?.records) &&
+                  parentDocument.records.some((item) => item?.id === record.id && isDeepStrictEqual(item, record));
+              } catch { return false; }
+            });
+            if (!existedInParent) introductions.push(commitSha);
+          }
+          return introductions.length === 1 ? introductions[0] : null;
+        },
+        isAncestor: (recordingSha, sourceSha) => {
           try {
-            execFileSync('git', ['merge-base', '--is-ancestor', recordedSha, sourceSha], { cwd: evidenceSourceRoot, stdio: 'ignore' });
+            execFileSync('git', ['merge-base', '--is-ancestor', recordingSha, sourceSha], { cwd: evidenceSourceRoot, stdio: 'ignore' });
             return true;
           } catch { return false; }
         },
-        readEvidenceAtCommit: (recordedSha) => {
-          const content = execFileSync('git', ['show', recordedSha + ':' + evidenceSourceRelativePath], { cwd: evidenceSourceRoot, encoding: 'utf8' });
-          return JSON.parse(content);
-        },
+        readEvidenceAtCommit,
       });
+      verifiedEvidenceProvenanceErrors = provenance.errors;
+      verifiedEvidenceRecordingCommits = provenance.recordingCommits;
     }
     const report = buildReconciliation({
       productSpec,
@@ -425,6 +468,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       verifiedEvidence: verifiedEvidenceDocument.records,
       verifiedEvidencePath: path.relative(root, evidencePath).split(path.sep).join('/'),
       verifiedEvidenceProvenanceErrors,
+      verifiedEvidenceRecordingCommits,
       verifiedEvidenceSourceCommitSha,
       inventory,
       expectedHeadSha: options['head-sha'],
