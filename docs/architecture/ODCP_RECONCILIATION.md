@@ -54,7 +54,7 @@ The engine preserves contradictory observations. It does not average evidence, i
 
 ## CI integration and artifacts
 
-The CI job generates a reconciliation JSON artifact after repository inventory generation. It includes the exact source PR head, checked-out merge revision, product-specification hash, mapping-registry validity, requirement states, and workflow-level check results. The artifact is retained for 14 days.
+The independent ODCP evidence job runs trusted analyzer code from the PR base against the exact PR-head source snapshot. It reconciles workflow-level results against the tested synthetic-merge commit, then publishes inventory, repository-understanding, reconciliation, and a revision-bound evidence manifest as separate 14-day artifacts. Product Readiness runs in a separate job with its own trusted analyzer checkout and analyzes the exact tested revision.
 
 The initial registry intentionally leaves every MVP criterion unmapped. This is not a claim that no implementation exists; it means requirement-to-code links have not yet been explicitly reviewed. The next human-led step is to review the product criteria and repository evidence, then populate mappings with precise paths and criterion-level verification references.
 
