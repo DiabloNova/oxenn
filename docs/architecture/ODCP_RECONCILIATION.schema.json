@@ -408,7 +408,7 @@
                       "pattern": "^[a-f0-9]{40}$"
                     },
                     "recordedAtCommitSha": {
-                      "type": "string",
+                      "type": ["string", "null"],
                       "pattern": "^[a-f0-9]{40}$"
                     },
                     "observedAt": {
