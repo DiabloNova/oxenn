@@ -420,36 +420,54 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
           (evidenceSourceRelativePath.startsWith('..') || path.isAbsolute(evidenceSourceRelativePath))) {
         throw new Error('Non-empty verified evidence must be inside the trusted evidence-source checkout');
       }
+      const evidenceHistory = execFileSync('git', [
+        'log', '--reverse', '--full-history', '--format=%H', evidenceSourceCommitSha, '--', evidenceSourceRelativePath,
+      ], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim().split(/\r?\n/).filter(Boolean);
+      const historicalDocumentCache = new Map();
       const readEvidenceAtCommit = (commitSha) => {
+        if (historicalDocumentCache.has(commitSha)) return historicalDocumentCache.get(commitSha);
         const content = execFileSync('git', ['show', commitSha + ':' + evidenceSourceRelativePath], { cwd: evidenceSourceRoot, encoding: 'utf8' });
-        return JSON.parse(content);
+        const document = JSON.parse(content);
+        historicalDocumentCache.set(commitSha, document);
+        return document;
       };
+      const recordFingerprint = (record) => crypto.createHash('sha256')
+        .update(JSON.stringify(record, Object.keys(record).sort())).digest('hex');
+      const recordingCommitsByFingerprint = new Map();
+      for (const commitSha of evidenceHistory) {
+        let document;
+        try { document = readEvidenceAtCommit(commitSha); } catch { continue; }
+        if (!isRecord(document) || !Array.isArray(document.records)) continue;
+        const parents = execFileSync('git', ['rev-list', '--parents', '-n', '1', commitSha], {
+          cwd: evidenceSourceRoot, encoding: 'utf8',
+        }).trim().split(/\s+/).slice(1);
+        const parentFingerprints = new Set();
+        for (const parentSha of parents) {
+          try {
+            const parentDocument = readEvidenceAtCommit(parentSha);
+            if (Array.isArray(parentDocument?.records)) {
+              for (const parentRecord of parentDocument.records) {
+                if (isRecord(parentRecord)) parentFingerprints.add(recordFingerprint(parentRecord));
+              }
+            }
+          } catch {}
+        }
+        const seenInCommit = new Set();
+        for (const historicalRecord of document.records) {
+          if (!isRecord(historicalRecord)) continue;
+          const fingerprint = recordFingerprint(historicalRecord);
+          if (parentFingerprints.has(fingerprint) || seenInCommit.has(fingerprint)) continue;
+          seenInCommit.add(fingerprint);
+          const commits = recordingCommitsByFingerprint.get(fingerprint) || [];
+          commits.push(commitSha);
+          recordingCommitsByFingerprint.set(fingerprint, commits);
+        }
+      }
       const provenance = resolveEvidenceRecordingProvenance(verifiedEvidenceDocument.records, {
         evidenceSourceCommitSha,
         findRecordingCommit: (record) => {
-          const history = execFileSync('git', [
-            'log', '--reverse', '--full-history', '--format=%H', evidenceSourceCommitSha, '--', evidenceSourceRelativePath,
-          ], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim().split(/\r?\n/).filter(Boolean);
-          const introductions = [];
-          for (const commitSha of history) {
-            let document;
-            try { document = readEvidenceAtCommit(commitSha); } catch { continue; }
-            if (!isRecord(document) || !Array.isArray(document.records)) continue;
-            const versions = document.records.filter((item) => item?.id === record.id);
-            if (versions.length !== 1 || !isDeepStrictEqual(versions[0], record)) continue;
-            const parents = execFileSync('git', ['rev-list', '--parents', '-n', '1', commitSha], {
-              cwd: evidenceSourceRoot, encoding: 'utf8',
-            }).trim().split(/\s+/).slice(1);
-            const existedInParent = parents.some((parentSha) => {
-              try {
-                const parentDocument = readEvidenceAtCommit(parentSha);
-                return Array.isArray(parentDocument?.records) &&
-                  parentDocument.records.some((item) => item?.id === record.id && isDeepStrictEqual(item, record));
-              } catch { return false; }
-            });
-            if (!existedInParent) introductions.push(commitSha);
-          }
-          return introductions.length === 1 ? introductions[0] : null;
+          const commits = recordingCommitsByFingerprint.get(recordFingerprint(record)) || [];
+          return commits.length === 1 ? commits[0] : null;
         },
         isAncestor: (recordingSha, sourceSha) => {
           try {
