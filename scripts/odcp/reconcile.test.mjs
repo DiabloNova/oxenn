@@ -74,6 +74,7 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   const checkedInRegistry = JSON.parse(readFileSync(new URL('../../docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json', import.meta.url), 'utf8'));
   const mappingSchema = JSON.parse(readFileSync(new URL('../../docs/architecture/ODCP_REQUIREMENT_MAPPINGS.schema.json', import.meta.url), 'utf8'));
   const reportSchema = JSON.parse(readFileSync(new URL('../../docs/architecture/ODCP_RECONCILIATION.schema.json', import.meta.url), 'utf8'));
+  const evidenceSchema = JSON.parse(readFileSync(new URL('../../docs/architecture/ODCP_VERIFIED_EVIDENCE.schema.json', import.meta.url), 'utf8'));
   const requirements = parseFunctionalRequirements(canonicalSpec);
   assert.deepEqual(checkedInRegistry.requirements.map((entry) => entry.id), requirements.map((entry) => entry.id));
   assert.equal(requirements.length, 11);
@@ -83,6 +84,10 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   assert.deepEqual(validateRequirementMappings(firstReviewed, requirements, { now: NOW }), []);
   assert.match(run(checkedInRegistry).source.mappingRegistrySha256, /^[a-f0-9]{64}$/);
   assert.equal(mappingSchema.$id, 'urn:oxenn:odcp:requirement-mappings:1');
+  assert.equal(Object.hasOwn(mappingSchema.$defs.mapping.properties, 'evidence'), false);
+  assert.equal(evidenceSchema.$id, 'urn:oxenn:odcp:verified-evidence:1');
+  assert.ok(evidenceSchema.$defs.record.required.includes('subjectCommitSha') === false);
+  assert.ok(evidenceSchema.$defs.record.required.includes('recordedAtCommitSha'));
   const repositoryPathPattern = new RegExp(mappingSchema.$defs.mapping.properties.repositoryPaths.items.pattern);
   assert.equal(repositoryPathPattern.test('src/features/offers/service.ts'), true);
   assert.equal(repositoryPathPattern.test('C:/private/file.ts'), false);
