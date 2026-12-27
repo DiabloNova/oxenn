@@ -247,7 +247,7 @@ The current PR #240 implementation scope is:
 2. Retain the strict delivery graph, task dependency, readiness, and evidence-freshness contracts.
 3. Add a deterministic repository inventory with commit binding, file hashes, categories, declaration hints, bounded scanning, and a machine-readable JSON Schema.
 4. Add focused tests for route-method exports, Server Actions, Inngest declarations, Drizzle objects, deterministic output, sensitive-name exclusions, symlink handling, size/file limits, and unbound evidence.
-5. Run the complete ODCP test set in CI and publish the inventory as a short-retention workflow artifact.
+5. Run ODCP tests from a trusted base-revision checkout; analyze the PR-head snapshot as data and publish inventory, understanding, reconciliation, and a revision-bound evidence manifest as separate artifacts.
 6. Add the deterministic FR-XX reconciliation engine, strict mapping/report schemas, human-reviewed mapping registry, and a commit-bound reconciliation artifact.
 7. Keep all mappings explicit and initially unmapped; never infer acceptance from paths, declarations, or workflow-level CI.
 8. Keep the collector and reconciler read-only and separate from task selection, task authorization, code execution, and release operations.
@@ -272,10 +272,10 @@ No database, microservice, new dependency, customer-facing runtime behavior, pro
 - Local, external, built-in, unresolved, and non-literal module references remain distinct.
 - Dependency impact is derived from an exact base/head change set and reports direct and transitive reverse import dependents.
 - Missing change evidence, parse diagnostics, unresolved references, skipped source files, and analysis limits are represented as partial/incomplete evidence, not success.
-- CI runs all ODCP tests and retains commit-specific inventory and reconciliation artifacts.
+- ODCP Evidence and Product Readiness run in independent jobs using trusted analyzer revisions; their artifacts identify source, tested, analyzer, and base revisions.
 - The reconciliation report parses every functional acceptance row in the normative Product Specification and validates a one-to-one mapping registry.
 - Requirement-to-code mappings require a recorded human review, rationale, exact repository paths, and revision-aware evidence.
-- Workflow-level CI evidence is bound to the PR head and never upgrades a requirement to supported.
+- Workflow-level CI evidence is bound to the exact tested commit (the synthetic merge commit for PR CI) and never upgrades a requirement to supported.
 - Missing mappings, missing paths, incomplete/truncated/stale inventory, stale evidence, contradictions, and unknown states remain distinct.
 - Unknown, stale, contradictory, skipped, failed, mock, and live states remain distinct.
 - Task dependencies are validated as a DAG.
