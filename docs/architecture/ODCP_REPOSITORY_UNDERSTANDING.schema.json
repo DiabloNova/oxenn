@@ -1,54 +1,180 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:oxenn:odcp:repository-understanding:1",
+  "$id": "urn:oxenn:odcp:repository-understanding:2",
   "title": "ODCP Repository Understanding and Dependency Impact Report",
   "description": "Commit-bound static TypeScript module dependency graph and reverse impact report. Contains metadata and source references only; never source bodies.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "generatedAt", "source", "revision", "analysis", "nodes", "edges", "packages", "impact", "diagnostics", "findings", "limitations"],
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "source",
+    "revision",
+    "analysis",
+    "nodes",
+    "edges",
+    "packages",
+    "impact",
+    "diagnostics",
+    "findings",
+    "limitations"
+  ],
   "properties": {
-    "schemaVersion": { "const": 1 },
-    "generatedAt": { "type": "string", "format": "date-time" },
+    "schemaVersion": {
+      "const": 1
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
     "source": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["inventorySha256", "tsconfigSha256", "packageManifestSha256", "authority"],
+      "required": [
+        "inventorySha256",
+        "tsconfigSha256",
+        "packageManifestSha256",
+        "authority"
+      ],
       "properties": {
-        "inventorySha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-        "tsconfigSha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
-        "packageManifestSha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
-        "authority": { "const": "COMMIT_BOUND_STATIC_TYPESCRIPT_AST_IMPORT_GRAPH" }
+        "inventorySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "tsconfigSha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "packageManifestSha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "authority": {
+          "const": "COMMIT_BOUND_STATIC_TYPESCRIPT_AST_IMPORT_GRAPH"
+        }
       }
     },
     "revision": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["expectedHeadSha", "checkedOutCommitSha", "sourceCommitSha", "baseSha"],
+      "required": [
+        "expectedHeadSha",
+        "checkedOutCommitSha",
+        "sourceCommitSha",
+        "analyzerRevisionSha",
+        "testedCommitSha",
+        "baseSha"
+      ],
       "properties": {
-        "expectedHeadSha": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
-        "checkedOutCommitSha": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
-        "sourceCommitSha": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
-        "baseSha": { "type": ["string", "null"], "pattern": "^[a-f0-9]{40}$" }
+        "expectedHeadSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "checkedOutCommitSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "sourceCommitSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "baseSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "analyzerRevisionSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "testedCommitSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        }
       }
     },
     "analysis": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "engine", "scope", "sourceFileCount", "edgeCount", "localEdgeCount", "externalPackageCount", "unresolvedLocalCount", "unresolvedExternalCount", "nonLiteralLoadCount", "skippedSourceFileCount", "parseDiagnosticCount", "truncated"],
+      "required": [
+        "status",
+        "engine",
+        "scope",
+        "sourceFileCount",
+        "edgeCount",
+        "localEdgeCount",
+        "externalPackageCount",
+        "unresolvedLocalCount",
+        "unresolvedExternalCount",
+        "nonLiteralLoadCount",
+        "skippedSourceFileCount",
+        "parseDiagnosticCount",
+        "truncated"
+      ],
       "properties": {
-        "status": { "enum": ["COMPLETE", "PARTIAL", "INCOMPLETE"] },
-        "engine": { "const": "TYPESCRIPT_COMPILER_API" },
-        "scope": { "const": "STATIC_MODULE_IMPORT_EXPORT_REQUIRE_AND_LITERAL_DYNAMIC_IMPORT_GRAPH" },
-        "sourceFileCount": { "type": "integer", "minimum": 0 },
-        "edgeCount": { "type": "integer", "minimum": 0 },
-        "localEdgeCount": { "type": "integer", "minimum": 0 },
-        "externalPackageCount": { "type": "integer", "minimum": 0 },
-        "unresolvedLocalCount": { "type": "integer", "minimum": 0 },
-        "unresolvedExternalCount": { "type": "integer", "minimum": 0 },
-        "nonLiteralLoadCount": { "type": "integer", "minimum": 0 },
-        "skippedSourceFileCount": { "type": "integer", "minimum": 0 },
-        "parseDiagnosticCount": { "type": "integer", "minimum": 0 },
-        "truncated": { "type": "boolean" }
+        "status": {
+          "enum": [
+            "COMPLETE",
+            "PARTIAL",
+            "INCOMPLETE"
+          ]
+        },
+        "engine": {
+          "const": "TYPESCRIPT_COMPILER_API"
+        },
+        "scope": {
+          "const": "STATIC_MODULE_IMPORT_EXPORT_REQUIRE_AND_LITERAL_DYNAMIC_IMPORT_GRAPH"
+        },
+        "sourceFileCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "edgeCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "localEdgeCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "externalPackageCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolvedLocalCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unresolvedExternalCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nonLiteralLoadCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skippedSourceFileCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parseDiagnosticCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        }
       }
     },
     "nodes": {
@@ -56,12 +182,29 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["path", "category", "bytes", "sha256"],
+        "required": [
+          "path",
+          "category",
+          "bytes",
+          "sha256"
+        ],
         "properties": {
-          "path": { "type": "string", "minLength": 1 },
-          "category": { "type": "string", "minLength": 1 },
-          "bytes": { "type": "integer", "minimum": 0 },
-          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
         }
       }
     },
@@ -70,17 +213,82 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["specifier", "kind", "line", "from", "to", "resolution", "packageName", "packageVersion", "dependencyDeclaration"],
+        "required": [
+          "specifier",
+          "kind",
+          "line",
+          "from",
+          "to",
+          "resolution",
+          "packageName",
+          "packageVersion",
+          "dependencyDeclaration"
+        ],
         "properties": {
-          "specifier": { "type": ["string", "null"] },
-          "kind": { "enum": ["import", "type-import", "re-export", "type-export", "import-equals", "import-type", "dynamic-import", "dynamic-import-nonliteral", "require", "require-nonliteral"] },
-          "line": { "type": "integer", "minimum": 1 },
-          "from": { "type": "string", "minLength": 1 },
-          "to": { "type": ["string", "null"] },
-          "resolution": { "enum": ["LOCAL", "LOCAL_NOT_IN_INVENTORY", "EXTERNAL_PACKAGE", "NODE_BUILTIN", "STATIC_ASSET", "UNRESOLVED_LOCAL", "UNRESOLVED_EXTERNAL", "NON_LITERAL"] },
-          "packageName": { "type": ["string", "null"] },
-          "packageVersion": { "type": ["string", "null"] },
-          "dependencyDeclaration": { "type": ["string", "null"] }
+          "specifier": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "import",
+              "type-import",
+              "re-export",
+              "type-export",
+              "import-equals",
+              "import-type",
+              "dynamic-import",
+              "dynamic-import-nonliteral",
+              "require",
+              "require-nonliteral"
+            ]
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolution": {
+            "enum": [
+              "LOCAL",
+              "LOCAL_NOT_IN_INVENTORY",
+              "EXTERNAL_PACKAGE",
+              "NODE_BUILTIN",
+              "STATIC_ASSET",
+              "UNRESOLVED_LOCAL",
+              "UNRESOLVED_EXTERNAL",
+              "NON_LITERAL"
+            ]
+          },
+          "packageName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "packageVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dependencyDeclaration": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         }
       }
     },
@@ -89,44 +297,126 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "resolvedVersion", "declaration", "importCount"],
+        "required": [
+          "name",
+          "resolvedVersion",
+          "declaration",
+          "importCount"
+        ],
         "properties": {
-          "name": { "type": "string", "minLength": 1 },
-          "resolvedVersion": { "type": ["string", "null"] },
-          "declaration": { "type": "string" },
-          "importCount": { "type": "integer", "minimum": 1 }
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resolvedVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declaration": {
+            "type": "string"
+          },
+          "importCount": {
+            "type": "integer",
+            "minimum": 1
+          }
         }
       }
     },
     "impact": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["changedFiles", "directDependents", "transitiveDependents", "changedPathsNotInGraph", "globalConfigurationChanges", "scope", "changeEvidence", "changeEvidenceError"],
+      "required": [
+        "changedFiles",
+        "directDependents",
+        "transitiveDependents",
+        "changedPathsNotInGraph",
+        "globalConfigurationChanges",
+        "scope",
+        "changeEvidence",
+        "changeEvidenceError"
+      ],
       "properties": {
-        "changedFiles": { "type": "array", "items": { "type": "string" } },
-        "directDependents": { "$ref": "#/$defs/impactItemList" },
-        "transitiveDependents": { "$ref": "#/$defs/impactItemList" },
-        "changedPathsNotInGraph": { "type": "array", "items": { "type": "string" } },
-        "globalConfigurationChanges": { "type": "array", "items": { "type": "string" } },
-        "scope": { "enum": ["PROJECT_CONFIGURATION_CHANGE", "CHANGED_SOURCE_AND_REVERSE_DEPENDENCIES", "NO_CHANGED_FILES", "NO_CHANGESET_AVAILABLE"] },
-        "changeEvidence": { "enum": ["BOUND_TO_BASE_AND_HEAD", "EXPLICIT_INPUT", "BASE_OR_HEAD_NOT_PROVIDED", "INVALID_REVISION", "DIFF_UNAVAILABLE"] },
-        "changeEvidenceError": { "type": ["string", "null"] }
+        "changedFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "directDependents": {
+          "$ref": "#/$defs/impactItemList"
+        },
+        "transitiveDependents": {
+          "$ref": "#/$defs/impactItemList"
+        },
+        "changedPathsNotInGraph": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "globalConfigurationChanges": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scope": {
+          "enum": [
+            "PROJECT_CONFIGURATION_CHANGE",
+            "CHANGED_SOURCE_AND_REVERSE_DEPENDENCIES",
+            "NO_CHANGED_FILES",
+            "NO_CHANGESET_AVAILABLE"
+          ]
+        },
+        "changeEvidence": {
+          "enum": [
+            "BOUND_TO_BASE_AND_HEAD",
+            "EXPLICIT_INPUT",
+            "BASE_OR_HEAD_NOT_PROVIDED",
+            "INVALID_REVISION",
+            "DIFF_UNAVAILABLE"
+          ]
+        },
+        "changeEvidenceError": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
-    "diagnostics": { "type": "object" },
+    "diagnostics": {
+      "type": "object"
+    },
     "findings": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["code", "count"],
+        "required": [
+          "code",
+          "count"
+        ],
         "properties": {
-          "code": { "type": "string", "minLength": 1 },
-          "count": { "type": "integer", "minimum": 1 }
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          }
         }
       }
     },
-    "limitations": { "type": "array", "items": { "type": "string" } }
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
   },
   "$defs": {
     "impactItemList": {
@@ -134,13 +424,27 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["path", "depth", "impactedBy"],
+        "required": [
+          "path",
+          "depth",
+          "impactedBy"
+        ],
         "properties": {
-          "path": { "type": "string", "minLength": 1 },
-          "depth": { "type": "integer", "minimum": 1 },
-          "impactedBy": { "type": "string", "minLength": 1 }
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "impactedBy": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     }
-  }
+  },
+  "schemaVersion": 2
 }
