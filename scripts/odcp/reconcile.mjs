@@ -7,7 +7,7 @@ import { deriveEvidenceState } from './contracts.mjs';
 export const RECONCILIATION_SCHEMA_VERSION = 2;
 export const PRODUCT_SPEC_PATH = 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md';
 export const MAPPING_REGISTRY_PATH = 'docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json';
-const SHA_PATTERN = /^[a-f0-9]{40};
+const SHA_PATTERN = /^[a-f0-9]{40}$/;
 const CI_RESULTS = new Set(['success', 'failure', 'cancelled', 'skipped', 'unknown']);
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isNonEmpty = (value) => typeof value === 'string' && value.trim().length > 0;
@@ -86,7 +86,7 @@ export function validateRequirementMappings(registry, requirements, { now = Date
 }
 
 
-const EVIDENCE_SHA_PATTERN = /^[a-f0-9]{40};
+const EVIDENCE_SHA_PATTERN = /^[a-f0-9]{40}$/;
 const VERIFIED_EVIDENCE_KEYS = new Set([
   'id', 'requirementId', 'result', 'revisionScope', 'subjectCommitSha',
   'observedAt', 'sourceRef', 'reviewedBy', 'reviewedAt',
