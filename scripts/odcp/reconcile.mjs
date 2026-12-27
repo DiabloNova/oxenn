@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deriveEvidenceState } from './contracts.mjs';
 
-export const RECONCILIATION_SCHEMA_VERSION = 2;
+export const RECONCILIATION_SCHEMA_VERSION = 3;
 export const PRODUCT_SPEC_PATH = 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md';
 export const MAPPING_REGISTRY_PATH = 'docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json';
 const SHA_PATTERN = /^[a-f0-9]{40}$/;
@@ -401,7 +401,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const checkedOutEvidenceSourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim();
       if (checkedOutEvidenceSourceSha !== evidenceSourceCommitSha) throw new Error('Trusted verified-evidence checkout does not match its declared source commit');
       const evidenceSourceRelativePath = path.relative(evidenceSourceRoot, evidencePath);
-      if (evidenceSourceRelativePath.startsWith('..') || path.isAbsolute(evidenceSourceRelativePath)) throw new Error('Verified evidence file must be inside the trusted evidence-source checkout');
+      if (verifiedEvidenceDocument.records.length > 0 &&
+          (evidenceSourceRelativePath.startsWith('..') || path.isAbsolute(evidenceSourceRelativePath))) {
+        throw new Error('Non-empty verified evidence must be inside the trusted evidence-source checkout');
+      }
       verifiedEvidenceProvenanceErrors = validateEvidenceRecordingProvenance(verifiedEvidenceDocument.records, {
         evidenceSourceCommitSha,
         isAncestor: (recordedSha, sourceSha) => {
