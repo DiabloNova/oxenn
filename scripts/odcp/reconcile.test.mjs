@@ -293,7 +293,22 @@ test('evidence recorded in a later trusted commit remains bound to its exact sub
     }),
   });
   assert.deepEqual(errors, []);
-  assert.equal(run(mappings, inventory(), {}, [record]).requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
+  const laterCommitReport = buildReconciliation({
+    productSpec: spec, mappingRegistry: mappings, verifiedEvidence: [record],
+    verifiedEvidenceSourceCommitSha: sourceSha,
+    verifiedEvidenceProvenanceErrors: [],
+    inventory: inventory(), expectedHeadSha: HEAD, expectedTestedCommitSha: TESTED, now: NOW,
+  });
+  assert.equal(laterCommitReport.source.verifiedEvidenceSourceCommitSha, sourceSha);
+  assert.equal(laterCommitReport.requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
+  const rejectedReport = buildReconciliation({
+    productSpec: spec, mappingRegistry: mappings, verifiedEvidence: [record],
+    verifiedEvidenceSourceCommitSha: sourceSha,
+    verifiedEvidenceProvenanceErrors: ['recording commit provenance mismatch'],
+    inventory: inventory(), expectedHeadSha: HEAD, expectedTestedCommitSha: TESTED, now: NOW,
+  });
+  assert.equal(rejectedReport.summary.status, 'INVALID_VERIFIED_EVIDENCE');
+  assert.equal(rejectedReport.requirements[0].state, 'INVALID_VERIFIED_EVIDENCE');
 
   const wrongSubject = run(mappings, inventory(), {}, [verifiedRecord({ subjectCommitSha: 'f'.repeat(40) })]);
   assert.equal(wrongSubject.requirements[0].state, 'STALE_EVIDENCE');
