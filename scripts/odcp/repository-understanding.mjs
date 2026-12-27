@@ -22,6 +22,9 @@ const inside = (root, file) => {
   return relative === '' || (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative));
 };
 const sourceExtension = (file) => CODE_EXTENSIONS.has(path.extname(file).toLowerCase());
+const safeRepositoryPath = (value) => typeof value === 'string' && value.length > 0 &&
+  !value.startsWith('/') && !value.includes('\\') &&
+  value.split('/').every((segment) => segment.length > 0 && segment !== '.' && segment !== '..');
 
 function diagnosticText(diagnostic) {
   return ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n');
@@ -259,8 +262,8 @@ function analyzeImpact(changedFiles, nodes, edges) {
     }
     const queue = [{ path: changed, depth: 0 }];
     const visited = new Set([changed]);
-    while (queue.length) {
-      const current = queue.shift();
+    for (let cursor = 0; cursor < queue.length; cursor += 1) {
+      const current = queue[cursor];
       for (const dependent of [...(reverse.get(current.path) || [])].sort(lexical)) {
         if (visited.has(dependent)) continue;
         visited.add(dependent);
@@ -296,12 +299,20 @@ export function buildRepositoryUnderstanding({
   if (!SHA_PATTERN.test(expectedHeadSha || '')) throw new TypeError('expectedHeadSha must be a full 40-character commit SHA');
   if (!Number.isSafeInteger(maxSourceFiles) || maxSourceFiles < 1) throw new TypeError('maxSourceFiles must be a positive safe integer');
   if (!Number.isSafeInteger(maxEdges) || maxEdges < 1) throw new TypeError('maxEdges must be a positive safe integer');
+  const inventoryFilesValid = Array.isArray(inventory?.files) &&
+    inventory.files.every((file) => file && typeof file === 'object' && safeRepositoryPath(file.path));
+  const inventoryPathsUnique = inventoryFilesValid &&
+    new Set(inventory.files.map((file) => file.path)).size === inventory.files.length;
+  const skippedEntriesValid = Array.isArray(inventory?.skippedEntries) &&
+    inventory.skippedEntries.every((entry) => entry && typeof entry === 'object' &&
+      safeRepositoryPath(entry.path) && typeof entry.reason === 'string' && entry.reason.length > 0);
   if (!inventory || inventory.schemaVersion !== 1 || inventory.revision?.binding !== 'COMMIT_BOUND' ||
       inventory.revision?.sourceCommitSha !== expectedHeadSha ||
       !SHA_PATTERN.test(inventory.revision?.checkedOutCommitSha || '') ||
       inventory.summary?.truncated !== false ||
-      inventory.summary?.fileCount !== inventory.files?.length ||
-      !Array.isArray(inventory.files) || !Array.isArray(inventory.skippedEntries) ||
+      !inventoryFilesValid || !inventoryPathsUnique ||
+      inventory.summary?.fileCount !== inventory.files.length ||
+      !skippedEntriesValid ||
       inventory.summary?.skippedEntryCount !== inventory.skippedEntries.length ||
       inventory.scope?.fileContentIncluded !== false || inventory.scope?.staticAnalysisOnly !== true) {
     throw new Error('Repository inventory is invalid, incomplete, truncated, or not bound to the expected source commit');
@@ -350,7 +361,7 @@ export function buildRepositoryUnderstanding({
         path: record.path,
         line: location ? location.line + 1 : null,
         code: String(diagnostic.code),
-        message: diagnosticText(diagnostic),
+        message: 'TypeScript parser reported a syntax diagnostic',
       });
       if (parseDiagnostics.length >= MAX_FINDINGS) break;
     }
