@@ -30,7 +30,9 @@
         "productSpecificationSha256",
         "mappingRegistry",
         "authority",
-        "mappingRegistrySha256"
+        "mappingRegistrySha256",
+        "verifiedEvidence",
+        "verifiedEvidenceSha256"
       ],
       "properties": {
         "productSpecification": {
@@ -47,6 +49,13 @@
           "const": "PRODUCT_SPECIFICATION_NORMATIVE_FOR_FUNCTIONAL_MVP_ACCEPTANCE"
         },
         "mappingRegistrySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "verifiedEvidence": {
+          "type": "string"
+        },
+        "verifiedEvidenceSha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
         }
