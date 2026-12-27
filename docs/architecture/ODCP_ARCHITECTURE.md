@@ -272,7 +272,7 @@ No database, microservice, new dependency, customer-facing runtime behavior, pro
 - Local, external, built-in, unresolved, and non-literal module references remain distinct.
 - Dependency impact is derived from an exact base/head change set and reports direct and transitive reverse import dependents.
 - Missing change evidence, parse diagnostics, unresolved references, skipped source files, and analysis limits are represented as partial/incomplete evidence, not success.
-- ODCP Evidence and Product Readiness run in independent jobs using trusted analyzer revisions; their artifacts identify source, tested, analyzer, and base revisions.
+- ODCP Evidence and Product Readiness run in independent jobs. The initial PR uses a no-secrets, read-only bootstrap analyzer because the ODCP analyzer does not yet exist on base; subsequent PRs select the base analyzer automatically. Artifacts identify source, tested, analyzer, and base revisions.
 - The reconciliation report parses every functional acceptance row in the normative Product Specification and validates a one-to-one mapping registry.
 - Requirement-to-code mappings require a recorded human review, rationale, exact repository paths, and revision-aware evidence.
 - Workflow-level CI evidence is bound to the exact tested commit (the synthetic merge commit for PR CI) and never upgrades a requirement to supported.
