@@ -275,7 +275,7 @@ test('marks non-literal change evidence as partial instead of assuming no change
     write('src/app/index.ts', 'export const ready = true;');
     const report = buildRepositoryUnderstanding({
       root,
-      inventory: buildRepositoryInventory({ root, checkedOutCommitSha: HEAD, sourceCommitSha: HEAD }),
+      inventory: buildRepositoryInventory({ root, checkedOutCommitSha: HEAD, sourceCommitSha: HEAD, analyzerRevisionSha: 'c'.repeat(40) }),
       expectedHeadSha: HEAD,
     });
     assert.equal(report.impact.changeEvidence, 'BASE_OR_HEAD_NOT_PROVIDED');
