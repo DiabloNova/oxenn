@@ -51,15 +51,15 @@ function reviewedEntry(overrides = {}) {
     rationale: 'Reviewed mapping from the acceptance criterion to its implementation boundary.',
     reviewedBy: 'human-reviewer',
     reviewedAt: '2026-12-27T09:00:00.000Z',
-    evidence: [],
     ...overrides,
   };
 }
 
-function run(mapping = registry(), repoInventory = inventory(), ci = {}) {
+function run(mapping = registry(), repoInventory = inventory(), ci = {}, verifiedEvidence = []) {
   return buildReconciliation({
     productSpec: spec,
     mappingRegistry: mapping,
+    verifiedEvidence,
     inventory: repoInventory,
     expectedHeadSha: HEAD,
     expectedTestedCommitSha: TESTED,
@@ -77,8 +77,10 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   const requirements = parseFunctionalRequirements(canonicalSpec);
   assert.deepEqual(checkedInRegistry.requirements.map((entry) => entry.id), requirements.map((entry) => entry.id));
   assert.equal(requirements.length, 11);
-  assert.equal(checkedInRegistry.requirements.every((entry) => entry.status === 'unmapped'), true);
-  assert.deepEqual(validateRequirementMappings(checkedInRegistry, requirements), []);
+  assert.deepEqual(validateRequirementMappings(checkedInRegistry, requirements, { now: NOW }), []);
+  const firstReviewed = structuredClone(checkedInRegistry);
+  firstReviewed.requirements[0] = reviewedEntry();
+  assert.deepEqual(validateRequirementMappings(firstReviewed, requirements, { now: NOW }), []);
   assert.match(run(checkedInRegistry).source.mappingRegistrySha256, /^[a-f0-9]{64}$/);
   assert.equal(mappingSchema.$id, 'urn:oxenn:odcp:requirement-mappings:1');
   const repositoryPathPattern = new RegExp(mappingSchema.$defs.mapping.properties.repositoryPaths.items.pattern);
@@ -121,45 +123,38 @@ test('a reviewed path mapping without criterion-level evidence is not marked ver
 
 test('reviewed, current, commit-bound criterion evidence is reported within its scope', () => {
   const mappings = registry();
-  mappings.requirements[0] = reviewedEntry({
-    evidence: [{
-      id: 'E-FR01-TEST',
-      result: 'supports',
-      observedAt: '2026-12-27T09:30:00.000Z',
-      revisionScope: 'commit',
-      commitSha: HEAD,
-      sourceRef: 'CI run 52080637522 / test evidence record',
-      reviewedBy: 'human-reviewer',
-      reviewedAt: '2026-12-27T09:45:00.000Z',
-    }],
-  });
-  const report = run(mappings);
+  mappings.requirements[0] = reviewedEntry();
+  const report = run(mappings, inventory(), {}, [{
+    id: 'E-FR01-TEST', requirementId: 'FR-01', result: 'supports', revisionScope: 'commit', subjectCommitSha: HEAD,
+    observedAt: '2026-12-27T09:30:00.000Z', sourceRef: 'CI run 52080637522 / test evidence record',
+    reviewedBy: 'human-reviewer', reviewedAt: '2026-12-27T09:45:00.000Z', approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z',
+    recordedAtCommitSha: 'e'.repeat(40),
+  }]);
   assert.equal(report.requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
   assert.match(report.requirements[0].findings[0], /not production-readiness proof/);
 });
 
 test('contradictory current evidence is surfaced rather than averaged away', () => {
   const mappings = registry();
-  mappings.requirements[0] = reviewedEntry({
-    evidence: [
-      { id: 'E-SUPPORT', result: 'supports', observedAt: '2026-12-27T09:30:00.000Z', revisionScope: 'commit', commitSha: HEAD, sourceRef: 'test result A', reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:45:00.000Z' },
-      { id: 'E-CONTRADICT', result: 'contradicts', observedAt: '2026-12-27T09:31:00.000Z', revisionScope: 'commit', commitSha: HEAD, sourceRef: 'test result B', reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:46:00.000Z' },
-    ],
-  });
-  const report = run(mappings);
+  mappings.requirements[0] = reviewedEntry();
+  const records = ['E-SUPPORT', 'E-CONTRADICT'].map((id, i) => ({
+    id, requirementId: 'FR-01', result: i === 0 ? 'supports' : 'contradicts', revisionScope: 'commit', subjectCommitSha: HEAD,
+    observedAt: `2026-12-27T09:3${i}00:00.000Z`, sourceRef: `test result ${id}`,
+    reviewedBy: 'reviewer', reviewedAt: `2026-12-27T09:4${i}5:00.000Z`, approvedBy: 'owner', approvedAt: `2026-12-27T09:5${i}0:00.000Z`,
+    recordedAtCommitSha: 'e'.repeat(40),
+  }));
+  const report = run(mappings, inventory(), {}, records);
   assert.equal(report.requirements[0].state, 'CONFLICTED');
   assert.equal(report.summary.status, 'CONFLICTS_REQUIRE_REVIEW');
 });
 
 test('stale evidence and missing mapped paths are reported distinctly', () => {
   const mappings = registry();
-  mappings.requirements[0] = reviewedEntry({
-    evidence: [{
-      id: 'E-OLD', result: 'supports', observedAt: '2026-10-01T00:00:00.000Z',
-      revisionScope: 'commit', commitSha: HEAD, sourceRef: 'old test', reviewedBy: 'reviewer', reviewedAt: '2026-10-01T00:01:00.000Z',
-    }],
-  });
-  assert.equal(run(mappings).requirements[0].state, 'STALE_EVIDENCE');
+  mappings.requirements[0] = reviewedEntry();
+  const oldEvidence = [{ id: 'E-OLD', requirementId: 'FR-01', result: 'supports', revisionScope: 'commit', subjectCommitSha: HEAD,
+    observedAt: '2026-10-01T00:00:00.000Z', sourceRef: 'old test', reviewedBy: 'reviewer', reviewedAt: '2026-10-01T00:01:00.000Z',
+    approvedBy: 'owner', approvedAt: '2026-10-01T00:02:00.000Z', recordedAtCommitSha: 'e'.repeat(40) }];
+  assert.equal(run(mappings, inventory(), {}, oldEvidence).requirements[0].state, 'STALE_EVIDENCE');
   mappings.requirements[0] = reviewedEntry({ repositoryPaths: ['src/features/missing/service.ts'] });
   assert.equal(run(mappings).requirements[0].state, 'REPOSITORY_DRIFT');
 });
@@ -225,11 +220,9 @@ test('workflow evidence must identify the same PR head and never acts as require
 
 test('explicitly revision-independent reviewed evidence can support a mapping', () => {
   const mappings = registry();
-  mappings.requirements[0] = reviewedEntry({
-    evidence: [{
-      id: 'E-INDEPENDENT', result: 'supports', observedAt: '2026-12-27T09:30:00.000Z',
-      revisionScope: 'independent', sourceRef: 'approved policy record', reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:45:00.000Z',
-    }],
-  });
-  assert.equal(run(mappings).requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
+  mappings.requirements[0] = reviewedEntry();
+  const records = [{ id: 'E-INDEPENDENT', requirementId: 'FR-01', result: 'supports', revisionScope: 'independent',
+    observedAt: '2026-12-27T09:30:00.000Z', sourceRef: 'approved policy record', reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:45:00.000Z',
+    approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z', recordedAtCommitSha: 'e'.repeat(40) }];
+  assert.equal(run(mappings, inventory(), {}, records).requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
 });
