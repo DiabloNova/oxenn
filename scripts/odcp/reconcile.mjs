@@ -70,7 +70,7 @@ export function validateRequirementMappings(registry, requirements, { now = Date
     if (!isNonEmpty(entry.rationale)) errors.push(prefix + '.rationale is required');
     if (entry.status === 'unmapped') {
       if (entry.capabilityId !== null || !Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length !== 0 || entry.reviewedBy !== null || entry.reviewedAt !== null) {
-        errors.push(prefix + ' unmapped entries cannot contain an asserted capability, paths, evidence, or review');
+        errors.push(prefix + ' unmapped entries cannot contain an asserted capability, paths, or review');
       }
     } else {
       if (!isNonEmpty(entry.capabilityId)) errors.push(prefix + '.capabilityId is required for reviewed mappings');
@@ -112,6 +112,7 @@ export function validateVerifiedEvidence(records, requirements, { now = Date.now
     if (!['supports', 'contradicts', 'inconclusive'].includes(record.result)) errors.push(prefix + '.result is invalid');
     if (!['commit', 'independent'].includes(record.revisionScope)) errors.push(prefix + '.revisionScope is invalid');
     if (record.revisionScope === 'commit' && !EVIDENCE_SHA_PATTERN.test(record.subjectCommitSha || '')) errors.push(prefix + ' commit-scoped evidence requires subjectCommitSha');
+    if (record.revisionScope === 'commit' && record.subjectCommitSha === record.recordedAtCommitSha) errors.push(prefix + ' subjectCommitSha and recordedAtCommitSha must identify separate commits');
     if (record.revisionScope === 'independent' && Object.hasOwn(record, 'subjectCommitSha')) errors.push(prefix + ' independent evidence must not include subjectCommitSha');
     if (!EVIDENCE_SHA_PATTERN.test(record.recordedAtCommitSha || '')) errors.push(prefix + '.recordedAtCommitSha must identify the evidence-recording commit');
     if (!isNonEmpty(record.sourceRef)) errors.push(prefix + '.sourceRef is required');
