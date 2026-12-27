@@ -231,6 +231,7 @@ export function buildReconciliation({
       productSpecification: PRODUCT_SPEC_PATH,
       productSpecificationSha256: crypto.createHash('sha256').update(productSpec).digest('hex'),
       mappingRegistry: MAPPING_REGISTRY_PATH,
+      mappingRegistrySha256: crypto.createHash('sha256').update(JSON.stringify(mappingRegistry)).digest('hex'),
       authority: 'PRODUCT_SPECIFICATION_NORMATIVE_FOR_FUNCTIONAL_MVP_ACCEPTANCE',
     },
     revision: {
