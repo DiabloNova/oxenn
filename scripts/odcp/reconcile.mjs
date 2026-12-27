@@ -64,7 +64,7 @@ export function validateRequirementMappings(registry, requirements) {
     if (!Array.isArray(entry.repositoryPaths) || new Set(entry.repositoryPaths).size !== entry.repositoryPaths.length ||
         !entry.repositoryPaths.every((value) => isNonEmpty(value) && value === value.trim() &&
           !value.startsWith('/') && !/^[A-Za-z]:/.test(value) && !/[\\*?]/.test(value) &&
-          !/[\\u0000-\\u001f]/.test(value) && value.split('/').every((segment) => segment && segment !== '.' && segment !== '..'))) {
+          !value.split('').some((character) => character.charCodeAt(0) < 32) && value.split('/').every((segment) => segment && segment !== '.' && segment !== '..'))) {
       errors.push(prefix + '.repositoryPaths must contain safe repository-relative paths');
     }
     if (!isNonEmpty(entry.rationale)) errors.push(prefix + '.rationale is required');
