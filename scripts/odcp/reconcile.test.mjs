@@ -5,6 +5,7 @@ import {
   buildReconciliation,
   parseFunctionalRequirements,
   validateRequirementMappings,
+  validateVerifiedEvidence,
 } from './reconcile.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -267,6 +268,24 @@ test('observation, review, and approval timestamps must be chronological and not
     const report = run(mappings, inventory(), {}, [record]);
     assert.equal(report.summary.status, 'INVALID_VERIFIED_EVIDENCE');
   }
+});
+
+test('verified evidence rejects an all-zero recordedAtCommitSha', () => {
+  const errors = validateVerifiedEvidence(
+    [verifiedRecord({ recordedAtCommitSha: '0'.repeat(40) })],
+    parseFunctionalRequirements(spec),
+    { now: NOW },
+  );
+  assert.ok(errors.some((error) => error.includes('.recordedAtCommitSha must identify the evidence-recording commit')));
+});
+
+test('commit-scoped verified evidence rejects an all-zero subjectCommitSha', () => {
+  const errors = validateVerifiedEvidence(
+    [verifiedRecord({ subjectCommitSha: '0'.repeat(40) })],
+    parseFunctionalRequirements(spec),
+    { now: NOW },
+  );
+  assert.ok(errors.some((error) => error.includes('commit-scoped evidence requires subjectCommitSha')));
 });
 
 test('mapping review timestamps are checked against the injected reference clock', () => {
