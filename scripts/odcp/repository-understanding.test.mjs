@@ -96,6 +96,21 @@ test('classifies Node built-ins and records declared but unresolved external pac
   }
 });
 
+test('classifies framework-managed CSS and asset imports separately from unresolved modules', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/globals.css', 'body { margin: 0; }');
+    write('src/app/layout.tsx', 'import "./globals.css"; export const layout = true;');
+    const report = analyze(root, []);
+    assert.ok(report.edges.some((edge) => edge.specifier === './globals.css' &&
+      edge.resolution === 'STATIC_ASSET'));
+    assert.equal(report.analysis.unresolvedLocalCount, 0);
+    assert.equal(report.analysis.status, 'COMPLETE');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('resolves installed node_modules packages as external dependencies, not local source nodes', () => {
   const { root, write } = fixture();
   try {
