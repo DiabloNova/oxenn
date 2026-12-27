@@ -4,51 +4,61 @@ visibility: internal
 
 # ODCP Implementation Plan
 
-**Version:** 0.2.0  
-**Branch:** `feat/odcp-architecture-foundation`  
-**Base:** `main` at `e467d3d0da35f7eb95cdedd4d019f93fb06af4af`  
-**Execution policy:** Manual-only
+**Status:** Initial plan aligned with ODCP Architecture v0.1.0  
+**Execution mode:** Manual-only  
+**Scope baseline:** PR #222; no merge or deployment
 
 ## Objective
 
-Reconcile owner-approved Oxenn intent with repository reality, explicit delivery dependencies, and named verification evidence. ODCP must expose uncertainty and conflicts rather than invent completion or execute unauthorized work.
+Build a reliable, evidence-driven development control plane around the existing Oxenn repository, Stele project graph, GitHub pull requests, and GitHub Actions. The control plane must expose the actual state of product delivery and help humans select safe next work without inventing completion or executing unauthorized changes.
 
 ## Delivery phases
 
-| Phase | Deliverable | Exit evidence |
-|---|---|---|
-| 0. Source authority | Corrected investor-content path and source policy | Directory rename, source rules, internal-draft handling |
-| 1. Repository evidence | Deterministic inventory tied to commit SHA | Collector tests and workflow provenance |
-| 2. Delivery contracts | Task, path, risk, approval, and dependency contracts | Schema and validation tests |
-| 3. Reconciliation | Approved content → repository → CI evidence | Traceable mappings; unknowns remain unknown |
-| 4. Dependency planning | Ready/blocked/approval-aware task graph | Deterministic DAG and readiness output |
-| 5. Bounded execution | Exact-path task envelope and isolated workspace | Independent verification and reviewable PR |
-| 6. Feedback | Reconcile after human-approved merge | Evidence refreshed against new main SHA |
+| Phase | Deliverable | Entry condition | Exit evidence |
+|---|---|---|---|
+| 0. Authority reconciliation | Canonical source-of-truth map, conflict register, product/engineering boundary | Current product spec, architecture, investor-content and Stele decisions inspected | Owner-approved authority map; unresolved conflicts remain explicit |
+| 1. Repository evidence | Deterministic inventory and CI evidence tied to commit | Existing PR #222 collector retained | Collector tests, per-commit report, CI result provenance |
+| 2. Delivery contracts | Typed task/evidence/approval contracts and dependency validation | Phase 1 evidence boundaries documented | Contract tests; duplicate/missing IDs and cycles rejected |
+| 3. Intent-to-repository reconciliation | Requirement → capability → source/test/evidence links | Stable product requirement IDs and reviewed mapping | Every mapping carries evidence; unmapped requirements remain UNKNOWN |
+| 4. Dependency-aware planning | Ready/blocked/authorization queue and critical-path view | Stele task graph and repository evidence can be read consistently | Deterministic planner output; no implicit task authorization |
+| 5. Bounded execution | Isolated task workspaces, exact path scope, PR creation, independent verification | Owner-approved sandbox, credential, and recovery design | Reproducible task envelope and reviewed PR; merge remains human-controlled |
+| 6. Feedback loop | Reconcile after merge and update evidence/task links | Verified merge and CI/runtime evidence | New main commit evidence; stale dependencies re-evaluated |
 
-## First implementation slice
+## First release boundary
 
-- ODCP architecture and source-authority policy.
-- JSON Schema and pure delivery-contract validation.
-- Readiness, dependency, and evidence freshness helpers.
-- Metadata-only inventory of the approved investor-content directory.
-- Focused Node.js tests and CI job.
-- Correction of `docs/investor_pichdeck/` to `docs/investor_pitchdeck/`.
+The first ODCP release includes only:
+- the current Product Readiness Evidence Report as a repository collector;
+- explicit delivery/evidence contracts;
+- deterministic dependency and authorization validation;
+- evidence freshness/conflict classification;
+- CI tests for those deterministic contracts;
+- architecture and implementation documentation.
 
-## Explicitly out of scope
+It does not include:
+- automatic Stele synchronization;
+- automatic task claiming or task creation;
+- AI-driven source-of-truth edits;
+- automatic branch creation or code modification;
+- automatic PR approval, merge, or deployment;
+- production/runtime probes;
+- new database, microservice, vector store, or paid provider integration.
 
-- Reading unrelated Stele documents or automatic Stele synchronization.
-- Autonomous task selection, claiming, authorization, or code edits.
-- Automatic approval, merge, release, or deployment.
-- Production access, secrets, customer data, or paid provider calls.
-- New database, microservice, vector store, or agent framework.
-- Treating repository inventory or CI success as production readiness.
+## Engineering and rollout constraints
 
-## Engineering constraints
+1. Use the existing TypeScript/Node repository environment and Node's built-in test runner for the first contract module.
+2. Do not add dependencies until a concrete capability requires them and compatibility is verified.
+3. Keep the evidence collector read-only and ephemeral.
+4. Store long-lived decisions/tasks in Stele and source specifications in Git; do not create a duplicate task ledger.
+5. Add only deterministic tests to CI. CI success must not be promoted to product runtime readiness.
+6. Keep the initial execution policy manual-only. The user starts every implementation task.
+7. Never merge or deploy from an agent workflow.
+8. If the current repository state differs from the inspected baseline, stop and reconcile before updating the branch.
 
-1. Use the existing Node.js 22 toolchain and built-in test runner.
-2. Add no dependencies for this slice.
-3. Keep source inventory read-only and metadata-only; never copy investor document bodies.
-4. Preserve internal-only classification for investor documents 12–14.
-5. Tie repository evidence to commit SHAs and CI evidence to exact workflow runs.
-6. Keep `UNKNOWN`, `STALE`, `CONFLICTED`, `SKIPPED`, and `FAILED` distinct.
-7. Do not merge or deploy. Higher-risk operations require separate explicit approval.
+## Current PR #222 implementation slice
+
+- Add this architecture and implementation plan.
+- Add a JSON Schema for the delivery graph contract.
+- Add pure contract validation, dependency readiness, and evidence-state helpers with focused tests.
+- Improve the existing route-method inventory for destructured exports.
+- Add the focused ODCP test to the existing CI evidence job.
+- Preserve all pre-existing PR files and review history.

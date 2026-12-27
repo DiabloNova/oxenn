@@ -64,6 +64,19 @@ test("a fully authorized low-risk task can be classified ready, but is never sta
   assert.deepEqual(classifyTaskReadiness("ODCP-001", graph([ready])), { state: "READY", blockers: [] });
 });
 
+test("an explicitly blocked task stays BLOCKED even when every other readiness gate is satisfied", () => {
+  const blocked = task({
+    status: "blocked",
+    authorization: "owner-approved",
+    humanApprovalRequired: true,
+    humanApprovalGranted: true,
+  });
+  assert.deepEqual(classifyTaskReadiness("ODCP-001", graph([blocked])), {
+    state: "BLOCKED",
+    blockers: ["task is explicitly blocked"],
+  });
+});
+
 test("dependency cycles and missing dependency IDs are rejected", () => {
   const first = task({ id: "ODCP-001", dependsOn: ["ODCP-002"] });
   const second = task({ id: "ODCP-002", dependsOn: ["ODCP-001"] });
@@ -89,6 +102,44 @@ test("evidence tied to an older commit is stale", () => {
     commitSha: "old-sha",
   }], { headSha: "new-sha", now: Date.parse("2026-12-26T12:01:00.000Z") });
   assert.equal(result.state, "STALE");
+});
+
+test("commit-scoped evaluation does not accept evidence without revision provenance", () => {
+  const result = deriveEvidenceState([{
+    id: "E-UNBOUND", result: "supports", observedAt: "2026-12-26T12:00:00.000Z",
+  }], { headSha: "target-sha", now: Date.parse("2026-12-26T12:01:00.000Z") });
+  assert.equal(result.state, "UNKNOWN");
+  assert.deepEqual(result.invalidEvidenceIds, ["E-UNBOUND"]);
+  assert.equal(result.reason, "NO_VALID_EVIDENCE");
+});
+
+test("explicitly revision-independent evidence remains usable for a commit-scoped evaluation", () => {
+  const result = deriveEvidenceState([{
+    id: "E-INDEPENDENT", result: "supports", revisionScope: "independent", observedAt: "2026-12-26T12:00:00.000Z",
+  }], { headSha: "target-sha", now: Date.parse("2026-12-26T12:01:00.000Z") });
+  assert.equal(result.state, "SUPPORTED");
+  assert.deepEqual(result.currentEvidenceIds, ["E-INDEPENDENT"]);
+});
+
+test("commit-scoped evidence must identify the matching commit", () => {
+  const now = Date.parse("2026-12-26T12:01:00.000Z");
+  const matching = deriveEvidenceState([{
+    id: "E-COMMIT", result: "supports", revisionScope: "commit", commitSha: "target-sha", observedAt: "2026-12-26T12:00:00.000Z",
+  }], { headSha: "target-sha", now });
+  const missingSha = deriveEvidenceState([{
+    id: "E-MISSING-SHA", result: "supports", revisionScope: "commit", observedAt: "2026-12-26T12:00:00.000Z",
+  }], { headSha: "target-sha", now });
+  assert.equal(matching.state, "SUPPORTED");
+  assert.equal(missingSha.state, "UNKNOWN");
+  assert.deepEqual(missingSha.invalidEvidenceIds, ["E-MISSING-SHA"]);
+});
+
+test("contradictory revision scope metadata is rejected", () => {
+  const result = deriveEvidenceState([{
+    id: "E-CONTRADICTORY-SCOPE", result: "supports", revisionScope: "independent", commitSha: "some-sha", observedAt: "2026-12-26T12:00:00.000Z",
+  }], { headSha: "target-sha", now: Date.parse("2026-12-26T12:01:00.000Z") });
+  assert.equal(result.state, "UNKNOWN");
+  assert.deepEqual(result.invalidEvidenceIds, ["E-CONTRADICTORY-SCOPE"]);
 });
 
 test("contradictory current evidence is reported as CONFLICTED", () => {
@@ -129,6 +180,14 @@ test("evidence expires by default; durable evidence requires an explicit freshne
   const now = Date.parse("2026-12-26T12:00:00.000Z");
   assert.equal(deriveEvidenceState([record], { now }).state, "STALE");
   assert.equal(deriveEvidenceState([record], { now, maxAgeMs: Infinity }).state, "SUPPORTED");
+});
+
+test("invalid freshness policies fall back to the finite default instead of disabling expiry", () => {
+  const record = { id: "E-OLD", result: "supports", observedAt: "2026-11-01T00:00:00.000Z" };
+  const now = Date.parse("2026-12-26T12:00:00.000Z");
+  for (const maxAgeMs of [null, Number.NaN, -1, "2592000000"]) {
+    assert.equal(deriveEvidenceState([record], { now, maxAgeMs }).state, "STALE", String(maxAgeMs));
+  }
 });
 
 test("invalid and future evidence timestamps are not accepted as current", () => {
