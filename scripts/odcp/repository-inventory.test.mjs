@@ -123,7 +123,7 @@ test('oversized skipped files do not consume the aggregate inspected-byte budget
   try {
     write('src/core/large.ts', 'x'.repeat(32));
     write('src/core/normal.ts', 'y'.repeat(20));
-    const inventory = buildRepositoryInventory({ root, maxFileBytes: 16, maxTotalBytes: 25 });
+    const inventory = buildRepositoryInventory({ root, maxFileBytes: 24, maxTotalBytes: 25 });
     const large = inventory.files.find((file) => file.path === 'src/core/large.ts');
     const normal = inventory.files.find((file) => file.path === 'src/core/normal.ts');
     assert.equal(large.inspection, 'SKIPPED_SIZE_LIMIT');
