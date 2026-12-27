@@ -150,7 +150,8 @@ export function buildReconciliation({
     SHA_PATTERN.test(expectedTestedCommitSha || '') &&
     inventoryRevision.testedCommitSha === expectedTestedCommitSha;
   const inventoryStale = inventoryRevision.binding === 'COMMIT_BOUND' &&
-    (inventoryRevision.sourceCommitSha !== expectedHeadSha || inventoryRevision.checkedOutCommitSha !== expectedHeadSha);
+    (inventoryRevision.sourceCommitSha !== expectedHeadSha || inventoryRevision.checkedOutCommitSha !== expectedHeadSha ||
+      inventoryRevision.testedCommitSha !== expectedTestedCommitSha);
   const inventoryTruncated = inventory?.summary?.truncated === true;
   const inventoryFileRecords = Array.isArray(inventory?.files) ? inventory.files : [];
   const skippedEntries = Array.isArray(inventory?.skippedEntries) ? inventory.skippedEntries : [];
