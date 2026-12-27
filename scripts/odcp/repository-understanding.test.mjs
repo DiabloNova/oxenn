@@ -146,6 +146,45 @@ test('fails closed when the inventory is not bound to the requested source commi
   }
 });
 
+test('rejects unsafe and duplicate inventory paths before graph construction', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/index.ts', 'export const ready = true;');
+    const inventory = buildRepositoryInventory({
+      root,
+      checkedOutCommitSha: HEAD,
+      sourceCommitSha: HEAD,
+    });
+    const unsafe = structuredClone(inventory);
+    unsafe.files[0].path = '../outside.ts';
+    assert.throws(() => buildRepositoryUnderstanding({
+      root, inventory: unsafe, expectedHeadSha: HEAD, changedFiles: [],
+    }), /Repository inventory is invalid/);
+    const duplicate = structuredClone(inventory);
+    duplicate.files.push({ ...duplicate.files[0] });
+    duplicate.summary.fileCount += 1;
+    assert.throws(() => buildRepositoryUnderstanding({
+      root, inventory: duplicate, expectedHeadSha: HEAD, changedFiles: [],
+    }), /Repository inventory is invalid/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('marks source-node limit exhaustion as incomplete and explicit', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/a.ts', 'export const a = 1;');
+    write('src/app/b.ts', 'export const b = 2;');
+    const report = analyze(root, [], { maxSourceFiles: 1 });
+    assert.equal(report.analysis.status, 'INCOMPLETE');
+    assert.equal(report.analysis.truncated, true);
+    assert.ok(report.findings.some((finding) => finding.code === 'ANALYSIS_LIMIT_REACHED'));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('keeps project-wide configuration changes distinct from source dependency impact', () => {
   const { root, write } = fixture();
   try {
