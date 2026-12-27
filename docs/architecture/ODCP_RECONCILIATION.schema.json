@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:oxenn:odcp:reconciliation-report:1",
+  "$id": "urn:oxenn:odcp:reconciliation-report:2",
   "title": "ODCP Requirement Reconciliation Report",
   "type": "object",
   "additionalProperties": false,
@@ -59,7 +59,11 @@
         "expectedHeadSha",
         "checkedOutCommitSha",
         "sourceCommitSha",
-        "inventoryBinding"
+        "inventoryBinding",
+        "analyzerRevisionSha",
+        "testedCommitSha",
+        "expectedTestedCommitSha",
+        "baseSha"
       ],
       "properties": {
         "expectedHeadSha": {
@@ -86,6 +90,34 @@
             "TRUNCATED",
             "INCOMPLETE"
           ]
+        },
+        "analyzerRevisionSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "testedCommitSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "expectedTestedCommitSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "baseSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
         }
       }
     },
@@ -350,5 +382,6 @@
         "type": "string"
       }
     }
-  }
+  },
+  "schemaVersion": 2
 }
