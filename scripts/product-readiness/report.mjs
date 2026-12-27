@@ -311,9 +311,8 @@ export function generateReport({ env = process.env } = {}) {
   const allFiles = [...new Set([...sourceFiles, ...schemaFiles, ...testFiles])].sort();
   const productSpecPath = path.join(root, 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md');
   if (!fs.existsSync(productSpecPath)) throw new Error('Canonical product specification is missing: docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md');
-  // On pull_request, actions/checkout defaults to the synthetic merge commit.
-  // Inventory and CI evidence describe that checked-out tree; changed paths are
-  // compared against the contributor's PR head so the two revisions never mix.
+  // Product Readiness analyzes the exact tested tree using a trusted analyzer
+  // checkout. Changed paths are compared against the contributor's PR head.
   const checkedOutSha = env.CHECKED_OUT_SHA || env.GITHUB_SHA || env.HEAD_SHA || null;
   const prHeadSha = env.PR_HEAD_SHA || checkedOutSha;
   const changes = gitDiff(env.BASE_SHA, prHeadSha, root);
