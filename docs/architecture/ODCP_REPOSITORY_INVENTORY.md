@@ -53,6 +53,7 @@ An inventory without a valid checked-out commit SHA is marked UNBOUND. It must n
 
 - Source contents are never emitted in the inventory.
 - The three internal-only investor financial drafts are excluded before file reads and hashing.
+- The three internal-only investor financial drafts are excluded before file reads and hashing.
 - Sensitive filename patterns and non-allowlisted extensions are skipped.
 - Symlinks are never followed.
 - Generated/dependency/build directories are excluded.
