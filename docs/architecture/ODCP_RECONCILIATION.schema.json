@@ -225,7 +225,9 @@
         "requirementCount",
         "stateCounts",
         "mappingRegistryValid",
-        "mappingErrors"
+        "mappingErrors",
+        "verifiedEvidenceValid",
+        "verifiedEvidenceErrors"
       ],
       "properties": {
         "status": {
@@ -234,7 +236,8 @@
             "REPOSITORY_EVIDENCE_UNAVAILABLE",
             "CONFLICTS_REQUIRE_REVIEW",
             "ALL_REQUIREMENTS_SUPPORTED_BY_REVIEWED_EVIDENCE",
-            "REVIEW_REQUIRED"
+            "REVIEW_REQUIRED",
+            "INVALID_VERIFIED_EVIDENCE"
           ]
         },
         "requirementCount": {
@@ -252,6 +255,15 @@
           "type": "boolean"
         },
         "mappingErrors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "verifiedEvidenceValid": {
+          "type": "boolean"
+        },
+        "verifiedEvidenceErrors": {
           "type": "array",
           "items": {
             "type": "string"
@@ -425,7 +437,8 @@
               "CONFLICTED",
               "CONTRADICTED",
               "STALE_EVIDENCE",
-              "MAPPED_NOT_VERIFIED"
+              "MAPPED_NOT_VERIFIED",
+              "INVALID_VERIFIED_EVIDENCE"
             ]
           },
           "findings": {
