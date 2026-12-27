@@ -272,6 +272,16 @@ jobs:
         working-directory: analyzer
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      - name: Verify trusted analyzer checkout
+        env:
+          EXPECTED_ANALYZER_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          actual=$(git -C "$GITHUB_WORKSPACE/analyzer" rev-parse HEAD)
+          if [ "$actual" != "$EXPECTED_ANALYZER_SHA" ]; then
+            echo "::error::Trusted analyzer checkout does not match the declared analyzer revision."
+            exit 1
+          fi
+
       - name: Link trusted dependencies for static resolution
         run: ln -s "$GITHUB_WORKSPACE/analyzer/node_modules" "$GITHUB_WORKSPACE/snapshot/node_modules"
 
@@ -413,17 +423,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Install pnpm
-        run: corepack enable pnpm
-
       - name: Setup Node.js 22
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: 'pnpm'
-
-      - name: Install dependencies for product readiness analysis
-        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Test product readiness evidence collector
         run: node --test scripts/product-readiness/report.test.mjs
