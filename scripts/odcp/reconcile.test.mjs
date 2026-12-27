@@ -1,0 +1,168 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildReconciliation,
+  parseFunctionalRequirements,
+  validateRequirementMappings,
+} from './reconcile.mjs';
+
+const HEAD = 'a'.repeat(40);
+const NOW = Date.parse('2026-12-27T10:00:00.000Z');
+const spec = [
+  '# Product specification',
+  '| ID | Acceptance criterion |',
+  '|---|---|',
+  '| FR-01 | A user can create an Offer. |',
+  '| FR-02 | A user can approve a Growth Execution Plan. |',
+].join('\n');
+
+function registry(overrides = {}) {
+  return {
+    schemaVersion: 1,
+    source: { path: 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md', authority: 'NORMATIVE_FUNCTIONAL_ACCEPTANCE' },
+    requirements: [
+      { id: 'FR-01', status: 'unmapped', capabilityId: null, repositoryPaths: [], rationale: 'Not yet reviewed.', reviewedBy: null, reviewedAt: null, evidence: [] },
+      { id: 'FR-02', status: 'unmapped', capabilityId: null, repositoryPaths: [], rationale: 'Not yet reviewed.', reviewedBy: null, reviewedAt: null, evidence: [] },
+    ],
+    ...overrides,
+  };
+}
+
+function inventory(overrides = {}) {
+  return {
+    schemaVersion: 1,
+    revision: { checkedOutCommitSha: 'b'.repeat(40), sourceCommitSha: HEAD, binding: 'COMMIT_BOUND', ref: 'refs/pull/240/merge' },
+    summary: { truncated: false },
+    files: [{ path: 'src/features/offers/service.ts', inspection: 'HASHED_AND_SCANNED', sha256: 'c'.repeat(64) }],
+    ...overrides,
+  };
+}
+
+function reviewedEntry(overrides = {}) {
+  return {
+    id: 'FR-01',
+    status: 'reviewed',
+    capabilityId: 'offer.create',
+    repositoryPaths: ['src/features/offers/service.ts'],
+    rationale: 'Reviewed mapping from the acceptance criterion to its implementation boundary.',
+    reviewedBy: 'human-reviewer',
+    reviewedAt: '2026-12-27T09:00:00.000Z',
+    evidence: [],
+    ...overrides,
+  };
+}
+
+function run(mapping = registry(), repoInventory = inventory(), ci = {}) {
+  return buildReconciliation({
+    productSpec: spec,
+    mappingRegistry: mapping,
+    inventory: repoInventory,
+    expectedHeadSha: HEAD,
+    ciEvidence: { runId: '52080637522', headSha: HEAD, buildAndTest: 'success', unitTests: 'success', isolationSuite: 'success', ...ci },
+    now: NOW,
+  });
+}
+
+test('parses all functional acceptance rows deterministically and rejects duplicates', () => {
+  assert.deepEqual(parseFunctionalRequirements(spec), [
+    { id: 'FR-01', statement: 'A user can create an Offer.' },
+    { id: 'FR-02', statement: 'A user can approve a Growth Execution Plan.' },
+  ]);
+  assert.throws(() => parseFunctionalRequirements(spec + '\n| FR-01 | Duplicate. |'), /Duplicate functional requirement/);
+  assert.throws(() => parseFunctionalRequirements('# no acceptance rows'), /No functional acceptance criteria/);
+});
+
+test('unmapped requirements remain unknown even when workflow-level CI passes', () => {
+  const report = run();
+  assert.equal(report.summary.status, 'REVIEW_REQUIRED');
+  assert.equal(report.verification.ci.status, 'PASS');
+  assert.equal(report.requirements[0].state, 'UNMAPPED');
+  assert.equal(report.requirements[1].state, 'UNMAPPED');
+  assert.equal(report.verification.runtime, 'UNKNOWN');
+  assert.equal(report.verification.productionLive, 'UNKNOWN');
+});
+
+test('a reviewed path mapping without criterion-level evidence is not marked verified', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry();
+  const report = run(mappings);
+  assert.equal(report.requirements[0].state, 'MAPPED_NOT_VERIFIED');
+  assert.equal(report.requirements[0].repositoryPaths[0].status, 'PRESENT');
+});
+
+test('reviewed, current, commit-bound criterion evidence is reported within its scope', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry({
+    evidence: [{
+      id: 'E-FR01-TEST',
+      result: 'supports',
+      observedAt: '2026-12-27T09:30:00.000Z',
+      revisionScope: 'commit',
+      commitSha: HEAD,
+      sourceRef: 'CI run 52080637522 / test evidence record',
+      reviewedBy: 'human-reviewer',
+      reviewedAt: '2026-12-27T09:45:00.000Z',
+    }],
+  });
+  const report = run(mappings);
+  assert.equal(report.requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
+  assert.match(report.requirements[0].findings[0], /not production-readiness proof/);
+});
+
+test('contradictory current evidence is surfaced rather than averaged away', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry({
+    evidence: [
+      { id: 'E-SUPPORT', result: 'supports', observedAt: '2026-12-27T09:30:00.000Z', revisionScope: 'commit', commitSha: HEAD, sourceRef: 'test result A', reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:45:00.000Z' },
+      { id: 'E-CONTRADICT', result: 'contradicts', observedAt: '2026-12-27T09:31:00.000Z', revisionScope: 'commit', commitSha: HEAD, sourceRef: 'test result B', reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:46:00.000Z' },
+    ],
+  });
+  const report = run(mappings);
+  assert.equal(report.requirements[0].state, 'CONFLICTED');
+  assert.equal(report.summary.status, 'CONFLICTS_REQUIRE_REVIEW');
+});
+
+test('stale evidence and missing mapped paths are reported distinctly', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry({
+    evidence: [{
+      id: 'E-OLD', result: 'supports', observedAt: '2026-10-01T00:00:00.000Z',
+      revisionScope: 'commit', commitSha: HEAD, sourceRef: 'old test', reviewedBy: 'reviewer', reviewedAt: '2026-10-01T00:01:00.000Z',
+    }],
+  });
+  assert.equal(run(mappings).requirements[0].state, 'STALE_EVIDENCE');
+  mappings.requirements[0] = reviewedEntry({ repositoryPaths: ['src/features/missing/service.ts'] });
+  assert.equal(run(mappings).requirements[0].state, 'REPOSITORY_DRIFT');
+});
+
+test('unbound, stale, and truncated inventories cannot prove repository absence or presence', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry();
+  assert.equal(run(mappings, inventory({ revision: { binding: 'UNBOUND' } })).requirements[0].state, 'INVENTORY_UNBOUND');
+  assert.equal(run(mappings, inventory({ revision: { checkedOutCommitSha: 'b'.repeat(40), sourceCommitSha: 'd'.repeat(40), binding: 'COMMIT_BOUND' } })).requirements[0].state, 'STALE_INVENTORY');
+  assert.equal(run(mappings, inventory({ summary: { truncated: true } })).requirements[0].state, 'INVENTORY_TRUNCATED');
+});
+
+test('invalid mappings fail closed and unknown requirements cannot be added', () => {
+  const requirements = parseFunctionalRequirements(spec);
+  const malformed = registry({ requirements: [reviewedEntry({ repositoryPaths: ['../escape'] })] });
+  assert.ok(validateRequirementMappings(malformed, requirements).length > 0);
+  assert.equal(run(malformed).summary.status, 'INVALID_MAPPING_REGISTRY');
+});
+
+test('workflow evidence must identify the same PR head and never acts as requirement proof', () => {
+  const report = run(registry(), inventory(), { headSha: 'e'.repeat(40) });
+  assert.equal(report.verification.ci.status, 'UNBOUND');
+  assert.equal(report.requirements[0].state, 'UNMAPPED');
+});
+
+test('explicitly revision-independent reviewed evidence can support a mapping', () => {
+  const mappings = registry();
+  mappings.requirements[0] = reviewedEntry({
+    evidence: [{
+      id: 'E-INDEPENDENT', result: 'supports', observedAt: '2026-12-27T09:30:00.000Z',
+      revisionScope: 'independent', sourceRef: 'approved policy record', reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:45:00.000Z',
+    }],
+  });
+  assert.equal(run(mappings).requirements[0].state, 'SUPPORTED_BY_REVIEWED_EVIDENCE');
+});
