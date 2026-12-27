@@ -264,7 +264,7 @@ test('observation, review, and approval timestamps must be chronological and not
     verifiedRecord({ approvedAt: '2026-12-27T09:35:00.000Z' }),
   ]) {
     const report = run(mappings, inventory(), {}, [record]);
-    assert.equal(report.summary.status, 'INVALID_MAPPING_REGISTRY');
+    assert.equal(report.summary.status, 'INVALID_VERIFIED_EVIDENCE');
   }
 });
 
