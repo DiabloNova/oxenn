@@ -92,13 +92,13 @@ export function validateRequirementMappings(registry, requirements) {
       }
     }
     if (entry.status === 'unmapped') {
-      if (entry.capabilityId !== null || entry.repositoryPaths.length !== 0 || entry.evidence.length !== 0 ||
-          entry.reviewedBy !== null || entry.reviewedAt !== null) {
+      if (entry.capabilityId !== null || !Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length !== 0 ||
+          !Array.isArray(entry.evidence) || entry.evidence.length !== 0 || entry.reviewedBy !== null || entry.reviewedAt !== null) {
         errors.push(prefix + ' unmapped entries cannot contain an asserted capability, paths, evidence, or review');
       }
     } else {
       if (!isNonEmpty(entry.capabilityId)) errors.push(prefix + '.capabilityId is required for reviewed mappings');
-      if (entry.repositoryPaths.length === 0) errors.push(prefix + '.repositoryPaths must not be empty for reviewed mappings');
+      if (!Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length === 0) errors.push(prefix + '.repositoryPaths must not be empty for reviewed mappings');
       if (!isNonEmpty(entry.reviewedBy) || !isNonEmpty(entry.reviewedAt) ||
           !Number.isFinite(Date.parse(entry.reviewedAt))) errors.push(prefix + ' reviewed mappings require a reviewer and timestamp');
     }
@@ -140,13 +140,14 @@ export function buildReconciliation({
   const requirements = parseFunctionalRequirements(productSpec);
   const mappingErrors = validateRequirementMappings(mappingRegistry, requirements);
   const inventoryRevision = inventory?.revision || {};
-  const inventoryBinding = inventoryRevision.binding === 'COMMIT_BOUND' &&
+  const inventoryBinding = inventory?.schemaVersion === 1 && inventoryRevision.binding === 'COMMIT_BOUND' &&
     SHA_PATTERN.test(inventoryRevision.checkedOutCommitSha || '') &&
     inventoryRevision.sourceCommitSha === expectedHeadSha;
   const inventoryStale = inventoryRevision.binding === 'COMMIT_BOUND' &&
     inventoryRevision.sourceCommitSha !== expectedHeadSha;
-  const inventoryTruncated = inventory?.summary?.truncated === true;
-  const inventoryUsable = inventoryBinding && !inventoryTruncated && Array.isArray(inventory?.files);
+  const inventoryTruncated = inventory?.summary?.truncated !== false;
+  const inventoryUsable = inventoryBinding && !inventoryTruncated &&
+    Array.isArray(inventory?.files) && inventory.summary.fileCount === inventory.files.length;
   const inventoryFiles = new Map((Array.isArray(inventory?.files) ? inventory.files : []).map((file) => [file.path, file]));
   const mappingById = new Map((Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).map((entry) => [entry.id, entry]));
   const reportRequirements = requirements.map((requirement) => {
@@ -160,7 +161,8 @@ export function buildReconciliation({
     const paths = mapping.repositoryPaths.map((repositoryPath) => ({
       path: repositoryPath,
       status: !inventoryFiles.has(repositoryPath) ? 'MISSING' :
-        inventoryFiles.get(repositoryPath).inspection === 'HASHED_AND_SCANNED' ? 'PRESENT' : 'INSPECTION_INCOMPLETE',
+        inventoryFiles.get(repositoryPath).inspection === 'HASHED_AND_SCANNED' &&
+          /^[a-f0-9]{64}$/i.test(inventoryFiles.get(repositoryPath).sha256 || '') ? 'PRESENT' : 'INSPECTION_INCOMPLETE',
       sha256: inventoryFiles.get(repositoryPath)?.sha256 ?? null,
     }));
     const missing = paths.filter((item) => item.status === 'MISSING');
