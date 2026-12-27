@@ -10,6 +10,7 @@ export const REPOSITORY_UNDERSTANDING_SCHEMA_VERSION = 1;
 const SHA_PATTERN = /^[a-f0-9]{40}$/i;
 const HASH_PATTERN = /^[a-f0-9]{64}$/i;
 const CODE_EXTENSIONS = new Set(['.cjs', '.js', '.jsx', '.mjs', '.ts', '.tsx', '.mts', '.cts']);
+const STATIC_ASSET_EXTENSIONS = new Set(['.avif', '.css', '.gif', '.ico', '.jpeg', '.jpg', '.less', '.mp3', '.mp4', '.otf', '.png', '.sass', '.scss', '.svg', '.ttf', '.webp', '.woff', '.woff2']);
 const MAX_SOURCE_FILES = 20000;
 const MAX_EDGES = 200000;
 const MAX_FINDINGS = 10000;
@@ -176,6 +177,10 @@ function resolveReference({ reference, importer, absoluteImporter, root, options
   }
   if (BUILTINS.has(specifier)) {
     return { ...reference, from: importer, to: null, resolution: 'NODE_BUILTIN', packageName: null, packageVersion: null, dependencyDeclaration: null };
+  }
+  if ((specifier.startsWith('.') || specifier.startsWith('@/')) &&
+      STATIC_ASSET_EXTENSIONS.has(path.extname(specifier).toLowerCase())) {
+    return { ...reference, from: importer, to: null, resolution: 'STATIC_ASSET', packageName: null, packageVersion: null, dependencyDeclaration: null };
   }
   const result = ts.resolveModuleName(specifier, absoluteImporter, options, ts.sys).resolvedModule;
   if (!result) {
