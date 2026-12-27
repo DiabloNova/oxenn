@@ -19,7 +19,7 @@ Complete the Oxenn Development Control Plane (ODCP) as an internal, evidence-dri
 |---|---|---|---|
 | 0. Authority and contract foundation | Source authority policy, delivery graph schema, task/dependency/readiness/evidence contracts | Owner-approved source boundaries and manual-only policy | Strict contract tests; unresolved authority conflicts remain explicit |
 | 1. Repository Reality & Evidence | Commit-bound file inventory, static declaration hints, source hashes, bounded JSON artifact, CI provenance | Phase 0 contracts and current post-PR-222 main baseline | Inventory schema and tests pass; CI artifact identifies checked-out SHA and PR head SHA; truncated/unbound output is rejected as complete evidence |
-| 2. Reconciliation & Drift | Deterministic comparison of approved requirement/capability mappings, Stele task references, repository inventory, and CI evidence | Stable inventory schema and reviewed requirement-to-code mappings | Typed gap/conflict/staleness findings with evidence pointers; no AI-only completion claims |
+| 2. Reconciliation & Drift | Deterministic FR-XX parser, strict human-reviewed mapping registry, repository-path drift checks, revision-aware evidence classification, workflow-level CI provenance, JSON report and schema | Stable inventory schema; Product Specification is normative for functional MVP acceptance | Every FR is represented exactly once; unmapped stays explicit; stale/conflicting/missing-path findings are typed; report and inventory are bound to the same PR head; no AI-only completion claims |
 | 3. Dependency-aware planning | DAG-based Ready/Blocked/Future classification, critical path and risk-aware work proposals | Reconciliation findings and task dependency graph are available | Deterministic plan; no implicit authorization or automatic task claiming |
 | 4. Bounded execution design | Human-triggered task envelope, exact paths, risk gates, branch/PR contract, independent verification protocol | Separately approved sandbox, credential, and recovery design | Reproducible task envelope; execution remains manual and R3/R4 require separate approval |
 | 5. Verification feedback loop | Reconcile after reviewed merge; refresh commit-bound repository and CI evidence | Human-approved merge and matching CI/runtime evidence | New main snapshot; dependent evidence is re-evaluated and stale records remain visible |
@@ -41,13 +41,15 @@ Complete the Oxenn Development Control Plane (ODCP) as an internal, evidence-dri
 - Branch reconciled with the current main branch; PR remains open and Draft.
 
 ### Active work in PR #240
-- Repository Reality & Evidence inventory.
-- File-level SHA-256 and commit binding.
+- Repository Reality & Evidence inventory, file-level SHA-256 and checked-out/source-commit binding.
 - Static hints for Route Handler methods, Server Actions, Inngest declarations, and Drizzle schema objects.
 - Bounded, read-only scanning with sensitive-name exclusions, symlink avoidance, and explicit truncation.
-- Versioned inventory schema, focused tests, CI execution, and artifact retention.
+- Deterministic Reconciliation & Drift implementation for the normative FR-01 through FR-11 acceptance rows.
+- Strict mapping-registry and reconciliation-report schemas; initial mappings remain deliberately unmapped pending human review.
+- Exact-head repository-path checks, reviewed evidence freshness/conflict classification, and separate workflow-level CI provenance.
+- Focused tests and 14-day inventory/reconciliation artifacts in CI.
 
-The implementation is not considered complete until GitHub Actions runs against the resulting PR head and the inventory artifact is inspected for scope, commit binding, and accidental disclosure.
+Phase 1 CI and its inventory artifact have passed on the preceding PR head. Phase 2 is implemented as an initial deterministic slice; it remains subject to CI on the resulting head and review of the generated artifact. Requirement mappings are not considered complete until a human reviews and records them.
 
 ## First usable ODCP release boundary
 
@@ -78,6 +80,6 @@ It does not include:
 9. Never merge or deploy from an agent workflow.
 10. Any future implementation that changes auth, tenant isolation, schema/migrations, billing, payment, quota, security, production, or external systems requires a separately scoped approval and specialist verification.
 
-## Immediate next implementation after PR #240 inventory
+## Immediate next work after the initial reconciliation slice
 
-Develop Phase 2, Reconciliation & Drift Engine, only after Phase 1 passes CI and its output schema is stable. Start with explicit, reviewed requirement-to-capability mappings; compare those mappings to repository declarations and exact-commit verification evidence. Unmapped requirements remain UNKNOWN. Conflicts require owner or specialist resolution. AI may suggest candidate links but cannot accept or close them.
+Review FR-01 through FR-11 against the actual repository implementation and relevant test/verification records. Populate the mapping registry only with exact capability IDs, repository paths, rationale, reviewer, timestamp, and criterion-level evidence. Do not infer links from filenames or static declarations. Keep any uncertain criterion unmapped and surface contradictions for owner or specialist resolution. After this manual mapping review, extend reconciliation to ODCP-specific Stele task references, architecture/documentation drift, and dependency evidence. AI may suggest candidate links in a separate proposal, but it cannot accept or close them.
