@@ -43,11 +43,14 @@ The machine-readable output contract is ODCP_REPOSITORY_INVENTORY.schema.json.
 
 ## Evidence and revision binding
 
-The inventory records both:
-- checkedOutCommitSha: the exact revision whose working tree was scanned (in a pull-request workflow this can be GitHub's synthetic merge commit);
-- sourceCommitSha: the pull request head commit, when supplied by CI.
+The version-2 inventory records distinct revision identities:
+- `checkedOutCommitSha` and `sourceCommitSha`: both identify the exact source snapshot whose files were scanned and must match;
+- `analyzerRevisionSha`: the trusted base revision from which the inventory executable was loaded;
+- `testedCommitSha`: the exact revision exercised by the CI verification jobs (for a pull request this is GitHub's synthetic merge commit);
+- `baseSha`: the comparison base, when available;
+- `ref`: the source branch/ref, not the synthetic merge ref.
 
-An inventory without a valid checked-out commit SHA is marked UNBOUND. It must not be used as current commit-specific evidence. File hashes bind individual file observations to the checked-out snapshot.
+The CLI independently verifies `git rev-parse HEAD` in the source snapshot directory. An inventory is `COMMIT_BOUND` only when the observed checkout equals the declared source snapshot and the analyzer revision is valid. Reconciliation separately verifies that the inventory's tested commit matches the CI evidence. File hashes bind individual file observations to the exact source snapshot.
 
 ## Safety and boundedness
 
