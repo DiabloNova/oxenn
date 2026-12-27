@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -131,6 +133,41 @@ export function validateVerifiedEvidence(records, requirements, { now = Date.now
   return [...new Set(errors)];
 }
 
+export function validateEvidenceRecordingProvenance(records, {
+  evidenceSourceCommitSha,
+  isAncestor,
+  readEvidenceAtCommit,
+} = {}) {
+  const errors = [];
+  if (!SHA_PATTERN.test(evidenceSourceCommitSha || '')) return ['verified evidence source must identify a full commit SHA'];
+  if (typeof isAncestor !== 'function' || typeof readEvidenceAtCommit !== 'function') {
+    return ['verified evidence provenance requires commit ancestry and historical source readers'];
+  }
+  for (const [index, record] of records.entries()) {
+    const prefix = 'verifiedEvidence[' + index + ']';
+    if (!isRecord(record) || !SHA_PATTERN.test(record.recordedAtCommitSha || '')) continue;
+    let ancestor = false;
+    try { ancestor = isAncestor(record.recordedAtCommitSha, evidenceSourceCommitSha) === true; } catch {}
+    if (!ancestor) {
+      errors.push(prefix + '.recordedAtCommitSha is not an ancestor of the trusted evidence source commit');
+      continue;
+    }
+    let historicalDocument;
+    try { historicalDocument = readEvidenceAtCommit(record.recordedAtCommitSha); } catch {}
+    if (!isRecord(historicalDocument) || historicalDocument.schemaVersion !== 1 ||
+        historicalDocument.source?.authority !== 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' ||
+        !Array.isArray(historicalDocument.records)) {
+      errors.push(prefix + ' recording commit does not contain a valid verified-evidence document');
+      continue;
+    }
+    const recordedVersion = historicalDocument.records.find((item) => item?.id === record.id);
+    if (!isDeepStrictEqual(recordedVersion, record)) {
+      errors.push(prefix + ' does not exactly match the record stored at recordedAtCommitSha');
+    }
+  }
+  return [...new Set(errors)];
+}
+
 function ciSummary(ciEvidence, expectedTestedCommitSha) {
   const checks = ['buildAndTest', 'unitTests', 'isolationSuite'].map((name) => ({
     name,
@@ -162,13 +199,15 @@ export function buildReconciliation({
   now,
   clock = () => Date.now(),
   maxEvidenceAgeMs,
+  verifiedEvidenceProvenanceErrors = [],
+  verifiedEvidenceSourceCommitSha = null,
 } = {}) {
   if (!SHA_PATTERN.test(expectedHeadSha || '')) throw new TypeError('expectedHeadSha must be a full 40-character commit SHA');
   const referenceTime = now === undefined ? clock() : now;
   if (!Number.isFinite(referenceTime)) throw new TypeError('reference clock must return a finite timestamp');
   const requirements = parseFunctionalRequirements(productSpec);
   const mappingErrors = validateRequirementMappings(mappingRegistry, requirements, { now: referenceTime });
-  const evidenceErrors = validateVerifiedEvidence(verifiedEvidence, requirements, { now: referenceTime, mappingRegistry });
+  const evidenceErrors = [...validateVerifiedEvidence(verifiedEvidence, requirements, { now: referenceTime, mappingRegistry }), ...verifiedEvidenceProvenanceErrors];
   const inventoryRevision = inventory?.revision || {};
   const inventoryBinding = inventory?.schemaVersion === 2 && inventoryRevision.binding === 'COMMIT_BOUND' &&
     SHA_PATTERN.test(inventoryRevision.checkedOutCommitSha || '') &&
@@ -289,6 +328,7 @@ export function buildReconciliation({
       mappingRegistrySha256: crypto.createHash('sha256').update(JSON.stringify(mappingRegistry)).digest('hex'),
       verifiedEvidence: verifiedEvidencePath,
       verifiedEvidenceRecordsSha256: crypto.createHash('sha256').update(JSON.stringify(verifiedEvidence)).digest('hex'),
+      verifiedEvidenceSourceCommitSha: verifiedEvidenceSourceCommitSha,
       authority: 'PRODUCT_SPECIFICATION_NORMATIVE_FOR_FUNCTIONAL_MVP_ACCEPTANCE',
     },
     revision: {
@@ -329,7 +369,7 @@ export function buildReconciliation({
 
 function parseArguments(argv) {
   const options = {};
-  const allowed = new Set(['--inventory', '--verified-evidence', '--output', '--head-sha', '--tested-commit-sha', '--build-result', '--unit-result', '--isolation-result', '--run-id', '--root']);
+  const allowed = new Set(['--inventory', '--verified-evidence', '--verified-evidence-source-sha', '--verified-evidence-source-root', '--output', '--head-sha', '--tested-commit-sha', '--build-result', '--unit-result', '--isolation-result', '--run-id', '--root']);
   for (let index = 0; index < argv.length; index += 1) {
     const key = argv[index];
     if (!allowed.has(key)) throw new Error('Unknown argument: ' + key);
@@ -354,11 +394,35 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const evidencePath = path.resolve(root, options['verified-evidence'] || 'docs/architecture/ODCP_VERIFIED_EVIDENCE.json');
     const verifiedEvidenceDocument = JSON.parse(fs.readFileSync(evidencePath, 'utf8'));
     if (verifiedEvidenceDocument.schemaVersion !== 1 || verifiedEvidenceDocument.source?.authority !== 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' || !Array.isArray(verifiedEvidenceDocument.records)) throw new Error('Verified evidence document failed its envelope contract');
+    const evidenceSourceCommitSha = options['verified-evidence-source-sha'] || null;
+    const evidenceSourceRoot = path.resolve(options['verified-evidence-source-root'] || root);
+    let verifiedEvidenceProvenanceErrors = [];
+    if (evidenceSourceCommitSha) {
+      const checkedOutEvidenceSourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim();
+      if (checkedOutEvidenceSourceSha !== evidenceSourceCommitSha) throw new Error('Trusted verified-evidence checkout does not match its declared source commit');
+      const evidenceSourceRelativePath = path.relative(evidenceSourceRoot, evidencePath);
+      if (evidenceSourceRelativePath.startsWith('..') || path.isAbsolute(evidenceSourceRelativePath)) throw new Error('Verified evidence file must be inside the trusted evidence-source checkout');
+      verifiedEvidenceProvenanceErrors = validateEvidenceRecordingProvenance(verifiedEvidenceDocument.records, {
+        evidenceSourceCommitSha,
+        isAncestor: (recordedSha, sourceSha) => {
+          try {
+            execFileSync('git', ['merge-base', '--is-ancestor', recordedSha, sourceSha], { cwd: evidenceSourceRoot, stdio: 'ignore' });
+            return true;
+          } catch { return false; }
+        },
+        readEvidenceAtCommit: (recordedSha) => {
+          const content = execFileSync('git', ['show', recordedSha + ':' + evidenceSourceRelativePath], { cwd: evidenceSourceRoot, encoding: 'utf8' });
+          return JSON.parse(content);
+        },
+      });
+    }
     const report = buildReconciliation({
       productSpec,
       mappingRegistry,
       verifiedEvidence: verifiedEvidenceDocument.records,
       verifiedEvidencePath: path.relative(root, evidencePath).split(path.sep).join('/'),
+      verifiedEvidenceProvenanceErrors,
+      verifiedEvidenceSourceCommitSha,
       inventory,
       expectedHeadSha: options['head-sha'],
       expectedTestedCommitSha: options['tested-commit-sha'],
