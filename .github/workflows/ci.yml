@@ -240,13 +240,22 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      # Analyzer code and its dependencies come from the trusted PR base.
-      # The contributor's source tree is checked out separately as data.
-      - name: Checkout analyzer implementation revision
+      # PR #240 introduces the first ODCP analyzer. Until that foundation is
+      # present on base, use the PR implementation in a no-secrets, read-only
+      # bootstrap mode. Subsequent PRs select the trusted base implementation.
+      - name: Checkout base analyzer candidate
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: analyzer-base
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout PR analyzer candidate
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          path: analyzer
+          path: analyzer-pr
           fetch-depth: 0
           persist-credentials: false
 
@@ -258,6 +267,25 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Select analyzer revision
+        id: select-analyzer
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -f "$GITHUB_WORKSPACE/analyzer-base/scripts/odcp/repository-inventory.mjs" ]; then
+            root="$GITHUB_WORKSPACE/analyzer-base"
+            sha="$BASE_SHA"
+            trust="TRUSTED_BASE"
+          else
+            root="$GITHUB_WORKSPACE/analyzer-pr"
+            sha="$PR_HEAD_SHA"
+            trust="PR_BRANCH_BOOTSTRAP_READ_ONLY_NO_SECRETS"
+          fi
+          echo "root=$root" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "trust=$trust" >> "$GITHUB_OUTPUT"
+
       - name: Install pnpm
         run: corepack enable pnpm
 
@@ -265,39 +293,45 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: 'pnpm'
-          cache-dependency-path: analyzer/pnpm-lock.yaml
 
-      - name: Install analyzer dependencies without lifecycle scripts
-        working-directory: analyzer
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Verify trusted analyzer checkout
+      - name: Install selected analyzer dependencies without lifecycle scripts
         env:
-          EXPECTED_ANALYZER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
+        run: cd "$ANALYZER_ROOT" && pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Verify selected analyzer checkout
+        env:
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
+          EXPECTED_ANALYZER_SHA: ${{ steps.select-analyzer.outputs.sha }}
         run: |
-          actual=$(git -C "$GITHUB_WORKSPACE/analyzer" rev-parse HEAD)
+          actual=$(git -C "$ANALYZER_ROOT" rev-parse HEAD)
           if [ "$actual" != "$EXPECTED_ANALYZER_SHA" ]; then
-            echo "::error::Trusted analyzer checkout does not match the declared analyzer revision."
+            echo "::error::Analyzer checkout does not match its declared revision."
             exit 1
           fi
 
-      - name: Link trusted dependencies for static resolution
-        run: ln -s "$GITHUB_WORKSPACE/analyzer/node_modules" "$GITHUB_WORKSPACE/snapshot/node_modules"
+      - name: Link analyzer dependencies for static resolution
+        env:
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
+        run: ln -s "$ANALYZER_ROOT/node_modules" "$GITHUB_WORKSPACE/snapshot/node_modules"
 
-      - name: Test ODCP analyzer implementation
-        working-directory: analyzer
-        run: node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/repository-understanding.test.mjs scripts/odcp/reconcile.test.mjs
+      - name: Test selected ODCP analyzer
+        env:
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
+        run: |
+          cd "$ANALYZER_ROOT"
+          node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/repository-understanding.test.mjs scripts/odcp/reconcile.test.mjs
 
       - name: Generate source-snapshot-bound repository inventory
         env:
           ODCP_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           ODCP_SOURCE_REF: ${{ github.event.pull_request.head.ref || github.ref }}
           ODCP_CHECKED_OUT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          ODCP_ANALYZER_REVISION_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          ODCP_ANALYZER_REVISION_SHA: ${{ steps.select-analyzer.outputs.sha }}
           ODCP_TESTED_COMMIT_SHA: ${{ github.sha }}
           ODCP_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
-        run: node "$GITHUB_WORKSPACE/analyzer/scripts/odcp/repository-inventory.mjs" --root "$GITHUB_WORKSPACE/snapshot" --output "$RUNNER_TEMP/oxenn-repository-inventory.json"
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
+        run: node "$ANALYZER_ROOT/scripts/odcp/repository-inventory.mjs" --root "$GITHUB_WORKSPACE/snapshot" --output "$RUNNER_TEMP/oxenn-repository-inventory.json"
 
       - name: Upload ODCP repository inventory
         if: success()
@@ -310,6 +344,8 @@ jobs:
 
       - name: Generate repository understanding and dependency impact
         if: success()
+        env:
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
         run: |
           args=(
             --inventory "$RUNNER_TEMP/oxenn-repository-inventory.json"
@@ -321,7 +357,7 @@ jobs:
           if [[ "$base_sha" =~ ^[a-f0-9]{40}$ ]] && [[ "$base_sha" != "0000000000000000000000000000000000000000" ]]; then
             args+=(--base-sha "$base_sha")
           fi
-          node "$GITHUB_WORKSPACE/analyzer/scripts/odcp/repository-understanding.mjs" "${args[@]}"
+          node "$ANALYZER_ROOT/scripts/odcp/repository-understanding.mjs" "${args[@]}"
 
       - name: Upload ODCP repository understanding and impact report
         if: success()
@@ -338,8 +374,9 @@ jobs:
           BUILD_RESULT: ${{ needs.build-and-test.result }}
           UNIT_RESULT: ${{ needs.unit-tests.result }}
           ISOLATION_RESULT: ${{ needs.isolation-suite-gate.result }}
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
         run: |
-          node "$GITHUB_WORKSPACE/analyzer/scripts/odcp/reconcile.mjs" \
+          node "$ANALYZER_ROOT/scripts/odcp/reconcile.mjs" \
             --root "$GITHUB_WORKSPACE/snapshot" \
             --inventory "$RUNNER_TEMP/oxenn-repository-inventory.json" \
             --output "$RUNNER_TEMP/oxenn-odcp-reconciliation.json" \
@@ -363,7 +400,8 @@ jobs:
         if: always()
         env:
           SOURCE_SNAPSHOT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          ANALYZER_REVISION_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          ANALYZER_REVISION_SHA: ${{ steps.select-analyzer.outputs.sha }}
+          ANALYZER_TRUST: ${{ steps.select-analyzer.outputs.trust }}
           TESTED_COMMIT_SHA: ${{ github.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: |
@@ -389,11 +427,11 @@ jobs:
               baseSha: process.env.BASE_SHA || null,
               sourceSnapshotSha: process.env.SOURCE_SNAPSHOT_SHA,
               testedCommitSha: process.env.TESTED_COMMIT_SHA,
-              analyzerRevisionSha: process.env.ANALYZER_REVISION_SHA,
+              analyzerRevisionSha: process.env.ANALYZER_REVISION_SHA || null,
             },
             evidence,
-            security: { analyzerTrust: 'PR_BRANCH_BOOTSTRAP_READ_ONLY_NO_SECRETS', tokenPermissions: 'CONTENTS_READ_ONLY', lifecycleScripts: 'DISABLED' },
-    integrity: { algorithm: 'SHA-256', manifestSelfHash: null },
+            security: { analyzerTrust: process.env.ANALYZER_TRUST || 'ANALYZER_SELECTION_FAILED', tokenPermissions: 'CONTENTS_READ_ONLY', lifecycleScripts: 'DISABLED' },
+            integrity: { algorithm: 'SHA-256', manifestSelfHash: null },
           };
           fs.writeFileSync(process.env.RUNNER_TEMP + '/oxenn-odcp-evidence-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
           NODE
@@ -425,21 +463,49 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Checkout Product Readiness analyzer implementation
+      - name: Checkout base analyzer candidate
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          path: analyzer
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: analyzer-base
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Verify trusted analyzer checkout
+      - name: Checkout PR analyzer candidate
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: analyzer-pr
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select Product Readiness analyzer revision
+        id: select-analyzer
         env:
-          EXPECTED_ANALYZER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          actual=$(git -C "$GITHUB_WORKSPACE/analyzer" rev-parse HEAD)
+          if grep -q "PRODUCT_READINESS_ROOT" "$GITHUB_WORKSPACE/analyzer-base/scripts/product-readiness/report.mjs"; then
+            root="$GITHUB_WORKSPACE/analyzer-base"
+            sha="$BASE_SHA"
+            trust="TRUSTED_BASE"
+          else
+            root="$GITHUB_WORKSPACE/analyzer-pr"
+            sha="$PR_HEAD_SHA"
+            trust="PR_BRANCH_BOOTSTRAP_READ_ONLY_NO_SECRETS"
+          fi
+          echo "root=$root" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "trust=$trust" >> "$GITHUB_OUTPUT"
+
+      - name: Verify selected analyzer checkout
+        env:
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
+          EXPECTED_ANALYZER_SHA: ${{ steps.select-analyzer.outputs.sha }}
+        run: |
+          actual=$(git -C "$ANALYZER_ROOT" rev-parse HEAD)
           if [ "$actual" != "$EXPECTED_ANALYZER_SHA" ]; then
-            echo "::error::Product Readiness analyzer checkout does not match the declared analyzer revision."
+            echo "::error::Product Readiness analyzer checkout does not match its declared revision."
             exit 1
           fi
 
@@ -448,15 +514,16 @@ jobs:
         with:
           node-version: 22
 
-      - name: Test Product Readiness analyzer implementation
-        working-directory: analyzer
-        run: node --test scripts/product-readiness/report.test.mjs
+      - name: Test selected Product Readiness collector
+        env:
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
+        run: cd "$ANALYZER_ROOT" && node --test scripts/product-readiness/report.test.mjs
 
       - name: Generate Product Readiness evidence against tested revision
         if: ${{ always() }}
         env:
           PRODUCT_READINESS_ROOT: ${{ github.workspace }}
-          ANALYZER_REVISION_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          ANALYZER_REVISION_SHA: ${{ steps.select-analyzer.outputs.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
           CHECKED_OUT_SHA: ${{ github.sha }}
           HEAD_SHA: ${{ github.sha }}
@@ -465,7 +532,8 @@ jobs:
           UNIT_TESTS_RESULT: ${{ needs.unit-tests.result }}
           ISOLATION_SUITE_RESULT: ${{ needs.isolation-suite-gate.result }}
           PRODUCT_READINESS_OUTPUT_DIR: ${{ runner.temp }}/oxenn-product-readiness
-        run: node "$GITHUB_WORKSPACE/analyzer/scripts/product-readiness/report.mjs"
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
+        run: node "$ANALYZER_ROOT/scripts/product-readiness/report.mjs"
 
       - name: Publish readiness report artifact
         if: always()
