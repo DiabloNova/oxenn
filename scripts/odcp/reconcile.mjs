@@ -287,7 +287,7 @@ export function buildReconciliation({
       mappingRegistry: MAPPING_REGISTRY_PATH,
       mappingRegistrySha256: crypto.createHash('sha256').update(JSON.stringify(mappingRegistry)).digest('hex'),
       verifiedEvidence: 'docs/architecture/ODCP_VERIFIED_EVIDENCE.json',
-      verifiedEvidenceSha256: crypto.createHash('sha256').update(JSON.stringify(verifiedEvidence)).digest('hex'),
+      verifiedEvidenceRecordsSha256: crypto.createHash('sha256').update(JSON.stringify(verifiedEvidence)).digest('hex'),
       authority: 'PRODUCT_SPECIFICATION_NORMATIVE_FOR_FUNCTIONAL_MVP_ACCEPTANCE',
     },
     revision: {
