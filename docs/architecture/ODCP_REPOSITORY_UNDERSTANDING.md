@@ -33,13 +33,13 @@ The implementation reuses the installed TypeScript compiler API and the existing
 The command consumes the JSON artifact produced by \`repository-inventory.mjs\`. It refuses to analyze an inventory unless:
 - the inventory schema version is supported;
 - the source snapshot SHA and checked-out SHA both exactly match the requested source head;
-- the analyzer revision SHA is valid and recorded;
+- the analyzer revision SHA is valid and recorded; the evidence manifest identifies the analyzer trust mode;
 - the inventory is commit-bound to the exact scanned tree;
 - the inventory is not truncated;
 - file and skipped-entry counts are internally consistent;
 - the inventory explicitly declares metadata-only/static-analysis scope.
 
-The report records the inventory hash, TypeScript configuration hash, package manifest hash, source snapshot, trusted analyzer revision, tested CI commit, and optional base commit. Before parsing each source file, the engine recomputes its SHA-256 and byte length and rejects any mismatch with the inventory snapshot. Source bodies are read locally for AST parsing but are never copied into the report or artifact.
+The report records the inventory hash, TypeScript configuration hash, package manifest hash, source snapshot, analyzer implementation revision, tested CI commit, and optional base commit. Before parsing each source file, the engine recomputes its SHA-256 and byte length and rejects any mismatch with the inventory snapshot. Source bodies are read locally for AST parsing but are never copied into the report or artifact.
 
 ## Graph model
 
