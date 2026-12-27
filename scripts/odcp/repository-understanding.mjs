@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-export const REPOSITORY_UNDERSTANDING_SCHEMA_VERSION = 1;
+export const REPOSITORY_UNDERSTANDING_SCHEMA_VERSION = 2;
 const SHA_PATTERN = /^[a-f0-9]{40}$/i;
 const HASH_PATTERN = /^[a-f0-9]{64}$/i;
 const CODE_EXTENSIONS = new Set(['.cjs', '.js', '.jsx', '.mjs', '.ts', '.tsx', '.mts', '.cts']);
@@ -315,9 +315,10 @@ export function buildRepositoryUnderstanding({
   const skippedEntriesValid = Array.isArray(inventory?.skippedEntries) &&
     inventory.skippedEntries.every((entry) => entry && typeof entry === 'object' &&
       safeRepositoryPath(entry.path) && typeof entry.reason === 'string' && entry.reason.length > 0);
-  if (!inventory || inventory.schemaVersion !== 1 || inventory.revision?.binding !== 'COMMIT_BOUND' ||
+  if (!inventory || inventory.schemaVersion !== 2 || inventory.revision?.binding !== 'COMMIT_BOUND' ||
       inventory.revision?.sourceCommitSha !== expectedHeadSha ||
-      !SHA_PATTERN.test(inventory.revision?.checkedOutCommitSha || '') ||
+      inventory.revision?.checkedOutCommitSha !== expectedHeadSha ||
+      !SHA_PATTERN.test(inventory.revision?.analyzerRevisionSha || '') ||
       inventory.summary?.truncated !== false ||
       !inventoryFilesValid || !inventoryPathsUnique ||
       inventory.summary?.fileCount !== inventory.files.length ||
@@ -454,6 +455,8 @@ export function buildRepositoryUnderstanding({
       expectedHeadSha,
       checkedOutCommitSha: inventory.revision.checkedOutCommitSha,
       sourceCommitSha: inventory.revision.sourceCommitSha,
+      analyzerRevisionSha: inventory.revision.analyzerRevisionSha,
+      testedCommitSha: inventory.revision.testedCommitSha || null,
       baseSha: SHA_PATTERN.test(baseSha || '') ? baseSha : null,
     },
     analysis: {
@@ -504,7 +507,7 @@ export function buildRepositoryUnderstanding({
 
 function parseArguments(argv) {
   const options = {};
-  const allowed = new Set(['--inventory', '--output', '--head-sha', '--base-sha']);
+  const allowed = new Set(['--inventory', '--output', '--head-sha', '--base-sha', '--root']);
   for (let index = 0; index < argv.length; index += 1) {
     const key = argv[index];
     if (!allowed.has(key)) throw new Error('Unknown argument: ' + key);
@@ -522,7 +525,7 @@ function parseArguments(argv) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const options = parseArguments(process.argv.slice(2));
-    const root = process.cwd();
+    const root = path.resolve(options.root || process.cwd());
     const inventory = JSON.parse(fs.readFileSync(path.resolve(options.inventory), 'utf8'));
     const report = buildRepositoryUnderstanding({
       root,
