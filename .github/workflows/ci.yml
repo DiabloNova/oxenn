@@ -272,6 +272,9 @@ jobs:
         working-directory: analyzer
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      - name: Link trusted dependencies for static resolution
+        run: ln -s "$GITHUB_WORKSPACE/analyzer/node_modules" "$GITHUB_WORKSPACE/snapshot/node_modules"
+
       - name: Test trusted ODCP analyzers
         working-directory: analyzer
         run: node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/repository-understanding.test.mjs scripts/odcp/reconcile.test.mjs
