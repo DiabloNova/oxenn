@@ -1,0 +1,98 @@
+name: "Gito: AI Code Review"
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request number to review"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: gito-review-${{ github.event.pull_request.number || inputs.pr_number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: AI code review
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check LLM API key availability
+        id: credentials
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        shell: bash
+        run: |
+          if [[ -z "$LLM_API_KEY" ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Gito review skipped: add the LLM_API_KEY repository secret to enable AI reviews."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.credentials.outputs.configured == 'true'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        if: steps.credentials.outputs.configured == 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install Gito
+        if: steps.credentials.outputs.configured == 'true'
+        run: python -m pip install --disable-pip-version-check "gito.bot~=4.5"
+
+      # Read the review policy from trusted main, not from the PR checkout.
+      # This prevents a proposed change from weakening the review instructions.
+      - name: Load trusted Oxenn review policy
+        if: steps.credentials.outputs.configured == 'true'
+        shell: bash
+        run: |
+          git fetch --no-tags origin main
+          git show origin/main:.gito/config.toml > "$RUNNER_TEMP/gito-config.toml"
+
+      - name: Run Gito review and publish the PR summary
+        if: steps.credentials.outputs.configured == 'true'
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_API_TYPE: ${{ vars.GITO_LLM_API_TYPE || 'openai' }}
+          MODEL: ${{ vars.GITO_MODEL || 'gpt-5.5' }}
+          GITO_LLM_API_BASE: ${{ vars.GITO_LLM_API_BASE }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER_FROM_WORKFLOW_DISPATCH: ${{ inputs.pr_number }}
+        shell: bash
+        run: |
+          if [[ -n "$GITO_LLM_API_BASE" ]]; then
+            echo "LLM_API_BASE=$GITO_LLM_API_BASE" >> "$GITHUB_ENV"
+          fi
+
+          gito --project-config "$RUNNER_TEMP/gito-config.toml" --verbose review
+          gito github-comment --token "$GITHUB_TOKEN"
+
+      - name: Upload Gito review reports
+        if: always() && steps.credentials.outputs.configured == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: gito-code-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            code-review-report.md
+            code-review-report.json
+          if-no-files-found: ignore
+          retention-days: 14
