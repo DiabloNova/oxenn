@@ -327,7 +327,8 @@
               "state",
               "currentEvidenceIds",
               "staleEvidenceIds",
-              "invalidEvidenceIds"
+              "invalidEvidenceIds",
+              "records"
             ],
             "properties": {
               "state": {
@@ -356,6 +357,56 @@
                 "type": "array",
                 "items": {
                   "type": "string"
+                }
+              },
+              "records": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "revisionScope",
+                    "subjectCommitSha",
+                    "recordedAtCommitSha",
+                    "observedAt",
+                    "reviewedAt",
+                    "approvedAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revisionScope": {
+                      "enum": [
+                        "commit",
+                        "independent"
+                      ]
+                    },
+                    "subjectCommitSha": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[a-f0-9]{40}$"
+                    },
+                    "recordedAtCommitSha": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{40}$"
+                    },
+                    "observedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "reviewedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "approvedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
                 }
               }
             }
