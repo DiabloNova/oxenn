@@ -34,6 +34,15 @@ export function assertCleanWorkingTree(root = process.cwd()) {
   }
 }
 
+function recordSkipped(state, relativePath, reason) {
+  if (state.skipped.length >= state.maxFiles) {
+    state.truncated = true;
+    return false;
+  }
+  state.skipped.push({ path: relativePath, reason });
+  return true;
+}
+
 function category(file) {
   if (file.startsWith('.github/workflows/')) return 'ci-workflow';
   if (file.startsWith('docs/')) return 'documentation';
@@ -92,7 +101,7 @@ function scanDirectory(root, directory, state) {
   if (!fs.existsSync(absolute)) { state.missingRoots.push(directory); return; }
   const dirStat = fs.lstatSync(absolute);
   if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
-    state.skipped.push({ path: directory, reason: 'NOT_A_DIRECTORY_OR_SYMLINK' }); return;
+    recordSkipped(state, directory, 'NOT_A_DIRECTORY_OR_SYMLINK'); return;
   }
   const entries = fs.readdirSync(absolute, { withFileTypes: true }).sort((a, b) => lexical(a.name, b.name));
   for (const entry of entries) {
@@ -100,13 +109,13 @@ function scanDirectory(root, directory, state) {
     if (SKIP_DIRS.has(entry.name)) continue;
     const relative = relPath(path.join(directory, entry.name));
     const target = path.resolve(root, relative);
-    if (!inside(root, target)) { state.skipped.push({ path: relative, reason: 'PATH_OUTSIDE_ROOT' }); continue; }
-    if (entry.isSymbolicLink()) { state.skipped.push({ path: relative, reason: 'SYMLINK_NOT_FOLLOWED' }); continue; }
+    if (!inside(root, target)) { recordSkipped(state, relative, 'PATH_OUTSIDE_ROOT'); continue; }
+    if (entry.isSymbolicLink()) { recordSkipped(state, relative, 'SYMLINK_NOT_FOLLOWED'); continue; }
     if (entry.isDirectory()) { scanDirectory(root, relative, state); continue; }
-    if (!entry.isFile() || SENSITIVE.test(entry.name)) { state.skipped.push({ path: relative, reason: 'NON_REGULAR_OR_SENSITIVE_NAME' }); continue; }
-    if (relative.startsWith(INTERNAL_DRAFT_DIRECTORY) && INTERNAL_DRAFTS.has(entry.name)) { state.skipped.push({ path: relative, reason: 'INTERNAL_ONLY_SOURCE' }); continue; }
+    if (!entry.isFile() || SENSITIVE.test(entry.name)) { recordSkipped(state, relative, 'NON_REGULAR_OR_SENSITIVE_NAME'); continue; }
+    if (relative.startsWith(INTERNAL_DRAFT_DIRECTORY) && INTERNAL_DRAFTS.has(entry.name)) { recordSkipped(state, relative, 'INTERNAL_ONLY_SOURCE'); continue; }
     if (!EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
-      state.skipped.push({ path: relative, reason: 'UNSUPPORTED_EXTENSION' });
+      recordSkipped(state, relative, 'UNSUPPORTED_EXTENSION');
       continue;
     }
     if (state.files.length >= state.maxFiles) { state.truncated = true; return; }
