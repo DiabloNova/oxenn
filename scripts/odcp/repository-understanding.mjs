@@ -123,6 +123,33 @@ function packageMetadata(resolvedPath) {
   return { name, version };
 }
 
+function validateProjectMetadataSnapshot(root, inventoryByPath) {
+  const failures = [];
+  for (const relativePath of ['package.json', 'tsconfig.json']) {
+    const absolutePath = path.join(root, relativePath);
+    const exists = fs.existsSync(absolutePath);
+    const record = inventoryByPath.get(relativePath);
+    if (!exists) {
+      if (record) failures.push({ path: relativePath, reason: 'INVENTORIED_FILE_MISSING' });
+      continue;
+    }
+    if (!record || record.inspection !== 'HASHED_AND_SCANNED' || !HASH_PATTERN.test(record.sha256 || '')) {
+      failures.push({ path: relativePath, reason: 'METADATA_NOT_IN_INVENTORY' });
+      continue;
+    }
+    try {
+      const bytes = fs.readFileSync(absolutePath);
+      const hash = crypto.createHash('sha256').update(bytes).digest('hex');
+      if (hash !== record.sha256 || bytes.length !== record.bytes) {
+        failures.push({ path: relativePath, reason: 'METADATA_HASH_MISMATCH' });
+      }
+    } catch {
+      failures.push({ path: relativePath, reason: 'METADATA_UNAVAILABLE' });
+    }
+  }
+  return failures;
+}
+
 function scriptKind(file) {
   const extension = path.extname(file).toLowerCase();
   if (extension === '.tsx') return ts.ScriptKind.TSX;
@@ -224,21 +251,25 @@ function resolveReference({ reference, importer, absoluteImporter, root, options
   };
 }
 
-function changedPathsFromGit(root, baseSha, headSha) {
+export function changedPathsFromGit(root, baseSha, headSha) {
   if (!baseSha || !headSha) return { state: 'BASE_OR_HEAD_NOT_PROVIDED', paths: [] };
   if (!SHA_PATTERN.test(baseSha) || !SHA_PATTERN.test(headSha)) {
     return { state: 'INVALID_REVISION', paths: [] };
   }
   try {
-    const output = execFileSync('git', ['diff', '--name-status', '--find-renames', baseSha + '...' + headSha], {
+    const output = execFileSync('git', ['diff', '--name-status', '-z', '--find-renames', baseSha + '...' + headSha], {
       cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 30000,
     });
+    const fields = output.split('\0');
     const paths = [];
-    for (const line of output.split(/\r?\n/).filter(Boolean)) {
-      const fields = line.split('\t');
-      const status = fields[0] || '';
-      if (status.startsWith('R') || status.startsWith('C')) paths.push(...fields.slice(1, 3));
-      else if (fields[1]) paths.push(fields[1]);
+    for (let index = 0; index < fields.length;) {
+      const status = fields[index++];
+      if (!status) continue;
+      const pathCount = status.startsWith('R') || status.startsWith('C') ? 2 : 1;
+      for (let count = 0; count < pathCount; count += 1) {
+        const changedPath = fields[index++];
+        if (changedPath) paths.push(changedPath);
+      }
     }
     return { state: 'BOUND_TO_BASE_AND_HEAD', paths: sorted(paths) };
   } catch (error) {
@@ -328,9 +359,10 @@ export function buildRepositoryUnderstanding({
     throw new Error('Repository inventory is invalid, incomplete, truncated, or not bound to the expected source commit');
   }
 
+  const inventoryByPath = new Map(inventory.files.map((file) => [file.path, file]));
+  const metadataSnapshotFailures = validateProjectMetadataSnapshot(absoluteRoot, inventoryByPath);
   const config = loadProjectConfiguration(absoluteRoot);
   const manifest = declaredDependencies(absoluteRoot);
-  const inventoryByPath = new Map(inventory.files.map((file) => [file.path, file]));
   const sourceRecords = inventory.files.filter((file) => sourceExtension(file.path));
   const skippedSourcePaths = inventory.skippedEntries
     .filter((entry) => sourceExtension(entry.path))
@@ -419,7 +451,7 @@ export function buildRepositoryUnderstanding({
   const unresolvedExternal = edges.filter((edge) => edge.resolution === 'UNRESOLVED_EXTERNAL');
   const nonLiteral = edges.filter((edge) => edge.resolution === 'NON_LITERAL');
   const localNotInventoried = edges.filter((edge) => edge.resolution === 'LOCAL_NOT_IN_INVENTORY');
-  const incomplete = config.diagnostics.length > 0 || manifest.diagnostics.length > 0 ||
+  const incomplete = config.diagnostics.length > 0 || manifest.diagnostics.length > 0 || metadataSnapshotFailures.length > 0 ||
     skippedSourcePaths.length > 0 || uninspectedSourcePaths.length > 0 ||
     readFailures.length > 0 || parseDiagnostics.length > 0 || edgeTruncated ||
     gitChanges.state === 'DIFF_UNAVAILABLE' || gitChanges.state === 'INVALID_REVISION';
@@ -429,6 +461,7 @@ export function buildRepositoryUnderstanding({
   const status = incomplete ? 'INCOMPLETE' : partial ? 'PARTIAL' : 'COMPLETE';
   const findings = [];
   if (config.diagnostics.length) findings.push({ code: 'PROJECT_CONFIG_UNAVAILABLE', count: config.diagnostics.length });
+  if (metadataSnapshotFailures.length) findings.push({ code: 'PROJECT_CONFIG_SNAPSHOT_MISMATCH', count: metadataSnapshotFailures.length });
   if (manifest.diagnostics.length) findings.push({ code: 'PACKAGE_MANIFEST_UNAVAILABLE', count: manifest.diagnostics.length });
   if (skippedSourcePaths.length || uninspectedSourcePaths.length) findings.push({ code: 'SOURCE_FILES_NOT_INSPECTED', count: skippedSourcePaths.length + uninspectedSourcePaths.length });
   if (readFailures.length) findings.push({ code: 'SOURCE_READ_FAILURE', count: readFailures.length });
