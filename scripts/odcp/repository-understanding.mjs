@@ -125,7 +125,7 @@ function packageMetadata(resolvedPath) {
 
 function validateProjectMetadataSnapshot(root, inventoryByPath) {
   const failures = [];
-  for (const relativePath of ['package.json', 'tsconfig.json']) {
+  for (const relativePath of ['package.json', 'pnpm-lock.yaml', 'tsconfig.json']) {
     const absolutePath = path.join(root, relativePath);
     const exists = fs.existsSync(absolutePath);
     const record = inventoryByPath.get(relativePath);
