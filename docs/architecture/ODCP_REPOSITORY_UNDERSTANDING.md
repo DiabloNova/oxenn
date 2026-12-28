@@ -39,7 +39,7 @@ The command consumes the JSON artifact produced by \`repository-inventory.mjs\`.
 - file and skipped-entry counts are internally consistent;
 - the inventory explicitly declares metadata-only/static-analysis scope.
 
-The report records the inventory hash, TypeScript configuration hash, package manifest hash, source snapshot, analyzer implementation revision, tested CI commit, and optional base commit. Before parsing each source file, the engine recomputes its SHA-256 and byte length and rejects any mismatch with the inventory snapshot. Source bodies are read locally for AST parsing but are never copied into the report or artifact.
+The report records the inventory hash, TypeScript configuration hash, package manifest hash, source snapshot, analyzer implementation revision, tested CI commit, and optional base commit. Before parsing each source file, the engine recomputes its SHA-256 and byte length and rejects any mismatch with the inventory snapshot. It also verifies that `package.json` and `tsconfig.json` match their inventory hashes before using their contents; a mismatch leaves the analysis incomplete. Source bodies are read locally for AST parsing but are never copied into the report or artifact.
 
 ## Graph model
 
