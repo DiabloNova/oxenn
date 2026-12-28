@@ -365,10 +365,41 @@ jobs:
           ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
         run: node "$ANALYZER_ROOT/scripts/odcp/repository-inventory.mjs" --root "$GITHUB_WORKSPACE/snapshot" --output "$RUNNER_TEMP/oxenn-repository-inventory.json"
 
-      - name: Link analyzer dependencies for static resolution
+      - name: Link analyzer dependencies only when source inputs match
+        id: link-analyzer-dependencies
         env:
           ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
-        run: ln -s "$ANALYZER_ROOT/node_modules" "$GITHUB_WORKSPACE/snapshot/node_modules"
+          SNAPSHOT_ROOT: ${{ github.workspace }}/snapshot
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { isDeepStrictEqual } = require('node:util');
+          const analyzerRoot = process.env.ANALYZER_ROOT;
+          const snapshotRoot = process.env.SNAPSHOT_ROOT;
+          const fields = [
+            'name', 'version', 'packageManager', 'engines',
+            'dependencies', 'devDependencies', 'optionalDependencies',
+            'peerDependencies', 'pnpm',
+          ];
+          const analyzerManifest = JSON.parse(fs.readFileSync(path.join(analyzerRoot, 'package.json'), 'utf8'));
+          const snapshotManifest = JSON.parse(fs.readFileSync(path.join(snapshotRoot, 'package.json'), 'utf8'));
+          const manifestsMatch = fields.every((field) =>
+            isDeepStrictEqual(analyzerManifest[field] ?? null, snapshotManifest[field] ?? null));
+          const analyzerLock = path.join(analyzerRoot, 'pnpm-lock.yaml');
+          const snapshotLock = path.join(snapshotRoot, 'pnpm-lock.yaml');
+          const lockfilesMatch = fs.existsSync(analyzerLock) && fs.existsSync(snapshotLock) &&
+            fs.readFileSync(analyzerLock).equals(fs.readFileSync(snapshotLock));
+          let mode;
+          if (manifestsMatch && lockfilesMatch) {
+            fs.symlinkSync(path.join(analyzerRoot, 'node_modules'), path.join(snapshotRoot, 'node_modules'), 'dir');
+            mode = 'TRUSTED_INSTALLATION_MATCHES_SOURCE_DEPENDENCY_INPUTS';
+          } else {
+            mode = 'INSTALLATION_UNAVAILABLE_SOURCE_DEPENDENCY_INPUTS_DIFFER';
+            console.log('::notice::Skipping trusted analyzer node_modules link because source dependency inputs differ.');
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'mode=' + mode + '\\n');
+          NODE
 
       - name: Upload ODCP repository inventory
         if: always()
@@ -442,6 +473,7 @@ jobs:
           SOURCE_SNAPSHOT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           ANALYZER_REVISION_SHA: ${{ steps.select-analyzer.outputs.sha }}
           ANALYZER_TRUST: ${{ steps.select-analyzer.outputs.trust }}
+          DEPENDENCY_RESOLUTION_MODE: ${{ steps.link-analyzer-dependencies.outputs.mode }}
           TESTED_COMMIT_SHA: ${{ github.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: |
@@ -470,7 +502,12 @@ jobs:
               analyzerRevisionSha: process.env.ANALYZER_REVISION_SHA || null,
             },
             evidence,
-            security: { analyzerTrust: process.env.ANALYZER_TRUST || 'ANALYZER_SELECTION_FAILED', tokenPermissions: 'CONTENTS_READ_ONLY', lifecycleScripts: 'DISABLED' },
+            security: {
+              analyzerTrust: process.env.ANALYZER_TRUST || 'ANALYZER_SELECTION_FAILED',
+              dependencyResolution: process.env.DEPENDENCY_RESOLUTION_MODE || 'DEPENDENCY_INPUT_COMPARISON_UNAVAILABLE',
+              tokenPermissions: 'CONTENTS_READ_ONLY',
+              lifecycleScripts: 'DISABLED',
+            },
             integrity: { algorithm: 'SHA-256', manifestSelfHash: null },
           };
           fs.writeFileSync(process.env.RUNNER_TEMP + '/oxenn-odcp-evidence-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
