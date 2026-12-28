@@ -486,37 +486,39 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
           (evidenceSourceRelativePath.startsWith('..') || path.isAbsolute(evidenceSourceRelativePath))) {
         throw new Error('Non-empty verified evidence must be inside the trusted evidence-source checkout');
       }
-      const evidenceHistory = execFileSync('git', [
-        'log', '--reverse', '--full-history', '--format=%H', evidenceSourceCommitSha, '--', evidenceSourceRelativePath,
-      ], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim().split(/\r?\n/).filter(Boolean);
-      const historicalDocumentCache = new Map();
-      const readEvidenceAtCommit = (commitSha) => {
-        if (historicalDocumentCache.has(commitSha)) return historicalDocumentCache.get(commitSha);
-        const content = execFileSync('git', ['show', commitSha + ':' + evidenceSourceRelativePath], { cwd: evidenceSourceRoot, encoding: 'utf8' });
-        const document = JSON.parse(content);
-        historicalDocumentCache.set(commitSha, document);
-        return document;
-      };
-      const findRecordingCommit = buildEvidenceRecordingCommitIndex({
-        commits: evidenceHistory,
-        readEvidenceAtCommit,
-        readParents: (commitSha) => execFileSync('git', ['rev-list', '--parents', '-n', '1', commitSha], {
-          cwd: evidenceSourceRoot, encoding: 'utf8',
-        }).trim().split(/\s+/).slice(1),
-      });
-      const provenance = resolveEvidenceRecordingProvenance(verifiedEvidenceDocument.records, {
-        evidenceSourceCommitSha,
-        findRecordingCommit,
-        isAncestor: (recordingSha, sourceSha) => {
-          try {
-            execFileSync('git', ['merge-base', '--is-ancestor', recordingSha, sourceSha], { cwd: evidenceSourceRoot, stdio: 'ignore' });
-            return true;
-          } catch { return false; }
-        },
-        readEvidenceAtCommit,
-      });
-      verifiedEvidenceProvenanceErrors = provenance.errors;
-      verifiedEvidenceRecordingCommits = provenance.recordingCommits;
+      if (verifiedEvidenceDocument.records.length > 0) {
+        const evidenceHistory = execFileSync('git', [
+          'log', '--reverse', '--full-history', '--format=%H', evidenceSourceCommitSha, '--', evidenceSourceRelativePath,
+        ], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim().split(/\r?\n/).filter(Boolean);
+        const historicalDocumentCache = new Map();
+        const readEvidenceAtCommit = (commitSha) => {
+          if (historicalDocumentCache.has(commitSha)) return historicalDocumentCache.get(commitSha);
+          const content = execFileSync('git', ['show', commitSha + ':' + evidenceSourceRelativePath], { cwd: evidenceSourceRoot, encoding: 'utf8' });
+          const document = JSON.parse(content);
+          historicalDocumentCache.set(commitSha, document);
+          return document;
+        };
+        const findRecordingCommit = buildEvidenceRecordingCommitIndex({
+          commits: evidenceHistory,
+          readEvidenceAtCommit,
+          readParents: (commitSha) => execFileSync('git', ['rev-list', '--parents', '-n', '1', commitSha], {
+            cwd: evidenceSourceRoot, encoding: 'utf8',
+          }).trim().split(/\s+/).slice(1),
+        });
+        const provenance = resolveEvidenceRecordingProvenance(verifiedEvidenceDocument.records, {
+          evidenceSourceCommitSha,
+          findRecordingCommit,
+          isAncestor: (recordingSha, sourceSha) => {
+            try {
+              execFileSync('git', ['merge-base', '--is-ancestor', recordingSha, sourceSha], { cwd: evidenceSourceRoot, stdio: 'ignore' });
+              return true;
+            } catch { return false; }
+          },
+          readEvidenceAtCommit,
+        });
+        verifiedEvidenceProvenanceErrors = provenance.errors;
+        verifiedEvidenceRecordingCommits = provenance.recordingCommits;
+      }
     }
     const report = buildReconciliation({
       productSpec,

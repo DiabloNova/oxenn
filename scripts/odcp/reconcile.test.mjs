@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { buildRepositoryInventory } from './repository-inventory.mjs';
 import {
   buildReconciliation,
   parseFunctionalRequirements,
@@ -472,4 +477,63 @@ test('mapping review timestamps are checked against the injected reference clock
     clock: () => NOW,
   });
   assert.equal(report.generatedAt, new Date(NOW).toISOString());
+});
+
+test('CLI skips Git history lookup for an empty external bootstrap evidence document', () => {
+  const temporaryRoot = mkdtempSync(path.join(os.tmpdir(), 'oxenn-odcp-reconcile-'));
+  const root = path.join(temporaryRoot, 'snapshot');
+  const evidenceSourceRoot = path.join(temporaryRoot, 'evidence-source');
+  const inventoryPath = path.join(temporaryRoot, 'inventory.json');
+  const evidencePath = path.join(temporaryRoot, 'empty-evidence.json');
+  const outputPath = path.join(temporaryRoot, 'report.json');
+  try {
+    mkdirSync(path.join(root, 'docs/product'), { recursive: true });
+    mkdirSync(path.join(root, 'docs/architecture'), { recursive: true });
+    writeFileSync(path.join(root, 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md'), spec);
+    writeFileSync(path.join(root, 'docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json'), JSON.stringify(registry()));
+    const repoInventory = buildRepositoryInventory({
+      root,
+      checkedOutCommitSha: HEAD,
+      sourceCommitSha: HEAD,
+      analyzerRevisionSha: 'c'.repeat(40),
+      testedCommitSha: TESTED,
+    });
+    writeFileSync(inventoryPath, JSON.stringify(repoInventory));
+    writeFileSync(evidencePath, JSON.stringify({
+      schemaVersion: 1,
+      source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE', description: 'Empty bootstrap fixture.' },
+      records: [],
+    }));
+
+    mkdirSync(evidenceSourceRoot, { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: evidenceSourceRoot });
+    writeFileSync(path.join(evidenceSourceRoot, 'README.md'), 'trusted empty evidence source');
+    execFileSync('git', ['add', '.'], { cwd: evidenceSourceRoot });
+    execFileSync('git', [
+      '-c', 'user.name=ODCP Test',
+      '-c', 'user.email=odcp-test@example.invalid',
+      'commit', '-qm', 'trusted evidence source',
+    ], { cwd: evidenceSourceRoot });
+    const evidenceSourceSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: evidenceSourceRoot, encoding: 'utf8',
+    }).trim();
+
+    execFileSync(process.execPath, [
+      fileURLToPath(new URL('./reconcile.mjs', import.meta.url)),
+      '--root', root,
+      '--inventory', inventoryPath,
+      '--verified-evidence', evidencePath,
+      '--verified-evidence-source-root', evidenceSourceRoot,
+      '--verified-evidence-source-sha', evidenceSourceSha,
+      '--output', outputPath,
+      '--head-sha', HEAD,
+      '--tested-commit-sha', TESTED,
+    ], { encoding: 'utf8' });
+
+    const report = JSON.parse(readFileSync(outputPath, 'utf8'));
+    assert.equal(report.source.verifiedEvidenceSourceCommitSha, evidenceSourceSha);
+    assert.equal(report.summary.status, 'REVIEW_REQUIRED');
+  } finally {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  }
 });
