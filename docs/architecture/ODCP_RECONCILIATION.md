@@ -73,3 +73,10 @@ The initial registry intentionally leaves every MVP criterion unmapped. This is 
 - Runtime and production-live remain \`UNKNOWN\` unless separately established by controlled evidence.
 - The engine is deterministic and read-only. It does not select or claim tasks, write Stele, create branches, approve PRs, merge, deploy, or invoke paid providers.
 - Mapping reviewer fields are provenance metadata, not an authentication or authorization mechanism. Evidence reviewer and approver fields are likewise declarations; they do not cryptographically authenticate a person or signature.
+
+
+## Trusted negative-review attestations and inventory completeness
+
+A `reviewed_no_implementation` mapping is not self-authorizing. The matching approval must be stored in the `negativeReviews` array of `ODCP_VERIFIED_EVIDENCE.json` from the trusted base checkout selected by CI. The attestation binds the exact requirement, PR-head commit SHA, reviewer, review timestamp, and rationale. The PR-controlled mapping cannot supply or override that approval. A trusted source commit must be present; when the base evidence document is absent during bootstrap, CI supplies an empty trusted document and no negative conclusion can pass.
+
+Repository inventory skipped entries carry an explicit `impact`: `OUT_OF_SCOPE` for documented exclusions and `IN_SCOPE_UNINSPECTED` for paths that could conceal relevant source. Only `OUT_OF_SCOPE` entries are compatible with a negative conclusion. Every file record must be `HASHED_AND_SCANNED` and carry a valid SHA-256. Size-limited, binary, unknown, or otherwise uninspected files block `REVIEWED_NO_IMPLEMENTATION`.
