@@ -10,6 +10,7 @@ export const RECONCILIATION_SCHEMA_VERSION = 3;
 export const PRODUCT_SPEC_PATH = 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md';
 export const MAPPING_REGISTRY_PATH = 'docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json';
 const SHA_PATTERN = /^[a-f0-9]{40}$/;
+const INVENTORY_SHA256_PATTERN = /^[a-f0-9]{64}$/i;
 const CI_RESULTS = new Set(['success', 'failure', 'cancelled', 'skipped', 'unknown']);
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isNonEmpty = (value) => typeof value === 'string' && value.trim().length > 0;
@@ -75,7 +76,7 @@ export function validateRequirementMappings(registry, requirements, { now = Date
   for (const [index, entry] of registry.requirements.entries()) {
     const prefix = 'requirements[' + index + ']';
     if (!isRecord(entry)) { errors.push(prefix + ' must be an object'); continue; }
-    const allowed = ['id', 'status', 'capabilityId', 'repositoryPaths', 'rationale', 'reviewedBy', 'reviewedAt', 'reviewedAgainstCommitSha'];
+    const allowed = ['id', 'status', 'capabilityId', 'repositoryPaths', 'rationale', 'reviewedBy', 'reviewedAt'];
     for (const key of Object.keys(entry)) if (!allowed.includes(key)) errors.push(prefix + ' has unknown property: ' + key);
     if (!isNonEmpty(entry.id) || !/^FR-\d{2}$/.test(entry.id)) errors.push(prefix + '.id must be a functional requirement ID');
     else {
@@ -92,14 +93,14 @@ export function validateRequirementMappings(registry, requirements, { now = Date
     }
     if (!isNonEmpty(entry.rationale)) errors.push(prefix + '.rationale is required');
     if (entry.status === 'unmapped') {
-      if (entry.capabilityId !== null || !Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length !== 0 || entry.reviewedBy !== null || entry.reviewedAt !== null || Object.hasOwn(entry, 'reviewedAgainstCommitSha')) {
+      if (entry.capabilityId !== null || !Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length !== 0 || entry.reviewedBy !== null || entry.reviewedAt !== null) {
         errors.push(prefix + ' unmapped entries cannot contain an asserted capability, paths, or review');
       }
     } else if (entry.status === 'reviewed') {
       if (!isNonEmpty(entry.capabilityId)) errors.push(prefix + '.capabilityId is required for reviewed mappings');
       if (!Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length === 0) errors.push(prefix + '.repositoryPaths must not be empty for reviewed mappings');
       const reviewedAt = parseRfc3339DateTime(entry.reviewedAt);
-      if (!isNonEmpty(entry.reviewedBy) || reviewedAt === null || reviewedAt > now || Object.hasOwn(entry, 'reviewedAgainstCommitSha')) {
+      if (!isNonEmpty(entry.reviewedBy) || reviewedAt === null || reviewedAt > now) {
         errors.push(prefix + ' reviewed mappings require a reviewer and a valid, non-future RFC 3339 date-time and cannot carry a negative-review commit');
       }
     } else if (entry.status === 'reviewed_no_implementation') {
@@ -107,14 +108,52 @@ export function validateRequirementMappings(registry, requirements, { now = Date
         errors.push(prefix + ' reviewed_no_implementation entries cannot assert a capability or contain repository paths');
       }
       const reviewedAt = parseRfc3339DateTime(entry.reviewedAt);
-      if (!isNonEmpty(entry.reviewedBy) || reviewedAt === null || reviewedAt > now || !/^[a-f0-9]{40}$/.test(entry.reviewedAgainstCommitSha || '')) {
-        errors.push(prefix + ' reviewed_no_implementation entries require a reviewer, valid review time, and full reviewedAgainstCommitSha');
+      if (!isNonEmpty(entry.reviewedBy) || reviewedAt === null || reviewedAt > now) {
+        errors.push(prefix + ' reviewed_no_implementation entries require a reviewer and valid, non-future RFC 3339 review time; commit approval is recorded separately in the trusted evidence source');
       }
     }
   }
   for (const requirement of requirements) {
     if (!entries.has(requirement.id)) errors.push('missing mapping entry for ' + requirement.id);
   }
+  return [...new Set(errors)];
+}
+
+export function validateNegativeReviewAttestations(mappingRegistry, attestations, expectedHeadSha, trustedSourceCommitSha, { now = Date.now() } = {}) {
+  const errors = [];
+  if (!Array.isArray(attestations)) return ['trusted negative-review attestations must be an array'];
+  if (typeof expectedHeadSha !== 'string' || !SHA_PATTERN.test(expectedHeadSha)) return ['negative-review attestations require a full expected repository commit SHA'];
+  const negativeMappings = (Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).filter((entry) => isRecord(entry) && entry.status === 'reviewed_no_implementation');
+  if (typeof trustedSourceCommitSha !== 'string' || !SHA_PATTERN.test(trustedSourceCommitSha)) {
+    if (attestations.length > 0 || negativeMappings.length > 0) return ['negative-review attestations require a full commit SHA from the trusted base source'];
+  }
+  const mappingsByRequirement = new Map(negativeMappings.map((entry) => [entry.id, entry]));
+  const seenIds = new Set();
+  const seenRequirements = new Set();
+  for (const [index, attestation] of attestations.entries()) {
+    const prefix = 'negativeReviewAttestations[' + index + ']';
+    if (!isRecord(attestation)) { errors.push(prefix + ' must be an object'); continue; }
+    const allowed = ['id', 'requirementId', 'reviewedAgainstCommitSha', 'reviewedBy', 'reviewedAt', 'rationale'];
+    for (const key of Object.keys(attestation)) if (!allowed.includes(key)) errors.push(prefix + ' has unknown property: ' + key);
+    if (!isNonEmpty(attestation.id) || seenIds.has(attestation.id)) errors.push(prefix + '.id must be unique and non-empty');
+    else seenIds.add(attestation.id);
+    if (!isNonEmpty(attestation.requirementId) || !mappingsByRequirement.has(attestation.requirementId)) {
+      errors.push(prefix + '.requirementId must identify a reviewed_no_implementation mapping');
+      continue;
+    }
+    if (seenRequirements.has(attestation.requirementId)) errors.push(prefix + ' duplicates a negative-review attestation for ' + attestation.requirementId);
+    seenRequirements.add(attestation.requirementId);
+    if (typeof attestation.reviewedAgainstCommitSha !== 'string' || !SHA_PATTERN.test(attestation.reviewedAgainstCommitSha)) errors.push(prefix + '.reviewedAgainstCommitSha must be a full SHA string');
+    else if (attestation.reviewedAgainstCommitSha !== expectedHeadSha) errors.push(prefix + ' targets a different repository commit; the negative review is stale');
+    const mapping = mappingsByRequirement.get(attestation.requirementId);
+    const reviewedAt = parseRfc3339DateTime(attestation.reviewedAt);
+    if (!isNonEmpty(attestation.reviewedBy) || reviewedAt === null || reviewedAt > now ||
+        attestation.reviewedBy !== mapping.reviewedBy || attestation.reviewedAt !== mapping.reviewedAt ||
+        !isNonEmpty(attestation.rationale) || attestation.rationale !== mapping.rationale) {
+      errors.push(prefix + ' must exactly match the mapping reviewer, review time, and rationale using a valid non-future timestamp');
+    }
+  }
+  for (const mapping of negativeMappings) if (!seenRequirements.has(mapping.id)) errors.push('missing trusted negative-review attestation for ' + mapping.id);
   return [...new Set(errors)];
 }
 
@@ -288,15 +327,17 @@ export function buildReconciliation({
   verifiedEvidenceProvenanceErrors = [],
   verifiedEvidenceRecordingCommits = {},
   verifiedEvidenceSourceCommitSha = null,
+  negativeReviewAttestations = [],
 } = {}) {
   if (!SHA_PATTERN.test(expectedHeadSha || '')) throw new TypeError('expectedHeadSha must be a full 40-character commit SHA');
   const referenceTime = now === undefined ? clock() : now;
   if (!Number.isFinite(referenceTime)) throw new TypeError('reference clock must return a finite timestamp');
   const requirements = parseFunctionalRequirements(productSpec);
-  const mappingErrors = validateRequirementMappings(mappingRegistry, requirements, { now: referenceTime });
+  const mappingErrors = [...validateRequirementMappings(mappingRegistry, requirements, { now: referenceTime }),
+    ...validateNegativeReviewAttestations(mappingRegistry, negativeReviewAttestations, expectedHeadSha, verifiedEvidenceSourceCommitSha, { now: referenceTime })];
   const evidenceErrors = [...validateVerifiedEvidence(verifiedEvidence, requirements, { now: referenceTime, mappingRegistry }), ...verifiedEvidenceProvenanceErrors];
   const inventoryRevision = inventory?.revision || {};
-  const inventoryBinding = inventory?.schemaVersion === 2 && inventoryRevision.binding === 'COMMIT_BOUND' &&
+  const inventoryBinding = inventory?.schemaVersion === 3 && inventoryRevision.binding === 'COMMIT_BOUND' &&
     SHA_PATTERN.test(inventoryRevision.checkedOutCommitSha || '') &&
     inventoryRevision.checkedOutCommitSha === expectedHeadSha &&
     inventoryRevision.sourceCommitSha === expectedHeadSha &&
@@ -314,7 +355,7 @@ export function buildReconciliation({
   const skippedEntriesValid = Array.isArray(inventory?.skippedEntries) &&
     Number.isSafeInteger(inventory?.summary?.skippedEntryCount) &&
     inventory.summary.skippedEntryCount === skippedEntries.length &&
-    skippedEntries.every((entry) => isRecord(entry) && isNonEmpty(entry.path) && isNonEmpty(entry.reason));
+    skippedEntries.every((entry) => isRecord(entry) && isNonEmpty(entry.path) && isNonEmpty(entry.reason) && ['OUT_OF_SCOPE', 'IN_SCOPE_UNINSPECTED'].includes(entry.impact));
   const inventoryUsable = inventoryBinding && !inventoryTruncated &&
     inventory?.summary?.truncated === false && inventoryFileRecordsValid && skippedEntriesValid &&
     inventory?.scope?.fileContentIncluded === false && inventory?.scope?.staticAnalysisOnly === true &&
@@ -333,10 +374,10 @@ export function buildReconciliation({
     if (inventoryTruncated) return { ...base, state: 'INVENTORY_TRUNCATED', findings: ['Truncated inventory cannot establish repository absence or completeness'] };
     if (!inventoryUsable) return { ...base, state: 'INVENTORY_INCOMPLETE', findings: ['Inventory summary is missing or inconsistent with its file records'] };
     if (mapping.status === 'reviewed_no_implementation') {
-      if (mapping.reviewedAgainstCommitSha !== expectedHeadSha) return { ...base, state: 'STALE_MAPPING_REVIEW', findings: ['The no-implementation review targets a different repository commit and must be repeated'] };
-      const uninspectedFiles = inventoryFileRecords.filter((file) => file.inspection === 'SKIPPED_SIZE_LIMIT');
-      if (skippedEntries.length > 0 || uninspectedFiles.length > 0) {
-        return { ...base, state: 'INVENTORY_INCOMPLETE', findings: ['Repository inventory contains skipped or size-limited files and cannot support a no-implementation conclusion'] };
+      const uninspectedFiles = inventoryFileRecords.filter((file) => file.inspection !== 'HASHED_AND_SCANNED' || typeof file.sha256 !== 'string' || !INVENTORY_SHA256_PATTERN.test(file.sha256));
+      const inScopeSkippedEntries = skippedEntries.filter((entry) => entry.impact === 'IN_SCOPE_UNINSPECTED');
+      if (inScopeSkippedEntries.length > 0 || uninspectedFiles.length > 0) {
+        return { ...base, state: 'INVENTORY_INCOMPLETE', findings: ['Repository inventory contains in-scope skipped entries or files without complete content inspection and a valid SHA-256; no-implementation cannot be concluded'] };
       }
       return { ...base, state: 'REVIEWED_NO_IMPLEMENTATION', findings: ['A complete, commit-bound repository inventory was reviewed and no relevant implementation was found within its recorded scope'] };
     }
@@ -488,17 +529,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const inventory = JSON.parse(fs.readFileSync(path.resolve(options.inventory), 'utf8'));
     const evidencePath = path.resolve(root, options['verified-evidence'] || 'docs/architecture/ODCP_VERIFIED_EVIDENCE.json');
     const verifiedEvidenceDocument = JSON.parse(fs.readFileSync(evidencePath, 'utf8'));
-    if (verifiedEvidenceDocument.schemaVersion !== 1 || verifiedEvidenceDocument.source?.authority !== 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' || !Array.isArray(verifiedEvidenceDocument.records)) throw new Error('Verified evidence document failed its envelope contract');
+    if (verifiedEvidenceDocument.schemaVersion !== 1 || verifiedEvidenceDocument.source?.authority !== 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' || !Array.isArray(verifiedEvidenceDocument.records) || (verifiedEvidenceDocument.negativeReviews !== undefined && !Array.isArray(verifiedEvidenceDocument.negativeReviews))) throw new Error('Verified evidence document failed its envelope contract');
     const verifiedEvidenceSourceCommitSha = options['verified-evidence-source-sha'] || null;
     const evidenceSourceRoot = path.resolve(options['verified-evidence-source-root'] || root);
-    let verifiedEvidenceProvenanceErrors = verifiedEvidenceDocument.records.length > 0 && !options['verified-evidence-source-sha']
-      ? ['non-empty verified evidence requires a trusted Git source commit'] : [];
+    const negativeReviewAttestations = verifiedEvidenceDocument.negativeReviews || [];
+    const hasTrustedEvidenceEntries = verifiedEvidenceDocument.records.length > 0 || negativeReviewAttestations.length > 0;
+    let verifiedEvidenceProvenanceErrors = hasTrustedEvidenceEntries && !options['verified-evidence-source-sha']
+      ? ['non-empty verified evidence or negative-review attestations require a trusted Git source commit'] : [];
     let verifiedEvidenceRecordingCommits = {};
     if (verifiedEvidenceSourceCommitSha) {
       const checkedOutEvidenceSourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim();
       if (checkedOutEvidenceSourceSha !== verifiedEvidenceSourceCommitSha) throw new Error('Trusted verified-evidence checkout does not match its declared source commit');
       const evidenceSourceRelativePath = path.relative(evidenceSourceRoot, evidencePath);
-      if (verifiedEvidenceDocument.records.length > 0 &&
+      if (hasTrustedEvidenceEntries &&
           (evidenceSourceRelativePath.startsWith('..') || path.isAbsolute(evidenceSourceRelativePath))) {
         throw new Error('Non-empty verified evidence must be inside the trusted evidence-source checkout');
       }
@@ -555,6 +598,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       verifiedEvidenceProvenanceErrors,
       verifiedEvidenceRecordingCommits,
       verifiedEvidenceSourceCommitSha,
+      negativeReviewAttestations,
       inventory,
       expectedHeadSha: options['head-sha'],
       expectedTestedCommitSha: options['tested-commit-sha'],
