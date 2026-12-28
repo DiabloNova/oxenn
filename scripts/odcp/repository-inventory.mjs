@@ -197,7 +197,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (actualCheckoutSha !== declaredCheckoutSha.toLowerCase()) {
       throw new Error('ODCP source snapshot checkout does not match the declared checked-out commit');
     }
-    const inventory = buildRepositoryInventory({ root: inventoryRoot, checkedOutCommitSha: actualCheckoutSha });
+    const analyzerRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+    const actualAnalyzerSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: analyzerRoot, encoding: 'utf8' }).trim().toLowerCase();
+    const declaredAnalyzerSha = process.env.ODCP_ANALYZER_REVISION_SHA || actualAnalyzerSha;
+    if (actualAnalyzerSha !== declaredAnalyzerSha.toLowerCase()) {
+      throw new Error('ODCP analyzer checkout does not match the declared analyzer revision');
+    }
+    const inventory = buildRepositoryInventory({
+      root: inventoryRoot,
+      checkedOutCommitSha: actualCheckoutSha,
+      sourceCommitSha: process.env.ODCP_SOURCE_COMMIT || actualCheckoutSha,
+      analyzerRevisionSha: declaredAnalyzerSha,
+    });
     if (inventory.revision.binding !== 'COMMIT_BOUND') throw new Error('ODCP inventory revision binding is incomplete');
     const output = JSON.stringify(inventory, null, 2) + '\n';
     if (options.output) {
