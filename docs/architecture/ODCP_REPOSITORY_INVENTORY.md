@@ -58,7 +58,6 @@ The workflow verifies the analyzer checkout revision, and the CLI independently 
 
 - Source contents are never emitted in the inventory.
 - The three internal-only investor financial drafts are excluded before file reads and hashing.
-- The three internal-only investor financial drafts are excluded before file reads and hashing.
 - Sensitive filename patterns, non-allowlisted extensions, and excluded directories are recorded in `skippedEntries` with explicit reasons; the skipped-entry list is bounded by the configured file-count limit.
 - Symlinks are never followed.
 - Generated/dependency/build directories are excluded.
