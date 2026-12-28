@@ -143,6 +143,8 @@ An evidence record has a stable ID and, where applicable:
 - result: supports, contradicts, or inconclusive;
 - scope, environment, method, limitations, and sanitized details.
 
+`recordedAtCommitSha` is deliberately not part of the source evidence record or its schema. It is derived by the Reconciliation Engine from the trusted, complete Git history of the evidence source. For every non-empty evidence set, the engine requires a full trusted source commit and non-shallow history; it identifies the unique commit that introduced each exact record, verifies that commit is an ancestor of the trusted source commit, and checks that the historical evidence document contains exactly one matching record. Commit-scoped evidence must have a recording commit distinct from its `subjectCommitSha`. The derived SHA is emitted only in the matching `ODCP_RECONCILIATION.json` report record as `recordedAtCommitSha`. Although the report schema allows `null` structurally, a non-empty record without valid derived provenance fails evidence validation; `null` is not a successful provenance state. Never copy this output-only field back into `ODCP_VERIFIED_EVIDENCE.json`.
+
 Evidence is immutable once published. Corrections create a superseding record. Evidence tied to an older commit becomes stale when the relevant source or dependency changes. Runtime evidence is environment-specific and never inferred from CI.
 
 ### 4.4 Reconciliation & Drift Engine
