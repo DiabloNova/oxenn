@@ -228,7 +228,32 @@ test('reviewed_no_implementation is stale when its trusted attestation commit di
     reviewedAt: '2026-12-27T09:00:00.000Z',
   };
   const attestation = { id: 'NR-FR01', requirementId: 'FR-01', reviewedAgainstCommitSha: 'b'.repeat(40), reviewedBy: mappings.requirements[0].reviewedBy, reviewedAt: mappings.requirements[0].reviewedAt, rationale: mappings.requirements[0].rationale };
-  assert.equal(run(mappings, inventory(), {}, [], undefined, [attestation]).requirements[0].state, 'INVALID_MAPPING_REGISTRY');
+  assert.equal(run(mappings, inventory(), {}, [], undefined, [attestation]).requirements[0].state, 'STALE_MAPPING_REVIEW');
+});
+
+test('stale and orphaned negative-review attestations remain scoped to their requirement', () => {
+  const mappings = registry();
+  mappings.requirements[0] = {
+    id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
+    rationale: 'No implementation found in the reviewed repository scope.', reviewedBy: 'human-reviewer',
+    reviewedAt: '2026-12-27T09:00:00.000Z',
+  };
+  const staleAttestation = {
+    id: 'NR-FR01', requirementId: 'FR-01', reviewedAgainstCommitSha: 'b'.repeat(40),
+    reviewedBy: mappings.requirements[0].reviewedBy, reviewedAt: mappings.requirements[0].reviewedAt,
+    rationale: mappings.requirements[0].rationale,
+  };
+
+  const staleReport = run(mappings, inventory(), {}, [], undefined, [staleAttestation]);
+  assert.equal(staleReport.requirements.find((item) => item.id === 'FR-01').state, 'STALE_MAPPING_REVIEW');
+  assert.equal(staleReport.requirements.find((item) => item.id === 'FR-02').state, 'UNMAPPED');
+  assert.equal(staleReport.summary.mappingRegistryValid, true);
+
+  mappings.requirements[0] = reviewedEntry();
+  const orphanedReport = run(mappings, inventory(), {}, [], undefined, [staleAttestation]);
+  assert.equal(orphanedReport.requirements.find((item) => item.id === 'FR-01').state, 'MAPPED_NOT_VERIFIED');
+  assert.equal(orphanedReport.requirements.find((item) => item.id === 'FR-02').state, 'UNMAPPED');
+  assert.equal(orphanedReport.summary.mappingRegistryValid, true);
 });
 
 test('reviewed_no_implementation does not assert absence when inventory is incomplete or unbound', () => {

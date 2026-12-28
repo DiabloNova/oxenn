@@ -119,42 +119,100 @@ export function validateRequirementMappings(registry, requirements, { now = Date
   return [...new Set(errors)];
 }
 
-export function validateNegativeReviewAttestations(mappingRegistry, attestations, expectedHeadSha, trustedSourceCommitSha, { now = Date.now() } = {}) {
-  const errors = [];
-  if (!Array.isArray(attestations)) return ['trusted negative-review attestations must be an array'];
-  if (typeof expectedHeadSha !== 'string' || !SHA_PATTERN.test(expectedHeadSha)) return ['negative-review attestations require a full expected repository commit SHA'];
-  const negativeMappings = (Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).filter((entry) => isRecord(entry) && entry.status === 'reviewed_no_implementation');
-  if (typeof trustedSourceCommitSha !== 'string' || !SHA_PATTERN.test(trustedSourceCommitSha)) {
-    if (attestations.length > 0 || negativeMappings.length > 0) return ['negative-review attestations require a full commit SHA from the trusted base source'];
+export function validateNegativeReviewAttestationsByRequirement(mappingRegistry, attestations, expectedHeadSha, trustedSourceCommitSha, { now = Date.now() } = {}) {
+  const globalErrors = [];
+  const errorsByRequirement = {};
+  const addRequirementError = (requirementId, message) => {
+    (errorsByRequirement[requirementId] ||= []).push(message);
+  };
+  if (!Array.isArray(attestations)) {
+    globalErrors.push('trusted negative-review attestations must be an array');
+    return { globalErrors, errorsByRequirement };
   }
+  if (typeof expectedHeadSha !== 'string' || !SHA_PATTERN.test(expectedHeadSha)) {
+    globalErrors.push('negative-review attestations require a full expected repository commit SHA');
+    return { globalErrors, errorsByRequirement };
+  }
+
+  const negativeMappings = (Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : [])
+    .filter((entry) => isRecord(entry) && entry.status === 'reviewed_no_implementation');
+  if (negativeMappings.length === 0) return { globalErrors, errorsByRequirement };
+
+  if (typeof trustedSourceCommitSha !== 'string' || !SHA_PATTERN.test(trustedSourceCommitSha)) {
+    for (const mapping of negativeMappings) {
+      addRequirementError(mapping.id, 'negative-review attestation requires a full commit SHA from the trusted base source');
+    }
+    return { globalErrors, errorsByRequirement };
+  }
+
   const mappingsByRequirement = new Map(negativeMappings.map((entry) => [entry.id, entry]));
-  const seenIds = new Set();
-  const seenRequirements = new Set();
-  for (const [index, attestation] of attestations.entries()) {
-    const prefix = 'negativeReviewAttestations[' + index + ']';
-    if (!isRecord(attestation)) { errors.push(prefix + ' must be an object'); continue; }
-    const allowed = ['id', 'requirementId', 'reviewedAgainstCommitSha', 'reviewedBy', 'reviewedAt', 'rationale'];
-    for (const key of Object.keys(attestation)) if (!allowed.includes(key)) errors.push(prefix + ' has unknown property: ' + key);
-    if (!isNonEmpty(attestation.id) || seenIds.has(attestation.id)) errors.push(prefix + '.id must be unique and non-empty');
-    else seenIds.add(attestation.id);
-    if (!isNonEmpty(attestation.requirementId) || !mappingsByRequirement.has(attestation.requirementId)) {
-      errors.push(prefix + '.requirementId must identify a reviewed_no_implementation mapping');
+  const attestationsByRequirement = new Map();
+  for (const attestation of attestations) {
+    // Historical attestations that no longer authorize a negative mapping are inert.
+    // They must not invalidate unrelated requirements or PRs.
+    if (!isRecord(attestation) || !mappingsByRequirement.has(attestation.requirementId)) continue;
+    const entries = attestationsByRequirement.get(attestation.requirementId) || [];
+    entries.push(attestation);
+    attestationsByRequirement.set(attestation.requirementId, entries);
+  }
+
+  const attestationIdOwners = new Map();
+  for (const [requirementId, entries] of attestationsByRequirement) {
+    for (const attestation of entries) {
+      if (!isNonEmpty(attestation.id)) continue;
+      const previousOwner = attestationIdOwners.get(attestation.id);
+      if (previousOwner && previousOwner !== requirementId) {
+        addRequirementError(previousOwner, 'negative-review attestation IDs must be unique');
+        addRequirementError(requirementId, 'negative-review attestation IDs must be unique');
+      } else {
+        attestationIdOwners.set(attestation.id, requirementId);
+      }
+    }
+  }
+
+  for (const [requirementId, mapping] of mappingsByRequirement) {
+    const entries = attestationsByRequirement.get(requirementId) || [];
+    if (entries.length === 0) {
+      addRequirementError(requirementId, 'missing trusted negative-review attestation');
       continue;
     }
-    if (seenRequirements.has(attestation.requirementId)) errors.push(prefix + ' duplicates a negative-review attestation for ' + attestation.requirementId);
-    seenRequirements.add(attestation.requirementId);
-    if (typeof attestation.reviewedAgainstCommitSha !== 'string' || !SHA_PATTERN.test(attestation.reviewedAgainstCommitSha)) errors.push(prefix + '.reviewedAgainstCommitSha must be a full SHA string');
-    else if (attestation.reviewedAgainstCommitSha !== expectedHeadSha) errors.push(prefix + ' targets a different repository commit; the negative review is stale');
-    const mapping = mappingsByRequirement.get(attestation.requirementId);
-    const reviewedAt = parseRfc3339DateTime(attestation.reviewedAt);
-    if (!isNonEmpty(attestation.reviewedBy) || reviewedAt === null || reviewedAt > now ||
-        attestation.reviewedBy !== mapping.reviewedBy || attestation.reviewedAt !== mapping.reviewedAt ||
-        !isNonEmpty(attestation.rationale) || attestation.rationale !== mapping.rationale) {
-      errors.push(prefix + ' must exactly match the mapping reviewer, review time, and rationale using a valid non-future timestamp');
+    if (entries.length !== 1) addRequirementError(requirementId, 'requirement has duplicate trusted negative-review attestations');
+
+    for (const [index, attestation] of entries.entries()) {
+      const prefix = 'negativeReviewAttestations[' + index + ']';
+      const allowed = ['id', 'requirementId', 'reviewedAgainstCommitSha', 'reviewedBy', 'reviewedAt', 'rationale'];
+      for (const key of Object.keys(attestation)) {
+        if (!allowed.includes(key)) addRequirementError(requirementId, prefix + ' has unknown property: ' + key);
+      }
+      if (!isNonEmpty(attestation.id)) addRequirementError(requirementId, prefix + '.id must be unique and non-empty');
+      if (typeof attestation.reviewedAgainstCommitSha !== 'string' || !SHA_PATTERN.test(attestation.reviewedAgainstCommitSha)) {
+        addRequirementError(requirementId, prefix + '.reviewedAgainstCommitSha must be a full SHA string');
+      } else if (attestation.reviewedAgainstCommitSha !== expectedHeadSha) {
+        addRequirementError(requirementId, prefix + ' targets a different repository commit; the negative review is stale');
+      }
+      const reviewedAt = parseRfc3339DateTime(attestation.reviewedAt);
+      if (!isNonEmpty(attestation.reviewedBy) || reviewedAt === null || reviewedAt > now ||
+          attestation.reviewedBy !== mapping.reviewedBy || attestation.reviewedAt !== mapping.reviewedAt ||
+          !isNonEmpty(attestation.rationale) || attestation.rationale !== mapping.rationale) {
+        addRequirementError(requirementId, prefix + ' must exactly match the mapping reviewer, review time, and rationale using a valid non-future timestamp');
+      }
     }
   }
-  for (const mapping of negativeMappings) if (!seenRequirements.has(mapping.id)) errors.push('missing trusted negative-review attestation for ' + mapping.id);
-  return [...new Set(errors)];
+  return {
+    globalErrors,
+    errorsByRequirement: Object.fromEntries(Object.entries(errorsByRequirement).map(([id, errors]) => [id, [...new Set(errors])])),
+  };
+}
+
+export function validateNegativeReviewAttestations(mappingRegistry, attestations, expectedHeadSha, trustedSourceCommitSha, options = {}) {
+  const validation = validateNegativeReviewAttestationsByRequirement(
+    mappingRegistry, attestations, expectedHeadSha, trustedSourceCommitSha, options,
+  );
+  return [
+    ...validation.globalErrors,
+    ...Object.entries(validation.errorsByRequirement).flatMap(([requirementId, errors]) =>
+      errors.map((error) => requirementId + ': ' + error)),
+  ];
 }
 
 
@@ -333,8 +391,14 @@ export function buildReconciliation({
   const referenceTime = now === undefined ? clock() : now;
   if (!Number.isFinite(referenceTime)) throw new TypeError('reference clock must return a finite timestamp');
   const requirements = parseFunctionalRequirements(productSpec);
-  const mappingErrors = [...validateRequirementMappings(mappingRegistry, requirements, { now: referenceTime }),
-    ...validateNegativeReviewAttestations(mappingRegistry, negativeReviewAttestations, expectedHeadSha, verifiedEvidenceSourceCommitSha, { now: referenceTime })];
+  const negativeReviewValidation = validateNegativeReviewAttestationsByRequirement(
+    mappingRegistry, negativeReviewAttestations, expectedHeadSha, verifiedEvidenceSourceCommitSha, { now: referenceTime },
+  );
+  const mappingErrors = [
+    ...validateRequirementMappings(mappingRegistry, requirements, { now: referenceTime }),
+    ...negativeReviewValidation.globalErrors,
+  ];
+  const negativeReviewErrorsByRequirement = negativeReviewValidation.errorsByRequirement;
   const evidenceErrors = [...validateVerifiedEvidence(verifiedEvidence, requirements, { now: referenceTime, mappingRegistry }), ...verifiedEvidenceProvenanceErrors];
   const inventoryRevision = inventory?.revision || {};
   const inventoryBinding = inventory?.schemaVersion === 3 && inventoryRevision.binding === 'COMMIT_BOUND' &&
@@ -370,6 +434,9 @@ export function buildReconciliation({
     if (mappingErrors.length) return { ...base, state: 'INVALID_MAPPING_REGISTRY', findings: ['Mapping registry failed validation'] };
     if (evidenceErrors.length) return { ...base, state: 'INVALID_VERIFIED_EVIDENCE', findings: ['Independent verified-evidence records failed validation'] };
     if (!mapping || mapping.status === 'unmapped') return { ...base, state: 'UNMAPPED', findings: ['No human-reviewed requirement-to-capability mapping exists'] };
+    if (mapping.status === 'reviewed_no_implementation' && negativeReviewErrorsByRequirement[requirement.id]?.length) {
+      return { ...base, state: 'STALE_MAPPING_REVIEW', findings: negativeReviewErrorsByRequirement[requirement.id] };
+    }
     if (!inventoryBinding) return { ...base, state: inventoryStale ? 'STALE_INVENTORY' : 'INVENTORY_UNBOUND', findings: ['Repository inventory is not bound to the expected PR head'] };
     if (inventoryTruncated) return { ...base, state: 'INVENTORY_TRUNCATED', findings: ['Truncated inventory cannot establish repository absence or completeness'] };
     if (!inventoryUsable) return { ...base, state: 'INVENTORY_INCOMPLETE', findings: ['Inventory summary is missing or inconsistent with its file records'] };
