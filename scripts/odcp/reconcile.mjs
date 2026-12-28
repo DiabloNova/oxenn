@@ -473,14 +473,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const evidencePath = path.resolve(root, options['verified-evidence'] || 'docs/architecture/ODCP_VERIFIED_EVIDENCE.json');
     const verifiedEvidenceDocument = JSON.parse(fs.readFileSync(evidencePath, 'utf8'));
     if (verifiedEvidenceDocument.schemaVersion !== 1 || verifiedEvidenceDocument.source?.authority !== 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE' || !Array.isArray(verifiedEvidenceDocument.records)) throw new Error('Verified evidence document failed its envelope contract');
-    const evidenceSourceCommitSha = options['verified-evidence-source-sha'] || null;
+    const verifiedEvidenceSourceCommitSha = options['verified-evidence-source-sha'] || null;
     const evidenceSourceRoot = path.resolve(options['verified-evidence-source-root'] || root);
     let verifiedEvidenceProvenanceErrors = verifiedEvidenceDocument.records.length > 0 && !options['verified-evidence-source-sha']
       ? ['non-empty verified evidence requires a trusted Git source commit'] : [];
     let verifiedEvidenceRecordingCommits = {};
-    if (evidenceSourceCommitSha) {
+    if (verifiedEvidenceSourceCommitSha) {
       const checkedOutEvidenceSourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim();
-      if (checkedOutEvidenceSourceSha !== evidenceSourceCommitSha) throw new Error('Trusted verified-evidence checkout does not match its declared source commit');
+      if (checkedOutEvidenceSourceSha !== verifiedEvidenceSourceCommitSha) throw new Error('Trusted verified-evidence checkout does not match its declared source commit');
       const evidenceSourceRelativePath = path.relative(evidenceSourceRoot, evidencePath);
       if (verifiedEvidenceDocument.records.length > 0 &&
           (evidenceSourceRelativePath.startsWith('..') || path.isAbsolute(evidenceSourceRelativePath))) {
@@ -488,7 +488,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       }
       if (verifiedEvidenceDocument.records.length > 0) {
         const evidenceHistory = execFileSync('git', [
-          'log', '--reverse', '--full-history', '--format=%H', evidenceSourceCommitSha, '--', evidenceSourceRelativePath,
+          'log', '--reverse', '--full-history', '--format=%H', verifiedEvidenceSourceCommitSha, '--', evidenceSourceRelativePath,
         ], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim().split(/\r?\n/).filter(Boolean);
         const historicalDocumentCache = new Map();
         const readEvidenceAtCommit = (commitSha) => {
@@ -506,7 +506,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
           }).trim().split(/\s+/).slice(1),
         });
         const provenance = resolveEvidenceRecordingProvenance(verifiedEvidenceDocument.records, {
-          evidenceSourceCommitSha,
+          evidenceSourceCommitSha: verifiedEvidenceSourceCommitSha,
           findRecordingCommit,
           isAncestor: (recordingSha, sourceSha) => {
             try {
