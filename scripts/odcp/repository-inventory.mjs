@@ -31,8 +31,8 @@ export function assertCleanWorkingTree(root = process.cwd()) {
   });
   const unexpectedEntries = status.split('\0').filter(Boolean).filter((entry) => {
     const relativePath = entry.slice(3);
-    const firstSegment = relativePath.split('/')[0];
-    return !SKIP_DIRS.has(firstSegment) && !SENSITIVE.test(path.basename(relativePath));
+    const hasExcludedDirectory = relativePath.split('/').some((segment) => SKIP_DIRS.has(segment));
+    return !hasExcludedDirectory && !SENSITIVE.test(path.basename(relativePath));
   });
   if (unexpectedEntries.length) {
     throw new Error('ODCP source or analyzer checkout contains tracked changes or non-excluded untracked/ignored files; inventory must be generated from exact committed trees');
