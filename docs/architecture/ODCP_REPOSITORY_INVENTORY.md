@@ -28,7 +28,7 @@ A locally generated inventory leaves `testedCommitSha` unset because running the
 
 The collector scans the repository root recursively with an explicit directory exclusion list. This includes application code, documentation, schemas, migrations, scripts, tests, workflow definitions, and root-level project configuration.
 - .github/workflows/
-- database/schema/ and database/migrations/
+- database/schema/, database/migrations/, database/drizzle/, and database/platform-admin/drizzle/
 - drizzle/
 - scripts/
 - src/app/, src/components/, src/core/, src/features/, and src/lib/
