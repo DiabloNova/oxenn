@@ -398,7 +398,7 @@ jobs:
             mode = 'INSTALLATION_UNAVAILABLE_SOURCE_DEPENDENCY_INPUTS_DIFFER';
             console.log('::notice::Skipping trusted analyzer node_modules link because source dependency inputs differ.');
           }
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'mode=' + mode + '\\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'mode=' + mode + '\n');
           NODE
 
       - name: Upload ODCP repository inventory
