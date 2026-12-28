@@ -84,7 +84,7 @@ The engine constructs reverse adjacency from local module edges. Given a changed
 - cycles are guarded by a visited set;
 - a dependent reached through multiple paths is reported once at its shortest discovered depth.
 
-For pull requests and pushes, the CLI can derive the change set from \`git diff --name-status --find-renames BASE...HEAD\`. The ODCP evidence job supplies the event base SHA and source head SHA while keeping the tested CI commit separate. If the comparison cannot be established, the report records \`DIFF_UNAVAILABLE\`; it does not claim that no files changed.
+For pull requests and pushes, the CLI derives the change set from NUL-delimited \`git diff --name-status -z --find-renames BASE...HEAD\` output, preserving unusual path names and both sides of renames/copies. The ODCP evidence job supplies the event base SHA and source head SHA while keeping the tested CI commit separate. If the comparison cannot be established, the report records \`DIFF_UNAVAILABLE\`; it does not claim that no files changed.
 
 Project-wide configuration changes (including package manifests/lockfiles, TypeScript, Next.js, Vitest, ESLint, Drizzle configuration, and GitHub Actions workflows) are identified separately as \`PROJECT_CONFIGURATION_CHANGE\`. This is a broad impact signal, not an invented list of every affected source file.
 
