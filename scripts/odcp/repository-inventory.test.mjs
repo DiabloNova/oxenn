@@ -35,6 +35,7 @@ test('collects deterministic, commit-bound metadata without returning source con
     write('.github/workflows/ci.yml', 'name: CI');
     write('.env', 'DO_NOT_READ=secret');
     write('src/app/api/health/ignored.txt', 'ignored');
+    write('node_modules/private-package/index.js', 'must not be scanned');
 
     const first = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'a'.repeat(40), analyzerRevisionSha: 'c'.repeat(40) });
     const second = buildRepositoryInventory({ root, checkedOutCommitSha: 'a'.repeat(40), sourceCommitSha: 'a'.repeat(40), analyzerRevisionSha: 'c'.repeat(40) });
@@ -43,6 +44,7 @@ test('collects deterministic, commit-bound metadata without returning source con
     assert.equal(first.files.some((file) => file.path === '.env'), false);
     assert.equal(first.files.some((file) => file.path.endsWith('ignored.txt')), false);
     assert.ok(first.skippedEntries.some((entry) => entry.path === 'src/app/api/health/ignored.txt' && entry.reason === 'UNSUPPORTED_EXTENSION'));
+    assert.ok(first.skippedEntries.some((entry) => entry.path === 'node_modules' && entry.reason === 'EXCLUDED_DIRECTORY'));
     assert.equal(first.files.find((file) => file.path === 'database/drizzle/0001_workspace.sql').category, 'database-migration');
     assert.equal(first.files.find((file) => file.path === 'database/platform-admin/drizzle/0001_admin.sql').category, 'database-migration');
     assert.equal(first.files.some((file) => file.path === 'src/core/module.mts'), true);
