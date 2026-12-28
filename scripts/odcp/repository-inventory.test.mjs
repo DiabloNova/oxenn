@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { assertCleanWorkingTree, buildRepositoryInventory } from './repository-inventory.mjs';
 
@@ -199,6 +200,28 @@ test('bounds skipped-path metadata and marks an incomplete inventory', () => {
     const inventory = buildRepositoryInventory({ root, maxFiles: 1 });
     assert.equal(inventory.skippedEntries.length, 1);
     assert.equal(inventory.summary.truncated, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('CLI infers local source and analyzer revisions from their actual Git checkouts', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/core/index.ts', 'export const ready = true;');
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    execFileSync('git', ['add', '.'], { cwd: root });
+    execFileSync('git', ['-c', 'user.name=ODCP Test', '-c', 'user.email=odcp-test@example.invalid', 'commit', '-qm', 'fixture'], { cwd: root });
+    const output = execFileSync(process.execPath, [
+      fileURLToPath(new URL('./repository-inventory.mjs', import.meta.url)),
+      '--root', root,
+    ], { encoding: 'utf8' });
+    const inventory = JSON.parse(output);
+    assert.equal(inventory.revision.binding, 'COMMIT_BOUND');
+    assert.match(inventory.revision.checkedOutCommitSha, /^[a-f0-9]{40}$/);
+    assert.equal(inventory.revision.sourceCommitSha, inventory.revision.checkedOutCommitSha);
+    assert.match(inventory.revision.analyzerRevisionSha, /^[a-f0-9]{40}$/);
+    assert.equal(inventory.revision.testedCommitSha, null);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
