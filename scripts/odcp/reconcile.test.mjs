@@ -14,6 +14,7 @@ import {
   validateEvidenceRecordingProvenance,
   resolveEvidenceRecordingProvenance,
   buildEvidenceRecordingCommitIndex,
+  validateNegativeReviewAttestations,
 } from './reconcile.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -41,7 +42,7 @@ function registry(overrides = {}) {
 
 function inventory(overrides = {}) {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     revision: { checkedOutCommitSha: HEAD, sourceCommitSha: HEAD, analyzerRevisionSha: 'c'.repeat(40), testedCommitSha: TESTED, baseSha: 'b'.repeat(40), binding: 'COMMIT_BOUND', ref: 'refs/pull/240/head' },
     scope: { fileContentIncluded: false, staticAnalysisOnly: true },
     summary: { truncated: false, fileCount: 1, skippedEntryCount: 0 },
@@ -64,12 +65,14 @@ function reviewedEntry(overrides = {}) {
   };
 }
 
-function run(mapping = registry(), repoInventory = inventory(), ci = {}, verifiedEvidence = [], verifiedEvidencePath = 'docs/architecture/ODCP_VERIFIED_EVIDENCE.json') {
+function run(mapping = registry(), repoInventory = inventory(), ci = {}, verifiedEvidence = [], verifiedEvidencePath = 'docs/architecture/ODCP_VERIFIED_EVIDENCE.json', negativeReviewAttestations = [], trustedSourceCommitSha = TESTED) {
   return buildReconciliation({
     productSpec: spec,
     mappingRegistry: mapping,
     verifiedEvidence,
     verifiedEvidencePath,
+    negativeReviewAttestations,
+    verifiedEvidenceSourceCommitSha: trustedSourceCommitSha,
     inventory: repoInventory,
     expectedHeadSha: HEAD,
     expectedTestedCommitSha: TESTED,
@@ -97,7 +100,7 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   assert.deepEqual(validateRequirementMappings(firstReviewed, requirements, { now: registryNow }), []);
   assert.match(run(checkedInRegistry).source.mappingRegistrySha256, /^[a-f0-9]{64}$/);
   assert.equal(mappingSchema.$id, 'urn:oxenn:odcp:requirement-mappings:1');
-  assert.ok(mappingSchema.$defs.mapping.allOf.some((rule) => rule.if?.properties?.status?.const === 'reviewed_no_implementation' && rule.then?.required?.includes('reviewedAgainstCommitSha')));
+  assert.equal(Object.hasOwn(mappingSchema.$defs.mapping.properties, 'reviewedAgainstCommitSha'), false);
   assert.equal(Object.hasOwn(mappingSchema.$defs.mapping.properties, 'evidence'), false);
   assert.equal(evidenceSchema.$id, 'urn:oxenn:odcp:verified-evidence:1');
   assert.ok(evidenceSchema.$defs.record.required.includes('subjectCommitSha') === false);
@@ -181,12 +184,12 @@ test('reviewed_no_implementation requires a completed human review and no implem
     rationale: 'The complete repository inventory was reviewed; no relevant implementation was found.',
     reviewedBy: 'human-reviewer',
     reviewedAt: '2026-12-27T09:00:00.000Z',
-    reviewedAgainstCommitSha: HEAD,
   };
+  const attestation = { id: 'NR-FR01', requirementId: 'FR-01', reviewedAgainstCommitSha: HEAD, reviewedBy: negativeReview.reviewedBy, reviewedAt: negativeReview.reviewedAt, rationale: negativeReview.rationale };
   const mappings = registry();
   mappings.requirements[0] = negativeReview;
   assert.deepEqual(validateRequirementMappings(mappings, requirements, { now: NOW }), []);
-  const report = run(mappings);
+  const report = run(mappings, inventory(), {}, [], undefined, [attestation]);
   assert.equal(report.requirements[0].mappingStatus, 'reviewed_no_implementation');
   assert.equal(report.requirements[0].state, 'REVIEWED_NO_IMPLEMENTATION');
   assert.deepEqual(report.requirements[0].repositoryPaths, []);
@@ -205,14 +208,25 @@ test('reviewed_no_implementation requires a completed human review and no implem
   }
 });
 
-test('reviewed_no_implementation is stale when its review commit differs from the target head', () => {
+test('trusted negative-review attestations reject non-string, malformed, stale, and mismatched approvals', () => {
+  const mappings = registry(); mappings.requirements[0] = { id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [], rationale: 'The complete repository inventory was reviewed; no relevant implementation was found.', reviewedBy: 'human-reviewer', reviewedAt: '2026-12-27T09:00:00.000Z' };
+  const valid = { id: 'NR-FR01', requirementId: 'FR-01', reviewedAgainstCommitSha: HEAD, reviewedBy: 'human-reviewer', reviewedAt: '2026-12-27T09:00:00.000Z', rationale: mappings.requirements[0].rationale };
+  for (const sha of [null, 123, ['a'.repeat(40)], 'not-a-sha']) assert.ok(validateNegativeReviewAttestations(mappings, [{ ...valid, reviewedAgainstCommitSha: sha }], HEAD, TESTED, { now: NOW }).some((error) => /full SHA string/.test(error)));
+  assert.deepEqual(validateNegativeReviewAttestations(mappings, [valid], HEAD, TESTED, { now: NOW }), []);
+  assert.ok(validateNegativeReviewAttestations(mappings, [valid], 'b'.repeat(40), TESTED, { now: NOW }).some((error) => /different repository commit/.test(error)));
+  assert.ok(validateNegativeReviewAttestations(mappings, [{ ...valid, rationale: 'different' }], HEAD, TESTED, { now: NOW }).some((error) => /exactly match/.test(error)));
+  assert.ok(validateNegativeReviewAttestations(mappings, [valid], HEAD, null, { now: NOW }).some((error) => /trusted base source/.test(error)));
+});
+
+test('reviewed_no_implementation is stale when its trusted attestation commit differs from the target head', () => {
   const mappings = registry();
   mappings.requirements[0] = {
     id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
     rationale: 'No implementation found in the reviewed repository scope.', reviewedBy: 'human-reviewer',
-    reviewedAt: '2026-12-27T09:00:00.000Z', reviewedAgainstCommitSha: 'b'.repeat(40),
+    reviewedAt: '2026-12-27T09:00:00.000Z',
   };
-  assert.equal(run(mappings).requirements[0].state, 'STALE_MAPPING_REVIEW');
+  const attestation = { id: 'NR-FR01', requirementId: 'FR-01', reviewedAgainstCommitSha: 'b'.repeat(40), reviewedBy: mappings.requirements[0].reviewedBy, reviewedAt: mappings.requirements[0].reviewedAt, rationale: mappings.requirements[0].rationale };
+  assert.equal(run(mappings, inventory(), {}, [], undefined, [attestation]).requirements[0].state, 'INVALID_MAPPING_REGISTRY');
 });
 
 test('reviewed_no_implementation does not assert absence when inventory is incomplete or unbound', () => {
@@ -220,13 +234,17 @@ test('reviewed_no_implementation does not assert absence when inventory is incom
   mappings.requirements[0] = {
     id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
     rationale: 'Complete review found no implementation.', reviewedBy: 'human-reviewer',
-    reviewedAt: '2026-12-27T09:00:00.000Z', reviewedAgainstCommitSha: HEAD,
+    reviewedAt: '2026-12-27T09:00:00.000Z',
   };
-  assert.equal(run(mappings, inventory({ revision: { binding: 'UNBOUND' } })).requirements[0].state, 'INVENTORY_UNBOUND');
-  assert.equal(run(mappings, inventory({ summary: { truncated: true } })).requirements[0].state, 'INVENTORY_TRUNCATED');
-  assert.equal(run(mappings, inventory({ summary: { truncated: false, fileCount: 2 } })).requirements[0].state, 'INVENTORY_INCOMPLETE');
-  assert.equal(run(mappings, inventory({ skippedEntries: [{ path: 'src/large.ts', reason: 'size limit' }], summary: { truncated: false, fileCount: 1, skippedEntryCount: 1 } })).requirements[0].state, 'INVENTORY_INCOMPLETE');
-  assert.equal(run(mappings, inventory({ files: [{ path: 'src/large.ts', inspection: 'SKIPPED_SIZE_LIMIT', sha256: null }], summary: { truncated: false, fileCount: 1 } })).requirements[0].state, 'INVENTORY_INCOMPLETE');
+  const attestation = { id: 'NR-FR01', requirementId: 'FR-01', reviewedAgainstCommitSha: HEAD, reviewedBy: mappings.requirements[0].reviewedBy, reviewedAt: mappings.requirements[0].reviewedAt, rationale: mappings.requirements[0].rationale };
+  const runNegative = (repoInventory) => run(mappings, repoInventory, {}, [], undefined, [attestation]);
+  assert.equal(runNegative(inventory({ revision: { binding: 'UNBOUND' } })).requirements[0].state, 'INVENTORY_UNBOUND');
+  assert.equal(runNegative(inventory({ summary: { truncated: true } })).requirements[0].state, 'INVENTORY_TRUNCATED');
+  assert.equal(runNegative(inventory({ summary: { truncated: false, fileCount: 2 } })).requirements[0].state, 'INVENTORY_INCOMPLETE');
+  assert.equal(runNegative(inventory({ skippedEntries: [{ path: 'src/large.ts', reason: 'size limit', impact: 'IN_SCOPE_UNINSPECTED' }], summary: { truncated: false, fileCount: 1, skippedEntryCount: 1 } })).requirements[0].state, 'INVENTORY_INCOMPLETE');
+  assert.equal(runNegative(inventory({ skippedEntries: [{ path: 'node_modules', reason: 'EXCLUDED_DIRECTORY', impact: 'OUT_OF_SCOPE' }], summary: { truncated: false, fileCount: 1, skippedEntryCount: 1 } })).requirements[0].state, 'REVIEWED_NO_IMPLEMENTATION');
+  for (const inspection of ['SKIPPED_SIZE_LIMIT', 'BINARY_SKIPPED', 'UNKNOWN']) assert.equal(runNegative(inventory({ files: [{ path: 'src/large.ts', inspection, sha256: 'c'.repeat(64) }], summary: { truncated: false, fileCount: 1, skippedEntryCount: 0 } })).requirements[0].state, 'INVENTORY_INCOMPLETE');
+  assert.equal(runNegative(inventory({ files: [{ path: 'src/large.ts', inspection: 'HASHED_AND_SCANNED', sha256: 'invalid' }], summary: { truncated: false, fileCount: 1, skippedEntryCount: 0 } })).requirements[0].state, 'INVENTORY_INCOMPLETE');
 });
 
 test('verified evidence cannot be attached to a reviewed_no_implementation mapping', () => {
@@ -234,7 +252,7 @@ test('verified evidence cannot be attached to a reviewed_no_implementation mappi
   mappings.requirements[0] = {
     id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
     rationale: 'No implementation found in the reviewed repository scope.', reviewedBy: 'human-reviewer',
-    reviewedAt: '2026-12-27T09:00:00.000Z', reviewedAgainstCommitSha: HEAD,
+    reviewedAt: '2026-12-27T09:00:00.000Z',
   };
   const errors = validateVerifiedEvidence([{
     id: 'E-NEGATIVE-MAPPING', requirementId: 'FR-01', result: 'supports', revisionScope: 'commit',
@@ -315,7 +333,7 @@ test('a skipped inventory path remains incomplete rather than being called missi
   const skipped = inventory({
     files: [],
     summary: { truncated: false, fileCount: 0, skippedEntryCount: 1 },
-    skippedEntries: [{ path: 'src/features/offers', reason: 'SYMLINK_NOT_FOLLOWED' }],
+    skippedEntries: [{ path: 'src/features/offers', reason: 'SYMLINK_NOT_FOLLOWED', impact: 'IN_SCOPE_UNINSPECTED' }],
   });
   assert.equal(run(mappings, skipped).requirements[0].state, 'INVENTORY_INCOMPLETE');
   assert.equal(run(mappings, skipped).requirements[0].repositoryPaths[0].status, 'SKIPPED');
