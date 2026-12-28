@@ -217,7 +217,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (actualCheckoutSha !== declaredCheckoutSha.toLowerCase()) {
       throw new Error('ODCP source snapshot checkout does not match the declared checked-out commit');
     }
-    const declaredSourceSha = (process.env.ODCP_SOURCE_COMMIT || actualCheckoutSha).toLowerCase();
+    const rawSourceSha = process.env.ODCP_SOURCE_COMMIT;
+    if (rawSourceSha === '') throw new Error('ODCP_SOURCE_COMMIT must not be empty when set');
+    const declaredSourceSha = (rawSourceSha ?? actualCheckoutSha).toLowerCase();
     if (!/^[a-f0-9]{40}$/.test(declaredSourceSha) || declaredSourceSha === ZERO_SHA) {
       throw new Error('ODCP_SOURCE_COMMIT must be a non-zero full commit SHA');
     }

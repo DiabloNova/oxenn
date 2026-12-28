@@ -259,6 +259,14 @@ test('CLI infers local source and analyzer revisions from their actual Git check
       '--root', root,
     ], {
       encoding: 'utf8',
+      env: { ...process.env, ODCP_SOURCE_COMMIT: '' },
+    }), (error) => String(error.stderr).includes('ODCP_SOURCE_COMMIT must not be empty when set'));
+
+    assert.throws(() => execFileSync(process.execPath, [
+      fileURLToPath(new URL('./repository-inventory.mjs', import.meta.url)),
+      '--root', root,
+    ], {
+      encoding: 'utf8',
       env: { ...process.env, ODCP_SOURCE_COMMIT: 'e'.repeat(40) },
     }), (error) => String(error.stderr).includes('ODCP_SOURCE_COMMIT does not match the checked-out source commit'));
   } finally {
