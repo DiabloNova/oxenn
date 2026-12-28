@@ -106,8 +106,11 @@ function scanDirectory(root, directory, state) {
   const entries = fs.readdirSync(absolute, { withFileTypes: true }).sort((a, b) => lexical(a.name, b.name));
   for (const entry of entries) {
     if (state.truncated) return;
-    if (SKIP_DIRS.has(entry.name)) continue;
     const relative = relPath(path.join(directory, entry.name));
+    if (SKIP_DIRS.has(entry.name)) {
+      recordSkipped(state, relative, 'EXCLUDED_DIRECTORY');
+      continue;
+    }
     const target = path.resolve(root, relative);
     if (!inside(root, target)) { recordSkipped(state, relative, 'PATH_OUTSIDE_ROOT'); continue; }
     if (entry.isSymbolicLink()) { recordSkipped(state, relative, 'SYMLINK_NOT_FOLLOWED'); continue; }
