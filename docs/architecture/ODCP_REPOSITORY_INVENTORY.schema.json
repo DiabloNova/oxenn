@@ -1,0 +1,322 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oxenn:odcp:repository-inventory:2",
+  "title": "ODCP Repository Inventory",
+  "description": "Commit-bound, metadata-only static inventory of an Oxenn repository snapshot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "repositoryRoot",
+    "revision",
+    "scope",
+    "summary",
+    "files",
+    "skippedEntries"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "repositoryRoot": {
+      "const": "."
+    },
+    "revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "checkedOutCommitSha",
+        "sourceCommitSha",
+        "analyzerRevisionSha",
+        "testedCommitSha",
+        "baseSha",
+        "binding",
+        "ref"
+      ],
+      "properties": {
+        "checkedOutCommitSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "sourceCommitSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "binding": {
+          "enum": [
+            "COMMIT_BOUND",
+            "UNBOUND"
+          ]
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "analyzerRevisionSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "testedCommitSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "baseSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "roots",
+        "excludedDirectoryNames",
+        "sensitiveFileNamesExcluded",
+        "fileContentIncluded",
+        "staticAnalysisOnly"
+      ],
+      "properties": {
+        "roots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excludedDirectoryNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sensitiveFileNamesExcluded": {
+          "const": true
+        },
+        "fileContentIncluded": {
+          "const": false
+        },
+        "staticAnalysisOnly": {
+          "const": true
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fileCount",
+        "categoryCounts",
+        "declarationCounts",
+        "missingRoots",
+        "skippedEntryCount",
+        "truncated",
+        "limits",
+        "totalBytes"
+      ],
+      "properties": {
+        "fileCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "categoryCounts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "declarationCounts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "routes",
+            "serverActions",
+            "backgroundJobs",
+            "databaseObjects"
+          ],
+          "properties": {
+            "routes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "serverActions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "backgroundJobs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "databaseObjects": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "missingRoots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "skippedEntryCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "maxFileBytes",
+            "maxFiles",
+            "maxTotalBytes"
+          ],
+          "properties": {
+            "maxFileBytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxFiles": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "maxTotalBytes": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "totalBytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "category",
+          "bytes",
+          "sha256",
+          "inspection",
+          "declarations"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "inspection": {
+            "enum": [
+              "HASHED_AND_SCANNED",
+              "BINARY_SKIPPED",
+              "SKIPPED_SIZE_LIMIT"
+            ]
+          },
+          "declarations": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "routeMethods",
+              "serverActions",
+              "backgroundJobs",
+              "databaseObjects"
+            ],
+            "properties": {
+              "routeMethods": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "PATCH",
+                    "DELETE",
+                    "HEAD",
+                    "OPTIONS"
+                  ]
+                }
+              },
+              "serverActions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "backgroundJobs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "databaseObjects": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "skippedEntries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oxenn:odcp:verified-evidence:1",
+  "title": "ODCP Independently Verified Evidence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "source",
+    "records"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authority",
+        "description"
+      ],
+      "properties": {
+        "authority": {
+          "const": "INDEPENDENT_HUMAN_VERIFIED_EVIDENCE"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "requirementId",
+        "result",
+        "revisionScope",
+        "observedAt",
+        "sourceRef",
+        "reviewedBy",
+        "reviewedAt",
+        "approvedBy",
+        "approvedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requirementId": {
+          "type": "string",
+          "pattern": "^FR-[0-9]{2}$"
+        },
+        "result": {
+          "enum": [
+            "supports",
+            "contradicts",
+            "inconclusive"
+          ]
+        },
+        "revisionScope": {
+          "enum": [
+            "commit",
+            "independent"
+          ]
+        },
+        "subjectCommitSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sourceRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewedBy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "approvedBy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approvedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "revisionScope": {
+                "const": "commit"
+              }
+            },
+            "required": [
+              "revisionScope"
+            ]
+          },
+          "then": {
+            "required": [
+              "subjectCommitSha"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "revisionScope": {
+                "const": "independent"
+              }
+            },
+            "required": [
+              "revisionScope"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "subjectCommitSha"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

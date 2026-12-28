@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "authority": "INDEPENDENT_HUMAN_VERIFIED_EVIDENCE",
+    "description": "Evidence records are maintained separately from requirement mappings."
+  },
+  "records": []
+}

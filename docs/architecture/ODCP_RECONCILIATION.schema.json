@@ -1,0 +1,465 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oxenn:odcp:reconciliation-report:3",
+  "title": "ODCP Requirement Reconciliation Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "generatedAt",
+    "source",
+    "revision",
+    "verification",
+    "summary",
+    "requirements",
+    "interpretation"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 3
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "productSpecification",
+        "productSpecificationSha256",
+        "mappingRegistry",
+        "authority",
+        "mappingRegistrySha256",
+        "verifiedEvidence",
+        "verifiedEvidenceRecordsSha256",
+        "verifiedEvidenceSourceCommitSha"
+      ],
+      "properties": {
+        "productSpecification": {
+          "type": "string"
+        },
+        "productSpecificationSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "mappingRegistry": {
+          "type": "string"
+        },
+        "authority": {
+          "const": "PRODUCT_SPECIFICATION_NORMATIVE_FOR_FUNCTIONAL_MVP_ACCEPTANCE"
+        },
+        "mappingRegistrySha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "verifiedEvidence": {
+          "type": "string"
+        },
+        "verifiedEvidenceRecordsSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "verifiedEvidenceSourceCommitSha": {
+          "type": ["string", "null"],
+          "pattern": "^[a-f0-9]{40}$"
+        }
+      }
+    },
+    "revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expectedHeadSha",
+        "checkedOutCommitSha",
+        "sourceCommitSha",
+        "inventoryBinding",
+        "analyzerRevisionSha",
+        "testedCommitSha",
+        "expectedTestedCommitSha",
+        "baseSha"
+      ],
+      "properties": {
+        "expectedHeadSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "checkedOutCommitSha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sourceCommitSha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "inventoryBinding": {
+          "enum": [
+            "COMMIT_BOUND_COMPLETE",
+            "STALE",
+            "UNBOUND",
+            "TRUNCATED",
+            "INCOMPLETE"
+          ]
+        },
+        "analyzerRevisionSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "testedCommitSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "expectedTestedCommitSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "baseSha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{40}$"
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ci",
+        "runtime",
+        "productionLive",
+        "requirementLevelProof"
+      ],
+      "properties": {
+        "ci": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "runId",
+            "testedCommitSha",
+            "status",
+            "checks",
+            "scope"
+          ],
+          "properties": {
+            "runId": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "status": {
+              "enum": [
+                "PASS",
+                "FAIL",
+                "INCOMPLETE",
+                "UNBOUND"
+              ]
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "result"
+                ],
+                "properties": {
+                  "name": {
+                    "enum": [
+                      "buildAndTest",
+                      "unitTests",
+                      "isolationSuite"
+                    ]
+                  },
+                  "result": {
+                    "enum": [
+                      "success",
+                      "failure",
+                      "cancelled",
+                      "skipped",
+                      "unknown"
+                    ]
+                  }
+                }
+              }
+            },
+            "scope": {
+              "const": "WORKFLOW_LEVEL_ONLY_NOT_REQUIREMENT_LEVEL_PROOF"
+            },
+            "testedCommitSha": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[a-f0-9]{40}$"
+            }
+          }
+        },
+        "runtime": {
+          "const": "UNKNOWN"
+        },
+        "productionLive": {
+          "const": "UNKNOWN"
+        },
+        "requirementLevelProof": {
+          "const": "ONLY_EXPLICIT_REVIEWED_EVIDENCE_RECORDS_ARE_EVALUATED"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "requirementCount",
+        "stateCounts",
+        "mappingRegistryValid",
+        "mappingErrors",
+        "verifiedEvidenceValid",
+        "verifiedEvidenceErrors"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "INVALID_MAPPING_REGISTRY",
+            "REPOSITORY_EVIDENCE_UNAVAILABLE",
+            "CONFLICTS_REQUIRE_REVIEW",
+            "ALL_REQUIREMENTS_SUPPORTED_BY_REVIEWED_EVIDENCE",
+            "REVIEW_REQUIRED",
+            "INVALID_VERIFIED_EVIDENCE"
+          ]
+        },
+        "requirementCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stateCounts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "mappingRegistryValid": {
+          "type": "boolean"
+        },
+        "mappingErrors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "verifiedEvidenceValid": {
+          "type": "boolean"
+        },
+        "verifiedEvidenceErrors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "statement",
+          "mappingStatus",
+          "repositoryPaths",
+          "evidence",
+          "state",
+          "findings"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^FR-[0-9]{2}$"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mappingStatus": {
+            "enum": [
+              "missing",
+              "unmapped",
+              "reviewed"
+            ]
+          },
+          "repositoryPaths": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path",
+                "status",
+                "sha256"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "MISSING",
+                    "PRESENT",
+                    "INSPECTION_INCOMPLETE",
+                    "SKIPPED"
+                  ]
+                },
+                "sha256": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "evidence": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "currentEvidenceIds",
+              "staleEvidenceIds",
+              "invalidEvidenceIds",
+              "records"
+            ],
+            "properties": {
+              "state": {
+                "enum": [
+                  "UNKNOWN",
+                  "SUPPORTED",
+                  "PARTIALLY_SUPPORTED",
+                  "CONFLICTED",
+                  "CONTRADICTED",
+                  "STALE"
+                ]
+              },
+              "currentEvidenceIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "staleEvidenceIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "invalidEvidenceIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "records": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "revisionScope",
+                    "subjectCommitSha",
+                    "recordedAtCommitSha",
+                    "observedAt",
+                    "reviewedAt",
+                    "approvedAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revisionScope": {
+                      "enum": [
+                        "commit",
+                        "independent"
+                      ]
+                    },
+                    "subjectCommitSha": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[a-f0-9]{40}$"
+                    },
+                    "recordedAtCommitSha": {
+                      "type": ["string", "null"],
+                      "pattern": "^[a-f0-9]{40}$"
+                    },
+                    "observedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "reviewedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "approvedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "state": {
+            "enum": [
+              "INVALID_MAPPING_REGISTRY",
+              "UNMAPPED",
+              "STALE_INVENTORY",
+              "INVENTORY_UNBOUND",
+              "INVENTORY_TRUNCATED",
+              "REPOSITORY_DRIFT",
+              "INVENTORY_INCOMPLETE",
+              "SUPPORTED_BY_REVIEWED_EVIDENCE",
+              "PARTIALLY_SUPPORTED",
+              "CONFLICTED",
+              "CONTRADICTED",
+              "STALE_EVIDENCE",
+              "MAPPED_NOT_VERIFIED",
+              "INVALID_VERIFIED_EVIDENCE"
+            ]
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "interpretation": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
