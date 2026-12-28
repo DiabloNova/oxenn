@@ -347,6 +347,18 @@ jobs:
           cd "$ANALYZER_ROOT"
           node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/repository-understanding.test.mjs scripts/odcp/reconcile.test.mjs
 
+      # When the trusted base analyzer is selected for evidence generation, also
+      # exercise the PR's changed analyzer code in this read-only, no-secrets job.
+      - name: Test PR ODCP analyzer in read-only mode
+        if: ${{ steps.select-analyzer.outputs.trust == 'TRUSTED_BASE' }}
+        env:
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
+          PR_ANALYZER_ROOT: ${{ github.workspace }}/analyzer-pr
+        run: |
+          ln -s "$ANALYZER_ROOT/node_modules" "$PR_ANALYZER_ROOT/node_modules"
+          cd "$PR_ANALYZER_ROOT"
+          node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/repository-understanding.test.mjs scripts/odcp/reconcile.test.mjs
+
       - name: Generate source-snapshot-bound repository inventory
         env:
           ODCP_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -359,12 +371,12 @@ jobs:
         run: node "$ANALYZER_ROOT/scripts/odcp/repository-inventory.mjs" --root "$GITHUB_WORKSPACE/snapshot" --output "$RUNNER_TEMP/oxenn-repository-inventory.json"
 
       - name: Upload ODCP repository inventory
-        if: success()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: oxenn-odcp-inventory-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/oxenn-repository-inventory.json
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
 
       - name: Generate repository understanding and dependency impact
@@ -385,12 +397,12 @@ jobs:
           node "$ANALYZER_ROOT/scripts/odcp/repository-understanding.mjs" "${args[@]}"
 
       - name: Upload ODCP repository understanding and impact report
-        if: success()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: oxenn-odcp-understanding-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/oxenn-repository-understanding.json
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
 
       - name: Generate requirement reconciliation
@@ -416,12 +428,12 @@ jobs:
             --run-id "$GITHUB_RUN_ID"
 
       - name: Upload ODCP requirement reconciliation
-        if: success()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: oxenn-odcp-reconciliation-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/oxenn-odcp-reconciliation.json
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 14
 
       - name: Create revision-bound evidence manifest
