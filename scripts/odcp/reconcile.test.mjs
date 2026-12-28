@@ -103,6 +103,7 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   assert.equal(Object.hasOwn(mappingSchema.$defs.mapping.properties, 'reviewedAgainstCommitSha'), false);
   assert.equal(Object.hasOwn(mappingSchema.$defs.mapping.properties, 'evidence'), false);
   assert.equal(evidenceSchema.$id, 'urn:oxenn:odcp:verified-evidence:1');
+  assert.equal(evidenceSchema.properties.negativeReviews.items.$ref, '#/$defs/negativeReview');
   assert.ok(evidenceSchema.$defs.record.required.includes('subjectCommitSha') === false);
   assert.equal(evidenceSchema.$defs.record.required.includes('recordedAtCommitSha'), false);
   assert.equal(Object.hasOwn(evidenceSchema.$defs.record.properties, 'recordedAtCommitSha'), false);
@@ -189,6 +190,7 @@ test('reviewed_no_implementation requires a completed human review and no implem
   const mappings = registry();
   mappings.requirements[0] = negativeReview;
   assert.deepEqual(validateRequirementMappings(mappings, requirements, { now: NOW }), []);
+  assert.equal(run(mappings).requirements[0].state, 'INVALID_MAPPING_REGISTRY');
   const report = run(mappings, inventory(), {}, [], undefined, [attestation]);
   assert.equal(report.requirements[0].mappingStatus, 'reviewed_no_implementation');
   assert.equal(report.requirements[0].state, 'REVIEWED_NO_IMPLEMENTATION');
