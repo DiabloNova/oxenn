@@ -211,7 +211,7 @@ test('requires a clean committed working tree before producing commit-bound inve
     fs.rmSync(path.join(root, 'ignored.ts'));
     write('node_modules/private-package/index.js', 'excluded dependency file');
     write('logs/generated.js', 'excluded generated file');
-    write('src/config.secret.json', '{"secret":"excluded"}');
+    write('src/api-token-credential.json', '{"credential":"excluded"}');
     assert.doesNotThrow(() => assertCleanWorkingTree(root));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
