@@ -60,7 +60,7 @@ The workflow verifies the analyzer checkout revision, and the CLI independently 
 - The three internal-only investor financial drafts are excluded before file reads and hashing.
 - Sensitive filename patterns, non-allowlisted extensions, and excluded directories are recorded in `skippedEntries` with explicit reasons; the skipped-entry list is bounded by the configured file-count limit.
 - Symlinks are never followed.
-- Generated/dependency/build directories are excluded.
+- Generated/dependency/build directories are excluded, including `.git`, `node_modules`, `.next`, `.vercel`, `.cache`, `.tmp`, `.temp`, `.turbo`, `build`, `coverage`, `dist`, `logs`, and `vendor`.
 - Per-file, total-file, and aggregate inspected-byte limits are enforced (2 MiB per file, 50,000 files, 50 MiB inspected bytes by default); a truncated inventory exits non-zero and cannot be treated as complete.
 - `summary.totalBytes` counts bytes admitted to hashing/static inspection. Oversized files retain their observed path and size in each file record but have no hash or declaration scan and do not consume the inspected-byte budget; this is reported as SKIPPED_SIZE_LIMIT.
 - Binary files are hashed when within limits but are not parsed.
