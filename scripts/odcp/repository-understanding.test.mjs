@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { buildRepositoryInventory } from './repository-inventory.mjs';
-import { buildRepositoryUnderstanding } from './repository-understanding.mjs';
+import { buildRepositoryUnderstanding, changedPathsFromGit } from './repository-understanding.mjs';
 
 const HEAD = 'a'.repeat(40);
 
@@ -295,6 +296,47 @@ test('marks non-literal change evidence as partial instead of assuming no change
     });
     assert.equal(report.impact.changeEvidence, 'BASE_OR_HEAD_NOT_PROVIDED');
     assert.equal(report.analysis.status, 'PARTIAL');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('rejects project configuration that differs from the commit-bound inventory', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/app/index.ts', 'export const ready = true;');
+    const inventory = buildRepositoryInventory({
+      root, checkedOutCommitSha: HEAD, sourceCommitSha: HEAD, analyzerRevisionSha: 'c'.repeat(40),
+    });
+    write('package.json', JSON.stringify({ name: 'tampered-fixture', dependencies: {} }));
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: false } }));
+    const report = buildRepositoryUnderstanding({ root, inventory, expectedHeadSha: HEAD, changedFiles: [] });
+    assert.equal(report.analysis.status, 'INCOMPLETE');
+    assert.ok(report.findings.some((finding) =>
+      finding.code === 'PROJECT_CONFIG_SNAPSHOT_MISMATCH' && finding.count === 2));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('parses NUL-delimited Git changes without corrupting unusual file names', () => {
+  const { root, write } = fixture();
+  try {
+    write('baseline.ts', 'export const baseline = true;');
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    execFileSync('git', ['add', '.'], { cwd: root });
+    execFileSync('git', ['-c', 'user.name=ODCP Test', '-c', 'user.email=odcp-test@example.invalid', 'commit', '-qm', 'baseline'], { cwd: root });
+    const baseSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+
+    const unusualPaths = ['space name.ts', 'quote"name.ts', 'line\nbreak.ts', 'tab\tname.ts', 'فارسی.ts'];
+    for (const relativePath of unusualPaths) write(relativePath, 'export const value = true;');
+    execFileSync('git', ['add', '--all'], { cwd: root });
+    execFileSync('git', ['-c', 'user.name=ODCP Test', '-c', 'user.email=odcp-test@example.invalid', 'commit', '-qm', 'unusual paths'], { cwd: root });
+    const headSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+
+    const result = changedPathsFromGit(root, baseSha, headSha);
+    assert.equal(result.state, 'BOUND_TO_BASE_AND_HEAD');
+    for (const relativePath of unusualPaths) assert.ok(result.paths.includes(relativePath), JSON.stringify(relativePath));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
