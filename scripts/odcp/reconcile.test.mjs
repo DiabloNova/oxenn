@@ -97,6 +97,7 @@ test('checked-in registry covers every canonical FR row and both schemas are val
   assert.deepEqual(validateRequirementMappings(firstReviewed, requirements, { now: registryNow }), []);
   assert.match(run(checkedInRegistry).source.mappingRegistrySha256, /^[a-f0-9]{64}$/);
   assert.equal(mappingSchema.$id, 'urn:oxenn:odcp:requirement-mappings:1');
+  assert.ok(mappingSchema.$defs.mapping.allOf.some((rule) => rule.if?.properties?.status?.const === 'reviewed_no_implementation' && rule.then?.required?.includes('reviewedAgainstCommitSha')));
   assert.equal(Object.hasOwn(mappingSchema.$defs.mapping.properties, 'evidence'), false);
   assert.equal(evidenceSchema.$id, 'urn:oxenn:odcp:verified-evidence:1');
   assert.ok(evidenceSchema.$defs.record.required.includes('subjectCommitSha') === false);
@@ -168,6 +169,80 @@ test('unmapped requirements remain unknown even when workflow-level CI passes', 
   assert.equal(report.requirements[1].state, 'UNMAPPED');
   assert.equal(report.verification.runtime, 'UNKNOWN');
   assert.equal(report.verification.productionLive, 'UNKNOWN');
+});
+
+test('reviewed_no_implementation requires a completed human review and no implementation paths', () => {
+  const requirements = parseFunctionalRequirements(spec);
+  const negativeReview = {
+    id: 'FR-01',
+    status: 'reviewed_no_implementation',
+    capabilityId: null,
+    repositoryPaths: [],
+    rationale: 'The complete repository inventory was reviewed; no relevant implementation was found.',
+    reviewedBy: 'human-reviewer',
+    reviewedAt: '2026-12-27T09:00:00.000Z',
+    reviewedAgainstCommitSha: HEAD,
+  };
+  const mappings = registry();
+  mappings.requirements[0] = negativeReview;
+  assert.deepEqual(validateRequirementMappings(mappings, requirements, { now: NOW }), []);
+  const report = run(mappings);
+  assert.equal(report.requirements[0].mappingStatus, 'reviewed_no_implementation');
+  assert.equal(report.requirements[0].state, 'REVIEWED_NO_IMPLEMENTATION');
+  assert.deepEqual(report.requirements[0].repositoryPaths, []);
+  assert.match(report.requirements[0].findings[0], /no relevant implementation was found/i);
+
+  for (const invalid of [
+    { ...negativeReview, repositoryPaths: ['src/features/offers/service.ts'] },
+    { ...negativeReview, capabilityId: 'offer.create' },
+    { ...negativeReview, reviewedBy: null },
+    { ...negativeReview, reviewedAt: null },
+  ]) {
+    const invalidRegistry = registry();
+    invalidRegistry.requirements[0] = invalid;
+    assert.ok(validateRequirementMappings(invalidRegistry, requirements, { now: NOW }).length > 0);
+    assert.equal(run(invalidRegistry).summary.status, 'INVALID_MAPPING_REGISTRY');
+  }
+});
+
+test('reviewed_no_implementation is stale when its review commit differs from the target head', () => {
+  const mappings = registry();
+  mappings.requirements[0] = {
+    id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
+    rationale: 'No implementation found in the reviewed repository scope.', reviewedBy: 'human-reviewer',
+    reviewedAt: '2026-12-27T09:00:00.000Z', reviewedAgainstCommitSha: 'b'.repeat(40),
+  };
+  assert.equal(run(mappings).requirements[0].state, 'STALE_MAPPING_REVIEW');
+});
+
+test('reviewed_no_implementation does not assert absence when inventory is incomplete or unbound', () => {
+  const mappings = registry();
+  mappings.requirements[0] = {
+    id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
+    rationale: 'Complete review found no implementation.', reviewedBy: 'human-reviewer',
+    reviewedAt: '2026-12-27T09:00:00.000Z', reviewedAgainstCommitSha: HEAD,
+  };
+  assert.equal(run(mappings, inventory({ revision: { binding: 'UNBOUND' } })).requirements[0].state, 'INVENTORY_UNBOUND');
+  assert.equal(run(mappings, inventory({ summary: { truncated: true } })).requirements[0].state, 'INVENTORY_TRUNCATED');
+  assert.equal(run(mappings, inventory({ summary: { truncated: false, fileCount: 2 } })).requirements[0].state, 'INVENTORY_INCOMPLETE');
+  assert.equal(run(mappings, inventory({ skippedEntries: [{ path: 'src/large.ts', reason: 'size limit' }], summary: { truncated: false, fileCount: 1, skippedEntryCount: 1 } })).requirements[0].state, 'INVENTORY_INCOMPLETE');
+  assert.equal(run(mappings, inventory({ files: [{ path: 'src/large.ts', inspection: 'SKIPPED_SIZE_LIMIT', sha256: null }], summary: { truncated: false, fileCount: 1 } })).requirements[0].state, 'INVENTORY_INCOMPLETE');
+});
+
+test('verified evidence cannot be attached to a reviewed_no_implementation mapping', () => {
+  const mappings = registry();
+  mappings.requirements[0] = {
+    id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
+    rationale: 'No implementation found in the reviewed repository scope.', reviewedBy: 'human-reviewer',
+    reviewedAt: '2026-12-27T09:00:00.000Z', reviewedAgainstCommitSha: HEAD,
+  };
+  const errors = validateVerifiedEvidence([{
+    id: 'E-NEGATIVE-MAPPING', requirementId: 'FR-01', result: 'supports', revisionScope: 'commit',
+    subjectCommitSha: HEAD, observedAt: '2026-12-27T09:30:00.000Z', sourceRef: 'test evidence',
+    reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:40:00.000Z',
+    approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z',
+  }], parseFunctionalRequirements(spec), { now: NOW, mappingRegistry: mappings });
+  assert.ok(errors.some((error) => /separately reviewed requirement mapping/.test(error)));
 });
 
 test('a reviewed path mapping without criterion-level evidence is not marked verified', () => {

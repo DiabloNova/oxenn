@@ -57,7 +57,8 @@
         "status": {
           "enum": [
             "unmapped",
-            "reviewed"
+            "reviewed",
+            "reviewed_no_implementation"
           ]
         },
         "capabilityId": {
@@ -91,6 +92,10 @@
             "null"
           ],
           "format": "date-time"
+        },
+        "reviewedAgainstCommitSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
         }
       },
       "allOf": [
@@ -119,6 +124,11 @@
               "reviewedAt": {
                 "type": "null"
               }
+            },
+            "not": {
+              "required": [
+                "reviewedAgainstCommitSha"
+              ]
             }
           }
         },
@@ -150,7 +160,49 @@
                 "type": "string",
                 "format": "date-time"
               }
+            },
+            "not": {
+              "required": [
+                "reviewedAgainstCommitSha"
+              ]
             }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "reviewed_no_implementation"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilityId": {
+                "type": "null"
+              },
+              "repositoryPaths": {
+                "maxItems": 0
+              },
+              "reviewedBy": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reviewedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "reviewedAgainstCommitSha": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{40}$"
+              }
+            },
+            "required": [
+              "reviewedAgainstCommitSha"
+            ]
           }
         }
       ]

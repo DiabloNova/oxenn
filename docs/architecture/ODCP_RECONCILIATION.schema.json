@@ -303,7 +303,8 @@
             "enum": [
               "missing",
               "unmapped",
-              "reviewed"
+              "reviewed",
+              "reviewed_no_implementation"
             ]
           },
           "repositoryPaths": {
@@ -432,6 +433,8 @@
             "enum": [
               "INVALID_MAPPING_REGISTRY",
               "UNMAPPED",
+              "REVIEWED_NO_IMPLEMENTATION",
+              "STALE_MAPPING_REVIEW",
               "STALE_INVENTORY",
               "INVENTORY_UNBOUND",
               "INVENTORY_TRUNCATED",

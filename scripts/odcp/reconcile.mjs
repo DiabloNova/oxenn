@@ -75,7 +75,7 @@ export function validateRequirementMappings(registry, requirements, { now = Date
   for (const [index, entry] of registry.requirements.entries()) {
     const prefix = 'requirements[' + index + ']';
     if (!isRecord(entry)) { errors.push(prefix + ' must be an object'); continue; }
-    const allowed = ['id', 'status', 'capabilityId', 'repositoryPaths', 'rationale', 'reviewedBy', 'reviewedAt'];
+    const allowed = ['id', 'status', 'capabilityId', 'repositoryPaths', 'rationale', 'reviewedBy', 'reviewedAt', 'reviewedAgainstCommitSha'];
     for (const key of Object.keys(entry)) if (!allowed.includes(key)) errors.push(prefix + ' has unknown property: ' + key);
     if (!isNonEmpty(entry.id) || !/^FR-\d{2}$/.test(entry.id)) errors.push(prefix + '.id must be a functional requirement ID');
     else {
@@ -83,7 +83,7 @@ export function validateRequirementMappings(registry, requirements, { now = Date
       if (entries.has(entry.id)) errors.push('duplicate mapping entry: ' + entry.id);
       entries.set(entry.id, entry);
     }
-    if (!['unmapped', 'reviewed'].includes(entry.status)) errors.push(prefix + '.status must be unmapped or reviewed');
+    if (!['unmapped', 'reviewed', 'reviewed_no_implementation'].includes(entry.status)) errors.push(prefix + '.status must be unmapped, reviewed, or reviewed_no_implementation');
     if (!Array.isArray(entry.repositoryPaths) || new Set(entry.repositoryPaths).size !== entry.repositoryPaths.length ||
         !entry.repositoryPaths.every((value) => isNonEmpty(value) && value === value.trim() &&
           !value.startsWith('/') && !/^[A-Za-z]:/.test(value) && !/[\\*?]/.test(value) &&
@@ -92,15 +92,23 @@ export function validateRequirementMappings(registry, requirements, { now = Date
     }
     if (!isNonEmpty(entry.rationale)) errors.push(prefix + '.rationale is required');
     if (entry.status === 'unmapped') {
-      if (entry.capabilityId !== null || !Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length !== 0 || entry.reviewedBy !== null || entry.reviewedAt !== null) {
+      if (entry.capabilityId !== null || !Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length !== 0 || entry.reviewedBy !== null || entry.reviewedAt !== null || Object.hasOwn(entry, 'reviewedAgainstCommitSha')) {
         errors.push(prefix + ' unmapped entries cannot contain an asserted capability, paths, or review');
       }
-    } else {
+    } else if (entry.status === 'reviewed') {
       if (!isNonEmpty(entry.capabilityId)) errors.push(prefix + '.capabilityId is required for reviewed mappings');
       if (!Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length === 0) errors.push(prefix + '.repositoryPaths must not be empty for reviewed mappings');
       const reviewedAt = parseRfc3339DateTime(entry.reviewedAt);
-      if (!isNonEmpty(entry.reviewedBy) || reviewedAt === null || reviewedAt > now) {
-        errors.push(prefix + ' reviewed mappings require a reviewer and a valid, non-future RFC 3339 date-time');
+      if (!isNonEmpty(entry.reviewedBy) || reviewedAt === null || reviewedAt > now || Object.hasOwn(entry, 'reviewedAgainstCommitSha')) {
+        errors.push(prefix + ' reviewed mappings require a reviewer and a valid, non-future RFC 3339 date-time and cannot carry a negative-review commit');
+      }
+    } else if (entry.status === 'reviewed_no_implementation') {
+      if (entry.capabilityId !== null || !Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length !== 0) {
+        errors.push(prefix + ' reviewed_no_implementation entries cannot assert a capability or contain repository paths');
+      }
+      const reviewedAt = parseRfc3339DateTime(entry.reviewedAt);
+      if (!isNonEmpty(entry.reviewedBy) || reviewedAt === null || reviewedAt > now || !/^[a-f0-9]{40}$/.test(entry.reviewedAgainstCommitSha || '')) {
+        errors.push(prefix + ' reviewed_no_implementation entries require a reviewer, valid review time, and full reviewedAgainstCommitSha');
       }
     }
   }
@@ -317,13 +325,21 @@ export function buildReconciliation({
   const mappingById = new Map((Array.isArray(mappingRegistry?.requirements) ? mappingRegistry.requirements : []).filter(isRecord).map((entry) => [entry.id, entry]));
   const reportRequirements = requirements.map((requirement) => {
     const mapping = mappingById.get(requirement.id);
-    const base = { ...requirement, mappingStatus: ['unmapped', 'reviewed'].includes(mapping?.status) ? mapping.status : 'missing', repositoryPaths: [], evidence: { state: 'UNKNOWN', currentEvidenceIds: [], staleEvidenceIds: [], invalidEvidenceIds: [], records: [] } };
+    const base = { ...requirement, mappingStatus: ['unmapped', 'reviewed', 'reviewed_no_implementation'].includes(mapping?.status) ? mapping.status : 'missing', repositoryPaths: [], evidence: { state: 'UNKNOWN', currentEvidenceIds: [], staleEvidenceIds: [], invalidEvidenceIds: [], records: [] } };
     if (mappingErrors.length) return { ...base, state: 'INVALID_MAPPING_REGISTRY', findings: ['Mapping registry failed validation'] };
     if (evidenceErrors.length) return { ...base, state: 'INVALID_VERIFIED_EVIDENCE', findings: ['Independent verified-evidence records failed validation'] };
     if (!mapping || mapping.status === 'unmapped') return { ...base, state: 'UNMAPPED', findings: ['No human-reviewed requirement-to-capability mapping exists'] };
     if (!inventoryBinding) return { ...base, state: inventoryStale ? 'STALE_INVENTORY' : 'INVENTORY_UNBOUND', findings: ['Repository inventory is not bound to the expected PR head'] };
     if (inventoryTruncated) return { ...base, state: 'INVENTORY_TRUNCATED', findings: ['Truncated inventory cannot establish repository absence or completeness'] };
     if (!inventoryUsable) return { ...base, state: 'INVENTORY_INCOMPLETE', findings: ['Inventory summary is missing or inconsistent with its file records'] };
+    if (mapping.status === 'reviewed_no_implementation') {
+      if (mapping.reviewedAgainstCommitSha !== expectedHeadSha) return { ...base, state: 'STALE_MAPPING_REVIEW', findings: ['The no-implementation review targets a different repository commit and must be repeated'] };
+      const uninspectedFiles = inventoryFileRecords.filter((file) => file.inspection === 'SKIPPED_SIZE_LIMIT');
+      if (skippedEntries.length > 0 || uninspectedFiles.length > 0) {
+        return { ...base, state: 'INVENTORY_INCOMPLETE', findings: ['Repository inventory contains skipped or size-limited files and cannot support a no-implementation conclusion'] };
+      }
+      return { ...base, state: 'REVIEWED_NO_IMPLEMENTATION', findings: ['A complete, commit-bound repository inventory was reviewed and no relevant implementation was found within its recorded scope'] };
+    }
 
     const paths = mapping.repositoryPaths.map((repositoryPath) => ({
       path: repositoryPath,
