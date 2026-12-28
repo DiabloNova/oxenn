@@ -270,6 +270,9 @@ jobs:
         run: |
           node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/repository-understanding.test.mjs scripts/odcp/reconcile.test.mjs
 
+      - name: Test PR Product Readiness collector
+        run: node --test scripts/product-readiness/report.test.mjs
+
   odcp-evidence:
     name: ODCP Source Evidence
     needs:
