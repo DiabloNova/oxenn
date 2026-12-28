@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 export const REPOSITORY_INVENTORY_SCHEMA_VERSION = 2;
 const ROOTS = ['.'];
 const EXTENSIONS = new Set(['.cjs', '.cts', '.js', '.jsx', '.json', '.md', '.mjs', '.mts', '.sql', '.ts', '.tsx', '.yaml', '.yml']);
-const SKIP_DIRS = new Set(['.git', '.next', '.turbo', 'build', 'coverage', 'dist', 'node_modules', 'vendor']);
+const SKIP_DIRS = new Set(['.cache', '.git', '.next', '.snowflake', '.temp', '.tmp', '.turbo', '.v0-trash', '.vercel', 'build', 'coverage', 'dist', 'logs', 'node_modules', 'vendor']);
 const SENSITIVE = /^(?:\.env(?:\..*)?|.*(?:secret|credential|private[-_.]?key).*\.(?:json|ya?ml|txt|pem|key)|.*\.(?:pem|key|p12|pfx))$/i;
 const INTERNAL_DRAFTS = new Set(['12-financials-funding.md', '13-funding-request-calculation.md', '14-investment-and-funding-request.md']);
 const INTERNAL_DRAFT_DIRECTORY = 'docs/investor_pitchdeck/investor_content/';
@@ -26,11 +26,16 @@ const inside = (root, file) => {
 const relPath = (value) => value.split(path.sep).join('/');
 
 export function assertCleanWorkingTree(root = process.cwd()) {
-  const status = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], {
+  const status = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored=matching'], {
     cwd: path.resolve(root), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 30000,
   });
-  if (status.trim()) {
-    throw new Error('ODCP source snapshot working tree is not clean; inventory must be generated from an exact committed tree');
+  const unexpectedEntries = status.split('\0').filter(Boolean).filter((entry) => {
+    const relativePath = entry.slice(3);
+    const firstSegment = relativePath.split('/')[0];
+    return !SKIP_DIRS.has(firstSegment) && !SENSITIVE.test(path.basename(relativePath));
+  });
+  if (unexpectedEntries.length) {
+    throw new Error('ODCP source or analyzer checkout contains tracked changes or non-excluded untracked/ignored files; inventory must be generated from exact committed trees');
   }
 }
 
