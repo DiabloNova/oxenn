@@ -487,6 +487,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         throw new Error('Non-empty verified evidence must be inside the trusted evidence-source checkout');
       }
       if (verifiedEvidenceDocument.records.length > 0) {
+        let shallowRepositoryState;
+        try {
+          shallowRepositoryState = execFileSync('git', ['rev-parse', '--is-shallow-repository'], {
+            cwd: evidenceSourceRoot, encoding: 'utf8',
+          }).trim();
+        } catch {
+          throw new Error('Unable to verify that the trusted verified-evidence repository has complete Git history');
+        }
+        if (shallowRepositoryState !== 'false') {
+          throw new Error('Trusted verified-evidence repository must have complete Git history when evidence records are present');
+        }
         const evidenceHistory = execFileSync('git', [
           'log', '--reverse', '--full-history', '--format=%H', verifiedEvidenceSourceCommitSha, '--', evidenceSourceRelativePath,
         ], { cwd: evidenceSourceRoot, encoding: 'utf8' }).trim().split(/\r?\n/).filter(Boolean);
