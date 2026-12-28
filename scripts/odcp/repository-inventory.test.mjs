@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { buildRepositoryInventory } from './repository-inventory.mjs';
+import { execFileSync } from 'node:child_process';
+import { assertCleanWorkingTree, buildRepositoryInventory } from './repository-inventory.mjs';
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oxenn-odcp-inventory-'));
@@ -25,6 +26,8 @@ test('collects deterministic, commit-bound metadata without returning source con
     write('src/app/actions/account.ts', '"use server";\nexport async function updateAccount() {}\nexport const removeAccount = async () => {};');
     write('src/lib/inngest/functions.ts', 'export const syncWorkspace = inngest.createFunction({}, {}, async () => {});');
     write('database/schema/users.ts', 'export const users = pgTable("users", {});\nexport const state = pgEnum("state", []);');
+    write('database/drizzle/0001_workspace.sql', 'select 1;');
+    write('database/platform-admin/drizzle/0001_admin.sql', 'select 1;');
     write('tests/account.test.ts', 'test("account", () => {});');
     write('src/core/module.mts', 'export const modernModule = true;');
     write('src/core/legacy.cts', 'export const legacyModule = true;');
@@ -38,6 +41,9 @@ test('collects deterministic, commit-bound metadata without returning source con
     assert.equal(first.revision.binding, 'COMMIT_BOUND');
     assert.equal(first.files.some((file) => file.path === '.env'), false);
     assert.equal(first.files.some((file) => file.path.endsWith('ignored.txt')), false);
+    assert.ok(first.skippedEntries.some((entry) => entry.path === 'src/app/api/health/ignored.txt' && entry.reason === 'UNSUPPORTED_EXTENSION'));
+    assert.equal(first.files.find((file) => file.path === 'database/drizzle/0001_workspace.sql').category, 'database-migration');
+    assert.equal(first.files.find((file) => file.path === 'database/platform-admin/drizzle/0001_admin.sql').category, 'database-migration');
     assert.equal(first.files.some((file) => file.path === 'src/core/module.mts'), true);
     assert.equal(first.files.some((file) => file.path === 'src/core/legacy.cts'), true);
     assert.equal(JSON.stringify(first).includes('DO_NOT_READ'), false);
@@ -160,6 +166,26 @@ test('enforces a total byte budget and marks the snapshot truncated', () => {
     assert.equal(inventory.summary.totalBytes, 20);
     assert.equal(inventory.summary.truncated, true);
     assert.equal(inventory.files.length, 1);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('requires a clean committed working tree before producing commit-bound inventory', () => {
+  const { root, write } = fixture();
+  try {
+    write('src/core/index.ts', 'export const ready = true;');
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    execFileSync('git', ['add', '.'], { cwd: root });
+    execFileSync('git', ['-c', 'user.name=ODCP Test', '-c', 'user.email=odcp-test@example.invalid', 'commit', '-qm', 'fixture'], { cwd: root });
+    assert.doesNotThrow(() => assertCleanWorkingTree(root));
+
+    write('src/core/index.ts', 'export const ready = false;');
+    assert.throws(() => assertCleanWorkingTree(root), /working tree is not clean/);
+
+    execFileSync('git', ['checkout', '--', 'src/core/index.ts'], { cwd: root });
+    write('untracked.ts', 'export const untracked = true;');
+    assert.throws(() => assertCleanWorkingTree(root), /working tree is not clean/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
