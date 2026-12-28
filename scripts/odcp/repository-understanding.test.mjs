@@ -31,6 +31,7 @@ function fixture() {
       paths: { '@/*': ['./src/*'] },
     },
   }));
+  write('pnpm-lock.yaml', 'lockfileVersion: \'9.0\'\\n');
   return { root, write };
 }
 
@@ -310,10 +311,11 @@ test('rejects project configuration that differs from the commit-bound inventory
     });
     write('package.json', JSON.stringify({ name: 'tampered-fixture', dependencies: {} }));
     write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: false } }));
+    write('pnpm-lock.yaml', 'lockfileVersion: \'9.0\'\\nimporters: {}\\n');
     const report = buildRepositoryUnderstanding({ root, inventory, expectedHeadSha: HEAD, changedFiles: [] });
     assert.equal(report.analysis.status, 'INCOMPLETE');
     assert.ok(report.findings.some((finding) =>
-      finding.code === 'PROJECT_CONFIG_SNAPSHOT_MISMATCH' && finding.count === 2));
+      finding.code === 'PROJECT_CONFIG_SNAPSHOT_MISMATCH' && finding.count === 3));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
