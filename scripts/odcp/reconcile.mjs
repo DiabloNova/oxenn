@@ -15,7 +15,7 @@ const isRecord = (value) => value !== null && typeof value === 'object' && !Arra
 const isNonEmpty = (value) => typeof value === 'string' && value.trim().length > 0;
 
 // JSON Schema's date-time format is RFC 3339, not JavaScript's broader Date.parse input.
-const RFC3339_DATE_TIME = /^(\\d{4})-(\\d{2})-(\\d{2})[Tt](\\d{2}):([0-5]\\d):([0-5]\\d)(?:\\.(\\d+))?([Zz]|([+-])(\\d{2}):([0-5]\\d))$/;
+const RFC3339_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):([0-5]\d):([0-5]\d)(?:\.(\d+))?([Zz]|([+-])(\d{2}):([0-5]\d))$/;
 function parseRfc3339DateTime(value) {
   if (typeof value !== 'string') return null;
   const match = RFC3339_DATE_TIME.exec(value);
