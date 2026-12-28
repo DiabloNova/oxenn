@@ -25,12 +25,22 @@ const inside = (root, file) => {
 };
 const relPath = (value) => value.split(path.sep).join('/');
 
+export function assertCleanWorkingTree(root = process.cwd()) {
+  const status = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], {
+    cwd: path.resolve(root), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 30000,
+  });
+  if (status.trim()) {
+    throw new Error('ODCP source snapshot working tree is not clean; inventory must be generated from an exact committed tree');
+  }
+}
+
 function category(file) {
   if (file.startsWith('.github/workflows/')) return 'ci-workflow';
   if (file.startsWith('docs/')) return 'documentation';
   if (file.startsWith('database/schema/_legacy/')) return 'database-schema-legacy';
   if (file.startsWith('database/schema/')) return 'database-schema';
-  if (file.startsWith('database/migrations/') || file.startsWith('drizzle/')) return 'database-migration';
+  if (file.startsWith('database/migrations/') || file.startsWith('database/drizzle/') ||
+      file.startsWith('database/platform-admin/drizzle/') || file.startsWith('drizzle/')) return 'database-migration';
   if (file.startsWith('tests/') || /\.(test|spec)\.[cm]?[jt]sx?$/.test(file)) return 'test';
   if (/\/route\.[cm]?[jt]sx?$/.test(file) && file.includes('/app/api/')) return 'api-route';
   if (file.startsWith('src/app/actions/')) return 'server-action';
@@ -95,7 +105,10 @@ function scanDirectory(root, directory, state) {
     if (entry.isDirectory()) { scanDirectory(root, relative, state); continue; }
     if (!entry.isFile() || SENSITIVE.test(entry.name)) { state.skipped.push({ path: relative, reason: 'NON_REGULAR_OR_SENSITIVE_NAME' }); continue; }
     if (relative.startsWith(INTERNAL_DRAFT_DIRECTORY) && INTERNAL_DRAFTS.has(entry.name)) { state.skipped.push({ path: relative, reason: 'INTERNAL_ONLY_SOURCE' }); continue; }
-    if (!EXTENSIONS.has(path.extname(entry.name).toLowerCase())) continue;
+    if (!EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+      state.skipped.push({ path: relative, reason: 'UNSUPPORTED_EXTENSION' });
+      continue;
+    }
     if (state.files.length >= state.maxFiles) { state.truncated = true; return; }
     const stat = fs.statSync(target);
     const inspectedBytes = stat.size <= state.maxFileBytes ? stat.size : 0;
@@ -170,6 +183,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const options = argumentsOf(process.argv.slice(2));
     const inventoryRoot = path.resolve(options.root ?? process.cwd());
     const actualCheckoutSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: inventoryRoot, encoding: 'utf8' }).trim().toLowerCase();
+    assertCleanWorkingTree(inventoryRoot);
     const declaredCheckoutSha = process.env.ODCP_CHECKED_OUT_COMMIT_SHA || actualCheckoutSha;
     if (actualCheckoutSha !== declaredCheckoutSha.toLowerCase()) {
       throw new Error('ODCP source snapshot checkout does not match the declared checked-out commit');
