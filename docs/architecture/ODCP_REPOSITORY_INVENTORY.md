@@ -20,7 +20,7 @@ Run it with Node.js from a clean Git checkout:
 - node scripts/odcp/repository-inventory.mjs
 - node scripts/odcp/repository-inventory.mjs --output /path/to/repository-inventory.json
 
-The CLI derives the source revision from the `--root` checkout (the current checkout by default) and the analyzer revision from the checkout containing the executing script. CI may override these identities explicitly. The source checkout must have no tracked or untracked changes; otherwise the command fails closed. The default output is JSON on stdout. The output option writes the same JSON to a file. Unknown arguments and invalid limits fail closed. A truncated scan exits with a non-zero status.
+The CLI derives the source revision from the `--root` checkout (the current checkout by default) and the analyzer revision from the checkout containing the executing script. CI may override these identities explicitly. Both the source checkout and the checkout containing the executing analyzer must have no tracked or untracked changes; otherwise the command fails closed. The default output is JSON on stdout. The output option writes the same JSON to a file. Unknown arguments and invalid limits fail closed. A truncated scan exits with a non-zero status.
 
 A locally generated inventory leaves `testedCommitSha` unset because running the collector is not equivalent to running the CI verification suite. It can support local static analysis, but it must not be presented as commit-matched CI evidence or used to claim a CI-backed reconciliation result.
 
