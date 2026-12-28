@@ -347,7 +347,8 @@ jobs:
               "authority": "INDEPENDENT_HUMAN_VERIFIED_EVIDENCE",
               "description": "Empty bootstrap source; PR-provided evidence is not trusted."
             },
-            "records": []
+            "records": [],
+            "negativeReviews": []
           }
           JSON
           fi
