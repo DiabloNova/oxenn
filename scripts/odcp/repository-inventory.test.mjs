@@ -190,3 +190,16 @@ test('requires a clean committed working tree before producing commit-bound inve
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('bounds skipped-path metadata and marks an incomplete inventory', () => {
+  const { root, write } = fixture();
+  try {
+    write('assets/a.bin', 'a');
+    write('assets/b.bin', 'b');
+    const inventory = buildRepositoryInventory({ root, maxFiles: 1 });
+    assert.equal(inventory.skippedEntries.length, 1);
+    assert.equal(inventory.summary.truncated, true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
