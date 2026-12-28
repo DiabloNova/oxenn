@@ -178,7 +178,7 @@ test('requires a clean committed working tree before producing commit-bound inve
   const { root, write } = fixture();
   try {
     write('src/core/index.ts', 'export const ready = true;');
-    write('.gitignore', 'ignored.ts\\nnode_modules/\\n');
+    write('.gitignore', 'ignored.ts\nnode_modules/\n');
     execFileSync('git', ['init', '-q'], { cwd: root });
     execFileSync('git', ['add', '.'], { cwd: root });
     execFileSync('git', ['-c', 'user.name=ODCP Test', '-c', 'user.email=odcp-test@example.invalid', 'commit', '-qm', 'fixture'], { cwd: root });
