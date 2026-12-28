@@ -483,6 +483,7 @@ test('CLI skips Git history lookup for an empty external bootstrap evidence docu
   const temporaryRoot = mkdtempSync(path.join(os.tmpdir(), 'oxenn-odcp-reconcile-'));
   const root = path.join(temporaryRoot, 'snapshot');
   const evidenceSourceRoot = path.join(temporaryRoot, 'evidence-source');
+  const evidenceSourceRepository = path.join(temporaryRoot, 'evidence-source-full');
   const inventoryPath = path.join(temporaryRoot, 'inventory.json');
   const evidencePath = path.join(temporaryRoot, 'empty-evidence.json');
   const outputPath = path.join(temporaryRoot, 'report.json');
@@ -505,15 +506,19 @@ test('CLI skips Git history lookup for an empty external bootstrap evidence docu
       records: [],
     }));
 
-    mkdirSync(evidenceSourceRoot, { recursive: true });
-    execFileSync('git', ['init', '-q'], { cwd: evidenceSourceRoot });
-    writeFileSync(path.join(evidenceSourceRoot, 'README.md'), 'trusted empty evidence source');
-    execFileSync('git', ['add', '.'], { cwd: evidenceSourceRoot });
+    mkdirSync(evidenceSourceRepository, { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: evidenceSourceRepository });
+    writeFileSync(path.join(evidenceSourceRepository, 'README.md'), 'trusted empty evidence source');
+    execFileSync('git', ['add', '.'], { cwd: evidenceSourceRepository });
     execFileSync('git', [
       '-c', 'user.name=ODCP Test',
       '-c', 'user.email=odcp-test@example.invalid',
       'commit', '-qm', 'trusted evidence source',
-    ], { cwd: evidenceSourceRoot });
+    ], { cwd: evidenceSourceRepository });
+    execFileSync('git', ['clone', '--depth=1', 'file://' + evidenceSourceRepository, evidenceSourceRoot]);
+    assert.equal(execFileSync('git', ['rev-parse', '--is-shallow-repository'], {
+      cwd: evidenceSourceRoot, encoding: 'utf8',
+    }).trim(), 'true');
     const evidenceSourceSha = execFileSync('git', ['rev-parse', 'HEAD'], {
       cwd: evidenceSourceRoot, encoding: 'utf8',
     }).trim();
@@ -533,6 +538,83 @@ test('CLI skips Git history lookup for an empty external bootstrap evidence docu
     const report = JSON.parse(readFileSync(outputPath, 'utf8'));
     assert.equal(report.source.verifiedEvidenceSourceCommitSha, evidenceSourceSha);
     assert.equal(report.summary.status, 'REVIEW_REQUIRED');
+  } finally {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  }
+});
+
+
+test('CLI rejects non-empty verified evidence from a shallow trusted Git checkout', () => {
+  const temporaryRoot = mkdtempSync(path.join(os.tmpdir(), 'oxenn-odcp-shallow-evidence-'));
+  const root = path.join(temporaryRoot, 'snapshot');
+  const evidenceSourceRepository = path.join(temporaryRoot, 'evidence-source-full');
+  const evidenceSourceRoot = path.join(temporaryRoot, 'evidence-source-shallow');
+  const inventoryPath = path.join(temporaryRoot, 'inventory.json');
+  const outputPath = path.join(temporaryRoot, 'report.json');
+  try {
+    mkdirSync(path.join(root, 'docs/product'), { recursive: true });
+    mkdirSync(path.join(root, 'docs/architecture'), { recursive: true });
+    writeFileSync(path.join(root, 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md'), spec);
+    writeFileSync(path.join(root, 'docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json'), JSON.stringify(registry()));
+    writeFileSync(inventoryPath, JSON.stringify(buildRepositoryInventory({
+      root,
+      checkedOutCommitSha: HEAD,
+      sourceCommitSha: HEAD,
+      analyzerRevisionSha: 'c'.repeat(40),
+      testedCommitSha: TESTED,
+    })));
+
+    mkdirSync(path.join(evidenceSourceRepository, 'docs/architecture'), { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: evidenceSourceRepository });
+    writeFileSync(path.join(evidenceSourceRepository, 'README.md'), 'trusted evidence history');
+    execFileSync('git', ['add', '.'], { cwd: evidenceSourceRepository });
+    execFileSync('git', [
+      '-c', 'user.name=ODCP Test',
+      '-c', 'user.email=odcp-test@example.invalid',
+      'commit', '-qm', 'initialize trusted evidence history',
+    ], { cwd: evidenceSourceRepository });
+    const subjectCommitSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: evidenceSourceRepository, encoding: 'utf8',
+    }).trim();
+    const evidencePathInRepository = 'docs/architecture/ODCP_VERIFIED_EVIDENCE.json';
+    writeFileSync(path.join(evidenceSourceRepository, evidencePathInRepository), JSON.stringify({
+      schemaVersion: 1,
+      source: { authority: 'INDEPENDENT_HUMAN_VERIFIED_EVIDENCE', description: 'Shallow history regression fixture.' },
+      records: [{ id: 'E-SHALLOW', requirementId: 'FR-01', result: 'supports', revisionScope: 'commit',
+        subjectCommitSha, observedAt: '2026-12-27T09:30:00.000Z', sourceRef: 'fixture',
+        reviewedBy: 'reviewer', reviewedAt: '2026-12-27T09:40:00.000Z',
+        approvedBy: 'owner', approvedAt: '2026-12-27T09:50:00.000Z' }],
+    }));
+    execFileSync('git', ['add', '.'], { cwd: evidenceSourceRepository });
+    execFileSync('git', [
+      '-c', 'user.name=ODCP Test',
+      '-c', 'user.email=odcp-test@example.invalid',
+      'commit', '-qm', 'record verified evidence',
+    ], { cwd: evidenceSourceRepository });
+    execFileSync('git', ['clone', '--depth=1', 'file://' + evidenceSourceRepository, evidenceSourceRoot]);
+    const evidenceSourceSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: evidenceSourceRoot, encoding: 'utf8',
+    }).trim();
+    const evidencePath = path.join(evidenceSourceRoot, evidencePathInRepository);
+    assert.equal(execFileSync('git', ['rev-parse', '--is-shallow-repository'], {
+      cwd: evidenceSourceRoot, encoding: 'utf8',
+    }).trim(), 'true');
+
+    assert.throws(() => execFileSync(process.execPath, [
+      fileURLToPath(new URL('./reconcile.mjs', import.meta.url)),
+      '--root', root,
+      '--inventory', inventoryPath,
+      '--verified-evidence', evidencePath,
+      '--verified-evidence-source-root', evidenceSourceRoot,
+      '--verified-evidence-source-sha', evidenceSourceSha,
+      '--output', outputPath,
+      '--head-sha', HEAD,
+      '--tested-commit-sha', TESTED,
+    ], { encoding: 'utf8', stdio: 'pipe' }), (error) => {
+      assert.equal(error.status, 1);
+      assert.match(error.stderr.toString(), /must have complete Git history/);
+      return true;
+    });
   } finally {
     rmSync(temporaryRoot, { recursive: true, force: true });
   }
