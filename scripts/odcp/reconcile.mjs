@@ -200,7 +200,9 @@ export function validateNegativeReviewAttestationsByRequirement(mappingRegistry,
   }
   return {
     globalErrors,
-    errorsByRequirement: Object.fromEntries(Object.entries(errorsByRequirement).map(([id, errors]) => [id, [...new Set(errors])])),
+    errorsByRequirement: Object.fromEntries(
+      Object.entries(errorsByRequirement).map(([id, errors]) => [id, [...new Set(errors)]]),
+    ),
   };
 }
 
