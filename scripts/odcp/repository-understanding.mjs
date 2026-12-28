@@ -361,8 +361,13 @@ export function buildRepositoryUnderstanding({
 
   const inventoryByPath = new Map(inventory.files.map((file) => [file.path, file]));
   const metadataSnapshotFailures = validateProjectMetadataSnapshot(absoluteRoot, inventoryByPath);
-  const config = loadProjectConfiguration(absoluteRoot);
-  const manifest = declaredDependencies(absoluteRoot);
+  const invalidMetadataPaths = new Set(metadataSnapshotFailures.map((failure) => failure.path));
+  const config = invalidMetadataPaths.has('tsconfig.json')
+    ? { options: {}, diagnostics: [{ code: 'TSConfigSnapshotMismatch', message: 'tsconfig.json does not match the commit-bound inventory' }], sha256: null }
+    : loadProjectConfiguration(absoluteRoot);
+  const manifest = invalidMetadataPaths.has('package.json')
+    ? { dependencies: new Map(), sha256: null, diagnostics: ['package.json does not match the commit-bound inventory'] }
+    : declaredDependencies(absoluteRoot);
   const sourceRecords = inventory.files.filter((file) => sourceExtension(file.path));
   const skippedSourcePaths = inventory.skippedEntries
     .filter((entry) => sourceExtension(entry.path))
