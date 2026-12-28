@@ -101,7 +101,7 @@ export function validateRequirementMappings(registry, requirements, { now = Date
       if (!Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length === 0) errors.push(prefix + '.repositoryPaths must not be empty for reviewed mappings');
       const reviewedAt = parseRfc3339DateTime(entry.reviewedAt);
       if (!isNonEmpty(entry.reviewedBy) || reviewedAt === null || reviewedAt > now) {
-        errors.push(prefix + ' reviewed mappings require a reviewer and a valid, non-future RFC 3339 date-time and cannot carry a negative-review commit');
+        errors.push(prefix + ' reviewed mappings require a reviewer and a valid, non-future RFC 3339 date-time');
       }
     } else if (entry.status === 'reviewed_no_implementation') {
       if (entry.capabilityId !== null || !Array.isArray(entry.repositoryPaths) || entry.repositoryPaths.length !== 0) {
