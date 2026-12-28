@@ -178,6 +178,7 @@ test('requires a clean committed working tree before producing commit-bound inve
   const { root, write } = fixture();
   try {
     write('src/core/index.ts', 'export const ready = true;');
+    write('.gitignore', 'ignored.ts\\nnode_modules/\\n');
     execFileSync('git', ['init', '-q'], { cwd: root });
     execFileSync('git', ['add', '.'], { cwd: root });
     execFileSync('git', ['-c', 'user.name=ODCP Test', '-c', 'user.email=odcp-test@example.invalid', 'commit', '-qm', 'fixture'], { cwd: root });
@@ -188,7 +189,13 @@ test('requires a clean committed working tree before producing commit-bound inve
 
     execFileSync('git', ['checkout', '--', 'src/core/index.ts'], { cwd: root });
     write('untracked.ts', 'export const untracked = true;');
-    assert.throws(() => assertCleanWorkingTree(root), /working tree is not clean/);
+    assert.throws(() => assertCleanWorkingTree(root), /tracked changes or non-excluded untracked/);
+    fs.rmSync(path.join(root, 'untracked.ts'));
+    write('ignored.ts', 'export const ignored = true;');
+    assert.throws(() => assertCleanWorkingTree(root), /tracked changes or non-excluded untracked/);
+    fs.rmSync(path.join(root, 'ignored.ts'));
+    write('node_modules/private-package/index.js', 'excluded dependency file');
+    assert.doesNotThrow(() => assertCleanWorkingTree(root));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
