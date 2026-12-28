@@ -335,11 +335,6 @@ jobs:
             exit 1
           fi
 
-      - name: Link analyzer dependencies for static resolution
-        env:
-          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
-        run: ln -s "$ANALYZER_ROOT/node_modules" "$GITHUB_WORKSPACE/snapshot/node_modules"
-
       - name: Test selected ODCP analyzer
         env:
           ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
@@ -369,6 +364,11 @@ jobs:
           ODCP_BASE_SHA: ${{ github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || '' }}
           ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
         run: node "$ANALYZER_ROOT/scripts/odcp/repository-inventory.mjs" --root "$GITHUB_WORKSPACE/snapshot" --output "$RUNNER_TEMP/oxenn-repository-inventory.json"
+
+      - name: Link analyzer dependencies for static resolution
+        env:
+          ANALYZER_ROOT: ${{ steps.select-analyzer.outputs.root }}
+        run: ln -s "$ANALYZER_ROOT/node_modules" "$GITHUB_WORKSPACE/snapshot/node_modules"
 
       - name: Upload ODCP repository inventory
         if: always()
