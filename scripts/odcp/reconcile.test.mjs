@@ -455,7 +455,9 @@ test('reviewed mapping timestamps must use valid RFC 3339 date-time values', () 
   }
 
   mappings.requirements[0] = reviewedEntry({ reviewedAt: '2026-12-27T09:00:00+00:00' });
-  assert.equal(run(mappings).summary.status, 'PASS');
+  const report = run(mappings);
+  assert.equal(report.summary.status, 'REVIEW_REQUIRED');
+  assert.equal(report.requirements.find((requirement) => requirement.id === 'FR-02').state, 'UNMAPPED');
 });
 
 test('mapping review timestamps are checked against the injected reference clock', () => {

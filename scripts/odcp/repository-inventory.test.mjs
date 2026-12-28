@@ -178,6 +178,8 @@ test('requires a clean committed working tree before producing commit-bound inve
   const { root, write } = fixture();
   try {
     write('src/core/index.ts', 'export const ready = true;');
+    write('src/logs/tracked.ts', 'export const tracked = true;');
+    write('src/config.secret.json', '{"secret":false}');
     write('.gitignore', 'ignored.ts\nnode_modules/\n');
     execFileSync('git', ['init', '-q'], { cwd: root });
     execFileSync('git', ['add', '.'], { cwd: root });
@@ -186,29 +188,49 @@ test('requires a clean committed working tree before producing commit-bound inve
 
     write('src/core/index.ts', 'export const ready = false;');
     assert.throws(() => assertCleanWorkingTree(root), /working tree is not clean/);
-
     execFileSync('git', ['checkout', '--', 'src/core/index.ts'], { cwd: root });
+
+    write('src/logs/tracked.ts', 'export const tracked = false;');
+    assert.throws(() => assertCleanWorkingTree(root), /working tree is not clean/);
+    execFileSync('git', ['checkout', '--', 'src/logs/tracked.ts'], { cwd: root });
+
+    write('src/config.secret.json', '{"secret":true}');
+    assert.throws(() => assertCleanWorkingTree(root), /working tree is not clean/);
+    execFileSync('git', ['checkout', '--', 'src/config.secret.json'], { cwd: root });
+
+    fs.mkdirSync(path.join(root, 'logs'), { recursive: true });
+    execFileSync('git', ['mv', 'src/core/index.ts', 'logs/index.ts'], { cwd: root });
+    assert.throws(() => assertCleanWorkingTree(root), /working tree is not clean/);
+    execFileSync('git', ['reset', '--hard', 'HEAD'], { cwd: root });
+
     write('untracked.ts', 'export const untracked = true;');
-    assert.throws(() => assertCleanWorkingTree(root), /tracked changes or non-excluded untracked/);
+    assert.throws(() => assertCleanWorkingTree(root), /working tree is not clean/);
     fs.rmSync(path.join(root, 'untracked.ts'));
     write('ignored.ts', 'export const ignored = true;');
-    assert.throws(() => assertCleanWorkingTree(root), /tracked changes or non-excluded untracked/);
+    assert.throws(() => assertCleanWorkingTree(root), /working tree is not clean/);
     fs.rmSync(path.join(root, 'ignored.ts'));
     write('node_modules/private-package/index.js', 'excluded dependency file');
+    write('logs/generated.js', 'excluded generated file');
+    write('src/config.secret.json', '{"secret":"excluded"}');
     assert.doesNotThrow(() => assertCleanWorkingTree(root));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('bounds skipped-path metadata and marks an incomplete inventory', () => {
+test('skipped-path metadata has an independent budget from inspected files', () => {
   const { root, write } = fixture();
   try {
     write('assets/a.bin', 'a');
     write('assets/b.bin', 'b');
-    const inventory = buildRepositoryInventory({ root, maxFiles: 1 });
-    assert.equal(inventory.skippedEntries.length, 1);
-    assert.equal(inventory.summary.truncated, true);
+    const complete = buildRepositoryInventory({ root, maxFiles: 1 });
+    assert.equal(complete.files.length, 0);
+    assert.equal(complete.skippedEntries.length, 2);
+    assert.equal(complete.summary.truncated, false);
+
+    const bounded = buildRepositoryInventory({ root, maxFiles: 1, maxSkippedEntries: 1 });
+    assert.equal(bounded.skippedEntries.length, 1);
+    assert.equal(bounded.summary.truncated, true);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -231,6 +253,14 @@ test('CLI infers local source and analyzer revisions from their actual Git check
     assert.equal(inventory.revision.sourceCommitSha, inventory.revision.checkedOutCommitSha);
     assert.match(inventory.revision.analyzerRevisionSha, /^[a-f0-9]{40}$/);
     assert.equal(inventory.revision.testedCommitSha, null);
+
+    assert.throws(() => execFileSync(process.execPath, [
+      fileURLToPath(new URL('./repository-inventory.mjs', import.meta.url)),
+      '--root', root,
+    ], {
+      encoding: 'utf8',
+      env: { ...process.env, ODCP_SOURCE_COMMIT: 'e'.repeat(40) },
+    }), (error) => String(error.stderr).includes('ODCP_SOURCE_COMMIT does not match the checked-out source commit'));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

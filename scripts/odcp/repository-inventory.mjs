@@ -14,6 +14,7 @@ const INTERNAL_DRAFT_DIRECTORY = 'docs/investor_pitchdeck/investor_content/';
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_FILES = 50000;
+const MAX_SKIPPED_ENTRIES = 100000;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const ZERO_SHA = '0'.repeat(40);
 const lexical = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -29,18 +30,28 @@ export function assertCleanWorkingTree(root = process.cwd()) {
   const status = execFileSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored=matching'], {
     cwd: path.resolve(root), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 30000,
   });
-  const unexpectedEntries = status.split('\0').filter(Boolean).filter((entry) => {
+  const entries = status.split('\0').filter(Boolean);
+  const unexpectedEntries = [];
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index];
+    const code = entry.slice(0, 2);
     const relativePath = entry.slice(3);
-    const hasExcludedDirectory = relativePath.split('/').some((segment) => SKIP_DIRS.has(segment));
-    return !hasExcludedDirectory && !SENSITIVE.test(path.basename(relativePath));
-  });
+    const hasRenameOrCopy = code.includes('R') || code.includes('C');
+    if (hasRenameOrCopy) index += 1; // -z emits the original path as a separate field.
+    const untrackedOrIgnored = code === '??' || code === '!!';
+    const excluded = untrackedOrIgnored && (
+      relativePath.split('/').some((segment) => SKIP_DIRS.has(segment)) ||
+      SENSITIVE.test(path.basename(relativePath))
+    );
+    if (!excluded) unexpectedEntries.push({ status: code, path: relativePath });
+  }
   if (unexpectedEntries.length) {
-    throw new Error('ODCP source or analyzer checkout contains tracked changes or non-excluded untracked/ignored files; inventory must be generated from exact committed trees');
+    throw new Error('ODCP source or analyzer checkout working tree is not clean; inventory must be generated from exact committed trees');
   }
 }
 
 function recordSkipped(state, relativePath, reason) {
-  if (state.skipped.length >= state.maxFiles) {
+  if (state.skipped.length >= state.maxSkippedEntries) {
     state.truncated = true;
     return false;
   }
@@ -143,13 +154,14 @@ function scanDirectory(root, directory, state) {
   }
 }
 
-export function buildRepositoryInventory({ root = process.cwd(), checkedOutCommitSha = process.env.ODCP_CHECKED_OUT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? null, sourceCommitSha = process.env.ODCP_SOURCE_COMMIT ?? null, analyzerRevisionSha = process.env.ODCP_ANALYZER_REVISION_SHA ?? null, testedCommitSha = process.env.ODCP_TESTED_COMMIT_SHA ?? null, baseSha = process.env.ODCP_BASE_SHA ?? null, maxFileBytes = MAX_BYTES, maxFiles = MAX_FILES, maxTotalBytes = MAX_TOTAL_BYTES } = {}) {
+export function buildRepositoryInventory({ root = process.cwd(), checkedOutCommitSha = process.env.ODCP_CHECKED_OUT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? null, sourceCommitSha = process.env.ODCP_SOURCE_COMMIT ?? null, analyzerRevisionSha = process.env.ODCP_ANALYZER_REVISION_SHA ?? null, testedCommitSha = process.env.ODCP_TESTED_COMMIT_SHA ?? null, baseSha = process.env.ODCP_BASE_SHA ?? null, maxFileBytes = MAX_BYTES, maxFiles = MAX_FILES, maxSkippedEntries = MAX_SKIPPED_ENTRIES, maxTotalBytes = MAX_TOTAL_BYTES } = {}) {
   if (!Number.isSafeInteger(maxFileBytes) || maxFileBytes < 1) throw new TypeError('maxFileBytes must be a positive safe integer');
   if (!Number.isSafeInteger(maxFiles) || maxFiles < 1) throw new TypeError('maxFiles must be a positive safe integer');
+  if (!Number.isSafeInteger(maxSkippedEntries) || maxSkippedEntries < 1) throw new TypeError('maxSkippedEntries must be a positive safe integer');
   if (!Number.isSafeInteger(maxTotalBytes) || maxTotalBytes < 1) throw new TypeError('maxTotalBytes must be a positive safe integer');
   const absoluteRoot = path.resolve(root);
   if (!fs.existsSync(absoluteRoot) || !fs.lstatSync(absoluteRoot).isDirectory() || fs.lstatSync(absoluteRoot).isSymbolicLink()) throw new Error('Repository root is not a regular directory: ' + root);
-  const state = { files: [], missingRoots: [], skipped: [], truncated: false, maxFileBytes, maxFiles, maxTotalBytes, totalBytes: 0 };
+  const state = { files: [], missingRoots: [], skipped: [], truncated: false, maxFileBytes, maxFiles, maxSkippedEntries, maxTotalBytes, totalBytes: 0 };
   for (const directory of ROOTS) scanDirectory(absoluteRoot, directory, state);
   state.files.sort((a, b) => lexical(a.path, b.path));
   const categoryCounts = {};
@@ -205,6 +217,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (actualCheckoutSha !== declaredCheckoutSha.toLowerCase()) {
       throw new Error('ODCP source snapshot checkout does not match the declared checked-out commit');
     }
+    const declaredSourceSha = (process.env.ODCP_SOURCE_COMMIT || actualCheckoutSha).toLowerCase();
+    if (!/^[a-f0-9]{40}$/.test(declaredSourceSha) || declaredSourceSha === ZERO_SHA) {
+      throw new Error('ODCP_SOURCE_COMMIT must be a non-zero full commit SHA');
+    }
+    if (declaredSourceSha !== actualCheckoutSha) {
+      throw new Error('ODCP_SOURCE_COMMIT does not match the checked-out source commit');
+    }
     const analyzerRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
     assertCleanWorkingTree(analyzerRoot);
     const actualAnalyzerSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: analyzerRoot, encoding: 'utf8' }).trim().toLowerCase();
@@ -215,7 +234,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const inventory = buildRepositoryInventory({
       root: inventoryRoot,
       checkedOutCommitSha: actualCheckoutSha,
-      sourceCommitSha: process.env.ODCP_SOURCE_COMMIT || actualCheckoutSha,
+      sourceCommitSha: declaredSourceSha,
       analyzerRevisionSha: declaredAnalyzerSha,
     });
     if (inventory.revision.binding !== 'COMMIT_BOUND') throw new Error('ODCP inventory revision binding is incomplete');
