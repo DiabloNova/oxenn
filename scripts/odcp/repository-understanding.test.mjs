@@ -58,8 +58,12 @@ test('keeps the versioned report schema aligned with emitted resolution and impa
   const schemas = schemaFiles.map((file) => JSON.parse(fs.readFileSync(new URL(file, import.meta.url), 'utf8')));
   for (const schema of schemas) {
     assert.equal(Object.hasOwn(schema, 'schemaVersion'), false, 'schemaVersion must not be a non-standard root keyword');
-    assert.equal(schema.properties.schemaVersion.const, 2, 'the report payload version remains constrained by the schema');
   }
+  assert.deepEqual(
+    schemas.map((schema) => schema.properties.schemaVersion.const),
+    [2, 2, 3],
+    'each report schema must retain its own independently versioned payload contract',
+  );
   const schema = schemas[0];
   assert.equal(schema.$id, 'urn:oxenn:odcp:repository-understanding:2');
   const resolutions = schema.properties.edges.items.properties.resolution.enum;
