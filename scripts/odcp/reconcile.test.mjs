@@ -190,7 +190,7 @@ test('reviewed_no_implementation requires a completed human review and no implem
   const mappings = registry();
   mappings.requirements[0] = negativeReview;
   assert.deepEqual(validateRequirementMappings(mappings, requirements, { now: NOW }), []);
-  assert.equal(run(mappings).requirements[0].state, 'INVALID_MAPPING_REGISTRY');
+  assert.equal(run(mappings).requirements[0].state, 'STALE_MAPPING_REVIEW');
   const report = run(mappings, inventory(), {}, [], undefined, [attestation]);
   assert.equal(report.requirements[0].mappingStatus, 'reviewed_no_implementation');
   assert.equal(report.requirements[0].state, 'REVIEWED_NO_IMPLEMENTATION');
