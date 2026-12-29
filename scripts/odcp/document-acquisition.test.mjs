@@ -136,6 +136,29 @@ test("acquires pinned repository blobs and explicit version-matched Stele snapsh
   }
 });
 
+test("ignores Git replacement refs when resolving pinned repository documents", () => {
+  const fixture = createFixture({
+    repoFiles: [{ path: "docs/odcp/replaced.md", content: "original pinned content" }],
+  });
+  try {
+    fs.writeFileSync(path.join(fixture.root, "docs/odcp/replaced.md"), "replacement object content");
+    git(fixture.root, ["add", "docs/odcp/replaced.md"]);
+    git(fixture.root, ["commit", "--quiet", "-m", "replacement commit"]);
+    const replacementSha = git(fixture.root, ["rev-parse", "HEAD"]);
+    git(fixture.root, ["replace", fixture.baseSha, replacementSha]);
+
+    const result = acquireDocuments({
+      repositoryRoot: fixture.root,
+      sourceIds: ["repo:docs/odcp/replaced.md"],
+    });
+    assert.equal(result.documents.length, 1);
+    assert.equal(result.documents[0].content, "original pinned content");
+    assert.equal(result.documents[0].version.commitSha, fixture.baseSha);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
 test("reads pinned Git content rather than modified working-tree files", () => {
   const fixture = createFixture({ repoFiles: [{ path: "docs/odcp/immutable.md", content: "committed source" }] });
   try {
