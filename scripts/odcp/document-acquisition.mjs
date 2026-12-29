@@ -39,7 +39,7 @@ function isSafeRepositoryPath(value) {
 
 function runGit(args, cwd, maxBuffer = 1024 * 1024) {
   try {
-    return execFileSync("git", args, {
+    return execFileSync("git", ["--no-lazy-fetch", ...args], {
       cwd,
       encoding: null,
       maxBuffer,
