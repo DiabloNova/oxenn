@@ -6,7 +6,7 @@
 **Repository:** DiabloNova/oxenn  
 **Branch:** feat/odcp-p1-2-safe-document-acquisition-2026-12-29  
 **Base:** main at 5fb743efb3e6ded4eafcc6d14ad4558102414c8e  
-**Current branch head:** b1ba3f065ac8be4f88e59d10c64cf53719ab03e1
+**Implementation and test commit:** b164ef9d48f6437b746565f0836d22cbd1ac46fb
 
 ## Status
 
@@ -67,7 +67,7 @@ No files are deleted. No dependencies, application runtime behavior, database ob
 - Branch was created from main SHA 5fb743efb3e6ded4eafcc6d14ad4558102414c8e.
 - Initial implementation commit: 6593b66a8a4a1a61f0ecf2b3d6566df19a905fbc, with the exact main SHA as its sole parent.
 - Follow-up test-hardening commit: b164ef9d48f6437b746565f0836d22cbd1ac46fb.
-- The latest branch ref points to b1ba3f065ac8be4f88e59d10c64cf53719ab03e1.
+- The branch ref was independently re-read after the report update; the live GitHub branch ref is authoritative for the final report-only commit SHA.
 - The initial commit contains exactly the seven allowed paths; the follow-up commit changes only the acquisition module and its test file.
 - No PR is opened, no merge is performed, and no deployment or external integration is triggered.
 
