@@ -19,7 +19,6 @@ type PricingPlan = {
   descriptionEn: string;
   featuresFa: string[];
   featuresEn: string[];
-  popular?: boolean;
   detailsPending?: boolean;
 };
 
@@ -81,8 +80,8 @@ const PRICING_PLANS: PricingPlan[] = [
     titleEn: "Growing",
     descriptionFa: "برای کسب‌وکارهایی که به ظرفیت بیشتر برای توسعه حضور دیجیتال نیاز دارند",
     descriptionEn: "For businesses expanding their digital presence and usage.",
-    featuresFa: ["قیمت اشتراک ماهانه مشخص", "ظرفیت و سهمیه‌های اختصاصی این سطح در حال نهایی‌سازی است"],
-    featuresEn: ["Published monthly subscription price", "Plan-specific usage allowances are being finalized"],
+    featuresFa: [],
+    featuresEn: [],
     detailsPending: true,
   },
   {
@@ -245,14 +244,16 @@ export default function PricingPage() {
 
                 <CardContent className="pt-0 flex-1 flex flex-col justify-between gap-6">
                   <div>
-                    <ul className="space-y-3 text-xs text-[var(--text-secondary)] font-semibold border-t border-[var(--border)] pt-4">
-                      {features.map((feature) => (
-                        <li key={feature} className="flex items-start gap-2">
-                          <Check size={14} className="text-emerald-500 shrink-0 mt-0.5" />
-                          <span>{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    {features.length > 0 && (
+                      <ul className="space-y-3 text-xs text-[var(--text-secondary)] font-semibold border-t border-[var(--border)] pt-4">
+                        {features.map((feature) => (
+                          <li key={feature} className="flex items-start gap-2">
+                            <Check size={14} className="text-emerald-500 shrink-0 mt-0.5" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {plan.detailsPending && (
                       <p className="mt-4 text-[11px] leading-relaxed text-[var(--text-muted)]">
                         {strings.detailsPending}
