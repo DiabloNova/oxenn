@@ -79,6 +79,15 @@ describe("discoverCompetitorsAction", () => {
     expect(state.discover).not.toHaveBeenCalled();
   });
 
+  it("rejects an invalid public Website before consuming a user's search allowance", async () => {
+    await expect(discoverCompetitorsAction({ ...validInput, websiteUrl: "localhost" })).resolves.toEqual({
+      success: false,
+      code: "INVALID_WEBSITE",
+    });
+    expect(state.consume).not.toHaveBeenCalled();
+    expect(state.discover).not.toHaveBeenCalled();
+  });
+
   it("does not consume allowance when no search provider is configured", async () => {
     state.isConfigured.mockReturnValue(false);
 

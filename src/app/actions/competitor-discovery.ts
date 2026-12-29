@@ -8,6 +8,7 @@ import {
 } from "@/features/ai-intelligence/services/competitor-search-service";
 import { CompetitorSearchRateLimiter } from "@/features/ai-intelligence/services/competitor-search-rate-limiter";
 import { BUSINESS_SECTOR_VALUES } from "@/config/business-sectors";
+import { normalizeWebsiteUrl } from "@/core/utils/website-url";
 
 const discoveryInputSchema = z.object({
   brandName: z.string().trim().min(1).max(160),
@@ -38,6 +39,9 @@ export async function discoverCompetitorsAction(input: unknown) {
   const parsed = discoveryInputSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false as const, code: "INVALID_INPUT" as const };
+  }
+  if (!normalizeWebsiteUrl(parsed.data.websiteUrl)) {
+    return { success: false as const, code: "INVALID_WEBSITE" as const };
   }
 
   const service = new CompetitorSearchService();

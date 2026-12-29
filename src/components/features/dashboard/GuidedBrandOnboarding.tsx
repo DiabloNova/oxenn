@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, LoaderCircle, Plus, Search
 import { getDomain } from "tldts";
 import { useTheme } from "@/components/ThemeProvider";
 import { useAuth } from "@/components/AuthProvider";
-import { completeBrandOnboardingAction, type BrandOnboardingInput } from "@/app/actions/brand-onboarding";
+import type { BrandOnboardingInput } from "@/app/actions/brand-onboarding";
 import { discoverCompetitorsAction } from "@/app/actions/competitor-discovery";
 import type { CompetitorSearchCandidate } from "@/features/ai-intelligence/services/competitor-search-service";
 import { normalizeWebsiteUrl } from "@/core/utils/website-url";
@@ -62,56 +62,10 @@ type StoredDraftEnvelope = {
   version: 2;
   expiresAt: number;
   data: unknown;
-  domainVerification?: unknown;
-};
-
-type DomainVerificationState = {
-  domain: string;
-  token: string;
-  recordName: string;
-  recordType: "TXT";
-  recordValue: string;
-  expiresAt: string;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function restoreDomainVerificationState(
-  value: unknown,
-  websiteUrl: string,
-  now = Date.now(),
-): DomainVerificationState | null {
-  if (!isRecord(value)) return null;
-  const normalized = normalizeWebsiteUrl(websiteUrl);
-  const expiresAt = typeof value.expiresAt === "string" ? Date.parse(value.expiresAt) : Number.NaN;
-  if (
-    !normalized ||
-    typeof value.domain !== "string" ||
-    value.domain !== normalized.domain ||
-    typeof value.token !== "string" ||
-    value.token.length === 0 ||
-    value.token.length > 2048 ||
-    typeof value.recordName !== "string" ||
-    value.recordName !== `_oxenn-verification.${normalized.domain}` ||
-    value.recordType !== "TXT" ||
-    typeof value.recordValue !== "string" ||
-    typeof value.expiresAt !== "string" ||
-    value.recordValue.length === 0 ||
-    new TextEncoder().encode(value.recordValue).length > 255 ||
-    !Number.isFinite(expiresAt) ||
-    expiresAt <= now
-  ) return null;
-
-  return {
-    domain: value.domain,
-    token: value.token,
-    recordName: value.recordName,
-    recordType: "TXT",
-    recordValue: value.recordValue,
-    expiresAt: value.expiresAt,
-  };
 }
 
 function createDefaultDraft(language: string): Draft {
@@ -135,7 +89,7 @@ export function isValidCountryName(value: string): boolean {
   return country.length >= 2 && country.length <= 120;
 }
 
-/** Export the complete local draft so users can retain it when an existing Workspace wins onboarding. */
+/** Export a complete onboarding draft for a user-controlled backup. */
 export function serializeOnboardingDraft(draft: Draft): string {
   return JSON.stringify({
     format: "oxenn-guided-brand-onboarding",
@@ -303,7 +257,7 @@ function validWebsiteUrl(value: string): boolean {
 
 export function GuidedBrandOnboarding() {
   const { language, direction } = useTheme();
-  const { refreshSession, session } = useAuth();
+  const { session } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const userId = session.user?.id ?? null;
@@ -312,48 +266,29 @@ export function GuidedBrandOnboarding() {
   const isFa = language === "fa";
   const [step, setStep] = useState(0);
   const [restoredForUser, setRestoredForUser] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [competitorSearchBusy, setCompetitorSearchBusy] = useState(false);
   const [competitorSearchError, setCompetitorSearchError] = useState("");
   const [competitorSearchSummary, setCompetitorSearchSummary] = useState("");
   const [manualCompetitorName, setManualCompetitorName] = useState("");
   const lastAutomaticSearchKey = useRef<string | null>(null);
+  const currentAutomaticSearchKey = useRef<string | null>(null);
+  const competitorSearchInFlight = useRef(false);
   const [error, setError] = useState("");
-  const [domainVerification, setDomainVerification] = useState<DomainVerificationState | null>(null);
-  const [existingWorkspaceDetected, setExistingWorkspaceDetected] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => createDefaultDraft(language));
-  const verificationStorageKey = draftStorageKey
-    ? `${draftStorageKey}:domain-verification:${encodeURIComponent(normalizeWebsiteUrl(draft.websiteUrl)?.domain ?? "unresolved")}`
-    : null;
+
 
   useEffect(() => {
     if (!userId || !draftStorageKey) return;
 
     let restoredDraft = createDefaultDraft(language);
-    let restoredVerification: DomainVerificationState | null = null;
     try {
       // Never migrate/read the shared v1 key: its owner cannot be established safely.
       window.localStorage.removeItem(LEGACY_STORAGE_KEY);
       const raw = window.localStorage.getItem(draftStorageKey);
       if (raw) {
-        const stored: unknown = JSON.parse(raw);
         const savedDraft = restoreOnboardingDraft(raw, restoredDraft);
-        if (savedDraft) {
-          restoredDraft = savedDraft;
-          const savedDomain = normalizeWebsiteUrl(savedDraft.websiteUrl)?.domain ?? "unresolved";
-          const savedVerificationKey = draftStorageKey
-            ? `${draftStorageKey}:domain-verification:${encodeURIComponent(savedDomain)}`
-            : null;
-          const separateVerification = savedVerificationKey
-            ? window.localStorage.getItem(savedVerificationKey)
-            : null;
-          const savedVerification = separateVerification
-            ? JSON.parse(separateVerification)
-            : isRecord(stored) ? stored.domainVerification : null;
-          restoredVerification = restoreDomainVerificationState(savedVerification, savedDraft.websiteUrl);
-        } else {
-          window.localStorage.removeItem(draftStorageKey);
-        }
+        if (savedDraft) restoredDraft = savedDraft;
+        else window.localStorage.removeItem(draftStorageKey);
       }
     } catch {
       try {
@@ -366,8 +301,6 @@ export function GuidedBrandOnboarding() {
     // The draft is restored only after mount and only for the current authenticated user.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDraft(restoredDraft);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDomainVerification(restoredVerification);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRestoredForUser(userId);
   }, [userId, draftStorageKey, language]);
@@ -386,42 +319,6 @@ export function GuidedBrandOnboarding() {
     }
   }, [draft, draftStorageKey, restoredForUser, userId]);
 
-  useEffect(() => {
-    if (!userId || !verificationStorageKey || restoredForUser !== userId) return;
-    try {
-      const storedRaw = window.localStorage.getItem(verificationStorageKey);
-      if (domainVerification) {
-        const validVerification = restoreDomainVerificationState(domainVerification, draft.websiteUrl);
-        if (validVerification) {
-          window.localStorage.setItem(verificationStorageKey, JSON.stringify(validVerification));
-          return;
-        }
-      }
-      if (storedRaw) {
-        const storedVerification = restoreDomainVerificationState(JSON.parse(storedRaw), draft.websiteUrl);
-        if (!storedVerification) window.localStorage.removeItem(verificationStorageKey);
-      }
-    } catch {
-      // A malformed or inaccessible browser cache never overrides server validation.
-    }
-  }, [domainVerification, draft.websiteUrl, verificationStorageKey, restoredForUser, userId]);
-
-  useEffect(() => {
-    if (!verificationStorageKey || !userId) return;
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key !== verificationStorageKey) return;
-      try {
-        setDomainVerification(event.newValue
-          ? restoreDomainVerificationState(JSON.parse(event.newValue), draft.websiteUrl)
-          : null);
-      } catch {
-        setDomainVerification(null);
-      }
-    };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, [draft.websiteUrl, verificationStorageKey, userId]);
-
   const suggestedName = useMemo(() => suggestedNameFromUrl(draft.websiteUrl), [draft.websiteUrl]);
   const title = isFa ? "راه‌اندازی برند شما" : "Set up your brand";
   const subtitle = isFa
@@ -430,7 +327,6 @@ export function GuidedBrandOnboarding() {
 
   const update = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
-    if (key === "websiteUrl") setDomainVerification(null);
   };
 
   const addAlias = () => {
@@ -458,6 +354,7 @@ export function GuidedBrandOnboarding() {
   const searchCompetitors = useCallback(async () => {
     setCompetitorSearchError("");
     setCompetitorSearchSummary("");
+    if (competitorSearchInFlight.current) return;
     if (
       !draft.brandName.trim() || !draft.businessSector ||
       !validWebsiteUrl(draft.websiteUrl) || !isValidCountryName(draft.country)
@@ -479,6 +376,7 @@ export function GuidedBrandOnboarding() {
     ]);
     const isNewSearchContext = lastAutomaticSearchKey.current !== searchKey;
     lastAutomaticSearchKey.current = searchKey;
+    competitorSearchInFlight.current = true;
     if (isNewSearchContext) {
       setDraft((current) => ({
         ...current,
@@ -497,6 +395,7 @@ export function GuidedBrandOnboarding() {
         primaryLanguage: draft.primaryLanguage,
         marketScope: draft.marketScope,
       });
+      if (currentAutomaticSearchKey.current !== searchKey) return;
       if (!response.success) {
         if (response.code === "RATE_LIMITED") {
           const waitSeconds = response.retryAfterSeconds;
@@ -517,16 +416,20 @@ export function GuidedBrandOnboarding() {
       }
 
       setDraft((current) => {
-        const manual = current.competitors.filter((candidate) => candidate.manuallyAdded);
-        const manualNames = new Set(manual.map((candidate) => candidate.name.toLocaleLowerCase()));
-        const manualDomains = new Set(manual.map((candidate) => candidate.domain).filter((value): value is string => Boolean(value)));
+        const retained = current.competitors.filter((candidate) => candidate.manuallyAdded || candidate.selected);
+        const retainedNames = new Set(retained.map((candidate) =>
+          candidate.name.toLocaleLowerCase().replace(/\s+/g, " "),
+        ));
+        const retainedDomains = new Set(
+          retained.map((candidate) => candidate.domain).filter((value): value is string => Boolean(value)),
+        );
         const suggestions = response.result.candidates
           .filter((candidate) =>
-            !manualDomains.has(candidate.domain) &&
-            !manualNames.has(candidate.name.toLocaleLowerCase()),
+            !retainedDomains.has(candidate.domain) &&
+            !retainedNames.has(candidate.name.toLocaleLowerCase().replace(/\s+/g, " ")),
           )
           .map((candidate) => ({ ...candidate, selected: false }));
-        return { ...current, competitors: [...manual, ...suggestions].slice(0, 20) };
+        return { ...current, competitors: [...retained, ...suggestions].slice(0, 20) };
       });
 
       const count = response.result.candidates.length;
@@ -555,8 +458,11 @@ export function GuidedBrandOnboarding() {
           ? `${count} پیشنهاد رقیب پیدا شد. ${expansionText}`
           : `${count} competitor suggestions found. ${expansionText}`));
     } catch {
-      setCompetitorSearchError(isFa ? "در اجرای جست‌وجو خطایی رخ داد." : "Competitor search could not be completed.");
+      if (currentAutomaticSearchKey.current === searchKey) {
+        setCompetitorSearchError(isFa ? "در اجرای جست‌وجو خطایی رخ داد." : "Competitor search could not be completed.");
+      }
     } finally {
+      competitorSearchInFlight.current = false;
       setCompetitorSearchBusy(false);
     }
   }, [
@@ -587,12 +493,13 @@ export function GuidedBrandOnboarding() {
     draft.primaryLanguage,
     draft.websiteUrl,
   ]);
+  currentAutomaticSearchKey.current = automaticSearchKey;
 
   useEffect(() => {
-    if (step !== 4 || !userId || restoredForUser !== userId || !draft.businessSector) return;
+    if (step !== 4 || competitorSearchBusy || !userId || restoredForUser !== userId || !draft.businessSector) return;
     if (lastAutomaticSearchKey.current === automaticSearchKey) return;
     void searchCompetitors();
-  }, [automaticSearchKey, draft.businessSector, restoredForUser, searchCompetitors, step, userId]);
+  }, [automaticSearchKey, competitorSearchBusy, draft.businessSector, restoredForUser, searchCompetitors, step, userId]);
 
   const addManualCompetitor = () => {
     const name = manualCompetitorName.trim();
@@ -668,22 +575,18 @@ export function GuidedBrandOnboarding() {
     setStep((current) => Math.max(0, current - 1));
   };
 
-  const finish = async (event: FormEvent<HTMLFormElement>) => {
+  const finish = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (competitorSearchBusy) return;
     setError("");
+
     if (!draft.businessSector) {
       setStep(2);
       setError(isFa ? "حوزه فعالیت برند را انتخاب کنید." : "Select your business sector.");
       return;
     }
-    if (draft.competitors.filter((candidate) => candidate.selected).length < 3) {
-      setError(isFa
-        ? "برای ادامه باید دست‌کم سه رقیب را در جدول انتخاب یا به‌صورت دستی اضافه کنید."
-        : "Add or select at least three competitors in the table before continuing.");
-      return;
-    }
     if (!isValidCountryName(draft.country) || !draft.primaryLanguage) {
+      setStep(3);
       setError(isFa ? "کشور و زبان اصلی را مشخص کنید." : "Choose your country and primary language.");
       return;
     }
@@ -692,75 +595,26 @@ export function GuidedBrandOnboarding() {
       setError(isFa ? "یک دامنه عمومی معتبر با HTTP یا HTTPS وارد کنید." : "Enter a valid public Website domain using HTTP or HTTPS.");
       return;
     }
-    setBusy(true);
+    if (!draftStorageKey) {
+      setError(isFa ? "نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید." : "Your user session is unavailable. Sign in again.");
+      return;
+    }
+
     try {
-      const input: BrandOnboardingInput = {
-        organizationType: "brand",
-        websiteUrl: draft.websiteUrl.trim(),
-        ...(domainVerification ? { domainVerificationToken: domainVerification.token } : {}),
-        brandName: draft.brandName.trim(),
-        aliases: draft.aliases,
-        marketScope: draft.marketScope,
-        country: draft.country.trim(),
-        primaryLanguage: draft.primaryLanguage,
+      const envelope: StoredDraftEnvelope = {
+        version: 2,
+        expiresAt: Date.now() + DRAFT_TTL_MS,
+        data: draft,
       };
-      const result = await completeBrandOnboardingAction(input);
-      if (!result.success) {
-        if (result.errorCode === "DOMAIN_VERIFICATION_REQUIRED" || result.errorCode === "DOMAIN_VERIFICATION_PENDING") {
-          setDomainVerification(result.verification);
-          setStep(1);
-          setError(isFa
-            ? result.errorCode === "DOMAIN_VERIFICATION_PENDING"
-              ? "رکورد تأیید هنوز در سامانه نام دامنه قابل مشاهده نیست. پس از ثبت رکورد، چند دقیقه صبر کنید و دوباره تلاش کنید."
-              : "برای جلوگیری از ثبت دامنه دیگران، ابتدا مالکیت دامنه را با رکورد زیر تأیید کنید."
-            : result.errorCode === "DOMAIN_VERIFICATION_PENDING"
-              ? "The verification record is not visible in DNS yet. After publishing it, wait a few minutes and try again."
-              : "To prevent someone else’s domain from being claimed, verify domain control using the TXT record below.");
-          return;
-        }
-        if (result.errorCode === "CHECKOUT_UNAVAILABLE") {
-          const domainOwnershipVerified = result.domainOwnershipVerified === true;
-          setError(isFa
-            ? domainOwnershipVerified
-              ? "مالکیت دامنه تأیید شد، اما فرایند سفارش و پرداخت هنوز فعال نشده است. پیش‌نویس شما حفظ شده و هیچ فضای کاری ایجاد نشده است."
-              : "فرایند سفارش و پرداخت در حال حاضر فعال نیست و مالکیت دامنه هنوز تأیید نشده است. پیش‌نویس شما حفظ شده و هیچ فضای کاری ایجاد نشده است."
-            : domainOwnershipVerified
-              ? "Domain ownership is verified, but checkout is not available yet. Your draft is preserved and no Workspace has been created."
-              : "Checkout is currently unavailable, and domain ownership has not been verified. Your draft is preserved and no Workspace has been created.");
-          return;
-        }
-        if (result.errorCode === "DOMAIN_ALREADY_CLAIMED") {
-          setError(isFa
-            ? "این دامنه قبلاً در اوژن ثبت شده است. دامنه دیگری وارد کنید؛ اگر مالک این دامنه هستید، برای بررسی موضوع با پشتیبانی تماس بگیرید."
-            : "This domain is already claimed. Try another domain, or contact support if you believe you own it.");
-          return;
-        }
-        throw new Error("ONBOARDING_FAILED");
-      }
-      if (result.outcome === "existing_workspace") {
-        // An existing membership won the race; the submitted details were not provisioned.
-        // Keep the draft available here and offer an explicit export before it is discarded.
-        setExistingWorkspaceDetected(true);
-        // Keep the client session user-only until the user acknowledges the
-        // existing Workspace; ProtectedRoute would otherwise redirect away
-        // before this explanation is visible.
-        return;
-      }
-      // A retry after a committed-but-lost response is successful completion,
-      // not an existing-workspace skip. Continue through the normal success path.
-      await refreshSession();
-      if (draftStorageKey) {
-        try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore storage cleanup errors */ }
-      }
-      router.replace(`/${routeLocale}/dashboard/brand`);
-      router.refresh();
+      window.localStorage.setItem(draftStorageKey, JSON.stringify(envelope));
     } catch {
       setError(isFa
-        ? "ثبت اطلاعات انجام نشد. اتصال را بررسی کنید و دوباره تلاش کنید."
-        : "Your Brand setup could not be saved. Check your connection and try again.");
-    } finally {
-      setBusy(false);
+        ? "ذخیره پیش‌نویس در مرورگر انجام نشد. فضای ذخیره‌سازی مرورگر را بررسی و دوباره تلاش کنید."
+        : "Your onboarding draft could not be saved in this browser. Check browser storage and try again.");
+      return;
     }
+
+    router.push(`/${routeLocale}/pricing`);
   };
 
   const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -807,46 +661,6 @@ export function GuidedBrandOnboarding() {
         </div>
       </section>
 
-      {existingWorkspaceDetected ? (
-        <section role="status" className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6">
-          <p className="text-sm leading-7 text-[var(--text-primary)]">{isFa
-            ? "یک فضای کاری موجود برای حساب شما پیدا شد. اطلاعات این فرم روی آن اعمال نشده است. پیش از خروج می‌توانید پیش‌نویس کامل را دریافت کنید؛ ادامه به فضای کاری موجود، پیش‌نویس محلی را حذف خواهد کرد."
-            : "An existing Workspace was found for your account. The information in this form was not applied. You can export the complete draft before leaving; continuing to the existing Workspace will discard the local draft."}</p>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={() => {
-              const blob = new Blob([serializeOnboardingDraft(draft)], { type: "application/json;charset=utf-8" });
-              const url = URL.createObjectURL(blob);
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = `oxenn-onboarding-draft-${new Date().toISOString().slice(0, 10)}.json`;
-              document.body.appendChild(link);
-              link.click();
-              link.remove();
-              URL.revokeObjectURL(url);
-            }} className="rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-bold text-[var(--text-primary)]">
-              {isFa ? "دریافت فایل پیش‌نویس" : "Download draft"}
-            </button>
-            <button type="button" onClick={async () => {
-              if (draftStorageKey) {
-                try {
-                  window.localStorage.removeItem(draftStorageKey);
-                } catch {
-                  setError(isFa
-                    ? "حذف پیش‌نویس از مرورگر ممکن نشد. ابتدا فایل پیش‌نویس را دریافت کنید و دوباره تلاش کنید."
-                    : "The local draft could not be removed. Download it first, then try again.");
-                  return;
-                }
-              }
-              await refreshSession();
-              router.replace(`/${routeLocale}/dashboard/brand`);
-              router.refresh();
-            }} className="rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white">
-              {isFa ? "حذف پیش‌نویس و رفتن به فضای کاری" : "Discard draft and continue"}
-            </button>
-          </div>
-          {error && <p role="alert" aria-live="assertive" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm leading-6 text-rose-500">{error}</p>}
-        </section>
-      ) : (
       <form onSubmit={handleFormSubmit} className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm md:p-8">
         {step === 0 && (
           <div className="space-y-5">
@@ -876,30 +690,7 @@ export function GuidedBrandOnboarding() {
               <input className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none" type="text" inputMode="url" autoComplete="url" placeholder="https://example.com" value={draft.websiteUrl} onChange={(event) => update("websiteUrl", event.target.value)} />
               {validWebsiteUrl(draft.websiteUrl) && <CheckCircle2 className="me-2 shrink-0 text-emerald-500" size={19} />}
             </div>
-            {domainVerification && normalizeWebsiteUrl(draft.websiteUrl)?.domain === domainVerification.domain && (
-              <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4" role="group" aria-label={isFa ? "تأیید مالکیت دامنه" : "Domain ownership verification"}>
-                <p className="text-sm font-bold text-[var(--text-primary)]">{isFa ? "تأیید مالکیت دامنه" : "Verify domain ownership"}</p>
-                <p className="text-xs leading-6 text-[var(--text-muted)]">
-                  {isFa
-                    ? "یک رکورد متنی با مشخصات زیر در تنظیمات DNS دامنه اضافه کنید. پس از انتشار رکورد، فرایند ثبت را دوباره ارسال کنید. این کد فقط برای همین حساب و دامنه معتبر است."
-                    : "Add the following TXT record in your domain’s DNS settings. After it propagates, submit the onboarding form again. This proof is bound to this account and domain."}
-                </p>
-                <div className="space-y-1 text-xs">
-                  <span className="font-bold text-[var(--text-secondary)]">{isFa ? "نام رکورد" : "Record name"}</span>
-                  <code dir="ltr" className="block break-all rounded-lg border border-[var(--border)] p-2 text-[var(--text-primary)]">{domainVerification.recordName}</code>
-                </div>
-                <div className="space-y-1 text-xs">
-                  <span className="font-bold text-[var(--text-secondary)]">{isFa ? "نوع" : "Type"}</span>
-                  <code dir="ltr" className="block rounded-lg border border-[var(--border)] p-2 text-[var(--text-primary)]">{domainVerification.recordType}</code>
-                </div>
-                <div className="space-y-1 text-xs">
-                  <span className="font-bold text-[var(--text-secondary)]">{isFa ? "مقدار رکورد" : "Record value"}</span>
-                  <code dir="ltr" className="block break-all rounded-lg border border-[var(--border)] p-2 text-[var(--text-primary)]">{domainVerification.recordValue}</code>
-                </div>
-                <p className="text-xs text-[var(--text-muted)]">{isFa ? "اعتبار کد تا " : "Challenge expires at "}{new Date(domainVerification.expiresAt).toLocaleString(isFa ? "fa-IR" : "en-US")}</p>
-              </div>
-            )}
-            <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "در مرحله بعد نام برند را تأیید می‌کنید. محتوای وب‌سایت خزش یا جمع‌آوری نمی‌شود؛ فقط رکورد متنی دامنه برای احراز مالکیت بررسی خواهد شد." : "You will confirm the Brand name next. Website content is not crawled or collected; only the domain TXT record is checked to verify control."}</p>
+                        <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "اطلاعات وب‌سایت برای شناسایی برند و کشف رقبا استفاده می‌شود. ایجاد فضای کاری فقط پس از تکمیل سفارش و تأیید پرداخت از سمت سرور مجاز است." : "Your Website details are used to identify the Brand and discover competitors. A Workspace can be created only after an order is completed and payment is confirmed by the server."}</p>
           </div>
         )}
 
@@ -981,9 +772,9 @@ export function GuidedBrandOnboarding() {
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs font-bold text-[var(--text-secondary)]">
-                {isFa ? `رقبای ثبت‌شده در جدول: ${selectedCompetitors.length} از حداقل ۳` : `Competitors in the table: ${selectedCompetitors.length} / minimum 3`}
+                {isFa ? `رقبای انتخاب‌شده: ${selectedCompetitors.length} از ۲۰` : `Selected competitors: ${selectedCompetitors.length} / 20`}
               </p>
-              <button type="button" onClick={searchCompetitors} disabled={busy || competitorSearchBusy || !draft.businessSector} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-xs font-bold text-[var(--text-secondary)] disabled:opacity-50">
+              <button type="button" onClick={searchCompetitors} disabled={competitorSearchBusy || !draft.businessSector} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-xs font-bold text-[var(--text-secondary)] disabled:opacity-50">
                 {competitorSearchBusy ? <LoaderCircle size={15} className="animate-spin" /> : <Search size={15} />}
                 {competitorSearchBusy ? (isFa ? "در حال جست‌وجو..." : "Searching...") : (isFa ? "جست‌وجوی مجدد" : "Search again")}
               </button>
@@ -1004,7 +795,7 @@ export function GuidedBrandOnboarding() {
                         <button
                           key={`${key}-${index}`}
                           type="button"
-                          disabled={candidate.selected || duplicate}
+                          disabled={candidate.selected}
                           aria-hidden={duplicate}
                           tabIndex={duplicate ? -1 : undefined}
                           onClick={() => setDraft((current) => ({
@@ -1089,15 +880,15 @@ export function GuidedBrandOnboarding() {
               </div>
             </div>
             <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa
-              ? "برای رفتن به مرحله بعد باید حداقل سه نام رقیب در جدول ثبت شده باشد. پیشنهادهای اوژن فقط با کلیک وارد جدول می‌شوند و می‌توانید نام‌های دیگری را نیز دستی اضافه کنید."
-              : "At least three competitor names must be in the table before continuing. Oxenn suggestions are added only when clicked; you can also enter other names manually."}</p>
+              ? "ثبت رقیب اختیاری است. می‌توانید پیشنهادهای اوژن را انتخاب کنید، نام رقبا را دستی اضافه کنید یا بدون ثبت رقیب به صفحه تعرفه‌ها بروید."
+              : "Adding competitors is optional. Select Oxenn suggestions, enter competitors manually, or continue to pricing without adding any competitors."}</p>
           </div>
         )}
 
         {error && <p role="alert" aria-live="assertive" className="mt-5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm leading-6 text-rose-500">{error}</p>}
 
         <div className="mt-8 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-5">
-          <button type="button" onClick={back} disabled={step === 0 || busy || competitorSearchBusy} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold text-[var(--text-secondary)] disabled:invisible">
+          <button type="button" onClick={back} disabled={step === 0 || competitorSearchBusy} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold text-[var(--text-secondary)] disabled:invisible">
             {isFa ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{isFa ? "قبلی" : "Back"}
           </button>
           {step < 4 ? (
@@ -1105,15 +896,14 @@ export function GuidedBrandOnboarding() {
               {isFa ? "بعدی" : "Continue"}{isFa ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
             </button>
           ) : (
-            <button type="submit" disabled={busy || competitorSearchBusy || selectedCompetitors.length < 3} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-60">
-              {busy ? <LoaderCircle size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-              {busy ? (isFa ? "در حال بررسی..." : "Checking...") : (isFa ? "بررسی و ادامه" : "Review and continue")}
+            <button type="submit" disabled={competitorSearchBusy} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-60">
+              <CheckCircle2 size={16} />
+              {isFa ? "ادامه به صفحه تعرفه‌ها" : "Continue to pricing"}
             </button>
           )}
         </div>
       </form>
-      )}
-      <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "پیش‌نویس فرم و درخواست تأیید دامنه تا زمان انقضا در همین مرورگر نگهداری می‌شوند. ایجاد فضای کاری منوط به سفارش و تأیید پرداخت از سمت سرور است." : "The form draft and domain-verification challenge are retained in this browser until expiry. Workspace creation requires a server-confirmed paid order."}</p>
+      <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "پیش‌نویس اطلاعات برند و انتخاب رقبا تا زمان انقضا در همین مرورگر نگهداری می‌شوند. ایجاد فضای کاری فقط پس از تکمیل سفارش و تأیید پرداخت از سمت سرور انجام می‌شود." : "Your Brand details and competitor selections are retained in this browser until expiry. A Workspace is created only after an order is completed and payment is confirmed by the server."}</p>
     </div>
   );
 }
