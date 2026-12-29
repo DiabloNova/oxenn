@@ -1,0 +1,799 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "ODCP_SOURCE_CATALOG",
+  "metadataOnly": true,
+  "repository": {
+    "owner": "DiabloNova",
+    "name": "oxenn",
+    "defaultBranch": "main",
+    "baseCommitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac"
+  },
+  "authorityPolicy": {
+    "repositoryPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+    "repositoryBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+    "steleProjectSlug": "oxenn-59hxc"
+  },
+  "exclusionPolicy": "Only explicitly registered repository documents and ODCP-specific Stele architecture/development documents are sources. Unrelated Stele product/task records are excluded. Investor-content drafts 12–14 are internal-only and are never catalogued.",
+  "sources": [
+    {
+      "id": "repo:docs/architecture/ODCP_ARCHITECTURE.md",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_ARCHITECTURE.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "e4bacb0b4d557ea3cd788bcd9bc773e454eaf2c4"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "needs-review",
+      "sourceLocation": "docs/architecture/ODCP_ARCHITECTURE.md",
+      "authorityClass": "odcp-architecture",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_DELIVERY_CONTRACT.schema.json",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_DELIVERY_CONTRACT.schema.json",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "698c656dd15cc2f8458955e814da581fa714040b"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_DELIVERY_CONTRACT.schema.json",
+      "authorityClass": "odcp-contract",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_IMPLEMENTATION_PLAN.md",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_IMPLEMENTATION_PLAN.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "3d81eb740ebc1230ef4a6171f09f0bf7aafbd5c2"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "historical",
+      "sourceLocation": "docs/architecture/ODCP_IMPLEMENTATION_PLAN.md",
+      "authorityClass": "historical-delivery-plan",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_RECONCILIATION.md",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_RECONCILIATION.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "215fe6841500b4b325fa4715b302685752c78bfb"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_RECONCILIATION.md",
+      "authorityClass": "odcp-reconciliation",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_RECONCILIATION.schema.json",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_RECONCILIATION.schema.json",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "75b9560278bb0a8643193dc5a3c3c221777c7281"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_RECONCILIATION.schema.json",
+      "authorityClass": "odcp-contract",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_REPOSITORY_INVENTORY.md",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_REPOSITORY_INVENTORY.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "521f2a775abfda1f18c256eeba5b89e39178fbe0"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_REPOSITORY_INVENTORY.md",
+      "authorityClass": "odcp-repository-inventory",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_REPOSITORY_INVENTORY.schema.json",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_REPOSITORY_INVENTORY.schema.json",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "d06e66ba0c762a296a7ae7f5e711e7621a3a31f9"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_REPOSITORY_INVENTORY.schema.json",
+      "authorityClass": "odcp-contract",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_REPOSITORY_UNDERSTANDING.md",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_REPOSITORY_UNDERSTANDING.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "96ca7adc336d9ef0cd0e0701f444d3401abe9677"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_REPOSITORY_UNDERSTANDING.md",
+      "authorityClass": "odcp-repository-understanding",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_REPOSITORY_UNDERSTANDING.schema.json",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_REPOSITORY_UNDERSTANDING.schema.json",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "bc7c96c9be283a9f474108875dfcb318802f3afd"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_REPOSITORY_UNDERSTANDING.schema.json",
+      "authorityClass": "odcp-contract",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "62f68f7a4097345b2c95bdfe670503bfa0ae4e98"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_REQUIREMENT_MAPPINGS.json",
+      "authorityClass": "odcp-requirement-registry",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_REQUIREMENT_MAPPINGS.schema.json",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_REQUIREMENT_MAPPINGS.schema.json",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "99a1ffaf01dd9af17d50ba2d7c180723832d515a"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_REQUIREMENT_MAPPINGS.schema.json",
+      "authorityClass": "odcp-contract",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "d67edcc21573043338ae44e4176ce8bed12ff048"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+      "authorityClass": "odcp-governance",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_VERIFIED_EVIDENCE.json",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_VERIFIED_EVIDENCE.json",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "07b8e5fa32a36cea69e0132de2d8f179f1c10e0d"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_VERIFIED_EVIDENCE.json",
+      "authorityClass": "odcp-evidence-registry",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/ODCP_VERIFIED_EVIDENCE.schema.json",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/ODCP_VERIFIED_EVIDENCE.schema.json",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "caadf1bd8561e78a7a56ecc3850f6a1f915381c2"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/ODCP_VERIFIED_EVIDENCE.schema.json",
+      "authorityClass": "odcp-contract",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/OXENN_PRODUCT_ARCHITECTURE.md",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/OXENN_PRODUCT_ARCHITECTURE.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "eb45a50a0e95100db0f64ea2c96eca9868bbfac3"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/OXENN_PRODUCT_ARCHITECTURE.md",
+      "authorityClass": "product-target-architecture",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/architecture/PRODUCT_READINESS_EVIDENCE_SYSTEM.md",
+      "kind": "repository_document",
+      "stableId": "docs/architecture/PRODUCT_READINESS_EVIDENCE_SYSTEM.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "c3159ec6e8e7a71ebcc96d4d257a1efff4f8a0c1"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/architecture/PRODUCT_READINESS_EVIDENCE_SYSTEM.md",
+      "authorityClass": "verification-policy",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/01-problem.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/01-problem.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "cf0c20e4b00ddbdbf681e6e9b108330315f920d1"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/01-problem.md",
+      "authorityClass": "approved-investor-content",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/02-solution.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/02-solution.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "655aa88f981a3d6d67bb475974b8b0c1953f8b98"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/02-solution.md",
+      "authorityClass": "approved-investor-content",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/03-why-now.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/03-why-now.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "4487297a218b5b90dd72ff7f82b80ca3563ef21b"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/03-why-now.md",
+      "authorityClass": "approved-investor-content",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/04-product.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/04-product.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "0f85c0301ee9bbad10e19899c68134ba602deedf"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/04-product.md",
+      "authorityClass": "approved-investor-content",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/05-market.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/05-market.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "d89e9acf242e8aa2661948b29961a2c48f0cef1c"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/05-market.md",
+      "authorityClass": "approved-investor-content",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/06-business-model.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/06-business-model.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "52c7c36315dc1f096872b79b4f7a0fd9faa19629"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/06-business-model.md",
+      "authorityClass": "approved-investor-content",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/07-competition.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/07-competition.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "841da69f25cf024e949b49918a8f815970c90924"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/07-competition.md",
+      "authorityClass": "approved-investor-content",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/08-go-to-market.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/08-go-to-market.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "2ce682f7e061164b1d744acaf1c98a5f0579c42a"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/08-go-to-market.md",
+      "authorityClass": "approved-investor-content",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/09-roadmap.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/09-roadmap.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "4bc7e117cffdc1795f9cadabfb039c9330309bea"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/09-roadmap.md",
+      "authorityClass": "strategic-context",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/10-progress.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/10-progress.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "427b86074572ee99a202d7a3127412535e321749"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/10-progress.md",
+      "authorityClass": "historical-progress-claims",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/11-team.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/11-team.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "38320febda32f386801c758ae80eeb90a28bb5a6"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/11-team.md",
+      "authorityClass": "approved-investor-content",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/investor_pitchdeck/investor_content/README.md",
+      "kind": "repository_document",
+      "stableId": "docs/investor_pitchdeck/investor_content/README.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "72daa958f3d6535840098dde6e950ed7d379be8f"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/investor_pitchdeck/investor_content/README.md",
+      "authorityClass": "approved-investor-content-index",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md",
+      "kind": "repository_document",
+      "stableId": "docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "7ef6e9dd8d097b12f32f302e90a361a01bedac5d"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md",
+      "authorityClass": "normative-product-specification",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/security/privileged-paths.md",
+      "kind": "repository_document",
+      "stableId": "docs/security/privileged-paths.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "35107c6e77cb0524a2d8714b84a010e83846755f"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/security/privileged-paths.md",
+      "authorityClass": "security-policy",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/security/README.md",
+      "kind": "repository_document",
+      "stableId": "docs/security/README.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "60269f6bf9f97d294936b7e737a073d0930ad8d3"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/security/README.md",
+      "authorityClass": "security-policy-index",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "repo:docs/security/SECURITY_MODEL.md",
+      "kind": "repository_document",
+      "stableId": "docs/security/SECURITY_MODEL.md",
+      "version": {
+        "kind": "git-commit",
+        "commitSha": "f583f0233de73b0afcf82879e74ae845f6a4faac",
+        "blobSha": "3424e855dd71c3268c4e589a927384b4ed2a4cc6"
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "docs/security/SECURITY_MODEL.md",
+      "authorityClass": "security-policy",
+      "provenance": {
+        "authorityPolicyPath": "docs/architecture/ODCP_SOURCE_AUTHORITY.md",
+        "authorityPolicyBlobSha": "d67edcc21573043338ae44e4176ce8bed12ff048",
+        "registrationBasis": "DOC-314 §3 and docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+      }
+    },
+    {
+      "id": "stele:DOC-314",
+      "kind": "stele_document",
+      "stableId": "DOC-314",
+      "version": {
+        "kind": "stele-node-version",
+        "number": 1
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "https://app.stele-ai.dev/p/oxenn-59hxc/nodes/DOC-314",
+      "authorityClass": "odcp-master-roadmap",
+      "provenance": {
+        "projectSlug": "oxenn-59hxc",
+        "registrationBasis": "DOC-314 P1.1; DOC-326 §3 and §7"
+      }
+    },
+    {
+      "id": "stele:DOC-315",
+      "kind": "stele_document",
+      "stableId": "DOC-315",
+      "version": {
+        "kind": "stele-node-version",
+        "number": 1
+      },
+      "language": "fa",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "https://app.stele-ai.dev/p/oxenn-59hxc/nodes/DOC-315",
+      "authorityClass": "odcp-master-roadmap-translation",
+      "provenance": {
+        "projectSlug": "oxenn-59hxc",
+        "registrationBasis": "DOC-314 P1.1; DOC-326 §3 and §7"
+      }
+    },
+    {
+      "id": "stele:DOC-318",
+      "kind": "stele_document",
+      "stableId": "DOC-318",
+      "version": {
+        "kind": "stele-node-version",
+        "number": 1
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "https://app.stele-ai.dev/p/oxenn-59hxc/nodes/DOC-318",
+      "authorityClass": "odcp-repository-baseline-evidence",
+      "provenance": {
+        "projectSlug": "oxenn-59hxc",
+        "registrationBasis": "DOC-314 P1.1; DOC-326 §3 and §7"
+      }
+    },
+    {
+      "id": "stele:DOC-321",
+      "kind": "stele_document",
+      "stableId": "DOC-321",
+      "version": {
+        "kind": "stele-node-version",
+        "number": 3
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "https://app.stele-ai.dev/p/oxenn-59hxc/nodes/DOC-321",
+      "authorityClass": "odcp-governance-threat-model",
+      "provenance": {
+        "projectSlug": "oxenn-59hxc",
+        "registrationBasis": "DOC-314 P1.1; DOC-326 §3 and §7"
+      }
+    },
+    {
+      "id": "stele:DOC-322",
+      "kind": "stele_document",
+      "stableId": "DOC-322",
+      "version": {
+        "kind": "stele-node-version",
+        "number": 1
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "https://app.stele-ai.dev/p/oxenn-59hxc/nodes/DOC-322",
+      "authorityClass": "odcp-capability-inventory",
+      "provenance": {
+        "projectSlug": "oxenn-59hxc",
+        "registrationBasis": "DOC-314 P1.1; DOC-326 §3 and §7"
+      }
+    },
+    {
+      "id": "stele:DOC-325",
+      "kind": "stele_document",
+      "stableId": "DOC-325",
+      "version": {
+        "kind": "stele-node-version",
+        "number": 3
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "https://app.stele-ai.dev/p/oxenn-59hxc/nodes/DOC-325",
+      "authorityClass": "odcp-baseline-approval-packet",
+      "provenance": {
+        "projectSlug": "oxenn-59hxc",
+        "registrationBasis": "DOC-314 P1.1; DOC-326 §3 and §7"
+      }
+    },
+    {
+      "id": "stele:DOC-326",
+      "kind": "stele_document",
+      "stableId": "DOC-326",
+      "version": {
+        "kind": "stele-node-version",
+        "number": 3
+      },
+      "language": "en",
+      "owner": "Oxenn project owner",
+      "status": "active",
+      "sourceLocation": "https://app.stele-ai.dev/p/oxenn-59hxc/nodes/DOC-326",
+      "authorityClass": "odcp-phase0-closeout",
+      "provenance": {
+        "projectSlug": "oxenn-59hxc",
+        "registrationBasis": "DOC-314 P1.1; DOC-326 §3 and §7"
+      }
+    }
+  ],
+  "exclusions": [
+    {
+      "stableId": "docs/investor_pitchdeck/investor_content/12-financials-funding.md",
+      "reason": "Internal-only draft; excluded by ODCP_SOURCE_AUTHORITY.md."
+    },
+    {
+      "stableId": "docs/investor_pitchdeck/investor_content/13-funding-request-calculation.md",
+      "reason": "Internal-only draft; excluded by ODCP_SOURCE_AUTHORITY.md."
+    },
+    {
+      "stableId": "docs/investor_pitchdeck/investor_content/14-investment-and-funding-request.md",
+      "reason": "Internal-only draft; excluded by ODCP_SOURCE_AUTHORITY.md."
+    }
+  ]
+}
