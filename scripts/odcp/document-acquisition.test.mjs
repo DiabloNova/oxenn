@@ -230,11 +230,15 @@ test("rejects Git 2.44 promisor filters supplied by included configuration befor
 
     const filterConfig = path.join(configDirectory, "included-filter-config");
     const promisorConfig = path.join(configDirectory, "included-promisor-config");
+    const valuelessFilterConfig = path.join(configDirectory, "valueless-filter-config");
     const globalIncludeConfig = path.join(configDirectory, "global-include-config");
     const globalIncludeIfConfig = path.join(configDirectory, "global-include-if-config");
+    const globalValuelessFilterConfig = path.join(configDirectory, "global-valueless-filter-config");
     fs.writeFileSync(filterConfig, '[remote "origin"]\n\tpartialclonefilter = blob:none\n');
-    fs.writeFileSync(promisorConfig, '[remote "origin"]\n\tpromisor = true\n');
+    fs.writeFileSync(promisorConfig, '[remote "origin"]\n\tpromisor\n');
+    fs.writeFileSync(valuelessFilterConfig, '[remote "origin"]\n\tpartialclonefilter\n');
     fs.writeFileSync(globalIncludeConfig, "[include]\n\tpath = " + JSON.stringify(filterConfig) + "\n");
+    fs.writeFileSync(globalValuelessFilterConfig, "[include]\n\tpath = " + JSON.stringify(valuelessFilterConfig) + "\n");
     fs.writeFileSync(
       globalIncludeIfConfig,
       '[includeIf "gitdir:' + path.join(partialClone, ".git") + '"]\n\tpath = ' +
@@ -251,7 +255,7 @@ test("rejects Git 2.44 promisor filters supplied by included configuration befor
       'assert.throws(() => acquireDocuments({ repositoryRoot: checkout, sourceIds: [] }), /Git 2.45 or newer is required for offline document acquisition in partial clones/);',
       'assert.throws(() => execFileSync(gitBinary, ["--no-lazy-fetch", "cat-file", "-e", catalogBlob], { cwd: checkout, stdio: "ignore" }));',
     ].join("\n");
-    for (const globalConfig of [globalIncludeConfig, globalIncludeIfConfig]) {
+    for (const globalConfig of [globalIncludeConfig, globalIncludeIfConfig, globalValuelessFilterConfig]) {
       execFileSync(process.execPath, [
         "--input-type=module", "-e", childScript,
         moduleUrl, partialClone, realGit, catalogBlobSha,
