@@ -113,12 +113,13 @@ test("rejects repository version metadata bound to a different commit", () => {
 });
 
 test("rejects stale or mismatched blob SHA against the pinned Git tree", () => {
-  const errors = validateSourceCatalog(catalog(), {
-    resolveBlobSha: () => "c".repeat(40)
+  const result = catalog();
+  const errors = validateSourceCatalog(result, {
+    resolveBlobSha: (_commitSha, repositoryPath) =>
+      repositoryPath === result.authorityPolicy.repositoryPath ? blobSha : "c".repeat(40)
   });
-  assert.ok(errors.some((error) => /does not match the pinned Git tree/.test(error)));
+  assert.ok(errors.includes("sources[0].version.blobSha does not match the pinned Git tree"));
 });
-
 
 test("rejects an authority-policy blob SHA that differs from the pinned Git tree", () => {
   const result = catalog();
