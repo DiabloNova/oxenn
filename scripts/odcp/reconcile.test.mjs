@@ -220,6 +220,91 @@ test('trusted negative-review attestations reject non-string, malformed, stale, 
   assert.ok(validateNegativeReviewAttestations(mappings, [valid], HEAD, null, { now: NOW }).some((error) => /trusted base source/.test(error)));
 });
 
+test('a current negative-review approval supersedes historical approvals for the same requirement', () => {
+  const mappings = registry();
+  mappings.requirements[0] = {
+    id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
+    rationale: 'Current complete review found no implementation.', reviewedBy: 'current-reviewer',
+    reviewedAt: '2026-12-27T09:00:00.000Z',
+  };
+  const historical = {
+    id: 'NR-FR01-OLD', requirementId: 'FR-01', reviewedAgainstCommitSha: 'a'.repeat(40),
+    reviewedBy: 'previous-reviewer', reviewedAt: '2026-12-26T09:00:00.000Z',
+    rationale: 'Earlier review before the latest repository changes.',
+  };
+  const current = {
+    id: 'NR-FR01-CURRENT', requirementId: 'FR-01', reviewedAgainstCommitSha: HEAD,
+    reviewedBy: mappings.requirements[0].reviewedBy, reviewedAt: mappings.requirements[0].reviewedAt,
+    rationale: mappings.requirements[0].rationale,
+  };
+
+  assert.deepEqual(validateNegativeReviewAttestations(mappings, [historical, current], HEAD, TESTED, { now: NOW }), []);
+  assert.equal(run(mappings, inventory(), {}, [], undefined, [historical, current]).requirements[0].state, 'REVIEWED_NO_IMPLEMENTATION');
+});
+
+test('a historical negative-review approval without a current-head approval remains stale', () => {
+  const mappings = registry();
+  mappings.requirements[0] = {
+    id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
+    rationale: 'Current complete review found no implementation.', reviewedBy: 'current-reviewer',
+    reviewedAt: '2026-12-27T09:00:00.000Z',
+  };
+  const historical = {
+    id: 'NR-FR01-OLD', requirementId: 'FR-01', reviewedAgainstCommitSha: 'a'.repeat(40),
+    reviewedBy: 'previous-reviewer', reviewedAt: '2026-12-26T09:00:00.000Z',
+    rationale: 'Earlier review before the latest repository changes.',
+  };
+
+  assert.ok(validateNegativeReviewAttestations(mappings, [historical], HEAD, TESTED, { now: NOW })
+    .some((error) => /different repository commit.*stale/.test(error)));
+  assert.equal(run(mappings, inventory(), {}, [], undefined, [historical]).requirements[0].state, 'STALE_MAPPING_REVIEW');
+});
+
+test('multiple negative-review approvals for the expected head are rejected as ambiguous', () => {
+  const mappings = registry();
+  mappings.requirements[0] = {
+    id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
+    rationale: 'Current complete review found no implementation.', reviewedBy: 'current-reviewer',
+    reviewedAt: '2026-12-27T09:00:00.000Z',
+  };
+  const current = {
+    id: 'NR-FR01-CURRENT', requirementId: 'FR-01', reviewedAgainstCommitSha: HEAD,
+    reviewedBy: mappings.requirements[0].reviewedBy, reviewedAt: mappings.requirements[0].reviewedAt,
+    rationale: mappings.requirements[0].rationale,
+  };
+  const duplicate = { ...current, id: 'NR-FR01-SECOND' };
+
+  assert.ok(validateNegativeReviewAttestations(mappings, [current, duplicate], HEAD, TESTED, { now: NOW })
+    .some((error) => /duplicate trusted negative-review attestations for the expected commit/.test(error)));
+  assert.notEqual(run(mappings, inventory(), {}, [], undefined, [current, duplicate]).requirements[0].state, 'REVIEWED_NO_IMPLEMENTATION');
+});
+
+test('negative-review attestation IDs remain unique across historical and current records', () => {
+  const mappings = registry();
+  mappings.requirements[0] = {
+    id: 'FR-01', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
+    rationale: 'Current complete review found no implementation.', reviewedBy: 'current-reviewer',
+    reviewedAt: '2026-12-27T09:00:00.000Z',
+  };
+  const historical = {
+    id: 'NR-FR01-SHARED', requirementId: 'FR-01', reviewedAgainstCommitSha: 'a'.repeat(40),
+    reviewedBy: 'previous-reviewer', reviewedAt: '2026-12-26T09:00:00.000Z',
+    rationale: 'Earlier review before the latest repository changes.',
+  };
+  const current = {
+    ...historical, requirementId: 'FR-02', reviewedAgainstCommitSha: HEAD,
+    reviewedBy: 'current-reviewer', reviewedAt: '2026-12-27T09:00:00.000Z',
+    rationale: 'Current complete review found no implementation.',
+  };
+  mappings.requirements[1] = {
+    id: 'FR-02', status: 'reviewed_no_implementation', capabilityId: null, repositoryPaths: [],
+    rationale: current.rationale, reviewedBy: current.reviewedBy, reviewedAt: current.reviewedAt,
+  };
+
+  const validation = validateNegativeReviewAttestations(mappings, [historical, current], HEAD, TESTED, { now: NOW });
+  assert.ok(validation.some((error) => /negative-review attestation IDs must be unique/.test(error)));
+});
+
 test('reviewed_no_implementation is stale when its trusted attestation commit differs from the target head', () => {
   const mappings = registry();
   mappings.requirements[0] = {

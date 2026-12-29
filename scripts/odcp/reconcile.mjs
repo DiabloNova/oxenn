@@ -148,25 +148,25 @@ export function validateNegativeReviewAttestationsByRequirement(mappingRegistry,
   const mappingsByRequirement = new Map(negativeMappings.map((entry) => [entry.id, entry]));
   const attestationsByRequirement = new Map();
   for (const attestation of attestations) {
-    // Historical attestations that no longer authorize a negative mapping are inert.
-    // They must not invalidate unrelated requirements or PRs.
+    // Attestations for requirements without a current negative mapping are inert.
     if (!isRecord(attestation) || !mappingsByRequirement.has(attestation.requirementId)) continue;
     const entries = attestationsByRequirement.get(attestation.requirementId) || [];
     entries.push(attestation);
     attestationsByRequirement.set(attestation.requirementId, entries);
   }
 
+  // IDs remain globally unique across current and historical attestations.
   const attestationIdOwners = new Map();
   for (const [requirementId, entries] of attestationsByRequirement) {
     for (const attestation of entries) {
       if (!isNonEmpty(attestation.id)) continue;
-      const previousOwner = attestationIdOwners.get(attestation.id);
-      if (previousOwner && previousOwner !== requirementId) {
-        addRequirementError(previousOwner, 'negative-review attestation IDs must be unique');
+      const owners = attestationIdOwners.get(attestation.id) || new Set();
+      if (owners.size > 0) {
+        for (const owner of owners) addRequirementError(owner, 'negative-review attestation IDs must be unique');
         addRequirementError(requirementId, 'negative-review attestation IDs must be unique');
-      } else {
-        attestationIdOwners.set(attestation.id, requirementId);
       }
+      owners.add(requirementId);
+      attestationIdOwners.set(attestation.id, owners);
     }
   }
 
@@ -176,24 +176,40 @@ export function validateNegativeReviewAttestationsByRequirement(mappingRegistry,
       addRequirementError(requirementId, 'missing trusted negative-review attestation');
       continue;
     }
-    if (entries.length !== 1) addRequirementError(requirementId, 'requirement has duplicate trusted negative-review attestations');
 
+    const allowed = ['id', 'requirementId', 'reviewedAgainstCommitSha', 'reviewedBy', 'reviewedAt', 'rationale'];
+    const currentEntries = [];
     for (const [index, attestation] of entries.entries()) {
       const prefix = 'negativeReviewAttestations[' + index + ']';
-      const allowed = ['id', 'requirementId', 'reviewedAgainstCommitSha', 'reviewedBy', 'reviewedAt', 'rationale'];
       for (const key of Object.keys(attestation)) {
         if (!allowed.includes(key)) addRequirementError(requirementId, prefix + ' has unknown property: ' + key);
       }
       if (!isNonEmpty(attestation.id)) addRequirementError(requirementId, prefix + '.id must be unique and non-empty');
       if (typeof attestation.reviewedAgainstCommitSha !== 'string' || !SHA_PATTERN.test(attestation.reviewedAgainstCommitSha)) {
         addRequirementError(requirementId, prefix + '.reviewedAgainstCommitSha must be a full SHA string');
-      } else if (attestation.reviewedAgainstCommitSha !== expectedHeadSha) {
-        addRequirementError(requirementId, prefix + ' targets a different repository commit; the negative review is stale');
+      } else if (attestation.reviewedAgainstCommitSha === expectedHeadSha) {
+        currentEntries.push({ attestation, prefix });
       }
+
+      // Keep historical records structurally valid, but do not let their old
+      // reviewer, timestamp, or rationale invalidate a newer review for this head.
       const reviewedAt = parseRfc3339DateTime(attestation.reviewedAt);
-      if (!isNonEmpty(attestation.reviewedBy) || reviewedAt === null || reviewedAt > now ||
-          attestation.reviewedBy !== mapping.reviewedBy || attestation.reviewedAt !== mapping.reviewedAt ||
-          !isNonEmpty(attestation.rationale) || attestation.rationale !== mapping.rationale) {
+      if (!isNonEmpty(attestation.reviewedBy) || reviewedAt === null || reviewedAt > now || !isNonEmpty(attestation.rationale)) {
+        addRequirementError(requirementId, prefix + ' requires a reviewer, rationale, and valid non-future RFC 3339 review time');
+      }
+    }
+
+    if (currentEntries.length === 0) {
+      addRequirementError(requirementId, 'negative-review attestation targets a different repository commit; the negative review is stale');
+      continue;
+    }
+    if (currentEntries.length > 1) {
+      addRequirementError(requirementId, 'requirement has duplicate trusted negative-review attestations for the expected commit');
+    }
+
+    for (const { attestation, prefix } of currentEntries) {
+      if (attestation.reviewedBy !== mapping.reviewedBy || attestation.reviewedAt !== mapping.reviewedAt ||
+          attestation.rationale !== mapping.rationale) {
         addRequirementError(requirementId, prefix + ' must exactly match the mapping reviewer, review time, and rationale using a valid non-future timestamp');
       }
     }
