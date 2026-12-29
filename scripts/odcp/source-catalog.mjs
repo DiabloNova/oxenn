@@ -52,6 +52,9 @@ export function validateSourceCatalog(catalog, { resolveBlobSha, resolveObjectTy
       !SHA_RE.test(repository.baseCommitSha ?? "")) {
     errors.push("repository identity or baseCommitSha is invalid");
   }
+  if (typeof resolveBlobSha === "function" && typeof resolveObjectType !== "function") {
+    errors.push("resolveObjectType is required when resolveBlobSha is provided");
+  }
   if (isRecord(repository) && SHA_RE.test(repository.baseCommitSha ?? "") &&
       typeof resolveObjectType === "function") {
     let baseObjectType;
