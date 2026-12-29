@@ -493,7 +493,9 @@ export function GuidedBrandOnboarding() {
     draft.primaryLanguage,
     draft.websiteUrl,
   ]);
-  currentAutomaticSearchKey.current = automaticSearchKey;
+  useEffect(() => {
+    currentAutomaticSearchKey.current = automaticSearchKey;
+  }, [automaticSearchKey]);
 
   useEffect(() => {
     if (step !== 4 || competitorSearchBusy || !userId || restoredForUser !== userId || !draft.businessSector) return;
@@ -690,7 +692,7 @@ export function GuidedBrandOnboarding() {
               <input className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none" type="text" inputMode="url" autoComplete="url" placeholder="https://example.com" value={draft.websiteUrl} onChange={(event) => update("websiteUrl", event.target.value)} />
               {validWebsiteUrl(draft.websiteUrl) && <CheckCircle2 className="me-2 shrink-0 text-emerald-500" size={19} />}
             </div>
-                        <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "اطلاعات وب‌سایت برای شناسایی برند و کشف رقبا استفاده می‌شود. ایجاد فضای کاری فقط پس از تکمیل سفارش و تأیید پرداخت از سمت سرور مجاز است." : "Your Website details are used to identify the Brand and discover competitors. A Workspace can be created only after an order is completed and payment is confirmed by the server."}</p>
+            <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "اطلاعات وب‌سایت برای شناسایی برند و کشف رقبا استفاده می‌شود. ایجاد فضای کاری فقط پس از تکمیل سفارش و تأیید پرداخت از سمت سرور مجاز است." : "Your Website details are used to identify the Brand and discover competitors. A Workspace can be created only after an order is completed and payment is confirmed by the server."}</p>
           </div>
         )}
 

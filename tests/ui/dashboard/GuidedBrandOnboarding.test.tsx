@@ -110,9 +110,9 @@ describe("GuidedBrandOnboarding competitor completion", () => {
   it("preserves a selected suggestion when the user searches the same market again", async () => {
     mocks.discoverCompetitorsAction
       .mockResolvedValueOnce(searchResult([{
-        domain: "rival.example",
+        domain: "rival.com",
         name: "Rival",
-        url: "https://rival.example",
+        url: "https://rival.com",
         title: "Rival",
         description: "A competitor",
         provider: "brave",
@@ -121,9 +121,9 @@ describe("GuidedBrandOnboarding competitor completion", () => {
         manuallyAdded: false,
       }]))
       .mockResolvedValueOnce(searchResult([{
-        domain: "another.example",
+        domain: "another.com",
         name: "Another",
-        url: "https://another.example",
+        url: "https://another.com",
         title: "Another",
         description: "Another competitor",
         provider: "brave",
