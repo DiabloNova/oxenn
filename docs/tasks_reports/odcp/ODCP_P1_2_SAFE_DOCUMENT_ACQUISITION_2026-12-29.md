@@ -9,9 +9,9 @@
 
 ## Status
 
-**INCOMPLETE — VERIFICATION PENDING**
+**INCOMPLETE — OWNER REVIEW PENDING**
 
-The implementation is committed on the task branch and the focused behavior has passed an isolated Node.js fixture run. Full repository verification and branch CI remain outstanding. TASK-333 remains in progress.
+The implementation and automated verification are complete on the task branch. The full GitHub Actions CI workflow passed on implementation commit `c62410430511e66f6d873321d9605d3fd6368eab` (CI run 52548091127). TASK-333 remains in progress pending owner review of the documented metadata-only Stele snapshot authenticity boundary. No merge or task closure has been performed.
 
 ## Preconditions and dependency evidence
 
@@ -57,27 +57,31 @@ No files are deleted. No dependencies, application runtime behavior, database ob
 ## Tests and verification
 
 - **PASS:** Node syntax checks for the acquisition module and focused tests in an isolated local harness.
-- **PASS:** 19/19 focused positive, negative, and adversarial fixture cases in an isolated Node.js v22.16.0 Git-repository harness.
-- The isolated harness used a local reconstruction of the source-catalog validator contract. It was not a full Oxenn checkout and is not equivalent to running the repository's actual test script.
-- **NOT RUN:** pnpm test:odcp in a full repository checkout.
-- **NOT RUN:** pnpm lint and pnpm typecheck in a full repository checkout.
-- **Previous-head CI evidence:** On commit d04348747da78ec026df242a3b89fe28dec33969, Typecheck, Lint, Build, Unit Tests, both PostgreSQL isolation jobs, ODCP PR Analyzer Tests, and ODCP Source Evidence passed. Build and Test failed only at generated-file drift verification because the two new documents were absent from `src/lib/docsIndex.ts`.
-- The previous CI run did not execute `scripts/odcp/document-acquisition.test.mjs`; the ODCP test step has now been changed to run `pnpm test:odcp`, which includes document acquisition and source-catalog validation tests.
-- Final-head `pnpm test:odcp`, lint, typecheck, build, and generated-file consistency verification remain pending the next CI run.
-- No full-checkout or branch-CI pass is claimed.
+- **PASS:** 19/19 focused positive, negative, and adversarial fixture cases in an isolated Node.js v22.16.0 Git-repository harness. This historical harness used a local reconstruction of the source-catalog validator contract and is not counted as a full-repository test.
+- **PASS:** `pnpm test:odcp` in GitHub Actions ODCP PR Analyzer Tests job 162582954867: **127 tests passed, 0 failed**. This includes the Blob Replacement Ref regression, partial-clone no-lazy-fetch regression, CRLF configuration regression, valid duplicate-ID case, source-catalog callback error handling, and source-catalog CLI replacement-ref regression.
+- **PASS:** Product Readiness collector tests in the same job: 8 passed, 0 failed.
+- **PASS:** Unit Tests job: Vitest unit, UI, and database guard suites.
+- **PASS:** Build and Test job: dependency audit gate, audit-gate regression tests, Typecheck, Lint, tenant schema alignment, RLS migration coverage, repository baseline documentation, RLS documentation consistency, Drizzle migration chain, production build, Build Reference Matrix, and generated tracked-file verification (no drift).
+- **PASS:** PostgreSQL isolation suites for versions 16 and 17, including the aggregate Isolation Suite gate.
+- **PASS:** Product Readiness Evidence Report and ODCP Source Evidence jobs, including repository inventory, repository understanding, requirement reconciliation, and revision-bound evidence manifest generation.
+- **PASS:** Database Lifecycle Audit and Database Performance Smoke workflows.
+- **PASS:** CI workflow run 52548091127 on implementation commit `c62410430511e66f6d873321d9605d3fd6368eab`; final run conclusion: success. The Vercel preview and Stategraph status checks for that commit also reported success.
+- **PASS:** Gitar's latest review approved the PR with all four reported findings closed. The Stele snapshot authenticity boundary remains an explicitly documented limitation, not a claim of cryptographic verification.
+- No local full-repository checkout run is claimed; the verification above is from GitHub Actions checking out and testing the exact PR revision.
 
 ## Git and publication boundary
 
 - Branch was created from main SHA 5fb743efb3e6ded4eafcc6d14ad4558102414c8e.
 - Initial implementation commit: 6593b66a8a4a1a61f0ecf2b3d6566df19a905fbc, with the exact main SHA as its sole parent.
 - Follow-up test-hardening commit: b164ef9d48f6437b746565f0836d22cbd1ac46fb.
-- The branch ref was independently re-read after the report update; the live GitHub branch ref is authoritative for the final report-only commit SHA.
-- The initial commit contains exactly the seven allowed paths; the follow-up commit changes only the acquisition module and its test file.
-- No PR is opened, no merge is performed, and no deployment or external integration is triggered.
+- Provenance, test, CI, and generated-documentation hardening commit: 916634205a067c13c69ce969e7b8d52bd5db0253.
+- Documented lazy-fetch control correction commit: c62410430511e66f6d873321d9605d3fd6368eab.
+- The verified implementation revision is c62410430511e66f6d873321d9605d3fd6368eab. The branch remains the existing PR #250 branch; no additional branch was created.
+- Subsequent commits changed only the code, tests, CI workflow, architecture/task documentation, and generated docs index listed above.
+- PR #250 remains open and unmerged. No production deployment or task closure was performed.
 
 ## Remaining work
 
-1. Confirm the complete ODCP suite, including replacement-ref and partial-clone offline behavior, passes in CI.
-2. Confirm generated documentation metadata is synchronized and the full CI workflow passes.
-3. Re-inspect the final branch tree and report the exact verification results.
-4. Close TASK-333 only if all required verification succeeds; otherwise retain INCOMPLETE or BLOCKED with the precise limitation.
+1. Owner review and acceptance of the metadata-only Stele snapshot limitation. The current P1.2 contract verifies the caller-supplied snapshot's ID, version, and canonical location but does not cryptographically authenticate the body or prove it was fetched from Stele.
+2. If stronger Stele body authenticity is required, define a separate trusted-fetch or signed-snapshot contract before expanding P1.2; do not imply that metadata matching authenticates content.
+3. Keep TASK-333 in progress until the owner accepts the documented trust boundary; then close it through the established task workflow.

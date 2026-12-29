@@ -917,7 +917,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "ODCP P1.2 — Safe Document Acquisition",
     category: "tasks_reports",
     categoryFa: "tasks_reports",
-    snippet: `# ODCP P1.2 — Safe Document Acquisition  **Date:** 2026-12-29   **Stele task:** TASK-333   **Roadmap:** DOC-314 v1.0, P1.2   **Repository:** DiabloNova/oxenn   **Branch:** feat/odcp-p1-2-safe-document-acquisition-2026-12-29   **Base:** main at 5fb743efb3e6ded4eafcc6d14ad4558102414c8e    ## Status  **INCOMPLETE — VERIFICATION PENDING**  The implementation is committed on the task branch and the focused behavior has passed an isolated Node.js fixture run. Full repository verification and branch CI`
+    snippet: `# ODCP P1.2 — Safe Document Acquisition  **Date:** 2026-12-29   **Stele task:** TASK-333   **Roadmap:** DOC-314 v1.0, P1.2   **Repository:** DiabloNova/oxenn   **Branch:** feat/odcp-p1-2-safe-document-acquisition-2026-12-29   **Base:** main at 5fb743efb3e6ded4eafcc6d14ad4558102414c8e    ## Status  **INCOMPLETE — OWNER REVIEW PENDING**  The implementation and automated verification are complete on the task branch. The full GitHub Actions CI workflow passed on implementation commit \`c62410430511e66f6d873321d9605d3fd6368eab\``
   },
   {
     slug: "github-event-recorder-pull-request-boundary",
