@@ -5,9 +5,8 @@ visibility: internal
 # ODCP Implementation Plan
 
 **Version:** 0.2.0  
-**Status:** Phased implementation plan; PR #222 merged, PR #240 in progress  
-**Execution mode:** Manual-only / no-autopilot  
-**Active implementation branch:** feat/odcp-architecture-foundation
+**Status:** Initial implementation foundation merged; ODCP Phase 0 exit approved on 2026-12-29  
+**Execution mode:** Manual-only / no-autopilot
 
 ## Objective
 
@@ -27,34 +26,36 @@ Complete the Oxenn Development Control Plane (ODCP) as an internal, evidence-dri
 
 ## Current implementation status
 
-### Completed foundation from merged PR #222
-- ODCP architecture and phased implementation baseline.
-- Strict delivery graph contract and JSON Schema.
-- Deterministic task/dependency/readiness/evidence-freshness helpers.
-- Focused contract tests and CI integration.
-- Improved static route method recognition for destructured handler exports.
+### Completed foundation
 
-### Existing PR #240 foundation
-- Source authority policy and corrected investor-content directory name.
-- Metadata-only inventory of approved investor-content document paths.
-- Documentation index updates and source-folder rename.
-- Delivery contract and source inventory tests.
-- Branch reconciled with the current main branch; PR remains open and Draft.
+- ODCP architecture, phased implementation baseline, and source-authority policy.
+- Strict delivery-graph contract and JSON Schema.
+- Deterministic task/dependency/readiness/evidence-freshness helpers and focused CI tests.
+- Commit-bound repository inventory with SHA-256 hashes, bounded scanning, explicit skip impacts, and strict schema validation.
+- Static declaration hints for Route Handlers, Server Actions, Inngest functions, and Drizzle objects.
+- Deterministic reconciliation for the normative FR-01 through FR-11 acceptance rows, including explicit `unmapped` and commit-attested `reviewed_no_implementation` states.
+- Revision-aware verified-evidence provenance derived from trusted Git history.
+- TypeScript compiler API-based static module graph, package-reference classification, and reverse dependency-impact report.
+- Independent CI artifacts for repository inventory, repository understanding, reconciliation, Product Readiness, and the revision-bound evidence manifest.
 
-### Active work in PR #240
-- Version-2 Repository Reality & Evidence inventory, file-level SHA-256 and explicit source-snapshot/analyzer/tested-commit/base revision binding.
-- Static hints for Route Handler methods, Server Actions, Inngest declarations, and Drizzle schema objects.
-- Bounded, read-only scanning with sensitive-name exclusions, symlink avoidance, and explicit truncation.
-- Deterministic Reconciliation & Drift implementation for the normative FR-01 through FR-11 acceptance rows.
-- Strict mapping-registry and reconciliation-report schemas; initial mappings remain deliberately unmapped pending human review.
-- Exact-head repository-path checks, reviewed evidence freshness/conflict classification, and separate workflow-level CI provenance.
-- Focused tests, independently generated ODCP artifacts, and a SHA-256 evidence manifest with 14-day retention.
-- TypeScript compiler API-based static module graph for imports, exports, import types, literal dynamic imports, and literal require calls.
-- Local alias/relative resolution using the checked-in tsconfig; external package references classified against package.json declarations.
-- Reverse direct/transitive dependency impact for changed paths from the exact base/head comparison.
-- A strict report schema, bounded graph limits, focused tests, and a 14-day repository-understanding CI artifact.
+### Phase 0 closeout — 2026-12-29
 
-Phase 1, Phase 1.5, and Phase 2 now use distinct revision identities. ODCP and Product Readiness run as independent jobs. The initial implementation uses a restricted PR-branch bootstrap analyzer because the analyzer does not yet exist on base; later PRs automatically select the base analyzer once the foundation is merged. The new workflow and contract changes remain subject to CI on the resulting head. The graph is explicitly not a runtime call graph or proof of behavioral impact. Requirement mappings are not considered complete until a human reviews and records them.
+**ODCP Phase 0 (Governance, authority, and baseline stabilization) is COMPLETE and its exit gate is approved by the project owner.**
+
+- P0.1–P0.6 work products are recorded in Stele: DOC-314/DOC-315/KNOW-316, DOC-318, DOC-322, DOC-321 v3, and DOC-325 v3; the closeout record is DOC-326.
+- The owner clarified the ODCP source-authority boundary: approved ODCP reference documents govern ODCP development; unrelated Stele product/task records are not automatically ingested as authoritative.
+- The evidence-recording documentation mismatch was corrected: `recordedAtCommitSha` is derived from trusted Git history and appears in reconciliation output, not in source evidence records.
+- Commit-bound negative-review attestations and strict inventory-completeness handling are implemented and merged.
+- The merged baseline is `main@f583f0233de73b0afcf82879e74ae845f6a4faac` (2026-12-29).
+- Merge-commit checks for Build and Test, Unit Tests, ODCP PR Analyzer Tests, Isolation Suite, Product Readiness Evidence Report, and ODCP Source Evidence completed successfully. Separate Vercel deployment failures are not treated as successful deployment or runtime evidence.
+
+The closeout does not claim that FR-01 through FR-11 are implemented or verified. Repository mappings remain subject to human review, and the workstation/runtime/production inspection limitations recorded in the baseline remain explicit.
+
+### Execution boundary after Phase 0
+
+- The manual-only / no-autopilot policy remains in force.
+- Phase 0 approval does not itself authorize Phase 1 implementation or approve the proposed P1.1 source-catalog scope. Those require a separate explicit owner instruction.
+- The existing reconciliation and inventory capabilities remain read-only and fail closed on stale, skipped, truncated, unbound, or otherwise incomplete evidence.
 
 ## First usable ODCP release boundary
 
