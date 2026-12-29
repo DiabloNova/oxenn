@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { validateSourceCatalog } from "./source-catalog.mjs";
 
 const commitSha = "a".repeat(40);
@@ -151,6 +152,43 @@ test("rejects a source that is both included and explicitly excluded", () => {
     exclusions: [{ stableId: "docs/product/SPEC.md", reason: "excluded" }]
   }));
   assert.ok(errors.some((error) => /also catalogued/.test(error)));
+});
+
+test("rejects a tree object used as the repository base commit", () => {
+  const errors = validateSourceCatalog(catalog(), {
+    resolveBlobSha: () => blobSha,
+    resolveObjectType: (objectSha) => objectSha === commitSha ? "tree" : "blob"
+  });
+  assert.ok(errors.includes("repository.baseCommitSha must identify a Git commit"));
+});
+
+test("rejects tree objects used as authority-policy or document blobs", () => {
+  const result = catalog([repositorySource({
+    version: { kind: "git-commit", commitSha, blobSha: "c".repeat(40) }
+  })], {
+    authorityPolicy: {
+      ...catalog().authorityPolicy,
+      repositoryBlobSha: "d".repeat(40)
+    },
+    sources: undefined
+  });
+  const errors = validateSourceCatalog(result, {
+    resolveBlobSha: (_commitSha, repositoryPath) =>
+      repositoryPath === result.authorityPolicy.repositoryPath ? "d".repeat(40) : "c".repeat(40),
+    resolveObjectType: (objectSha) => objectSha === commitSha ? "commit" : "tree"
+  });
+  assert.ok(errors.includes("authorityPolicy.repositoryPath must resolve to a Git blob"));
+  assert.ok(errors.includes("sources[0].version.blobSha must identify a Git blob"));
+});
+
+test("schema accepts safe Unicode and space-containing repository paths", () => {
+  const schema = JSON.parse(fs.readFileSync(new URL("../../docs/architecture/ODCP_SOURCE_CATALOG.schema.json", import.meta.url), "utf8"));
+  const pattern = new RegExp(schema.properties.sources.items.oneOf[0].properties.stableId.pattern);
+  assert.match("docs/project/tasks/critical/RLS/brain²/audit_1.0.1.4.md", pattern);
+  assert.match("docs/project/architecture notes.md", pattern);
+  assert.doesNotMatch("../private.md", pattern);
+  assert.doesNotMatch("docs//private.md", pattern);
+  assert.doesNotMatch("docs/../private.md", pattern);
 });
 
 test("rejects unknown repository and authority-policy metadata", () => {
