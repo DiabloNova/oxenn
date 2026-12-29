@@ -1,0 +1,432 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { acquireDocuments, DOCUMENT_ACQUISITION_LIMITS } from "./document-acquisition.mjs";
+
+const POLICY_PATH = "docs/architecture/ODCP_SOURCE_AUTHORITY.md";
+const INTERNAL_PATHS = [
+  "docs/investor_pitchdeck/investor_content/12-financials-funding.md",
+  "docs/investor_pitchdeck/investor_content/13-funding-request-calculation.md",
+  "docs/investor_pitchdeck/investor_content/14-investment-and-funding-request.md",
+];
+const OWNER = "Oxenn project owner";
+
+function git(root, args) {
+  return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+}
+
+function makeRepositorySource(root, baseSha, stableId) {
+  return {
+    id: "repo:" + stableId,
+    kind: "repository_document",
+    stableId,
+    version: { kind: "git-commit", commitSha: baseSha, blobSha: git(root, ["rev-parse", baseSha + ":" + stableId]) },
+    language: "en",
+    owner: OWNER,
+    status: "active",
+    sourceLocation: stableId,
+    authorityClass: "odcp-test-document",
+    provenance: {
+      authorityPolicyPath: POLICY_PATH,
+      authorityPolicyBlobSha: git(root, ["rev-parse", baseSha + ":" + POLICY_PATH]),
+      registrationBasis: "DOC-314 P1.2 test fixture",
+    },
+  };
+}
+
+function makeSteleSource(documentId, version = 1) {
+  return {
+    id: "stele:" + documentId,
+    kind: "stele_document",
+    stableId: documentId,
+    version: { kind: "stele-node-version", number: version },
+    language: "en",
+    owner: OWNER,
+    status: "active",
+    sourceLocation: "https://app.stele-ai.dev/p/oxenn-59hxc/nodes/" + documentId,
+    authorityClass: "odcp-test-stele-document",
+    provenance: { projectSlug: "oxenn-59hxc", registrationBasis: "DOC-314 P1.2 test fixture" },
+  };
+}
+
+function makeSteleSnapshot(source, content = "# Explicit Stele snapshot\n") {
+  return {
+    documentId: source.stableId,
+    version: source.version.number,
+    sourceLocation: source.sourceLocation,
+    content,
+  };
+}
+
+function createFixture({ repoFiles = [], steleIds = [], extraSources = [], extraFiles = [], catalogTransform } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "odcp-document-acquisition-"));
+  fs.mkdirSync(path.join(root, "docs", "architecture"), { recursive: true });
+  fs.writeFileSync(path.join(root, POLICY_PATH), "# ODCP source authority\n");
+
+  for (const file of [...repoFiles, ...extraFiles]) {
+    const absolutePath = path.join(root, file.path);
+    fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
+    if (file.symlinkTarget !== undefined) fs.symlinkSync(file.symlinkTarget, absolutePath);
+    else fs.writeFileSync(absolutePath, file.content);
+  }
+
+  git(root, ["init", "--quiet"]);
+  git(root, ["config", "user.email", "odcp-test@example.invalid"]);
+  git(root, ["config", "user.name", "ODCP test"]);
+  git(root, ["add", "--all"]);
+  git(root, ["commit", "--quiet", "-m", "fixture source snapshot"]);
+  const baseSha = git(root, ["rev-parse", "HEAD"]);
+
+  const repositorySources = repoFiles.map((file) => makeRepositorySource(root, baseSha, file.path));
+  const steleSources = steleIds.map((item) => makeSteleSource(item.id, item.version ?? 1));
+  let catalog = {
+    schemaVersion: 1,
+    catalogId: "ODCP_SOURCE_CATALOG",
+    metadataOnly: true,
+    repository: { owner: "DiabloNova", name: "oxenn", defaultBranch: "main", baseCommitSha: baseSha },
+    authorityPolicy: {
+      repositoryPath: POLICY_PATH,
+      repositoryBlobSha: git(root, ["rev-parse", baseSha + ":" + POLICY_PATH]),
+      steleProjectSlug: "oxenn-59hxc",
+    },
+    exclusionPolicy: "Only explicitly registered ODCP sources are acquired.",
+    sources: [...repositorySources, ...steleSources, ...extraSources],
+    exclusions: INTERNAL_PATHS.map((stableId) => ({
+      stableId,
+      reason: "Internal-only source excluded by ODCP source authority policy.",
+    })),
+  };
+
+  if (typeof catalogTransform === "function") catalog = catalogTransform(catalog);
+  fs.writeFileSync(
+    path.join(root, "docs", "architecture", "ODCP_SOURCE_CATALOG.json"),
+    JSON.stringify(catalog, null, 2) + "\n",
+  );
+  git(root, ["add", "docs/architecture/ODCP_SOURCE_CATALOG.json"]);
+  git(root, ["commit", "--quiet", "-m", "fixture source catalog"]);
+  return { root, catalog, repositorySources, steleSources, baseSha };
+}
+
+function cleanup(fixture) {
+  fs.rmSync(fixture.root, { recursive: true, force: true });
+}
+
+test("acquires pinned repository blobs and explicit version-matched Stele snapshots", () => {
+  const fixture = createFixture({
+    repoFiles: [{ path: "docs/odcp/roadmap.md", content: "# Roadmap\r\nPreserve wording.\r\n" }],
+    steleIds: [{ id: "DOC-314", version: 1 }],
+  });
+  try {
+    const result = acquireDocuments({
+      repositoryRoot: fixture.root,
+      steleSnapshots: [makeSteleSnapshot(fixture.steleSources[0])],
+    });
+    assert.equal(result.documents.length, 2);
+    assert.equal(result.documents[0].content, "# Roadmap\r\nPreserve wording.\r\n");
+    assert.equal(result.documents[0].acquisition.mode, "pinned-git-blob");
+    assert.equal(result.documents[0].version.commitSha, fixture.baseSha);
+    assert.equal(result.documents[1].content, "# Explicit Stele snapshot\n");
+    assert.equal(result.documents[1].acquisition.versionCheck, "metadata-match-only");
+    assert.equal(result.totalBytes, Buffer.byteLength(result.documents[0].content) + Buffer.byteLength(result.documents[1].content));
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("reads pinned Git content rather than modified working-tree files", () => {
+  const fixture = createFixture({ repoFiles: [{ path: "docs/odcp/immutable.md", content: "committed source" }] });
+  try {
+    fs.writeFileSync(path.join(fixture.root, "docs/odcp/immutable.md"), "uncommitted replacement");
+    fs.writeFileSync(path.join(fixture.root, "docs/architecture/ODCP_SOURCE_CATALOG.json"), "uncommitted catalog replacement");
+    const result = acquireDocuments({ repositoryRoot: fixture.root });
+    assert.equal(result.documents[0].content, "committed source");
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("strips a leading UTF-8 BOM and preserves CRLF", () => {
+  const fixture = createFixture({
+    repoFiles: [{ path: "docs/odcp/bom.md", content: Buffer.from("\uFEFF# BOM\r\nBody\r\n", "utf8") }],
+  });
+  try {
+    const result = acquireDocuments({ repositoryRoot: fixture.root });
+    assert.equal(result.documents[0].content, "# BOM\r\nBody\r\n");
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("treats embedded scripts and executable-looking text as inert", () => {
+  const fixture = createFixture({
+    repoFiles: [{
+      path: "docs/odcp/untrusted.md",
+      content: "<script>globalThis.__odcpExecuted = true</script>\nprocess.exit(99)\n",
+    }],
+  });
+  try {
+    delete globalThis.__odcpExecuted;
+    const result = acquireDocuments({ repositoryRoot: fixture.root });
+    assert.match(result.documents[0].content, /process\.exit\(99\)/);
+    assert.equal(globalThis.__odcpExecuted, undefined);
+  } finally {
+    delete globalThis.__odcpExecuted;
+    cleanup(fixture);
+  }
+});
+
+test("rejects a final Git symlink", () => {
+  const fixture = createFixture({
+    repoFiles: [
+      { path: "docs/odcp/target.md", content: "target" },
+      { path: "docs/odcp/link.md", symlinkTarget: "target.md" },
+    ],
+  });
+  try {
+    assert.throws(
+      () => acquireDocuments({ repositoryRoot: fixture.root, sourceIds: ["repo:docs/odcp/link.md"] }),
+      /symbolic links are not permitted/,
+    );
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("rejects unsupported repository formats", () => {
+  const fixture = createFixture({ repoFiles: [{ path: "docs/odcp/archive.pdf", content: "not supported" }] });
+  try {
+    assert.throws(() => acquireDocuments({ repositoryRoot: fixture.root }), /unsupported repository document format/);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("rejects malformed UTF-8 and NUL bytes", () => {
+  const invalidUtf8 = createFixture({ repoFiles: [{ path: "docs/odcp/invalid.md", content: Buffer.from([0xc3, 0x28]) }] });
+  try {
+    assert.throws(() => acquireDocuments({ repositoryRoot: invalidUtf8.root }), /not valid UTF-8/);
+  } finally {
+    cleanup(invalidUtf8);
+  }
+
+  const nul = createFixture({ repoFiles: [{ path: "docs/odcp/nul.md", content: Buffer.from([0x61, 0x00, 0x62]) }] });
+  try {
+    assert.throws(() => acquireDocuments({ repositoryRoot: nul.root }), /NUL character/);
+  } finally {
+    cleanup(nul);
+  }
+});
+
+test("rejects unsafe traversal paths", () => {
+  const fixture = createFixture({
+    extraSources: [{
+      id: "repo:../outside.md",
+      kind: "repository_document",
+      stableId: "../outside.md",
+      version: { kind: "git-commit", commitSha: "a".repeat(40), blobSha: "b".repeat(40) },
+      language: "en",
+      owner: OWNER,
+      status: "active",
+      sourceLocation: "../outside.md",
+      authorityClass: "odcp-test-document",
+      provenance: {
+        authorityPolicyPath: POLICY_PATH,
+        authorityPolicyBlobSha: "c".repeat(40),
+        registrationBasis: "malicious fixture",
+      },
+    }],
+  });
+  try {
+    assert.throws(() => acquireDocuments({ repositoryRoot: fixture.root }), /safe repository-relative path/);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("rejects catalog entries for internal-only investor drafts", () => {
+  const fixture = createFixture({
+    extraSources: [{
+      id: "repo:" + INTERNAL_PATHS[0],
+      kind: "repository_document",
+      stableId: INTERNAL_PATHS[0],
+      version: { kind: "git-commit", commitSha: "a".repeat(40), blobSha: "b".repeat(40) },
+      language: "en",
+      owner: OWNER,
+      status: "active",
+      sourceLocation: INTERNAL_PATHS[0],
+      authorityClass: "approved-investor-content",
+      provenance: {
+        authorityPolicyPath: POLICY_PATH,
+        authorityPolicyBlobSha: "c".repeat(40),
+        registrationBasis: "malicious fixture",
+      },
+    }],
+  });
+  try {
+    assert.throws(() => acquireDocuments({ repositoryRoot: fixture.root }), /internal-only source/);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("requires an explicit Stele snapshot with exact catalog version and location", () => {
+  const fixture = createFixture({ steleIds: [{ id: "DOC-314", version: 3 }] });
+  try {
+    assert.throws(() => acquireDocuments({ repositoryRoot: fixture.root }), /missing explicit Stele snapshot/);
+    assert.throws(
+      () => acquireDocuments({
+        repositoryRoot: fixture.root,
+        steleSnapshots: [{ ...makeSteleSnapshot(fixture.steleSources[0]), version: 2 }],
+      }),
+      /version does not match the catalog/,
+    );
+    assert.throws(
+      () => acquireDocuments({
+        repositoryRoot: fixture.root,
+        steleSnapshots: [{ ...makeSteleSnapshot(fixture.steleSources[0]), sourceLocation: "https://example.invalid" }],
+      }),
+      /location does not match the catalog/,
+    );
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("rejects snapshots for unselected sources and unknown or duplicate source IDs", () => {
+  const fixture = createFixture({ steleIds: [{ id: "DOC-314", version: 1 }] });
+  try {
+    assert.throws(
+      () => acquireDocuments({
+        repositoryRoot: fixture.root,
+        sourceIds: [],
+        steleSnapshots: [makeSteleSnapshot(fixture.steleSources[0])],
+      }),
+      /not part of the selected catalog sources/,
+    );
+    assert.throws(
+      () => acquireDocuments({ repositoryRoot: fixture.root, sourceIds: ["repo:missing.md"] }),
+      /absent from the catalog/,
+    );
+    assert.throws(
+      () => acquireDocuments({ repositoryRoot: fixture.root, sourceIds: ["repo:missing.md", "repo:missing.md"] }),
+      /contains duplicates/,
+    );
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("enforces the per-document size limit", () => {
+  const content = Buffer.alloc(DOCUMENT_ACQUISITION_LIMITS.maxDocumentBytes + 1, 0x61);
+  const fixture = createFixture({ repoFiles: [{ path: "docs/odcp/large.md", content }] });
+  try {
+    assert.throws(() => acquireDocuments({ repositoryRoot: fixture.root }), /per-document size limit/);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("enforces the aggregate content limit", () => {
+  const content = Buffer.alloc(DOCUMENT_ACQUISITION_LIMITS.maxDocumentBytes, 0x61);
+  const repoFiles = Array.from({ length: 26 }, (_, index) => ({
+    path: "docs/odcp/source-" + String(index).padStart(2, "0") + ".md",
+    content,
+  }));
+  const fixture = createFixture({ repoFiles });
+  try {
+    assert.throws(() => acquireDocuments({ repositoryRoot: fixture.root }), /aggregate size limit/);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("enforces the source-count limit", () => {
+  const steleIds = Array.from({ length: DOCUMENT_ACQUISITION_LIMITS.maxSources + 1 }, (_, index) => ({
+    id: "DOC-" + String(1000 + index),
+    version: 1,
+  }));
+  const fixture = createFixture({ steleIds });
+  try {
+    assert.throws(() => acquireDocuments({ repositoryRoot: fixture.root }), /maximum source count/);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("rejects an unpaired Unicode surrogate in a Stele snapshot", () => {
+  const fixture = createFixture({ steleIds: [{ id: "DOC-314", version: 1 }] });
+  try {
+    const snapshot = makeSteleSnapshot(fixture.steleSources[0], "invalid " + String.fromCharCode(0xd800));
+    assert.throws(
+      () => acquireDocuments({ repositoryRoot: fixture.root, steleSnapshots: [snapshot] }),
+      /well-formed Unicode/,
+    );
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+
+test("rejects a catalogued blob SHA that differs from the pinned Git tree", () => {
+  const fixture = createFixture({
+    repoFiles: [{ path: "docs/odcp/pinned.md", content: "approved" }],
+    catalogTransform(catalog) {
+      catalog.sources[0].version.blobSha = "b".repeat(40);
+      return catalog;
+    },
+  });
+  try {
+    assert.throws(
+      () => acquireDocuments({ repositoryRoot: fixture.root }),
+      /blobSha does not match the pinned Git tree/,
+    );
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("rejects a catalogued repository path that is missing from the pinned tree", () => {
+  const fixture = createFixture({
+    catalogTransform(catalog) {
+      catalog.sources.push({
+        id: "repo:docs/odcp/missing.md",
+        kind: "repository_document",
+        stableId: "docs/odcp/missing.md",
+        version: { kind: "git-commit", commitSha: catalog.repository.baseCommitSha, blobSha: "b".repeat(40) },
+        language: "en",
+        owner: OWNER,
+        status: "active",
+        sourceLocation: "docs/odcp/missing.md",
+        authorityClass: "odcp-test-document",
+        provenance: {
+          authorityPolicyPath: POLICY_PATH,
+          authorityPolicyBlobSha: catalog.authorityPolicy.repositoryBlobSha,
+          registrationBasis: "missing source fixture",
+        },
+      });
+      return catalog;
+    },
+  });
+  try {
+    assert.throws(
+      () => acquireDocuments({ repositoryRoot: fixture.root }),
+      /blobSha does not match the pinned Git tree/,
+    );
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test("acquires JSON as inert text without parsing it in P1.2", () => {
+  const fixture = createFixture({ repoFiles: [{ path: "docs/odcp/metadata.json", content: "{not valid json}" }] });
+  try {
+    const result = acquireDocuments({ repositoryRoot: fixture.root });
+    assert.equal(result.documents[0].format, "json");
+    assert.equal(result.documents[0].content, "{not valid json}");
+  } finally {
+    cleanup(fixture);
+  }
+});
