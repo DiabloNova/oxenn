@@ -228,7 +228,7 @@ test("rechecks partial-clone safety when a checkout path is replaced", (t) => {
       import assert from "node:assert/strict";
       import fs from "node:fs";
       import { execFileSync } from "node:child_process";
-      const [{ acquireDocuments }] = await Promise.all([import(${JSON.stringify(moduleUrl)})]);
+      const { acquireDocuments } = await import(${JSON.stringify(moduleUrl)});
       const [fullCheckout, replacementCheckout, bareRepository, catalogBlobSha] = process.argv.slice(1);
       acquireDocuments({ repositoryRoot: fullCheckout, sourceIds: [] });
       fs.rmSync(fullCheckout, { recursive: true, force: true });
@@ -245,7 +245,6 @@ test("rechecks partial-clone safety when a checkout path is replaced", (t) => {
         () => execFileSync("git", ["--no-lazy-fetch", "cat-file", "-e", catalogBlobSha], {
           cwd: fullCheckout, stdio: "ignore",
         }),
-        "the rejected acquisition must not lazily fetch the missing catalog blob",
       );
     `;
     execFileSync(process.execPath, [
