@@ -86,12 +86,13 @@ function ensureLazyFetchSafety(cwd) {
 }
 function runGit(args, cwd, maxBuffer = 1024 * 1024) {
   ensureLazyFetchSafety(cwd);
+  const gitArgs = partialCloneChecks.get(cwd) ? ["--no-lazy-fetch", ...args] : args;
   try {
-    return execFileSync("git", args, {
+    return execFileSync("git", gitArgs, {
       cwd,
       encoding: null,
       maxBuffer,
-      env: { ...process.env, GIT_NO_REPLACE_OBJECTS: "1", GIT_NO_LAZY_FETCH: "1" },
+      env: { ...process.env, GIT_NO_REPLACE_OBJECTS: "1" },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
