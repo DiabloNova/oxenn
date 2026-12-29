@@ -577,6 +577,7 @@ export function GuidedBrandOnboarding() {
     setStep((current) => Math.max(0, current - 1));
   };
 
+  // Competitor discovery is advisory: zero results or an unavailable provider must not block onboarding.
   const finish = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (competitorSearchBusy) return;
