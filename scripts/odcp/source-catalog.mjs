@@ -29,7 +29,7 @@ function hasOnlyKeys(value, allowed) {
   return isRecord(value) && Object.keys(value).every((key) => allowed.has(key));
 }
 
-export function validateSourceCatalog(catalog, { resolveBlobSha } = {}) {
+export function validateSourceCatalog(catalog, { resolveBlobSha, resolveObjectType } = {}) {
   const errors = [];
   if (!isRecord(catalog)) return ["catalog must be an object"];
   const topKeys = new Set([
@@ -52,6 +52,18 @@ export function validateSourceCatalog(catalog, { resolveBlobSha } = {}) {
       !SHA_RE.test(repository.baseCommitSha ?? "")) {
     errors.push("repository identity or baseCommitSha is invalid");
   }
+  if (isRecord(repository) && SHA_RE.test(repository.baseCommitSha ?? "") &&
+      typeof resolveObjectType === "function") {
+    let baseObjectType;
+    try {
+      baseObjectType = resolveObjectType(repository.baseCommitSha);
+    } catch {
+      baseObjectType = null;
+    }
+    if (baseObjectType !== "commit") {
+      errors.push("repository.baseCommitSha must identify a Git commit");
+    }
+  }
   const policy = catalog.authorityPolicy;
   if (!hasOnlyKeys(policy, new Set(["repositoryPath", "repositoryBlobSha", "steleProjectSlug"]))) {
     errors.push("authorityPolicy contains unknown or missing properties");
@@ -72,6 +84,17 @@ export function validateSourceCatalog(catalog, { resolveBlobSha } = {}) {
       actualPolicyBlobSha = resolveBlobSha(repository.baseCommitSha, policy.repositoryPath);
     } catch {
       actualPolicyBlobSha = null;
+    }
+    if (actualPolicyBlobSha && typeof resolveObjectType === "function") {
+      let policyObjectType;
+      try {
+        policyObjectType = resolveObjectType(actualPolicyBlobSha);
+      } catch {
+        policyObjectType = null;
+      }
+      if (policyObjectType !== "blob") {
+        errors.push("authorityPolicy.repositoryPath must resolve to a Git blob");
+      }
     }
     if (actualPolicyBlobSha !== policy.repositoryBlobSha) {
       errors.push("authorityPolicy.repositoryBlobSha does not match the pinned Git tree");
@@ -130,6 +153,17 @@ export function validateSourceCatalog(catalog, { resolveBlobSha } = {}) {
           actualBlobSha = resolveBlobSha(source.version.commitSha, source.stableId);
         } catch {
           actualBlobSha = null;
+        }
+        if (actualBlobSha && typeof resolveObjectType === "function") {
+          let sourceObjectType;
+          try {
+            sourceObjectType = resolveObjectType(actualBlobSha);
+          } catch {
+            sourceObjectType = null;
+          }
+          if (sourceObjectType !== "blob") {
+            errors.push(`${prefix}.version.blobSha must identify a Git blob`);
+          }
         }
         if (actualBlobSha !== source.version.blobSha) {
           errors.push(`${prefix}.version.blobSha does not match the pinned Git tree`);
@@ -198,6 +232,7 @@ function main() {
   const catalog = JSON.parse(fs.readFileSync(absolutePath, "utf8"));
   const errors = validateSourceCatalog(catalog, {
     resolveBlobSha: (commitSha, repositoryPath) => git(["rev-parse", `${commitSha}:${repositoryPath}`]),
+    resolveObjectType: (objectSha) => git(["cat-file", "-t", objectSha]),
   });
   if (errors.length) {
     process.stderr.write(`ODCP source catalog invalid:\n- ${errors.join("\n- ")}\n`);
