@@ -119,6 +119,16 @@ test("rejects stale or mismatched blob SHA against the pinned Git tree", () => {
   assert.ok(errors.some((error) => /does not match the pinned Git tree/.test(error)));
 });
 
+
+test("rejects an authority-policy blob SHA that differs from the pinned Git tree", () => {
+  const result = catalog();
+  const errors = validateSourceCatalog(result, {
+    resolveBlobSha: (_commitSha, repositoryPath) =>
+      repositoryPath === result.authorityPolicy.repositoryPath ? "c".repeat(40) : blobSha
+  });
+  assert.ok(errors.includes("authorityPolicy.repositoryBlobSha does not match the pinned Git tree"));
+});
+
 test("rejects unsupported source kinds", () => {
   const source = { ...repositorySource(), kind: "remote_url" };
   const errors = validateSourceCatalog(catalog([source]));

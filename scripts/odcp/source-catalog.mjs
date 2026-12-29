@@ -62,6 +62,21 @@ export function validateSourceCatalog(catalog, { resolveBlobSha } = {}) {
       policy.steleProjectSlug !== "oxenn-59hxc") {
     errors.push("authorityPolicy metadata is invalid");
   }
+  if (isRecord(policy) && isRecord(repository) &&
+      SHA_RE.test(repository.baseCommitSha ?? "") &&
+      isSafeRepositoryPath(policy.repositoryPath) &&
+      SHA_RE.test(policy.repositoryBlobSha ?? "") &&
+      typeof resolveBlobSha === "function") {
+    let actualPolicyBlobSha;
+    try {
+      actualPolicyBlobSha = resolveBlobSha(repository.baseCommitSha, policy.repositoryPath);
+    } catch {
+      actualPolicyBlobSha = null;
+    }
+    if (actualPolicyBlobSha !== policy.repositoryBlobSha) {
+      errors.push("authorityPolicy.repositoryBlobSha does not match the pinned Git tree");
+    }
+  }
   if (typeof catalog.exclusionPolicy !== "string" || !catalog.exclusionPolicy.trim()) {
     errors.push("exclusionPolicy is required");
   }
