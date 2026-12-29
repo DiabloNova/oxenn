@@ -169,8 +169,7 @@ test("rejects tree objects used as authority-policy or document blobs", () => {
     authorityPolicy: {
       ...catalog().authorityPolicy,
       repositoryBlobSha: "d".repeat(40)
-    },
-    sources: undefined
+    }
   });
   const errors = validateSourceCatalog(result, {
     resolveBlobSha: (_commitSha, repositoryPath) =>
