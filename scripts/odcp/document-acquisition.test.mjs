@@ -192,6 +192,78 @@ test("does not lazily fetch missing objects from a promisor remote", (t) => {
   }
 });
 
+test("rechecks partial-clone safety when a checkout path is replaced", (t) => {
+  if (process.platform === "win32") {
+    t.skip("the Git version shim in this regression test requires a POSIX shell");
+    return;
+  }
+
+  const fixture = createFixture({
+    repoFiles: [{ path: "docs/odcp/offline.md", content: "locally committed source" }],
+  });
+  const bareRepository = fs.mkdtempSync(path.join(os.tmpdir(), "odcp-cache-promisor-remote-"));
+  const partialClone = fixture.root + "-replacement";
+  const shimDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "odcp-git-version-shim-"));
+  try {
+    const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    const gitShim = path.join(shimDirectory, "git");
+    fs.writeFileSync(
+      gitShim,
+      "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\n  printf 'git version 2.44.0\\n'\nelse\n  exec \"" + realGit + "\" \"$@\"\nfi\n",
+    );
+    fs.chmodSync(gitShim, 0o755);
+
+    execFileSync("git", ["init", "--bare", bareRepository], { encoding: "utf8", stdio: "ignore" });
+    git(bareRepository, ["config", "uploadpack.allowFilter", "true"]);
+    git(fixture.root, ["remote", "add", "origin", bareRepository]);
+    git(fixture.root, ["push", "--quiet", "origin", "HEAD:refs/heads/main"]);
+    git(bareRepository, ["symbolic-ref", "HEAD", "refs/heads/main"]);
+
+    const catalogBlobSha = git(
+      fixture.root,
+      ["rev-parse", "HEAD:docs/architecture/ODCP_SOURCE_CATALOG.json"],
+    );
+    const moduleUrl = new URL("./document-acquisition.mjs?checkout-cache-regression", import.meta.url).href;
+    const childScript = `
+      import assert from "node:assert/strict";
+      import fs from "node:fs";
+      import { execFileSync } from "node:child_process";
+      const [{ acquireDocuments }] = await Promise.all([import(${JSON.stringify(moduleUrl)})]);
+      const [fullCheckout, replacementCheckout, bareRepository, catalogBlobSha] = process.argv.slice(1);
+      acquireDocuments({ repositoryRoot: fullCheckout, sourceIds: [] });
+      fs.rmSync(fullCheckout, { recursive: true, force: true });
+      execFileSync("git", [
+        "clone", "--quiet", "--filter=blob:none", "--no-checkout",
+        "file://" + bareRepository, replacementCheckout,
+      ], { stdio: ["ignore", "pipe", "pipe"] });
+      fs.renameSync(replacementCheckout, fullCheckout);
+      assert.throws(
+        () => acquireDocuments({ repositoryRoot: fullCheckout, sourceIds: [] }),
+        /Git 2.45 or newer is required for offline document acquisition in partial clones/,
+      );
+      assert.throws(
+        () => execFileSync("git", ["--no-lazy-fetch", "cat-file", "-e", catalogBlobSha], {
+          cwd: fullCheckout, stdio: "ignore",
+        }),
+        "the rejected acquisition must not lazily fetch the missing catalog blob",
+      );
+    `;
+    execFileSync(process.execPath, [
+      "--input-type=module", "-e", childScript,
+      fixture.root, partialClone, bareRepository, catalogBlobSha,
+    ], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: shimDirectory + path.delimiter + process.env.PATH },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } finally {
+    cleanup(fixture);
+    fs.rmSync(bareRepository, { recursive: true, force: true });
+    fs.rmSync(partialClone, { recursive: true, force: true });
+    fs.rmSync(shimDirectory, { recursive: true, force: true });
+  }
+});
+
 test("reads pinned Git content rather than modified working-tree files", () => {
   const fixture = createFixture({ repoFiles: [{ path: "docs/odcp/immutable.md", content: "committed source" }] });
   try {
