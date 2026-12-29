@@ -352,9 +352,9 @@ export function GuidedBrandOnboarding() {
   };
 
   const searchCompetitors = useCallback(async () => {
+    if (competitorSearchInFlight.current) return;
     setCompetitorSearchError("");
     setCompetitorSearchSummary("");
-    if (competitorSearchInFlight.current) return;
     if (
       !draft.brandName.trim() || !draft.businessSector ||
       !validWebsiteUrl(draft.websiteUrl) || !isValidCountryName(draft.country)
