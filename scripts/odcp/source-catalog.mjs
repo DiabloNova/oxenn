@@ -21,7 +21,7 @@ function isRecord(value) {
 function isSafeRepositoryPath(value) {
   if (typeof value !== "string" || value.length === 0 || value.trim() !== value) return false;
   if (value.startsWith("/") || /^[A-Za-z]:/.test(value) || value.includes("\\") ||
-      /[\\u0000-\\u001f]/.test(value)) return false;
+      value.split("").some((character) => character.charCodeAt(0) < 32)) return false;
   return value.split("/").every((part) => part.length > 0 && part !== "." && part !== "..");
 }
 
@@ -152,7 +152,7 @@ export function validateSourceCatalog(catalog, { resolveBlobSha } = {}) {
   } else {
     const excludedIds = new Set();
     for (const [index, item] of catalog.exclusions.entries()) {
-      if (!isRecord(item) || !hasOnlyKeys(item, new Set(["stableId", "reason")) ||
+      if (!isRecord(item) || !hasOnlyKeys(item, new Set(["stableId", "reason"])) ||
           typeof item.stableId !== "string" || !item.stableId.trim() ||
           typeof item.reason !== "string" || !item.reason.trim()) {
         errors.push(`exclusions[${index}] is invalid`);
@@ -179,11 +179,11 @@ function main() {
     resolveBlobSha: (commitSha, repositoryPath) => git(["rev-parse", `${commitSha}:${repositoryPath}`]),
   });
   if (errors.length) {
-    process.stderr.write(`ODCP source catalog invalid:\\n- ${errors.join("\\n- ")}\\n`);
+    process.stderr.write(`ODCP source catalog invalid:\n- ${errors.join("\n- ")}\n`);
     process.exitCode = 1;
     return;
   }
-  process.stdout.write(`${JSON.stringify(catalog, null, 2)}\\n`);
+  process.stdout.write(`${JSON.stringify(catalog, null, 2)}\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(process.cwd(), "scripts/odcp/source-catalog.mjs")) {
