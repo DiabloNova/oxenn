@@ -228,7 +228,7 @@ test('a current negative-review approval supersedes historical approvals for the
     reviewedAt: '2026-12-27T09:00:00.000Z',
   };
   const historical = {
-    id: 'NR-FR01-OLD', requirementId: 'FR-01', reviewedAgainstCommitSha: 'a'.repeat(40),
+    id: 'NR-FR01-OLD', requirementId: 'FR-01', reviewedAgainstCommitSha: 'b'.repeat(40),
     reviewedBy: 'previous-reviewer', reviewedAt: '2026-12-26T09:00:00.000Z',
     rationale: 'Earlier review before the latest repository changes.',
   };
@@ -250,7 +250,7 @@ test('a historical negative-review approval without a current-head approval rema
     reviewedAt: '2026-12-27T09:00:00.000Z',
   };
   const historical = {
-    id: 'NR-FR01-OLD', requirementId: 'FR-01', reviewedAgainstCommitSha: 'a'.repeat(40),
+    id: 'NR-FR01-OLD', requirementId: 'FR-01', reviewedAgainstCommitSha: 'b'.repeat(40),
     reviewedBy: 'previous-reviewer', reviewedAt: '2026-12-26T09:00:00.000Z',
     rationale: 'Earlier review before the latest repository changes.',
   };
@@ -287,7 +287,7 @@ test('negative-review attestation IDs remain unique across historical and curren
     reviewedAt: '2026-12-27T09:00:00.000Z',
   };
   const historical = {
-    id: 'NR-FR01-SHARED', requirementId: 'FR-01', reviewedAgainstCommitSha: 'a'.repeat(40),
+    id: 'NR-FR01-SHARED', requirementId: 'FR-01', reviewedAgainstCommitSha: 'b'.repeat(40),
     reviewedBy: 'previous-reviewer', reviewedAt: '2026-12-26T09:00:00.000Z',
     rationale: 'Earlier review before the latest repository changes.',
   };
