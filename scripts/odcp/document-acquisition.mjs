@@ -251,8 +251,8 @@ export function acquireDocuments({
     if (!Array.isArray(sourceIds) || sourceIds.some((id) => typeof id !== "string" || !id.trim())) {
       fail("sourceIds must be an array of non-empty source IDs");
     }
-    if (new Set(sourceIds).size !== sourceIds.length) fail("sourceIds contains duplicates");
     if (sourceIds.length > DOCUMENT_ACQUISITION_LIMITS.maxSources) fail("selection exceeds the maximum source count");
+    if (new Set(sourceIds).size !== sourceIds.length) fail("sourceIds contains duplicates");
     const selected = new Set(sourceIds);
     const known = new Set(catalog.sources.map((source) => source.id));
     for (const id of selected) {

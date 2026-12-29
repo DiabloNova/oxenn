@@ -430,3 +430,17 @@ test("acquires JSON as inert text without parsing it in P1.2", () => {
     cleanup(fixture);
   }
 });
+
+
+test("enforces the per-document size limit for caller-supplied Stele snapshots", () => {
+  const fixture = createFixture({ steleIds: [{ id: "DOC-314", version: 1 }] });
+  try {
+    const oversized = makeSteleSnapshot(fixture.steleSources[0], "x".repeat(DOCUMENT_ACQUISITION_LIMITS.maxDocumentBytes + 1));
+    assert.throws(
+      () => acquireDocuments({ repositoryRoot: fixture.root, steleSnapshots: [oversized] }),
+      /per-document size limit/,
+    );
+  } finally {
+    cleanup(fixture);
+  }
+});
