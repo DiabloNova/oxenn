@@ -703,10 +703,10 @@ export function GuidedBrandOnboarding() {
               <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "نام برند شما چیست؟" : "What is your Brand name?"}</h2>
               <p className="text-sm text-[var(--text-muted)]">{isFa ? "نام اصلی و نام‌های جایگزین را ثبت کنید؛ نام‌های جایگزین برند مستقل ایجاد نمی‌کنند." : "Add the canonical name and any aliases. Aliases do not create separate Brands."}</p>
             </div>
-            <label className="block space-y-2">
+            <label htmlFor="brand-name" className="block space-y-2">
               <span className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "نام اصلی برند" : "Canonical Brand name"}</span>
               <div className="flex gap-2">
-                <input className={inputClass} value={draft.brandName} onChange={(event) => update("brandName", event.target.value)} maxLength={160} required />
+                <input id="brand-name" className={inputClass} value={draft.brandName} onChange={(event) => update("brandName", event.target.value)} maxLength={160} required />
                 <button type="button" onClick={() => update("brandName", suggestedName)} disabled={!suggestedName} className="shrink-0 rounded-xl border border-[var(--border)] px-3 text-xs font-bold text-[var(--text-secondary)] disabled:opacity-40" title={isFa ? "استفاده از نام پیشنهادی وب‌سایت" : "Use Website name suggestion"}>↵</button>
               </div>
               {suggestedName && <p className="text-xs text-[var(--text-muted)]">{isFa ? "پیشنهاد بر اساس دامنه:" : "Suggested from domain:"} {suggestedName}</p>}
@@ -750,13 +750,13 @@ export function GuidedBrandOnboarding() {
               </div>
             </fieldset>
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-2">
+              <label htmlFor="brand-country" className="space-y-2">
                 <span className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "کشور محل تأسیس" : "Country of establishment"}</span>
-                <input className={inputClass} value={draft.country} onChange={(event) => update("country", event.target.value)} maxLength={120} required />
+                <input id="brand-country" className={inputClass} value={draft.country} onChange={(event) => update("country", event.target.value)} maxLength={120} required />
               </label>
-              <label className="space-y-2">
+              <label htmlFor="brand-primary-language" className="space-y-2">
                 <span className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "زبان اصلی" : "Primary language"}</span>
-                <select className={inputClass} value={draft.primaryLanguage} onChange={(event) => update("primaryLanguage", event.target.value as Draft["primaryLanguage"])}>
+                <select id="brand-primary-language" className={inputClass} value={draft.primaryLanguage} onChange={(event) => update("primaryLanguage", event.target.value as Draft["primaryLanguage"])}>
                   {languages.map((item) => <option key={item.value} value={item.value}>{isFa ? item.fa : item.en}</option>)}
                 </select>
               </label>

@@ -44,7 +44,7 @@ async function advanceToCompetitors(locale: "en" | "fa") {
   const isFa = locale === "fa";
   const nextLabel = isFa ? "بعدی" : "Continue";
 
-  await screen.findByText(isFa ? "مرحله ۱ از ۵" : "Step 1 of 5");
+  await screen.findByText(isFa ? "مرحله 1 از ۵" : "Step 1 of 5");
   fireEvent.click(screen.getByRole("button", { name: nextLabel }));
 
   fireEvent.change(screen.getByPlaceholderText("https://example.com"), {
