@@ -165,9 +165,9 @@ test("does not lazily fetch missing objects from a promisor remote", (t) => {
   const version = execFileSync("git", ["--version"], { encoding: "utf8" });
   const match = /\bgit version (\d+)\.(\d+)/.exec(version);
   const supportsNoLazyFetch = match &&
-    (Number(match[1]) > 2 || (Number(match[1]) === 2 && Number(match[2]) >= 44));
+    (Number(match[1]) > 2 || (Number(match[1]) === 2 && Number(match[2]) >= 45));
   if (!supportsNoLazyFetch) {
-    t.skip("Git --no-lazy-fetch is supported by Git 2.44 and newer");
+    t.skip("Git --no-lazy-fetch is supported by Git 2.45 and newer");
     return;
   }
   const fixture = createFixture({ repoFiles: [{ path: "docs/odcp/offline.md", content: "locally committed source" }] });

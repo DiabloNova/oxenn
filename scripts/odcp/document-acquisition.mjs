@@ -78,9 +78,9 @@ function isPartialClone(cwd) {
 function ensureLazyFetchSafety(cwd) {
   if (partialCloneChecks.has(cwd)) return;
   const version = getGitVersion(cwd);
-  const supportsNoLazyFetch = version.major > 2 || (version.major === 2 && version.minor >= 44);
+  const supportsNoLazyFetch = version.major > 2 || (version.major === 2 && version.minor >= 45);
   if (!supportsNoLazyFetch && isPartialClone(cwd)) {
-    fail("Git 2.44 or newer is required for offline document acquisition in partial clones");
+    fail("Git 2.45 or newer is required for offline document acquisition in partial clones");
   }
   partialCloneChecks.set(cwd, supportsNoLazyFetch);
 }
