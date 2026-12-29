@@ -36,7 +36,7 @@
     "platform-admin:migrate": "pnpm exec tsx scripts/platform-admin/migrate.ts",
     "platform-admin:bootstrap": "pnpm exec tsx scripts/platform-admin/bootstrap-first-admin.ts",
     "platform-admin:generate": "pnpm exec drizzle-kit generate --config drizzle.platform-admin.config.ts",
-    "test:odcp": "node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/source-catalog.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/repository-understanding.test.mjs scripts/odcp/reconcile.test.mjs",
+    "test:odcp": "node --test scripts/odcp/contracts.test.mjs scripts/odcp/source-inventory.test.mjs scripts/odcp/source-catalog.test.mjs scripts/odcp/repository-inventory.test.mjs scripts/odcp/repository-understanding.test.mjs scripts/odcp/reconcile.test.mjs scripts/odcp/document-structure.test.mjs",
     "odcp:inventory": "node scripts/odcp/repository-inventory.mjs",
     "odcp:reconcile": "node scripts/odcp/reconcile.mjs",
     "odcp:understand": "node scripts/odcp/repository-understanding.mjs",
