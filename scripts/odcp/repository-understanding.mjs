@@ -345,8 +345,9 @@ export function buildRepositoryUnderstanding({
     new Set(inventory.files.map((file) => file.path)).size === inventory.files.length;
   const skippedEntriesValid = Array.isArray(inventory?.skippedEntries) &&
     inventory.skippedEntries.every((entry) => entry && typeof entry === 'object' &&
-      safeRepositoryPath(entry.path) && typeof entry.reason === 'string' && entry.reason.length > 0);
-  if (!inventory || inventory.schemaVersion !== 2 || inventory.revision?.binding !== 'COMMIT_BOUND' ||
+      safeRepositoryPath(entry.path) && typeof entry.reason === 'string' && entry.reason.length > 0 &&
+      ['OUT_OF_SCOPE', 'IN_SCOPE_UNINSPECTED'].includes(entry.impact));
+  if (!inventory || inventory.schemaVersion !== 3 || inventory.revision?.binding !== 'COMMIT_BOUND' ||
       inventory.revision?.sourceCommitSha !== expectedHeadSha ||
       inventory.revision?.checkedOutCommitSha !== expectedHeadSha ||
       !SHA_PATTERN.test(inventory.revision?.analyzerRevisionSha || '') ||
