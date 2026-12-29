@@ -166,7 +166,7 @@ export default function PricingPage() {
 
       if (typeof window !== "undefined" && (window as unknown as { dataLayer?: Array<Record<string, unknown>> }).dataLayer) {
         (window as unknown as { dataLayer: Array<Record<string, unknown>> }).dataLayer.push({
-          event: "subscription_started",
+          event: "pricing_plan_selected",
           plan: selectedPlan,
           domain: targetDomain
         });
