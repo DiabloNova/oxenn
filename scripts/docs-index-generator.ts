@@ -25,7 +25,8 @@ const CATEGORY_MAP: Record<string, string> = {
   "security": "Security",
   "project": "Project",
   "features": "Features",
-  "database": "Database"
+  "database": "Database",
+  "investor_pitchdeck": "Investor Pitch Deck"
 };
 
 // Explicit locale labels for documents whose source heading is not bilingual.

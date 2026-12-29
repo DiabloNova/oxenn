@@ -22,7 +22,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Missing slug' }, { status: 400 });
   }
 
-  const document = DOCS_INDEX.find((entry) => entry.slug === slug);
+  // Preserve links emitted before the investor-pitchdeck directory spelling was corrected.
+  const legacySlugAliases: Record<string, string> = {
+    investor_pichdeck: 'investor_pitchdeck',
+    'investor_pichdeck-investor_content': 'investor_pitchdeck-investor_content',
+  };
+  const canonicalSlug = legacySlugAliases[slug] ?? slug;
+  const document = DOCS_INDEX.find((entry) => entry.slug === canonicalSlug);
   if (!document?.path) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }

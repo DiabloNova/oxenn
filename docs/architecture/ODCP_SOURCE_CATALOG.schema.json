@@ -1,0 +1,294 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ODCP Explicit Source Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "catalogId",
+    "metadataOnly",
+    "repository",
+    "authorityPolicy",
+    "exclusionPolicy",
+    "sources",
+    "exclusions"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "catalogId": {
+      "const": "ODCP_SOURCE_CATALOG"
+    },
+    "metadataOnly": {
+      "const": true
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "owner",
+        "name",
+        "defaultBranch",
+        "baseCommitSha"
+      ],
+      "properties": {
+        "owner": {
+          "const": "DiabloNova"
+        },
+        "name": {
+          "const": "oxenn"
+        },
+        "defaultBranch": {
+          "const": "main"
+        },
+        "baseCommitSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        }
+      }
+    },
+    "authorityPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repositoryPath",
+        "repositoryBlobSha",
+        "steleProjectSlug"
+      ],
+      "properties": {
+        "repositoryPath": {
+          "const": "docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+        },
+        "repositoryBlobSha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "steleProjectSlug": {
+          "const": "oxenn-59hxc"
+        }
+      }
+    },
+    "exclusionPolicy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "stableId",
+              "version",
+              "language",
+              "owner",
+              "status",
+              "sourceLocation",
+              "authorityClass",
+              "provenance"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^repo:.+"
+              },
+              "kind": {
+                "const": "repository_document"
+              },
+              "stableId": {
+                "type": "string",
+                "pattern": "^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*[\\u0000-\\u001F])(?!.*(?:^|/)\\.\\.?(/|$))(?!.*//)(?!.*\\/$)(?!\\s)(?!.*\\s$).+$"
+              },
+              "version": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "commitSha",
+                  "blobSha"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "git-commit"
+                  },
+                  "commitSha": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{40}$"
+                  },
+                  "blobSha": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{40}$"
+                  }
+                }
+              },
+              "language": {
+                "enum": [
+                  "en",
+                  "fa"
+                ]
+              },
+              "owner": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "historical",
+                  "needs-review",
+                  "superseded"
+                ]
+              },
+              "sourceLocation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "authorityClass": {
+                "type": "string",
+                "minLength": 1
+              },
+              "provenance": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "authorityPolicyPath",
+                  "authorityPolicyBlobSha",
+                  "registrationBasis"
+                ],
+                "properties": {
+                  "authorityPolicyPath": {
+                    "const": "docs/architecture/ODCP_SOURCE_AUTHORITY.md"
+                  },
+                  "authorityPolicyBlobSha": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{40}$"
+                  },
+                  "registrationBasis": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "stableId",
+              "version",
+              "language",
+              "owner",
+              "status",
+              "sourceLocation",
+              "authorityClass",
+              "provenance"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^stele:DOC-[0-9]+$"
+              },
+              "kind": {
+                "const": "stele_document"
+              },
+              "stableId": {
+                "type": "string",
+                "pattern": "^DOC-[0-9]+$"
+              },
+              "version": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "number"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "stele-node-version"
+                  },
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "language": {
+                "enum": [
+                  "en",
+                  "fa"
+                ]
+              },
+              "owner": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "historical",
+                  "needs-review",
+                  "superseded"
+                ]
+              },
+              "sourceLocation": {
+                "type": "string",
+                "pattern": "^https://app\\.stele-ai\\.dev/p/oxenn-59hxc/nodes/DOC-[0-9]+$"
+              },
+              "authorityClass": {
+                "type": "string",
+                "minLength": 1
+              },
+              "provenance": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "projectSlug",
+                  "registrationBasis"
+                ],
+                "properties": {
+                  "projectSlug": {
+                    "const": "oxenn-59hxc"
+                  },
+                  "registrationBasis": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "exclusions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stableId",
+          "reason"
+        ],
+        "properties": {
+          "stableId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
