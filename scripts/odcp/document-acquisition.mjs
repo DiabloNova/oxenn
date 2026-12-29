@@ -38,7 +38,6 @@ function isSafeRepositoryPath(value) {
 }
 
 let cachedGitVersion;
-const partialCloneChecks = new Map();
 function getGitVersion(cwd) {
   if (cachedGitVersion) return cachedGitVersion;
   let output;
@@ -76,17 +75,16 @@ function isPartialClone(cwd) {
   });
 }
 function ensureLazyFetchSafety(cwd) {
-  if (partialCloneChecks.has(cwd)) return;
   const version = getGitVersion(cwd);
   const supportsNoLazyFetch = version.major > 2 || (version.major === 2 && version.minor >= 45);
   if (!supportsNoLazyFetch && isPartialClone(cwd)) {
     fail("Git 2.45 or newer is required for offline document acquisition in partial clones");
   }
-  partialCloneChecks.set(cwd, supportsNoLazyFetch);
+  return supportsNoLazyFetch;
 }
 function runGit(args, cwd, maxBuffer = 1024 * 1024) {
-  ensureLazyFetchSafety(cwd);
-  const gitArgs = partialCloneChecks.get(cwd) ? ["--no-lazy-fetch", ...args] : args;
+  const supportsNoLazyFetch = ensureLazyFetchSafety(cwd);
+  const gitArgs = supportsNoLazyFetch ? ["--no-lazy-fetch", ...args] : args;
   try {
     return execFileSync("git", gitArgs, {
       cwd,
