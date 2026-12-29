@@ -1,17 +1,18 @@
 # ODCP P1.3 — Structural Parsing Execution Report
 
 **Roadmap:** DOC-314 / ODCP-MASTER-ROADMAP-001 v1.0  
-**Execution task:** TASK-335  
+**Execution task:** TASK-335 (remains in progress; full verification is incomplete)  
 **Repository:** DiabloNova/oxenn  
 **Branch:** feat/odcp-p1-3-structural-parsing-2026-12-29  
 **Base:** main@5fb743efb3e6ded4eafcc6d14ad4558102414c8e  
+**Implementation snapshot before this report update:** bc706fea61ff907aa11c0f8755e3b37105195e89  
 **Scope:** P1.3 structural parsing only
 
 ## Implementation
 
 Implemented a pure in-memory parser for acquired Markdown and JSON document records. The module emits ordered structural blocks, headings, nested lists, tables, JSON-pointer nodes, and typed markers with source offsets and line spans. It preserves the original source text, does not translate or normalize source content, treats code fences as inert, and fails closed on malformed structures, duplicate JSON keys, duplicate requirement definitions, conflicting source metadata, unsupported formats, invalid Unicode, NUL characters, inconsistent byte metadata, and resource-limit violations.
 
-No dependency was added. No product/runtime/UI/API/database/schema/migration/secret/CI-workflow/production code was changed. No source body was persisted or logged. No PR, merge, or deployment was created.
+No dependency was added. The branch changes exactly the six authorized paths: the parser module, its test file, package.json's test:odcp script, the structural-parsing architecture note, the architecture index, and this execution report. No product/runtime/UI/API/database/schema/migration/secret/CI-workflow/production code was changed. No source body was persisted or logged. No PR, merge, or deployment was created.
 
 ## Dependency boundary
 
@@ -19,10 +20,16 @@ P1.2 is present on PR #250 but remains unmerged. At execution start, main was ve
 
 ## Verification
 
-Focused parser tests were run in an isolated Node.js 22.16.0 scratch harness because this execution environment did not provide a real repository checkout. Result: 13 passed, 0 failed, 0 skipped. The RED phase was observed before the implementation existed; the GREEN run passed after implementation.
+Focused parser tests were run in an isolated Node.js 22.16.0 scratch harness using content whose Git blob SHAs were checked against the committed parser and test files. Result: 13 passed, 0 failed, 0 skipped. The RED phase was observed before the implementation existed; the GREEN run passed after implementation. Node syntax checks also passed.
 
-pnpm test:odcp, pnpm lint, pnpm typecheck, and the repository build were not run locally because a real checkout and installed repository dependencies were unavailable in this execution environment. No claim is made that those checks passed. GitHub Actions evidence, if triggered by the branch commit, must be recorded separately and does not replace missing local verification.
+A real repository checkout was unavailable in this execution environment; the attempted read-only Git remote check could not resolve github.com. Therefore pnpm test:odcp, pnpm lint, pnpm typecheck, and the repository build were not run locally. No claim is made that those checks passed.
+
+The repository CI workflow is configured for pushes to main and pull requests targeting main; it does not run on this feature-branch push. No GitHub Actions run was returned for the branch head. The branch's combined status currently contains Vercel deployment failures reporting a build-rate-limit upgrade URL; these are not test or lint results and are not represented as such. A pull request was not opened because this task did not authorize one.
+
+## Repository state
+
+At verification, the branch compared against main as 6 commits ahead and 0 behind. The compare listed exactly the six authorized paths. The base main commit was unchanged. No PR was opened, no merge was performed, and no deployment was requested.
 
 ## Disposition
 
-**INCOMPLETE — implementation and isolated focused tests are present; full-checkout verification and P1.2 integration remain outstanding.** No PR or merge is authorized by this task.
+**INCOMPLETE — implementation and isolated focused tests are present; full-checkout verification and P1.2 integration remain outstanding.** Keep TASK-335 open until repository-level verification can be performed on an authorized checkout or CI workflow.
