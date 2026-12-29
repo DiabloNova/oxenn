@@ -58,21 +58,33 @@ function isPartialClone(cwd) {
   try {
     output = execFileSync(
       "git",
-      ["config", "--local", "--get-regexp", "^(extensions\\.partialclone|remote\\..*\\.promisor)$"],
-      { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
+      [
+        "config",
+        "--includes",
+        "--null",
+        "--get-regexp",
+        "^(extensions\\.partialclone|remote\\..*\\.(promisor|partialclonefilter))$",
+      ],
+      { cwd, encoding: null, stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
     );
   } catch (error) {
     if (error?.status === 1) return false;
-    fail("unable to inspect Git partial-clone configuration");
+    fail("unable to inspect effective Git partial-clone configuration");
   }
-  return output.split(/\r?\n/).some((line) => {
-    const separator = line.indexOf(" ");
-    if (separator < 0) return false;
-    const key = line.slice(0, separator).toLowerCase();
-    const value = line.slice(separator + 1).trim().toLowerCase();
-    return (key === "extensions.partialclone" && value.length > 0) ||
-      (/^remote\..*\.promisor$/.test(key) && ["true", "yes", "on", "1"].includes(value));
-  });
+
+  for (const record of output.toString("utf8").split("\0")) {
+    if (!record) continue;
+    const separator = record.indexOf("\n");
+    if (separator < 0) fail("unable to parse effective Git partial-clone configuration");
+
+    const key = record.slice(0, separator).toLowerCase();
+    const value = record.slice(separator + 1).trim().toLowerCase();
+    if (key === "extensions.partialclone" && value.length > 0) return true;
+    if (/^remote\..*\.partialclonefilter$/.test(key) && value.length > 0) return true;
+    if (/^remote\..*\.promisor$/.test(key) &&
+        !["false", "no", "off", "0"].includes(value)) return true;
+  }
+  return false;
 }
 function ensureLazyFetchSafety(cwd) {
   const version = getGitVersion(cwd);
