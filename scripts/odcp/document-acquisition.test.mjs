@@ -228,10 +228,18 @@ test("rejects Git 2.44 promisor filters supplied by included configuration befor
     git(partialClone, ["config", "--local", "--unset-all", "remote.origin.partialclonefilter"]);
     assert.throws(() => git(partialClone, ["config", "--local", "--get-regexp", "^remote\\.origin\\.(promisor|partialclonefilter)$"]));
 
-    const includedConfig = path.join(configDirectory, "included-config");
-    const globalConfig = path.join(configDirectory, "global-config");
-    fs.writeFileSync(includedConfig, '[remote "origin"]\n\tpartialclonefilter = blob:none\n');
-    fs.writeFileSync(globalConfig, "[include]\n\tpath = " + JSON.stringify(includedConfig) + "\n");
+    const filterConfig = path.join(configDirectory, "included-filter-config");
+    const promisorConfig = path.join(configDirectory, "included-promisor-config");
+    const globalIncludeConfig = path.join(configDirectory, "global-include-config");
+    const globalIncludeIfConfig = path.join(configDirectory, "global-include-if-config");
+    fs.writeFileSync(filterConfig, '[remote "origin"]\n\tpartialclonefilter = blob:none\n');
+    fs.writeFileSync(promisorConfig, '[remote "origin"]\n\tpromisor = true\n');
+    fs.writeFileSync(globalIncludeConfig, "[include]\n\tpath = " + JSON.stringify(filterConfig) + "\n");
+    fs.writeFileSync(
+      globalIncludeIfConfig,
+      '[includeIf "gitdir:' + path.join(partialClone, ".git") + '"]\n\tpath = ' +
+        JSON.stringify(promisorConfig) + "\n",
+    );
 
     const catalogBlobSha = git(fixture.root, ["rev-parse", "HEAD:docs/architecture/ODCP_SOURCE_CATALOG.json"]);
     const moduleUrl = new URL("./document-acquisition.mjs?included-promisor-regression", import.meta.url).href;
@@ -243,14 +251,20 @@ test("rejects Git 2.44 promisor filters supplied by included configuration befor
       'assert.throws(() => acquireDocuments({ repositoryRoot: checkout, sourceIds: [] }), /Git 2.45 or newer is required for offline document acquisition in partial clones/);',
       'assert.throws(() => execFileSync(gitBinary, ["--no-lazy-fetch", "cat-file", "-e", catalogBlob], { cwd: checkout, stdio: "ignore" }));',
     ].join("\n");
-    execFileSync(process.execPath, [
-      "--input-type=module", "-e", childScript,
-      moduleUrl, partialClone, realGit, catalogBlobSha,
-    ], {
-      encoding: "utf8",
-      env: { ...process.env, PATH: shimDirectory + path.delimiter + process.env.PATH, GIT_CONFIG_GLOBAL: globalConfig },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    for (const globalConfig of [globalIncludeConfig, globalIncludeIfConfig]) {
+      execFileSync(process.execPath, [
+        "--input-type=module", "-e", childScript,
+        moduleUrl, partialClone, realGit, catalogBlobSha,
+      ], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: shimDirectory + path.delimiter + process.env.PATH,
+          GIT_CONFIG_GLOBAL: globalConfig,
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    }
   } finally {
     cleanup(fixture);
     fs.rmSync(bareRepository, { recursive: true, force: true });
