@@ -4,10 +4,9 @@ visibility: internal
 
 # Oxenn Development Control Plane (ODCP) — Architecture
 
-**Version:** 0.1.0  
-**Status:** Initial implementation architecture for PR #222  
-**Initial source-audit baseline:** PR #222 branch at `39285bcca82fcc49bdfafdc2a413d78da63fe163` (before ODCP implementation commits)  
-**Implementation branch:** `productization/phase-1-ws0-baseline-2026-12-17`; the live head is tracked by PR #222 and must not be inferred from the audit baseline  
+**Version:** 0.2.0  
+**Status:** Phase 0 governance and baseline foundation completed; initial ODCP implementation remains manual-only  
+**Initial source-audit baseline:** `39285bcca82fcc49bdfafdc2a413d78da63fe163` (pre-implementation repository snapshot)  
 **Architecture class:** Internal engineering control plane; not a customer-facing Oxenn product domain  
 **Execution policy:** Manual-only; no autopilot
 
@@ -22,7 +21,7 @@ ODCP is not:
 - a new customer-facing service, dashboard, billing product, or runtime dependency;
 - a claim that all current Oxenn product capabilities are implemented.
 
-The initial implementation extends the evidence foundation already introduced by PR #222. It deliberately starts with deterministic contracts and evidence collection rather than an autonomous agent framework, new database, microservice, or orchestration dependency.
+The initial implementation builds on the repository's delivery-contract and evidence-classification foundation. It deliberately starts with deterministic contracts and evidence collection rather than an autonomous agent framework, new database, microservice, or orchestration dependency.
 
 ## 2. Product context and authoritative inputs
 
@@ -64,18 +63,18 @@ The market documents identify physical-product sellers, digital-product sellers,
 
 | Concern | Canonical authority | ODCP treatment |
 |---|---|---|
-| Product requirements and MVP acceptance | `docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md` and owner decisions KNOW-66, KNOW-25, KNOW-64 | Read as normative intent; do not infer implementation |
-| Product domain and technical target architecture | `docs/architecture/OXENN_PRODUCT_ARCHITECTURE.md` and relevant owner-approved Stele decisions | Use as target architecture; revalidate dated repository baselines |
-| Product narrative for investors | `docs/investor_pichdeck/investor_content/` (actual checked-in path) | Use as product-context and communication evidence; it does not silently supersede the canonical specification |
+| Functional MVP requirements and acceptance | `docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md` | Normative for functional MVP acceptance; its contents are not evidence of implementation |
+| Product domain and technical target architecture | `docs/architecture/OXENN_PRODUCT_ARCHITECTURE.md` | Target architecture to reconcile against current repository evidence; not proof of implementation |
+| Product narrative for investors | `docs/investor_pitchdeck/investor_content/` (actual checked-in path) | Use as product-context and communication evidence; it does not silently supersede the canonical specification |
 | Investor package supplements | `docs/business/investor/` | Supporting context; check date and status before relying on claims |
-| Strategic market/product sequence | `docs/investor_pichdeck/investor_content/09-roadmap.md` | Strategic sequencing, not a calendar or engineering task graph |
-| Product progress narrative | `docs/investor_pichdeck/investor_content/10-progress.md` | Claims must be checked against commit-specific repository and CI evidence |
-| Engineering delivery decisions and dependencies | Stele project `oxenn-59hxc` | Shared decision/task graph; preserve IDs and provenance |
+| Strategic market/product sequence | `docs/investor_pitchdeck/investor_content/09-roadmap.md` | Strategic sequencing, not a calendar or engineering task graph |
+| Product progress narrative | `docs/investor_pitchdeck/investor_content/10-progress.md` | Claims must be checked against commit-specific repository and CI evidence |
+| ODCP engineering architecture and development decisions | Only Stele documents created specifically for ODCP in project `oxenn-59hxc` | Preserve ODCP document IDs and provenance; do not consult unrelated Stele product/task records or synchronize automatically |
 | Source code and repository structure | Git commit/tree in `DiabloNova/oxenn` | Ground truth for repository reality at that commit |
 | Verification | GitHub Actions runs, test results, and explicitly authorized runtime evidence | Record exact run/commit/environment; skipped is not passed |
 | Change proposal and review | GitHub pull requests and review threads | PR is the review boundary; no agent merge |
 
-The investor-content folder name in the repository is currently `investor_pichdeck/investor_content`, not the hyphenated path used in the request. ODCP references the checked-in path without renaming it in this change.
+The canonical investor-content directory is `docs/investor_pitchdeck/investor_content/`; ODCP references this exact checked-in path.
 
 ### 2.3 Conflict handling
 
@@ -109,17 +108,26 @@ Stele is the existing durable graph for decisions, tasks, risks, and project rel
 
 ### 4.2 Repository Reality & Evidence Collector
 
-Collects commit-specific, deterministic facts from:
-- repository paths and ownership boundaries;
-- Next.js Route Handlers and exported HTTP methods;
-- module-level Server Actions;
-- background job declarations;
-- Drizzle schema declarations and migration metadata;
-- repositories, services, providers, adapters, and integrations;
-- tests and CI workflows;
-- PR changed paths and review state.
+Collects deterministic, commit-bound repository facts through two complementary collectors:
 
-The PR #222 Product Readiness Evidence Report is the first collector. Its current scope is intentionally narrower than a semantic call graph or runtime inventory. Static scans must disclose detection limits and must never promote a heuristic match into proof of behavior.
+- the Product Readiness Evidence Report for changed paths and CI evidence;
+- `scripts/odcp/repository-inventory.mjs` for a bounded static inventory of repository files and declarations.
+
+The repository inventory traverses the exact source snapshot and covers project configuration, documentation, App Router route handlers and exported HTTP methods, module-level Server Actions, exported Inngest function declarations, Drizzle tables/enums, migrations, services, repositories, provider adapters, UI/application code, tests, scripts, and CI workflows. Each file record includes a repository-relative path, category, byte size, SHA-256 hash, scan status, and limited declaration hints. Its revision contract separately records the verified source snapshot, trusted analyzer revision, tested CI commit (which may be GitHub's synthetic merge commit in PR CI), and comparison base. The source checkout is verified with `git rev-parse HEAD` before inventory generation.
+
+The collector emits metadata only; it does not emit source bodies, follow symlinks, read excluded sensitive filenames or the three internal-only investor financial drafts, execute application code, invoke providers, or access runtime systems. It enforces a 2 MiB per-file limit, a 50,000-file limit, and a 50 MiB total-byte budget. Truncated or unbound snapshots are not complete evidence.
+
+Static declaration matching is navigation evidence, not proof of behavior. It does not prove route reachability, authorization, persistence, tenant isolation, scheduler registration, migration application, test success, or production readiness. Requirement mappings are maintained separately and must be explicitly human-reviewed.
+
+### 4.2.1 Repository Understanding & Dependency Impact
+
+The initial Repository Understanding Engine consumes the commit-bound inventory and parses inspected JavaScript/TypeScript modules with the repository's installed TypeScript compiler API. It builds a metadata-only graph of source-file nodes and statically resolved edges for imports, type imports, re-exports, import types, literal dynamic imports, and literal require calls. Resolution uses the checked-in `tsconfig.json`, including the `@/*` alias, and classifies local files, external packages, Node built-ins, unresolved references, and non-literal loads separately.
+
+The Dependency & Impact stage obtains changed paths from an exact base/head Git comparison and traverses reverse local import edges to report direct and transitive dependents. Project-wide configuration changes are signaled separately. The report is bound to the same source head as the inventory and records inventory/configuration/manifest hashes. It emits paths, line numbers, hashes, module specifiers, and diagnostic metadata only; source bodies are not included and source code is never executed.
+
+The initial graph is a **static module dependency graph**, not a function call graph, runtime execution graph, or complete domain dependency model. It does not yet infer Drizzle/SQL table relationships, API request/response contracts, event payload producer/consumer relationships, framework-generated wiring, dependency injection, reflection, or test-to-capability coverage. An impacted dependent is a candidate for review, not proof of behavioral regression. Unresolved and non-literal references remain visible and prevent an overconfident completeness claim.
+
+The implementation is read-only, bounded (20,000 source nodes and 200,000 edges), uses the TypeScript dependency already present in the project, and adds no runtime dependency or privileged operation. Its machine-readable contract is `ODCP_REPOSITORY_UNDERSTANDING.schema.json`.
 
 ### 4.3 Evidence Ledger
 
@@ -133,6 +141,8 @@ An evidence record has a stable ID and, where applicable:
 - observed timestamp and optional expiry/freshness policy; the default age window is finite (30 days), invalid age-policy input falls back to that default, and `Infinity` is permitted only as an explicit durable-evidence policy;
 - result: supports, contradicts, or inconclusive;
 - scope, environment, method, limitations, and sanitized details.
+
+`recordedAtCommitSha` is deliberately not part of the source evidence record or its schema. It is derived by the Reconciliation Engine from the trusted, complete Git history of the evidence source. For every non-empty evidence set, the engine requires a full trusted source commit and non-shallow history; it identifies the unique commit that introduced each exact record, verifies that commit is an ancestor of the trusted source commit, and checks that the historical evidence document contains exactly one matching record. Commit-scoped evidence must have a recording commit distinct from its `subjectCommitSha`. The derived SHA is emitted only in the matching `ODCP_RECONCILIATION.json` report record as `recordedAtCommitSha`. Although the report schema allows `null` structurally, a non-empty record without valid derived provenance fails evidence validation; `null` is not a successful provenance state. Never copy this output-only field back into `ODCP_VERIFIED_EVIDENCE.json`.
 
 Evidence is immutable once published. Corrections create a superseding record. Evidence tied to an older commit becomes stale when the relevant source or dependency changes. Runtime evidence is environment-specific and never inferred from CI.
 
@@ -149,7 +159,9 @@ Compares approved intent, Stele task state, repository inventory, verification e
 - `PR_CONFLICT`
 - `STALE_EVIDENCE`
 
-Each finding includes affected requirement/task IDs, source references, confidence, last-checked commit, impact, and recommended next investigation. A recommendation is not a task authorization.
+The first deterministic implementation compares the Product Specification's functional acceptance rows (FR-XX) with a strict, human-reviewed mapping registry, the exact-PR-head repository inventory, and workflow-level CI provenance. It reports unmapped requirements, explicitly reviewed requirements with no implementation found, invalid mappings, missing mapped paths, incomplete/stale inventory, stale or contradictory evidence, and supported evidence. A `reviewed_no_implementation` result is emitted only when the human review is bound to the exact target commit and a complete inventory for that commit is validated; stale reviews, skipped paths, and size-limited files cannot support a no-implementation conclusion. It is distinct from `unmapped` and never creates Verified Evidence. Workflow-level CI success is never treated as requirement-level proof. The initial registry intentionally leaves all FR-01 through FR-11 unmapped until each mapping is reviewed; this is an explicit unknown state, not a claim that no implementation exists. The Repository Understanding artifact adds a separate, commit-bound static module graph and reverse import-impact report; these edges are structural evidence only and do not automatically satisfy a requirement or establish behavior.
+
+Each finding includes affected requirement IDs and evidence references. The initial slice does not yet reconcile Stele task records, documentation claims, dependency graph edges, architecture conflicts, or runtime traces. These remain subsequent integrations. A recommendation is not a task authorization.
 
 ### 4.5 Dependency-Aware Planner
 
@@ -226,35 +238,73 @@ The owner selected LangGraph as the orchestration direction for Oxenn AI workflo
 - Preserve failures, skipped checks, and missing evidence as distinct outcomes.
 - Require final diff and repository-state review before task completion.
 
-## 8. Initial implementation in PR #222
+## 8. Implemented foundation and Phase 0 closeout
 
-This PR is the first bounded ODCP foundation, not a complete autonomous development system:
-1. Retain the Product Readiness Evidence Report as the initial repository collector.
-2. Improve static route inventory to recognize destructured Next.js handler exports.
-3. Introduce a machine-readable delivery-graph contract with strict manual-only execution semantics.
-4. Add deterministic validation for unique task IDs, safe repository paths, valid risk classes, required acceptance/verification criteria, dependency references, and DAG cycles.
-5. Add pure readiness/evidence classification functions with tests. No LLM is permitted to set authorization or evidence state.
-6. Run the contract tests in the existing CI evidence job.
+The initial ODCP delivery-contract and evidence-classification foundation is present in the repository. The implemented baseline includes:
 
-No database, microservice, new dependency, customer-facing runtime behavior, production integration, or automatic code execution is introduced.
+1. The owner-source authority boundary and the canonical `docs/investor_pitchdeck/investor_content/` path.
+2. Strict delivery-graph, task-dependency, readiness, and evidence-freshness contracts.
+3. A deterministic repository inventory with commit binding, file hashes, categories, declaration hints, bounded scanning, and a machine-readable schema.
+4. Focused tests for route-method exports, Server Actions, Inngest declarations, Drizzle objects, deterministic output, sensitive-name exclusions, symlink handling, size/file limits, and unbound evidence.
+5. Independent CI collection of repository inventory, repository understanding, reconciliation, and a revision-bound evidence manifest.
+6. Deterministic FR-XX reconciliation, strict mapping/report schemas, human-reviewed mapping records, and commit-bound reconciliation output.
+7. Explicit handling of `unmapped` and `reviewed_no_implementation`; no acceptance is inferred from paths, declarations, or workflow-level CI.
+8. A bounded TypeScript AST module graph, package-reference classification, and reverse dependency-impact report.
+9. Read-only collectors and reconciliation, separate from task selection, authorization, code execution, and release operations.
+
+### Phase 0 exit assessment
+
+**Phase 0 — Governance, authority, and baseline stabilization: COMPLETE.** The owner approved the Phase 0 exit on 2026-12-29 after the final external dependencies recorded in the P0.6 approval packet were resolved or clarified.
+
+| Exit item | Final disposition |
+|---|---|
+| P0.1 — Roadmap and governance registration | Satisfied by owner-approved ODCP-MASTER-ROADMAP-001 v1.0 (Stele DOC-314/DOC-315; KNOW-316). |
+| P0.2 — Source authority registry | Satisfied for ODCP scope. The owner clarified that approved ODCP reference documents govern ODCP development; unrelated Stele product records are not implicitly authoritative. |
+| P0.3 — Commit-bound repository baseline | Completed and recorded in DOC-318, with workstation/runtime/production inspection limits retained as explicit unknowns. |
+| P0.4 — Existing capability inventory | Completed as a commit-bound snapshot in DOC-322. |
+| P0.5 — Governance threat model | Completed at policy/source level in DOC-321 v3; technical enforcement surfaces not inspected remain unknown. |
+| P0.6 — Baseline approval gate | Reconciliation and exit packet recorded in DOC-325 v3; the owner subsequently approved the Phase 0 exit. |
+
+The three previously tracked exit blockers are dispositioned as follows:
+
+- **C-01 — Source-authority boundary:** resolved by the owner's clarification recorded in DOC-326; ODCP-specific approved reference documents are the operative development authority.
+- **C-02 — Evidence-recording contract mismatch:** resolved in the merged repository change. The source evidence record omits `recordedAtCommitSha`; reconciliation derives and reports that provenance from trusted Git history.
+- **C-03 — PR #245 review disposition:** resolved by merge. The merged change adds commit-bound `reviewed_no_implementation` attestations and preserves fail-closed inventory completeness checks.
+
+The merged implementation is on `main` at `f583f0233de73b0afcf82879e74ae845f6a4faac` (2026-12-29). The merge-commit checks for Build and Test, Unit Tests, ODCP PR Analyzer Tests, Isolation Suite, Product Readiness Evidence Report, and ODCP Source Evidence completed successfully. Separate Vercel deployment status failures were observed and are not represented as successful deployments or runtime-readiness evidence.
+
+Phase 0 completion closes the governance and baseline gate only. It does not establish that FR-01 through FR-11 are implemented or verified, does not remove the recorded inspection limitations, does not change the manual-only execution policy, and does not authorize Phase 1 work or a particular P1.1 scope.
 
 ## 9. Acceptance criteria
 
 - ODCP is explicitly separated from the customer product architecture.
-- Current product requirements and the investor product narrative are reconciled without allowing investor copy to silently override the canonical Product Specification.
-- Stele remains the durable task/decision graph; GitHub remains the source of repository and PR truth.
-- Evidence records are commit/environment-bound and freshness-aware.
-- Capability status is orthogonal across implementation, verification, runtime, freshness, and release.
+- The product/business portfolio source hierarchy is explicit; the Product Specification remains normative for functional MVP acceptance.
+- Stele is consulted for ODCP only through documents created specifically for ODCP architecture and development.
+- Repository inventory is deterministic for a fixed tree and bounded by explicit scan limits.
+- Every inventory records and verifies the exact source snapshot, trusted analyzer revision, tested CI commit, and base SHA as separate identities.
+- File observations include SHA-256 hashes when files are within the configured inspection limit.
+- Source bodies, sensitive filename patterns, the three internal-only investor financial drafts, dependency/build directories, and symlink targets are excluded.
+- Route methods, Server Actions, Inngest declarations, and Drizzle objects are labeled as static hints, never runtime proof.
+- Missing roots, skipped files, oversized files, unbound revisions, and truncated scans remain explicit.
+- The inventory conforms to the versioned JSON Schema and focused Node tests pass.
+- Repository Understanding validates the inventory's source-head binding and emits no source bodies.
+- The module graph uses the checked-in TypeScript configuration and identifies imports, re-exports, import types, literal dynamic imports, and literal require references.
+- Local, external, built-in, unresolved, and non-literal module references remain distinct.
+- Dependency impact is derived from an exact base/head change set and reports direct and transitive reverse import dependents.
+- Missing change evidence, parse diagnostics, unresolved references, skipped source files, and analysis limits are represented as partial/incomplete evidence, not success.
+- ODCP Evidence and Product Readiness run in independent jobs. CI uses the trusted base-revision analyzer when it is available and retains the bounded no-secrets bootstrap path only for a baseline where the analyzer is not yet present. Artifacts identify source, tested, analyzer, and base revisions.
+- The reconciliation report parses every functional acceptance row in the normative Product Specification and validates a one-to-one mapping registry.
+- Requirement-to-code mappings require a recorded human review, rationale, exact repository paths, and revision-aware evidence.
+- Workflow-level CI evidence is bound to the exact tested commit (the synthetic merge commit for PR CI) and never upgrades a requirement to supported.
+- Missing mappings, missing paths, incomplete/truncated/stale inventory, stale evidence, contradictions, and unknown states remain distinct.
 - Unknown, stale, contradictory, skipped, failed, mock, and live states remain distinct.
 - Task dependencies are validated as a DAG.
 - No task is executable without explicit owner authorization.
 - R3/R4 work requires additional human approval.
 - No agent framework, database, service, or production credential is added.
-- The existing PR #222 changes are preserved and the final diff is limited to ODCP plus its directly coupled evidence-collector improvement.
-
 ## 10. Known limitations and next decisions
 
-The initial code validates a delivery contract and classifies supplied evidence; it does not yet synchronize Stele automatically, construct a complete TypeScript semantic graph, infer requirement-to-code traceability, run agents, or collect runtime/production evidence. These are later phases and require separately scoped implementation.
+The initial code validates delivery contracts, inventories the repository, builds a bounded TypeScript AST module-import graph, computes reverse import impact for changed paths, and reconciles explicit Product Specification mappings against repository and evidence snapshots. It does not yet construct a complete semantic/call/data-flow graph, infer database/API/event/business relationships, synchronize Stele, automatically discover or approve requirement-to-code traceability, reconcile all roadmap and architecture claims, run agents, or collect runtime/production evidence. Domain-specific extractors and independent behavioral verification remain later, separately scoped phases.
 
 Before any autonomous execution is even considered, the owner must separately approve:
 - the exact agent runtime and model/provider policy;
