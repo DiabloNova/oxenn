@@ -71,7 +71,8 @@ function catalog(sources = [repositorySource(), steleSource()], overrides = {}) 
 test("accepts explicit repository and ODCP Stele metadata without document bodies", () => {
   const result = catalog();
   assert.deepEqual(validateSourceCatalog(result, {
-    resolveBlobSha: () => blobSha
+    resolveBlobSha: () => blobSha,
+    resolveObjectType: (objectSha) => objectSha === commitSha ? "commit" : "blob"
   }), []);
   assert.equal(JSON.stringify(result).includes("content"), false);
 });
@@ -117,7 +118,8 @@ test("rejects stale or mismatched blob SHA against the pinned Git tree", () => {
   const result = catalog();
   const errors = validateSourceCatalog(result, {
     resolveBlobSha: (_commitSha, repositoryPath) =>
-      repositoryPath === result.authorityPolicy.repositoryPath ? blobSha : "c".repeat(40)
+      repositoryPath === result.authorityPolicy.repositoryPath ? blobSha : "c".repeat(40),
+    resolveObjectType: (objectSha) => objectSha === commitSha ? "commit" : "blob"
   });
   assert.ok(errors.includes("sources[0].version.blobSha does not match the pinned Git tree"));
 });
@@ -126,7 +128,8 @@ test("rejects an authority-policy blob SHA that differs from the pinned Git tree
   const result = catalog();
   const errors = validateSourceCatalog(result, {
     resolveBlobSha: (_commitSha, repositoryPath) =>
-      repositoryPath === result.authorityPolicy.repositoryPath ? "c".repeat(40) : blobSha
+      repositoryPath === result.authorityPolicy.repositoryPath ? "c".repeat(40) : blobSha,
+    resolveObjectType: (objectSha) => objectSha === commitSha ? "commit" : "blob"
   });
   assert.ok(errors.includes("authorityPolicy.repositoryBlobSha does not match the pinned Git tree"));
 });
@@ -180,14 +183,41 @@ test("rejects tree objects used as authority-policy or document blobs", () => {
   assert.ok(errors.includes("sources[0].version.blobSha must identify a Git blob"));
 });
 
-test("schema accepts safe Unicode and space-containing repository paths", () => {
+test("schema and runtime validator accept and reject the same repository paths", () => {
   const schema = JSON.parse(fs.readFileSync(new URL("../../docs/architecture/ODCP_SOURCE_CATALOG.schema.json", import.meta.url), "utf8"));
   const pattern = new RegExp(schema.properties.sources.items.oneOf[0].properties.stableId.pattern);
-  assert.match("docs/project/tasks/critical/RLS/brain²/audit_1.0.1.4.md", pattern);
-  assert.match("docs/project/architecture notes.md", pattern);
-  assert.doesNotMatch("../private.md", pattern);
-  assert.doesNotMatch("docs//private.md", pattern);
-  assert.doesNotMatch("docs/../private.md", pattern);
+  const paths = [
+    ["docs/project/tasks/critical/RLS/brain²/audit_1.0.1.4.md", true],
+    ["docs/project/architecture notes.md", true],
+    ["docs/valid/nested-file.md", true],
+    ["../private.md", false],
+    ["docs//private.md", false],
+    ["docs/../private.md", false],
+    ["/etc/passwd", false],
+    ["C:/secret.md", false],
+    ["docs\\\\secret.md", false],
+    ["docs/file.md\\n", false],
+    [" docs/file.md", false],
+    ["docs/file.md ", false],
+    ["docs/", false]
+  ];
+
+  for (const [repositoryPath, expected] of paths) {
+    const source = repositorySource({
+      id: `repo:${repositoryPath}`,
+      stableId: repositoryPath,
+      sourceLocation: repositoryPath
+    });
+    const errors = validateSourceCatalog(catalog([source]));
+    const runtimeAccepts = !errors.includes("sources[0].stableId is not a safe repository-relative path");
+    assert.equal(pattern.test(repositoryPath), expected, `schema result for ${JSON.stringify(repositoryPath)}`);
+    assert.equal(runtimeAccepts, expected, `runtime result for ${JSON.stringify(repositoryPath)}`);
+  }
+});
+
+test("requires an object-type resolver whenever Git blob resolution is enabled", () => {
+  const errors = validateSourceCatalog(catalog(), { resolveBlobSha: () => blobSha });
+  assert.ok(errors.includes("resolveObjectType is required when resolveBlobSha is provided"));
 });
 
 test("rejects unknown repository and authority-policy metadata", () => {
