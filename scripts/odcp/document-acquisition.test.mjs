@@ -192,6 +192,74 @@ test("does not lazily fetch missing objects from a promisor remote", (t) => {
   }
 });
 
+test("rejects Git 2.44 promisor filters supplied by included configuration before lazy fetching", (t) => {
+  if (process.platform === "win32") {
+    t.skip("the Git version shim in this regression test requires a POSIX shell");
+    return;
+  }
+
+  const fixture = createFixture({
+    repoFiles: [{ path: "docs/odcp/offline.md", content: "locally committed source" }],
+  });
+  const bareRepository = fs.mkdtempSync(path.join(os.tmpdir(), "odcp-included-promisor-remote-"));
+  const partialClone = fixture.root + "-included-filter";
+  const configDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "odcp-included-git-config-"));
+  const shimDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "odcp-included-git-shim-"));
+  try {
+    const realGit = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    const gitShim = path.join(shimDirectory, "git");
+    fs.writeFileSync(
+      gitShim,
+      "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then\n  printf 'git version 2.44.0\\n'\nelse\n  exec \"" + realGit + "\" \"$@\"\nfi\n",
+    );
+    fs.chmodSync(gitShim, 0o755);
+
+    execFileSync(realGit, ["init", "--bare", bareRepository], { encoding: "utf8", stdio: "ignore" });
+    execFileSync(realGit, ["--git-dir", bareRepository, "config", "uploadpack.allowFilter", "true"]);
+    git(fixture.root, ["remote", "add", "origin", bareRepository]);
+    git(fixture.root, ["push", "--quiet", "origin", "HEAD:refs/heads/main"]);
+    execFileSync(realGit, ["--git-dir", bareRepository, "symbolic-ref", "HEAD", "refs/heads/main"]);
+    execFileSync(realGit, [
+      "clone", "--quiet", "--filter=blob:none", "--no-checkout",
+      "file://" + bareRepository, partialClone,
+    ], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+
+    git(partialClone, ["config", "--local", "--unset-all", "remote.origin.promisor"]);
+    git(partialClone, ["config", "--local", "--unset-all", "remote.origin.partialclonefilter"]);
+    assert.throws(() => git(partialClone, ["config", "--local", "--get-regexp", "^remote\\.origin\\.(promisor|partialclonefilter)$"]));
+
+    const includedConfig = path.join(configDirectory, "included-config");
+    const globalConfig = path.join(configDirectory, "global-config");
+    fs.writeFileSync(includedConfig, '[remote "origin"]\n\tpartialclonefilter = blob:none\n');
+    fs.writeFileSync(globalConfig, "[include]\n\tpath = " + JSON.stringify(includedConfig) + "\n");
+
+    const catalogBlobSha = git(fixture.root, ["rev-parse", "HEAD:docs/architecture/ODCP_SOURCE_CATALOG.json"]);
+    const moduleUrl = new URL("./document-acquisition.mjs?included-promisor-regression", import.meta.url).href;
+    const childScript = [
+      'import assert from "node:assert/strict";',
+      'import { execFileSync } from "node:child_process";',
+      'const { acquireDocuments } = await import(process.argv[1]);',
+      'const [checkout, gitBinary, catalogBlob] = process.argv.slice(2);',
+      'assert.throws(() => acquireDocuments({ repositoryRoot: checkout, sourceIds: [] }), /Git 2.45 or newer is required for offline document acquisition in partial clones/);',
+      'assert.throws(() => execFileSync(gitBinary, ["--no-lazy-fetch", "cat-file", "-e", catalogBlob], { cwd: checkout, stdio: "ignore" }));',
+    ].join("\n");
+    execFileSync(process.execPath, [
+      "--input-type=module", "-e", childScript,
+      moduleUrl, partialClone, realGit, catalogBlobSha,
+    ], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: shimDirectory + path.delimiter + process.env.PATH, GIT_CONFIG_GLOBAL: globalConfig },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } finally {
+    cleanup(fixture);
+    fs.rmSync(bareRepository, { recursive: true, force: true });
+    fs.rmSync(partialClone, { recursive: true, force: true });
+    fs.rmSync(configDirectory, { recursive: true, force: true });
+    fs.rmSync(shimDirectory, { recursive: true, force: true });
+  }
+});
+
 test("rechecks partial-clone safety when a checkout path is replaced", (t) => {
   if (process.platform === "win32") {
     t.skip("the Git version shim in this regression test requires a POSIX shell");
