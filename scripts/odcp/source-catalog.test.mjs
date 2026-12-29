@@ -141,3 +141,12 @@ test("rejects a source that is both included and explicitly excluded", () => {
   }));
   assert.ok(errors.some((error) => /also catalogued/.test(error)));
 });
+
+test("rejects unknown repository and authority-policy metadata", () => {
+  const result = catalog();
+  result.repository.unexpected = true;
+  result.authorityPolicy.unexpected = true;
+  const errors = validateSourceCatalog(result);
+  assert.ok(errors.some((error) => /repository contains unknown or missing properties/.test(error)));
+  assert.ok(errors.some((error) => /authorityPolicy contains unknown or missing properties/.test(error)));
+});

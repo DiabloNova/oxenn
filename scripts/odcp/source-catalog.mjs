@@ -42,6 +42,9 @@ export function validateSourceCatalog(catalog, { resolveBlobSha } = {}) {
   if (catalog.metadataOnly !== true) errors.push("metadataOnly must be true");
 
   const repository = catalog.repository;
+  if (!hasOnlyKeys(repository, new Set(["owner", "name", "defaultBranch", "baseCommitSha"]))) {
+    errors.push("repository contains unknown or missing properties");
+  }
   if (!isRecord(repository) ||
       repository.owner !== "DiabloNova" ||
       repository.name !== "oxenn" ||
@@ -50,6 +53,9 @@ export function validateSourceCatalog(catalog, { resolveBlobSha } = {}) {
     errors.push("repository identity or baseCommitSha is invalid");
   }
   const policy = catalog.authorityPolicy;
+  if (!hasOnlyKeys(policy, new Set(["repositoryPath", "repositoryBlobSha", "steleProjectSlug"]))) {
+    errors.push("authorityPolicy contains unknown or missing properties");
+  }
   if (!isRecord(policy) ||
       policy.repositoryPath !== "docs/architecture/ODCP_SOURCE_AUTHORITY.md" ||
       !SHA_RE.test(policy.repositoryBlobSha ?? "") ||
