@@ -75,12 +75,11 @@ function isPartialClone(cwd) {
   for (const record of output.toString("utf8").split("\0")) {
     if (!record) continue;
     const separator = record.indexOf("\n");
-    if (separator < 0) fail("unable to parse effective Git partial-clone configuration");
-
-    const key = record.slice(0, separator).toLowerCase();
-    const value = record.slice(separator + 1).trim().toLowerCase();
-    if (key === "extensions.partialclone" && value.length > 0) return true;
-    if (/^remote\..*\.partialclonefilter$/.test(key) && value.length > 0) return true;
+    const hasValue = separator >= 0;
+    const key = (hasValue ? record.slice(0, separator) : record).toLowerCase();
+    const value = hasValue ? record.slice(separator + 1).trim().toLowerCase() : "";
+    if (key === "extensions.partialclone") return true;
+    if (/^remote\..*\.partialclonefilter$/.test(key) && (!hasValue || value.length > 0)) return true;
     if (/^remote\..*\.promisor$/.test(key) &&
         !["false", "no", "off", "0"].includes(value)) return true;
   }
