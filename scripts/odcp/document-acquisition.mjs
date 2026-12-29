@@ -37,12 +37,61 @@ function isSafeRepositoryPath(value) {
   return value.split("/").every((part) => part.length > 0 && part !== "." && part !== "..");
 }
 
-function runGit(args, cwd, maxBuffer = 1024 * 1024) {
+let cachedGitVersion;
+const partialCloneChecks = new Map();
+function getGitVersion(cwd) {
+  if (cachedGitVersion) return cachedGitVersion;
+  let output;
   try {
-    return execFileSync("git", ["--no-replace-objects", "--no-lazy-fetch", ...args], {
+    output = execFileSync("git", ["--version"], {
+      cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
+    });
+  } catch {
+    fail("unable to determine the installed Git version");
+  }
+  const match = /\bgit version (\d+)\.(\d+)(?:\.(\d+))?/.exec(output);
+  if (!match) fail("unable to parse the installed Git version");
+  cachedGitVersion = { major: Number(match[1]), minor: Number(match[2]) };
+  return cachedGitVersion;
+}
+function isPartialClone(cwd) {
+  let output;
+  try {
+    output = execFileSync(
+      "git",
+      ["config", "--local", "--get-regexp", "^(extensions\\.partialclone|remote\\..*\\.promisor)$"],
+      { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
+    );
+  } catch (error) {
+    if (error?.status === 1) return false;
+    fail("unable to inspect Git partial-clone configuration");
+  }
+  return output.split(/\r?\n/).some((line) => {
+    const separator = line.indexOf(" ");
+    if (separator < 0) return false;
+    const key = line.slice(0, separator).toLowerCase();
+    const value = line.slice(separator + 1).trim().toLowerCase();
+    return (key === "extensions.partialclone" && value.length > 0) ||
+      (/^remote\..*\.promisor$/.test(key) && ["true", "yes", "on", "1"].includes(value));
+  });
+}
+function ensureLazyFetchSafety(cwd) {
+  if (partialCloneChecks.has(cwd)) return;
+  const version = getGitVersion(cwd);
+  const supportsNoLazyFetch = version.major > 2 || (version.major === 2 && version.minor >= 44);
+  if (!supportsNoLazyFetch && isPartialClone(cwd)) {
+    fail("Git 2.44 or newer is required for offline document acquisition in partial clones");
+  }
+  partialCloneChecks.set(cwd, supportsNoLazyFetch);
+}
+function runGit(args, cwd, maxBuffer = 1024 * 1024) {
+  ensureLazyFetchSafety(cwd);
+  try {
+    return execFileSync("git", args, {
       cwd,
       encoding: null,
       maxBuffer,
+      env: { ...process.env, GIT_NO_REPLACE_OBJECTS: "1", GIT_NO_LAZY_FETCH: "1" },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });

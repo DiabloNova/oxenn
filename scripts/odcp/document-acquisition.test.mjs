@@ -76,6 +76,7 @@ function createFixture({ repoFiles = [], steleIds = [], extraSources = [], extra
   git(root, ["init", "--quiet"]);
   git(root, ["config", "user.email", "odcp-test@example.invalid"]);
   git(root, ["config", "user.name", "ODCP test"]);
+  git(root, ["config", "core.autocrlf", "false"]);
   git(root, ["add", "--all"]);
   git(root, ["commit", "--quiet", "-m", "fixture source snapshot"]);
   const baseSha = git(root, ["rev-parse", "HEAD"]);
@@ -141,11 +142,12 @@ test("ignores Git replacement refs when resolving pinned repository documents", 
     repoFiles: [{ path: "docs/odcp/replaced.md", content: "original pinned content" }],
   });
   try {
+    const originalBlobSha = fixture.repositorySources[0].version.blobSha;
     fs.writeFileSync(path.join(fixture.root, "docs/odcp/replaced.md"), "replacement object content");
     git(fixture.root, ["add", "docs/odcp/replaced.md"]);
-    git(fixture.root, ["commit", "--quiet", "-m", "replacement commit"]);
-    const replacementSha = git(fixture.root, ["rev-parse", "HEAD"]);
-    git(fixture.root, ["replace", fixture.baseSha, replacementSha]);
+    git(fixture.root, ["commit", "--quiet", "-m", "replacement blob"]);
+    const replacementBlobSha = git(fixture.root, ["rev-parse", "HEAD:docs/odcp/replaced.md"]);
+    git(fixture.root, ["replace", originalBlobSha, replacementBlobSha]);
 
     const result = acquireDocuments({
       repositoryRoot: fixture.root,
@@ -156,6 +158,37 @@ test("ignores Git replacement refs when resolving pinned repository documents", 
     assert.equal(result.documents[0].version.commitSha, fixture.baseSha);
   } finally {
     cleanup(fixture);
+  }
+});
+
+test("does not lazily fetch missing objects from a promisor remote", (t) => {
+  const version = execFileSync("git", ["--version"], { encoding: "utf8" });
+  const match = /\bgit version (\d+)\.(\d+)/.exec(version);
+  const supportsNoLazyFetch = match &&
+    (Number(match[1]) > 2 || (Number(match[1]) === 2 && Number(match[2]) >= 44));
+  if (!supportsNoLazyFetch) {
+    t.skip("GIT_NO_LAZY_FETCH is supported by Git 2.44 and newer");
+    return;
+  }
+  const fixture = createFixture({ repoFiles: [{ path: "docs/odcp/offline.md", content: "locally committed source" }] });
+  const bareRepository = fs.mkdtempSync(path.join(os.tmpdir(), "odcp-promisor-remote-"));
+  const partialClone = fs.mkdtempSync(path.join(os.tmpdir(), "odcp-partial-clone-"));
+  try {
+    execFileSync("git", ["init", "--bare", bareRepository], { encoding: "utf8", stdio: "ignore" });
+    git(bareRepository, ["config", "uploadpack.allowFilter", "true"]);
+    git(fixture.root, ["remote", "add", "origin", bareRepository]);
+    git(fixture.root, ["push", "--quiet", "origin", "HEAD:refs/heads/main"]);
+    git(bareRepository, ["symbolic-ref", "HEAD", "refs/heads/main"]);
+    execFileSync("git", ["clone", "--quiet", "--filter=blob:none", "--no-checkout", "file://" + bareRepository, partialClone],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const catalogBlobSha = git(fixture.root, ["rev-parse", "HEAD:docs/architecture/ODCP_SOURCE_CATALOG.json"]);
+    assert.equal(git(partialClone, ["config", "--get", "remote.origin.promisor"]), "true");
+    assert.throws(() => acquireDocuments({ repositoryRoot: partialClone, sourceIds: [] }), /Git object lookup failed/);
+    assert.throws(() => git(partialClone, ["--no-lazy-fetch", "cat-file", "-e", catalogBlobSha]));
+  } finally {
+    cleanup(fixture);
+    fs.rmSync(bareRepository, { recursive: true, force: true });
+    fs.rmSync(partialClone, { recursive: true, force: true });
   }
 });
 
@@ -171,15 +204,24 @@ test("reads pinned Git content rather than modified working-tree files", () => {
   }
 });
 
-test("strips a leading UTF-8 BOM and preserves CRLF", () => {
-  const fixture = createFixture({
-    repoFiles: [{ path: "docs/odcp/bom.md", content: Buffer.from("\uFEFF# BOM\r\nBody\r\n", "utf8") }],
-  });
+test("strips a leading UTF-8 BOM and preserves CRLF with inherited autocrlf enabled", () => {
+  const globalConfigDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "odcp-git-global-config-"));
+  const globalConfigPath = path.join(globalConfigDirectory, "config");
+  fs.writeFileSync(globalConfigPath, "[core]\n\tautocrlf = true\n");
+  const previousGlobalConfig = process.env.GIT_CONFIG_GLOBAL;
+  process.env.GIT_CONFIG_GLOBAL = globalConfigPath;
+  let fixture;
   try {
+    fixture = createFixture({
+      repoFiles: [{ path: "docs/odcp/bom.md", content: Buffer.from("\uFEFF# BOM\r\nBody\r\n", "utf8") }],
+    });
     const result = acquireDocuments({ repositoryRoot: fixture.root });
     assert.equal(result.documents[0].content, "# BOM\r\nBody\r\n");
   } finally {
-    cleanup(fixture);
+    if (fixture) cleanup(fixture);
+    if (previousGlobalConfig === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+    else process.env.GIT_CONFIG_GLOBAL = previousGlobalConfig;
+    fs.rmSync(globalConfigDirectory, { recursive: true, force: true });
   }
 });
 
@@ -334,7 +376,7 @@ test("rejects snapshots for unselected sources and unknown or duplicate source I
       /absent from the catalog/,
     );
     assert.throws(
-      () => acquireDocuments({ repositoryRoot: fixture.root, sourceIds: ["repo:missing.md", "repo:missing.md"] }),
+      () => acquireDocuments({ repositoryRoot: fixture.root, sourceIds: ["stele:DOC-314", "stele:DOC-314"] }),
       /contains duplicates/,
     );
   } finally {

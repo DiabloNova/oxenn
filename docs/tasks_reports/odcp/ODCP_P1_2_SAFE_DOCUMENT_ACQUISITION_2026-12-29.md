@@ -6,7 +6,6 @@
 **Repository:** DiabloNova/oxenn  
 **Branch:** feat/odcp-p1-2-safe-document-acquisition-2026-12-29  
 **Base:** main at 5fb743efb3e6ded4eafcc6d14ad4558102414c8e  
-**Implementation and test commit:** b164ef9d48f6437b746565f0836d22cbd1ac46fb
 
 ## Status
 
@@ -30,7 +29,7 @@ Only explicitly catalogued, version-bound documents may be acquired. Acquisition
 
 - Repository documents are read from exact Git blobs at the catalogued commit and blob SHA. The catalog itself is read from the committed HEAD tree, not from a potentially modified working-tree file.
 - The catalog is validated by the existing source-catalog validator. Its pinned source commit must be an ancestor of the acquisition checkout.
-- Git path lookups use literal pathspecs. Unsafe paths, missing entries, mismatched blob identities, symbolic links, submodules, trees, and non-regular entries fail closed.
+- Git path lookups use literal pathspecs. Acquisition Git reads disable replacement refs and lazy fetching; the standalone source-catalog validator disables replacement refs. Git 2.44 or newer is required only for partial-clone acquisition; older Git versions are rejected for partial-clone acquisition while full clones remain supported. Unsafe paths, missing entries, mismatched blob identities, symbolic links, submodules, trees, and non-regular entries fail closed.
 - Stele documents require caller-supplied snapshots with exact catalogued document ID, node version, and canonical location. No network calls or automatic Stele synchronization are performed.
 - Repository formats are limited to UTF-8 Markdown and JSON. Stele snapshots are UTF-8 Markdown. A leading UTF-8 BOM is accepted; malformed UTF-8, unpaired Unicode surrogates, and NUL characters are rejected.
 - Content remains inert text. JSON and Markdown parsing, embedded code execution, macro handling, archives, and binary formats are outside P1.2.
@@ -43,13 +42,17 @@ Only explicitly catalogued, version-bound documents may be acquired. Acquisition
 
 - scripts/odcp/document-acquisition.mjs
 - scripts/odcp/document-acquisition.test.mjs
+- scripts/odcp/source-catalog.mjs
+- scripts/odcp/source-catalog.test.mjs
 - package.json
 - docs/architecture/ODCP_DOCUMENT_ACQUISITION.md
 - docs/architecture/README.md
 - docs/REPOSITORY_CONTEXT.md
 - docs/tasks_reports/odcp/ODCP_P1_2_SAFE_DOCUMENT_ACQUISITION_2026-12-29.md
+- .github/workflows/ci.yml
+- src/lib/docsIndex.ts
 
-No files are deleted. No dependencies, application runtime behavior, database objects, migrations, CI workflows, or production settings are changed.
+No files are deleted. No dependencies, application runtime behavior, database objects, migrations, or production settings are changed. The existing PR analyzer test step now runs the complete ODCP Node test suite.
 
 ## Tests and verification
 
@@ -58,8 +61,9 @@ No files are deleted. No dependencies, application runtime behavior, database ob
 - The isolated harness used a local reconstruction of the source-catalog validator contract. It was not a full Oxenn checkout and is not equivalent to running the repository's actual test script.
 - **NOT RUN:** pnpm test:odcp in a full repository checkout.
 - **NOT RUN:** pnpm lint and pnpm typecheck in a full repository checkout.
-- **NOT RUN:** GitHub Actions for the task branch. The branch commit has no associated push workflow run. The checked-in CI workflow triggers pushes only to main and pull requests targeting main.
-- The checked-in CI workflow does not currently invoke pnpm test:odcp. Its ODCP PR Analyzer Tests command omits both source-catalog tests and document-acquisition tests. CI configuration was not modified because it is outside the authorized file set.
+- **Previous-head CI evidence:** On commit d04348747da78ec026df242a3b89fe28dec33969, Typecheck, Lint, Build, Unit Tests, both PostgreSQL isolation jobs, ODCP PR Analyzer Tests, and ODCP Source Evidence passed. Build and Test failed only at generated-file drift verification because the two new documents were absent from `src/lib/docsIndex.ts`.
+- The previous CI run did not execute `scripts/odcp/document-acquisition.test.mjs`; the ODCP test step has now been changed to run `pnpm test:odcp`, which includes document acquisition and source-catalog validation tests.
+- Final-head `pnpm test:odcp`, lint, typecheck, build, and generated-file consistency verification remain pending the next CI run.
 - No full-checkout or branch-CI pass is claimed.
 
 ## Git and publication boundary
@@ -73,8 +77,7 @@ No files are deleted. No dependencies, application runtime behavior, database ob
 
 ## Remaining work
 
-1. Run pnpm test:odcp in a real Oxenn checkout.
-2. Run pnpm lint and pnpm typecheck in that checkout.
-3. Obtain branch-specific CI evidence without expanding the authorized scope.
-4. Re-inspect the final branch tree and report the exact verification results.
-5. Close TASK-333 only if all required verification succeeds; otherwise retain INCOMPLETE or BLOCKED with the precise limitation.
+1. Confirm the complete ODCP suite, including replacement-ref and partial-clone offline behavior, passes in CI.
+2. Confirm generated documentation metadata is synchronized and the full CI workflow passes.
+3. Re-inspect the final branch tree and report the exact verification results.
+4. Close TASK-333 only if all required verification succeeds; otherwise retain INCOMPLETE or BLOCKED with the precise limitation.

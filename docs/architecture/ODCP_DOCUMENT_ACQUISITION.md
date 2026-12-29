@@ -54,6 +54,8 @@ The limits are enforced before returning a result. The module fails closed rathe
 
 Repository paths must be safe repository-relative POSIX paths. Absolute paths, traversal segments, empty segments, backslashes, and control characters are rejected before Git tree lookup. Git pathspecs are treated literally.
 
+Acquisition Git reads disable replacement-object resolution and lazy fetching through Git's environment controls. The standalone source-catalog validator also disables replacement-object resolution so commit, tree, and blob identity checks use the original objects. Git 2.44 or newer is required only for partial-clone acquisition, because older Git versions ignore the lazy-fetch control. On older Git versions, a detected partial clone is rejected before object acquisition; full clones remain supported.
+
 Only fixed Git read commands are invoked through argument arrays without a shell. Acquired content is never passed to a shell, imported, evaluated, executed, or unpacked. No content-dependent command is constructed.
 
 ## 6. Privacy and exclusions
