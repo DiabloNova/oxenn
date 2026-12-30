@@ -156,11 +156,22 @@ export function restoreOnboardingDraft(
  * Restore the current user's draft independently from best-effort legacy cleanup.
  * A storage read failure is not evidence that the saved draft is invalid.
  */
-export function restoreOnboardingDraftFromStorage(
+export type OnboardingDraftRestorationStatus = "restored" | "empty" | "invalid" | "unavailable";
+
+export type OnboardingDraftRestorationResult = {
+  status: OnboardingDraftRestorationStatus;
+  draft: Draft;
+};
+
+/**
+ * Restore the current user's draft independently from best-effort legacy cleanup.
+ * A storage read failure is not evidence that the saved draft is invalid.
+ */
+export function restoreOnboardingDraftFromStorageResult(
   storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem">,
   draftStorageKey: string,
   fallback: Draft,
-): Draft {
+): OnboardingDraftRestorationResult {
   // Legacy data has no safely attributable owner; cleanup must never block draft recovery.
   try {
     storage.removeItem(LEGACY_STORAGE_KEY);
@@ -196,13 +207,13 @@ export function restoreOnboardingDraftFromStorage(
     raw = storage.getItem(draftStorageKey);
   } catch {
     // An inaccessible draft is not an invalid draft. Never delete it here.
-    return fallback;
+    return { status: "unavailable", draft: fallback };
   }
 
-  if (raw === null) return fallback;
+  if (raw === null) return { status: "empty", draft: fallback };
 
   const restored = restoreOnboardingDraft(raw, fallback);
-  if (restored) return restored;
+  if (restored) return { status: "restored", draft: restored };
 
   // Delete only after a successful read proves the stored envelope is invalid.
   try {
@@ -210,7 +221,18 @@ export function restoreOnboardingDraftFromStorage(
   } catch {
     // Best-effort cleanup only; the invalid value will be rejected again next time.
   }
-  return fallback;
+  return { status: "invalid", draft: fallback };
+}
+
+/**
+ * Preserve the original helper contract for existing call sites.
+ */
+export function restoreOnboardingDraftFromStorage(
+  storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem">,
+  draftStorageKey: string,
+  fallback: Draft,
+): Draft {
+  return restoreOnboardingDraftFromStorageResult(storage, draftStorageKey, fallback).draft;
 }
 
 const marketOptions: Array<{ value: MarketScope; fa: string; en: string; detailFa: string; detailEn: string }> = [
@@ -251,7 +273,11 @@ export function GuidedBrandOnboarding() {
   const routeLocale = pathname.split("/")[1] === "fa" ? "fa" : "en";
   const isFa = language === "fa";
   const [step, setStep] = useState(0);
-  const [restoredForUser, setRestoredForUser] = useState<string | null>(null);
+  const [restoration, setRestoration] = useState<{
+    userId: string;
+    storageKey: string;
+    status: OnboardingDraftRestorationStatus;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [existingWorkspaceDetected, setExistingWorkspaceDetected] = useState(false);
@@ -259,27 +285,36 @@ export function GuidedBrandOnboarding() {
   useEffect(() => {
     if (!userId || !draftStorageKey) return;
 
-    let restoredDraft = createDefaultDraft(language);
+    const fallback = createDefaultDraft(language);
+    let result: OnboardingDraftRestorationResult = { status: "unavailable", draft: fallback };
     try {
-      restoredDraft = restoreOnboardingDraftFromStorage(
+      result = restoreOnboardingDraftFromStorageResult(
         window.localStorage,
         draftStorageKey,
-        restoredDraft,
+        fallback,
       );
     } catch {
       // Access to localStorage itself can fail (for example, in restricted contexts).
-      // Preserve the fallback draft; never delete data when storage is unavailable.
+      // Preserve the fallback draft but do not authorize autosave.
     }
 
-    // The draft is restored only after mount and only for the current authenticated user.
+    // The draft is restored only after mount and only for the exact user/storage key.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDraft(restoredDraft);
+    setDraft(result.draft);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRestoredForUser(userId);
+    setRestoration({ userId, storageKey: draftStorageKey, status: result.status });
   }, [userId, draftStorageKey, language]);
 
+  const restorationMatchesCurrentKey =
+    Boolean(userId && draftStorageKey) &&
+    restoration !== null &&
+    restoration.userId === userId &&
+    restoration.storageKey === draftStorageKey;
+  const canAutosave =
+    restorationMatchesCurrentKey && restoration?.status !== "unavailable";
+
   useEffect(() => {
-    if (!userId || !draftStorageKey || restoredForUser !== userId) return;
+    if (!userId || !draftStorageKey || !canAutosave) return;
     try {
       const envelope: StoredDraftEnvelope = {
         version: 2,
@@ -290,7 +325,7 @@ export function GuidedBrandOnboarding() {
     } catch {
       // Browser storage is best-effort; server validation remains authoritative.
     }
-  }, [draft, draftStorageKey, restoredForUser, userId]);
+  }, [draft, draftStorageKey, canAutosave, userId]);
 
   const suggestedName = useMemo(() => suggestedNameFromUrl(draft.websiteUrl), [draft.websiteUrl]);
   const title = isFa ? "راه‌اندازی برند شما" : "Set up your brand";
@@ -416,7 +451,7 @@ export function GuidedBrandOnboarding() {
   const cardClass = "rounded-2xl border p-4 text-start transition-colors";
   const inputClass = "w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--sky-blue-500)] focus:ring-2 focus:ring-[var(--sky-blue-500)]/15";
 
-  if (!userId || restoredForUser !== userId) {
+  if (!userId || !restorationMatchesCurrentKey) {
     return <div className="flex min-h-[50vh] items-center justify-center text-sm text-[var(--text-muted)]">{isFa ? "در حال بازیابی فرم..." : "Restoring your form..."}</div>;
   }
 

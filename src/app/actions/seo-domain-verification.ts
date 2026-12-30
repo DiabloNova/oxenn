@@ -9,6 +9,7 @@ import {
   hashDomainVerificationSessionToken,
   verifyDomainVerificationToken,
 } from "@/features/seo/domain/domain-verification-challenge";
+import { consumeSeoDomainVerificationChallenge } from "@/features/seo/domain/consume-domain-verification-challenge";
 import { AuthorizationError, requireRole, requireWorkspaceSession } from "@/services/auth/authorization";
 import { getCookieStore } from "@/services/auth/session";
 import { mapErrorToResult } from "@/services/auth/error-mapping";
@@ -186,89 +187,18 @@ export async function confirmSeoDomainVerificationAction(input: unknown) {
 
       const client = TenantContextManager.getDbClient();
       if (!client) throw new Error("Database client unavailable in SEO tenant context");
-      const { rows } = await client.query(
-        `WITH active_organization AS MATERIALIZED (
-           SELECT organization.id
-           FROM organizations AS organization
-           WHERE organization.id = $2
-             AND organization.deleted_at IS NULL
-           FOR SHARE
-         ),
-         active_website AS MATERIALIZED (
-           SELECT website.id, website.domain
-           FROM websites AS website
-           INNER JOIN active_organization AS organization
-             ON organization.id = website.organization_id
-           WHERE website.id = $1
-             AND website.organization_id = $2
-             AND website.domain = $3
-             AND website.deleted_at IS NULL
-           FOR UPDATE OF website
-         ),
-         active_session AS MATERIALIZED (
-           SELECT active_session.token_hash
-           FROM sessions AS active_session
-           WHERE active_session.user_id = $5
-             AND active_session.token_hash = $6
-             AND active_session.workspace_id = $2
-             AND active_session.revoked_at IS NULL
-             AND active_session.expires_at > statement_timestamp()
-           FOR SHARE
-         ),
-         active_membership AS MATERIALIZED (
-           SELECT membership.user_id
-           FROM organization_members AS membership
-           INNER JOIN active_organization AS organization
-             ON organization.id = membership.organization_id
-           WHERE membership.user_id = $5
-             AND membership.organization_id = $2
-             AND membership.role IN ('workspace_admin', 'super_admin')
-           FOR SHARE OF membership
-         ),
-         consumed_challenge AS (
-           UPDATE domain_verification_challenges AS challenge
-           SET consumed_at = statement_timestamp()
-           FROM active_website
-           WHERE challenge.id = $4
-             AND challenge.user_id = $5
-             AND challenge.session_token_hash = $6
-             AND challenge.domain = active_website.domain
-             AND challenge.nonce_hash = $7
-             AND challenge.expires_at = $8
-             AND challenge.expires_at > statement_timestamp()
-             AND challenge.consumed_at IS NULL
-             AND EXISTS (
-               SELECT 1
-               FROM active_session
-               WHERE active_session.token_hash = challenge.session_token_hash
-             )
-             AND EXISTS (
-               SELECT 1
-               FROM active_membership
-               WHERE active_membership.user_id = challenge.user_id
-             )
-           RETURNING challenge.domain, challenge.user_id, challenge.consumed_at
-         )
-         SELECT active_website.domain,
-                'verified'::text AS status,
-                'dns_txt'::text AS method,
-                consumed_challenge.consumed_at AS "verifiedAt"
-         FROM active_website
-         INNER JOIN consumed_challenge
-           ON consumed_challenge.domain = active_website.domain`,
-        [
-          website.id,
-          workspaceId,
-          website.domain,
-          verifiedPayload.challengeId,
-          userId,
-          sessionTokenHash,
-          verifiedPayload.nonceHash,
-          new Date(verifiedPayload.expiresAt),
-        ],
-      );
-      if (rows.length !== 1) return { success: false as const, error: "VERIFICATION_CHALLENGE_INVALID" };
-      return { success: true as const, result: rows[0] };
+      const result = await consumeSeoDomainVerificationChallenge(client, {
+        websiteId: website.id,
+        organizationId: workspaceId,
+        domain: website.domain,
+        challengeId: verifiedPayload.challengeId,
+        userId,
+        sessionTokenHash,
+        nonceHash: verifiedPayload.nonceHash,
+        expiresAt: new Date(verifiedPayload.expiresAt),
+      });
+      if (!result) return { success: false as const, error: "VERIFICATION_CHALLENGE_INVALID" };
+      return { success: true as const, result };
     });
   } catch (error) {
     return mapErrorToResult(error);

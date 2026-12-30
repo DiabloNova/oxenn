@@ -50,8 +50,8 @@ const createStorage = (initialEntries: Array<[string, string]> = []) => {
     getItem: vi.fn((key: string) => entries.get(key) ?? null),
     setItem: vi.fn((key: string, value: string) => { entries.set(key, value); }),
     removeItem: vi.fn((key: string) => { entries.delete(key); }),
-  } as unknown as Storage;
-  Object.defineProperty(window, "localStorage", { configurable: true, value: storage });
+  };
+  Object.defineProperty(window, "localStorage", { configurable: true, value: storage as unknown as Storage });
   return { storage, entries };
 };
 
