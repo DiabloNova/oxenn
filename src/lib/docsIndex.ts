@@ -17,7 +17,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "مستندات اوژن",
     category: "product",
     categoryFa: "محصول",
-    snippet: `# مستندات اوژن  این مجموعه، محصول اوژن، معماری هدف، رفتار قابل مشاهده برای کاربران، رابط‌های برنامه‌نویسی، خدمات، مرزهای امنیتی و شواهد پیاده‌سازی موجود در مخزن را توضیح می‌دهد.  ## مرجع‌های اصلی محصول و نسخه اولیه محصول (MVP)  - [مشخصات محصول اولیه](./product/OXENN_MVP_PRODUCT_SPECIFICATION.md): محدوده محصول و معیارهای پذیرش تأییدشده. - [خط مبنای مهندسی محصول اولیه](./project/MVP_ENGINEERING_BASELINE.md): نگاشت نیازمندی‌ها به پیاده‌سازی در کد`
+    snippet: `# OXENN Documentation  This documentation describes the OXENN product, its target architecture, user-facing behavior, APIs, services, security boundaries, and the implementation evidence available in the repository.  ## Canonical product and MVP authorities  - [MVP Product Specification](./product/OXENN_MVP_PRODUCT_SPECIFICATION.md): current owner-approved product scope and acceptance criteria. - [MVP Engineering Baseline](./project/MVP_ENGINEERING_BASELINE.md): code-level implementation mapping`
   },
   {
     slug: "api",
@@ -881,7 +881,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "گزارش اصلاح هویت برند و بازبینی زبان فارسی اوژن",
     category: "tasks_reports",
     categoryFa: "گزارش‌های کار",
-    snippet: `# گزارش اصلاح هویت برند و بازبینی زبان فارسی اوژن  **مخزن:** \`DiabloNova/oxenn\`   **شاخه کاری:** \`fix/oxenn-brand-casing-about-page-2026-12-24\`   **وضعیت:** اصلاحات محتوایی انجام‌شده؛ راستی‌آزمایی نهایی در انتظار تکمیل CI و بررسی دیداری.  ## خلاصه  در این PR، نام برند در رابط فارسی به «اوژن» یکدست شد، اصطلاحات تخصصی با معادل‌های طبیعی فارسی جایگزین شدند، مخفف‌های ضروری پس از معادل فارسی داخل پرانتز قرار گرفتند و کاربرد واژه «ممیزی» با توجه به بافت به «بررسی» یا «تحلیل» تغییر کرد. متن کامل اسناد فنی انگلیسی و شناسه‌های عملیاتی مانند نشانی ایمیل پشتیبانی و نام ذی‌نفع پرداخت در این مرحله تغییر نکرده‌اند.`
+    snippet: `# گزارش اصلاح هویت برند و صفحه معرفی اوژن  **مخزن:** \`DiabloNova/oxenn\`   **شاخه پایه:** \`main\`   **شناسه commit پایه:** \`c4afd512f0d94677ef7303a410ca57e38d7d7ca4\`   **شاخه کاری:** \`fix/oxenn-brand-casing-about-page-2026-12-24\`   **وضعیت:** پیاده‌سازی‌شده، با راستی‌آزمایی ناقص  ## هدف و الزام اصلی  نام فارسی برند باید «اوژن» و نام انگلیسی آن دقیقاً \`oxenn\` باشد. صفحه معرفی نباید نام یا ادعاهای باقی‌مانده از برند پیشین را نمایش دهد. متن تأییدشده صفحه اصلی باید حفظ شود و هیچ مبلغ، قیمت یا تنظیم پر`
   },
   {
     slug: "phase-2-code-security",
@@ -917,7 +917,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "بررسی معماری اطلاعات و نقشه سایت اوژن",
     category: "tasks_reports",
     categoryFa: "گزارش‌های کار",
-    snippet: `# بررسی معماری اطلاعات و نقشه سایت اوژن  - تاریخ بررسی: ۲۰۲۶-۱۰-۲۹ - شاخه بررسی: \`docs/site-map-and-product-information-architecture\` - شاخه مبنا: \`main\` - commit مبنا: \`0a85219c90ccba91d0f796dc6cdd344d84b6e003\` - نوع اقدام: بررسی و مستندسازی فقط؛ هیچ صفحه، مسیر برنامه یا رفتار اجرایی در این شاخه تغییر نکرده است.  ## 1. تصمیم‌های معماری که باید رعایت شوند  1. «راهکارها و خدمات» فقط سطح معرفی، توضیح ارزش، مخاطب هدف، موارد استفاده، وضعیت عرضه و CTA است. کار واقعی با ابزارها در داشبور`
+    snippet: `# بررسی معماری اطلاعات و نقشه سایت اوژن  - تاریخ بررسی: ۲۰۲۶-۱۰-۲۹ - شاخه بررسی: \`docs/site-map-and-product-information-architecture\` - شاخه مبنا: \`main\` - commit مبنا: \`0a85219c90ccba91d0f796dc6cdd344d84b6e003\` - نوع اقدام: بررسی و مستندسازی فقط؛ هیچ صفحه، مسیر برنامه یا رفتار اجرایی در این شاخه تغییر نکرده است.  ## 1. تصمیم‌های معماری که باید رعایت شوند  1. «راهکارها و خدمات» فقط سطح معرفی، توضیح ارزش، مخاطب هدف، موارد استفاده، وضعیت عرضه و CTA است. کار واقعی با ابزارها در داشبورد انجام می‌شود`
   },
   {
     slug: "ODCP_P1_2_SAFE_DOCUMENT_ACQUISITION_2026-12-29",
