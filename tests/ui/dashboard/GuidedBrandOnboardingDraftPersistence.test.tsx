@@ -225,5 +225,26 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
     expect(storage.removeItem).not.toHaveBeenCalledWith(key);
   });
 
+
+  it("uses the latest language when a different user's draft key is restored", async () => {
+    const keyA = storageKey("user-a");
+    const keyB = storageKey("user-b");
+    const { storage, entries } = createStorage();
+    const view = render(<GuidedBrandOnboarding />);
+
+    await waitFor(() => expect(storage.setItem).toHaveBeenCalledWith(keyA, expect.any(String)));
+
+    state.language = "fa";
+    view.rerender(<GuidedBrandOnboarding />);
+
+    state.userId = "user-b";
+    view.rerender(<GuidedBrandOnboarding />);
+
+    await waitFor(() => expect(storage.getItem).toHaveBeenCalledWith(keyB));
+    await waitFor(() => {
+      expect(JSON.parse(entries.get(keyB) ?? "{}").data?.primaryLanguage).toBe("fa");
+    });
+  });
+
 });
 
