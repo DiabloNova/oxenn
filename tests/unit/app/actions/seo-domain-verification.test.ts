@@ -144,6 +144,10 @@ describe("SEO domain verification actions", () => {
     expect(String(confirmation?.[0])).toContain("UPDATE domain_verification_challenges");
     expect(String(confirmation?.[0])).toContain("active_session.token_hash = challenge.session_token_hash");
     expect(String(confirmation?.[0])).toContain("membership.role IN");
+    const membershipCte = String(confirmation?.[0]).match(
+      /active_membership AS MATERIALIZED \\(([\\s\\S]*?)\\),\\s*consumed_challenge AS/,
+    );
+    expect(membershipCte?.[1]).toContain("FOR SHARE OF membership");
     expect(String(confirmation?.[0])).not.toContain("UPDATE websites");
     expect(confirmation?.[1]).toEqual([
       "website-1",
