@@ -5,7 +5,7 @@ import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+const DEFAULT_ROOT = process.cwd();
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD']);
 const TEST_PATTERN = /\.(?:test|spec)\.(?:ts|tsx|js|jsx|mjs|cjs)$/i;
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.next', 'coverage', 'dist', 'build', '.turbo']);
@@ -98,8 +98,8 @@ function walkFiles(directory) {
   return files;
 }
 
-function relative(file) {
-  return path.relative(ROOT, file).split(path.sep).join('/');
+function relative(file, root = DEFAULT_ROOT) {
+  return path.relative(root, file).split(path.sep).join('/');
 }
 
 function readText(file) {
@@ -107,11 +107,11 @@ function readText(file) {
   catch { return ''; }
 }
 
-function gitDiff(base, head) {
+function gitDiff(base, head, root = DEFAULT_ROOT) {
   if (!base || !head || base === head) return [];
   try {
     const raw = execFileSync('git', ['diff', '--name-status', `${base}...${head}`], {
-      cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+      cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
     });
     return raw.split(/\r?\n/).filter(Boolean).map((line) => {
       const [status, first, second] = line.split('\t');
@@ -172,7 +172,7 @@ function isCriticalCategory(category) {
   ]).has(category);
 }
 
-export function buildReport({ files, productSpec, changes = [], baseSha = null, headSha = null, prHeadSha = null, checks = {}, sourceContents = {} }) {
+export function buildReport({ files, productSpec, changes = [], baseSha = null, headSha = null, prHeadSha = null, analyzerRevisionSha = null, root = DEFAULT_ROOT, checks = {}, sourceContents = {} }) {
   const apiRoutes = [];
   const serverActions = [];
   const backgroundJobs = [];
@@ -180,7 +180,7 @@ export function buildReport({ files, productSpec, changes = [], baseSha = null, 
   const testFiles = files.filter((file) => TEST_PATTERN.test(file));
 
   for (const file of files) {
-    const source = Object.hasOwn(sourceContents, file) ? sourceContents[file] : readText(path.resolve(ROOT, file));
+    const source = Object.hasOwn(sourceContents, file) ? sourceContents[file] : readText(path.resolve(root, file));
     if (/^src\/app\/api\/.*\/route\.(?:ts|tsx)$/.test(file)) {
       apiRoutes.push({ path: file, methods: parseRouteMethods(source) });
     }
@@ -216,6 +216,8 @@ export function buildReport({ files, productSpec, changes = [], baseSha = null, 
       base: baseSha,
       head: headSha,
       pullRequestHead: prHeadSha || headSha,
+      testedCommitSha: headSha,
+      analyzerRevisionSha,
     },
     checks: {
       buildAndTest: checks.buildAndTest || 'NOT_REPORTED',
@@ -252,11 +254,12 @@ export function renderMarkdown(report) {
   const lines = [
     '# OXENN Product Readiness Evidence Report',
     '',
-    `- Checked-out inventory / CI revision: \`${report.commit.head || 'unknown'}\``,
+    `- Product Readiness tested revision: \`${report.commit.testedCommitSha || report.commit.head || 'unknown'}\``,
     `- Base: \`${report.commit.base || 'not supplied'}\``,
     `- PR head used for changed-file comparison: \`${report.commit.pullRequestHead || report.commit.head || 'unknown'}\``,
+    `- Product Readiness analyzer revision: \`${report.commit.analyzerRevisionSha || 'not supplied'}\``,
     `- Generated: ${report.generatedAt}`,
-    '- Interpretation: inventory and CI evidence only; not a launch-readiness decision.',
+    '- Interpretation: repository inventory and CI evidence only; not a launch-readiness decision.',
     '',
     '## CI evidence',
     '',
@@ -302,18 +305,18 @@ export function renderMarkdown(report) {
 }
 
 export function generateReport({ env = process.env } = {}) {
-  const sourceFiles = walkFiles(path.resolve('src')).map(relative);
-  const schemaFiles = walkFiles(path.resolve('database/schema')).map(relative);
-  const testFiles = walkFiles(path.resolve('tests')).map(relative);
+  const root = path.resolve(env.PRODUCT_READINESS_ROOT || DEFAULT_ROOT);
+  const sourceFiles = walkFiles(path.join(root, 'src')).map((file) => relative(file, root));
+  const schemaFiles = walkFiles(path.join(root, 'database/schema')).map((file) => relative(file, root));
+  const testFiles = walkFiles(path.join(root, 'tests')).map((file) => relative(file, root));
   const allFiles = [...new Set([...sourceFiles, ...schemaFiles, ...testFiles])].sort();
-  const productSpecPath = path.resolve('docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md');
+  const productSpecPath = path.join(root, 'docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md');
   if (!fs.existsSync(productSpecPath)) throw new Error('Canonical product specification is missing: docs/product/OXENN_MVP_PRODUCT_SPECIFICATION.md');
-  // On pull_request, actions/checkout defaults to the synthetic merge commit.
-  // Inventory and CI evidence describe that checked-out tree; changed paths are
-  // compared against the contributor's PR head so the two revisions never mix.
+  // Product Readiness analyzes the exact tested tree using a trusted analyzer
+  // checkout. Changed paths are compared against the contributor's PR head.
   const checkedOutSha = env.CHECKED_OUT_SHA || env.GITHUB_SHA || env.HEAD_SHA || null;
   const prHeadSha = env.PR_HEAD_SHA || checkedOutSha;
-  const changes = gitDiff(env.BASE_SHA, prHeadSha);
+  const changes = gitDiff(env.BASE_SHA, prHeadSha, root);
   const report = buildReport({
     files: allFiles,
     productSpec: readText(productSpecPath),
@@ -321,6 +324,8 @@ export function generateReport({ env = process.env } = {}) {
     baseSha: env.BASE_SHA || null,
     headSha: checkedOutSha,
     prHeadSha,
+    analyzerRevisionSha: env.ANALYZER_REVISION_SHA || null,
+    root,
     checks: {
       buildAndTest: env.BUILD_AND_TEST_RESULT,
       unitTests: env.UNIT_TESTS_RESULT,
