@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import DashboardSidebar from "@/components/navigation/DashboardSidebar";
 import { Tabs } from "@/components/Tabs";
 
-const navigationState = vi.hoisted(() => ({ pathname: "/en/dashboard" }));
+const navigationState = vi.hoisted(() => ({ pathname: "/en/dashboard", push: vi.fn() }));
 
 vi.mock("@/components/ThemeProvider", () => ({
   useTheme: () => ({ language: "en", direction: "ltr" }),
@@ -17,7 +17,7 @@ vi.mock("@/components/AuthProvider", () => ({
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => navigationState.pathname,
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: navigationState.push }),
 }));
 vi.mock("@/lib/navigation-transition", () => ({
   notifyNavigationStart: vi.fn(),
@@ -148,6 +148,25 @@ describe("dashboard navigation accessibility", () => {
 
     expect(screen.getByRole("button", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Your brand" })).toBeInTheDocument();
+  });
+
+  it("expands the collapsed SEO group before exposing its submenu and preserves overview navigation when expanded", () => {
+    render(<SidebarHarness />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Toggle Sidebar Collapse" }));
+
+    const collapsedSeoControl = screen.getByRole("button", { name: "Brand search rankings (SEO)" });
+    expect(screen.queryByRole("button", { name: "Expand submenu" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Domain verification")).not.toBeInTheDocument();
+
+    fireEvent.click(collapsedSeoControl);
+
+    expect(navigationState.push).not.toHaveBeenCalled();
+    expect(screen.getByText("Domain verification")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Brand search rankings (SEO)" })).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Brand search rankings (SEO)" }));
+    expect(navigationState.push).toHaveBeenCalledWith("/en/dashboard/seo");
   });
 
   it("supports controlled desktop sidebar collapse and expansion without losing navigation controls", () => {
