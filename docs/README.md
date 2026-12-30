@@ -1,6 +1,6 @@
-# OXENN Documentation
+# oxenn Documentation
 
-This documentation describes the OXENN product, its target architecture, user-facing behavior, APIs, services, security boundaries, and the implementation evidence available in the repository.
+This documentation describes the oxenn product, its target architecture, user-facing behavior, APIs, services, security boundaries, and the implementation evidence available in the repository.
 
 ## Canonical product and MVP authorities
 
@@ -10,7 +10,7 @@ This documentation describes the OXENN product, its target architecture, user-fa
 - [Product Documentation Index](./product/README.md): product specifications and related product decisions.
 - [MVP Delivery Documentation Hub](../MVP/README.md): complete product map, MVP map, master delivery baseline, and self-contained stage-by-stage roadmap.
 
-The Product Specification is the authority for what OXENN is expected to deliver. The Engineering Baseline is the authority for the inspected repository implementation state. The MVP directory is the navigation and delivery-plan authority for decomposing approved scope into stages. A planned or documented capability must not be described as implemented or live without corresponding code and verification evidence.
+The Product Specification is the authority for what oxenn is expected to deliver. The Engineering Baseline is the authority for the inspected repository implementation state. The MVP directory is the navigation and delivery-plan authority for decomposing approved scope into stages. A planned or documented capability must not be described as implemented or live without corresponding code and verification evidence.
 
 ## MVP delivery structure
 

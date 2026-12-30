@@ -17,7 +17,7 @@ export const DOCS_INDEX: DocMeta[] = [
     titleFa: "مستندات اوژن",
     category: "product",
     categoryFa: "محصول",
-    snippet: `# OXENN Documentation  This documentation describes the OXENN product, its target architecture, user-facing behavior, APIs, services, security boundaries, and the implementation evidence available in the repository.  ## Canonical product and MVP authorities  - [MVP Product Specification](./product/OXENN_MVP_PRODUCT_SPECIFICATION.md): current owner-approved product scope and acceptance criteria. - [MVP Engineering Baseline](./project/MVP_ENGINEERING_BASELINE.md): code-level implementation mapping`
+    snippet: `# oxenn Documentation  This documentation describes the oxenn product, its target architecture, user-facing behavior, APIs, services, security boundaries, and the implementation evidence available in the repository.  ## Canonical product and MVP authorities  - [MVP Product Specification](./product/OXENN_MVP_PRODUCT_SPECIFICATION.md): current owner-approved product scope and acceptance criteria. - [MVP Engineering Baseline](./project/MVP_ENGINEERING_BASELINE.md): code-level implementation mapping`
   },
   {
     slug: "api",
@@ -40,7 +40,7 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "DASHBOARD_SHELL_ARCHITECTURE",
     path: "architecture/DASHBOARD_SHELL_ARCHITECTURE.md",
-    titleEn: "Seorchable — Dashboard Shell Architecture & Specification",
+    titleEn: "oxenn — Dashboard Shell Architecture & Specification",
     titleFa: "معماری و مشخصات پوسته داشبورد اوژن",
     category: "architecture",
     categoryFa: "معماری",
@@ -67,7 +67,7 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "OXENN_PRODUCT_ARCHITECTURE",
     path: "architecture/OXENN_PRODUCT_ARCHITECTURE.md",
-    titleEn: "OXENN Product Architecture — Architecture-Aligned Remediation Baseline",
+    titleEn: "oxenn Product Architecture — Architecture-Aligned Remediation Baseline",
     titleFa: "معماری محصول اوژن — خط مبنای اصلاحات هم‌راستا با معماری",
     category: "architecture",
     categoryFa: "معماری",
@@ -76,7 +76,7 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "architecture",
     path: "architecture/README.md",
-    titleEn: "OXENN Architecture Documentation",
+    titleEn: "oxenn Architecture Documentation",
     titleFa: "مستندات معماری اوژن",
     category: "architecture",
     categoryFa: "معماری",
@@ -85,7 +85,7 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "SITEMAP_AND_ROUTE_SPECIFICATION",
     path: "architecture/SITEMAP_AND_ROUTE_SPECIFICATION.md",
-    titleEn: "Seorchable — Sitemap, Route Architecture & Legacy Redirect Specification",
+    titleEn: "oxenn — Sitemap, Route Architecture & Legacy Redirect Specification",
     titleFa: "نقشه سایت، معماری مسیرها و مشخصات تغییرمسیرهای قدیمی اوژن",
     category: "architecture",
     categoryFa: "معماری",
@@ -346,7 +346,7 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "PAID_ONBOARDING_AND_MULTI_WORKSPACE_CONTRACT",
     path: "architecture/features/PAID_ONBOARDING_AND_MULTI_WORKSPACE_CONTRACT.md",
-    titleEn: "OXENN Paid Onboarding, Workspace Provisioning & Multi-Workspace Contract",
+    titleEn: "oxenn Paid Onboarding, Workspace Provisioning & Multi-Workspace Contract",
     titleFa: "قرارداد ثبت‌نام پولی، ایجاد فضای کاری و چندفضایی اوژن",
     category: "architecture",
     categoryFa: "معماری",
@@ -400,7 +400,7 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "WORKSPACE_WEBSITE_DOMAIN_CONTRACT",
     path: "architecture/features/WORKSPACE_WEBSITE_DOMAIN_CONTRACT.md",
-    titleEn: "OXENN Workspace–Website Domain Contract",
+    titleEn: "oxenn Workspace–Website Domain Contract",
     titleFa: "قرارداد دامنه وب‌سایت و فضای کاری اوژن",
     category: "architecture",
     categoryFa: "معماری",
@@ -679,7 +679,7 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "OXENN_MVP_PRODUCT_SPECIFICATION",
     path: "product/OXENN_MVP_PRODUCT_SPECIFICATION.md",
-    titleEn: "OXENN — MVP Product Specification",
+    titleEn: "oxenn — MVP Product Specification",
     titleFa: "مشخصات محصول اولیه اوژن (MVP)",
     category: "product",
     categoryFa: "محصول",
@@ -688,7 +688,7 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "product",
     path: "product/README.md",
-    titleEn: "OXENN Product Documentation",
+    titleEn: "oxenn Product Documentation",
     titleFa: "مستندات محصول اوژن",
     category: "product",
     categoryFa: "محصول",
@@ -877,8 +877,8 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "oxenn-brand-identity-about-copy-2026-12-24",
     path: "tasks_reports/front_end_reports/oxenn-brand-identity-about-copy-2026-12-24.md",
-    titleEn: "Oxenn Brand Identity and About Page Copy Update Report",
-    titleFa: "گزارش اصلاح هویت برند و بازبینی زبان فارسی اوژن",
+    titleEn: "oxenn Brand Identity and About Page Copy Update Report",
+    titleFa: "گزارش اصلاح هویت برند و صفحه معرفی اوژن",
     category: "tasks_reports",
     categoryFa: "گزارش‌های کار",
     snippet: `# گزارش اصلاح هویت برند و صفحه معرفی اوژن  **مخزن:** \`DiabloNova/oxenn\`   **شاخه پایه:** \`main\`   **شناسه commit پایه:** \`c4afd512f0d94677ef7303a410ca57e38d7d7ca4\`   **شاخه کاری:** \`fix/oxenn-brand-casing-about-page-2026-12-24\`   **وضعیت:** پیاده‌سازی‌شده، با راستی‌آزمایی ناقص  ## هدف و الزام اصلی  نام فارسی برند باید «اوژن» و نام انگلیسی آن دقیقاً \`oxenn\` باشد. صفحه معرفی نباید نام یا ادعاهای باقی‌مانده از برند پیشین را نمایش دهد. متن تأییدشده صفحه اصلی باید حفظ شود و هیچ مبلغ، قیمت یا تنظیم پر`
@@ -913,7 +913,7 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "site-map-information-architecture-audit",
     path: "tasks_reports/front_end_reports/site-map-information-architecture-audit.md",
-    titleEn: "Site Map and Product Information Architecture Audit — Oxenn / Seorchable",
+    titleEn: "Site Map and Product Information Architecture Review — oxenn",
     titleFa: "بررسی معماری اطلاعات و نقشه سایت اوژن",
     category: "tasks_reports",
     categoryFa: "گزارش‌های کار",

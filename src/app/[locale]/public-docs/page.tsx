@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: PublicDocsPageProps): Promise
   const title = isPersian ? "مستندات عمومی اوژن" : "oxenn Public Documentation";
   const description = isPersian
     ? "مرجع معرفی محصولات، خدمات و مفاهیم اصلی اوژن."
-    : "An overview of OXENN products, services, and core concepts.";
+    : "An overview of oxenn products, services, and core concepts.";
 
   return {
     title,
