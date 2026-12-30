@@ -79,7 +79,7 @@ function isPartialClone(cwd) {
     const key = (hasValue ? record.slice(0, separator) : record).toLowerCase();
     const value = hasValue ? record.slice(separator + 1).trim().toLowerCase() : "";
     if (key === "extensions.partialclone") return true;
-    if (/^remote\..*\.partialclonefilter$/.test(key) && (!hasValue || value.length > 0)) return true;
+    if (/^remote\\..*\\.partialclonefilter$/.test(key)) return true;
     if (/^remote\..*\.promisor$/.test(key) &&
         !["false", "no", "off", "0"].includes(value)) return true;
   }
