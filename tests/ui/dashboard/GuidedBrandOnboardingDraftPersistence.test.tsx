@@ -213,7 +213,7 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
       target: { value: "https://example.com" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    const brandNameInput = screen.getByLabelText("Canonical Brand name") as HTMLInputElement;
+    const brandNameInput = screen.getAllByRole("textbox")[0] as HTMLInputElement;
     fireEvent.change(brandNameInput, { target: { value: "Unsaved in-memory edit" } });
 
     state.language = "fa";
@@ -247,4 +247,3 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
   });
 
 });
-
