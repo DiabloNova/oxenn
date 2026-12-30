@@ -152,6 +152,67 @@ export function restoreOnboardingDraft(
   }
 }
 
+/**
+ * Restore the current user's draft independently from best-effort legacy cleanup.
+ * A storage read failure is not evidence that the saved draft is invalid.
+ */
+export function restoreOnboardingDraftFromStorage(
+  storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem">,
+  draftStorageKey: string,
+  fallback: Draft,
+): Draft {
+  // Legacy data has no safely attributable owner; cleanup must never block draft recovery.
+  try {
+    storage.removeItem(LEGACY_STORAGE_KEY);
+  } catch {
+    // Best-effort cleanup only.
+  }
+
+  // Remove obsolete per-user verification keys independently so one failure
+  // does not prevent either later cleanup attempts or draft recovery.
+  try {
+    const verificationKeyPrefix = `${draftStorageKey}:domain-verification:`;
+    for (let index = storage.length - 1; index >= 0; index -= 1) {
+      let key: string | null;
+      try {
+        key = storage.key(index);
+      } catch {
+        break;
+      }
+      if (key?.startsWith(verificationKeyPrefix)) {
+        try {
+          storage.removeItem(key);
+        } catch {
+          // Best-effort cleanup only.
+        }
+      }
+    }
+  } catch {
+    // Storage enumeration is best-effort; continue to the draft read.
+  }
+
+  let raw: string | null;
+  try {
+    raw = storage.getItem(draftStorageKey);
+  } catch {
+    // An inaccessible draft is not an invalid draft. Never delete it here.
+    return fallback;
+  }
+
+  if (raw === null) return fallback;
+
+  const restored = restoreOnboardingDraft(raw, fallback);
+  if (restored) return restored;
+
+  // Delete only after a successful read proves the stored envelope is invalid.
+  try {
+    storage.removeItem(draftStorageKey);
+  } catch {
+    // Best-effort cleanup only; the invalid value will be rejected again next time.
+  }
+  return fallback;
+}
+
 const marketOptions: Array<{ value: MarketScope; fa: string; en: string; detailFa: string; detailEn: string }> = [
   { value: "global", fa: "جهانی", en: "Global", detailFa: "مشتریانی از سراسر دنیا، بدون یک بازار اصلی.", detailEn: "Customers worldwide, without one primary market." },
   { value: "primary_plus_international", fa: "بازار اصلی + مشتریان بین‌المللی", en: "Primary + international", detailFa: "بازار داخلی قوی در کنار مشتریان بین‌المللی.", detailEn: "A strong home market alongside international customers." },
@@ -200,28 +261,14 @@ export function GuidedBrandOnboarding() {
 
     let restoredDraft = createDefaultDraft(language);
     try {
-      // Never migrate/read the shared v1 key: its owner cannot be established safely.
-      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
-      const verificationKeyPrefix = `${draftStorageKey}:domain-verification:`;
-      for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
-        const key = window.localStorage.key(index);
-        if (key?.startsWith(verificationKeyPrefix)) window.localStorage.removeItem(key);
-      }
-      const raw = window.localStorage.getItem(draftStorageKey);
-      if (raw) {
-        const savedDraft = restoreOnboardingDraft(raw, restoredDraft);
-        if (savedDraft) {
-          restoredDraft = savedDraft;
-        } else {
-          window.localStorage.removeItem(draftStorageKey);
-        }
-      }
+      restoredDraft = restoreOnboardingDraftFromStorage(
+        window.localStorage,
+        draftStorageKey,
+        restoredDraft,
+      );
     } catch {
-      try {
-        window.localStorage.removeItem(draftStorageKey);
-      } catch {
-        // Storage cleanup is best-effort.
-      }
+      // Access to localStorage itself can fail (for example, in restricted contexts).
+      // Preserve the fallback draft; never delete data when storage is unavailable.
     }
 
     // The draft is restored only after mount and only for the current authenticated user.
