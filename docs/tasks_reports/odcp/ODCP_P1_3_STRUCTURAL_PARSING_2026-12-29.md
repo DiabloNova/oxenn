@@ -33,3 +33,16 @@ At verification, the branch compared against main as 6 commits ahead and 0 behin
 ## Disposition
 
 **INCOMPLETE — implementation and isolated focused tests are present; full-checkout verification and P1.2 integration remain outstanding.** Keep TASK-335 open until repository-level verification can be performed on an authorized checkout or CI workflow.
+
+
+## PR review remediation — 2026-12-30
+
+The two confirmed structural-parser findings have been corrected within P1.3:
+
+- Markdown requirement definitions are now detected per physical source line. A self-reference no longer creates a false duplicate definition, and duplicate definitions later in a multi-line paragraph are rejected. LF, CRLF, and CR line endings are covered.
+- Markdown table definitions are now read from the exact `ID` or `Requirement ID` header column, regardless of its position. Similar but non-exact headings such as `Valid ID` are not treated as the identifier column.
+- Regression tests cover self-references, later-line duplicate definitions, all supported line endings, first/middle/last table-column positions, and non-exact header rejection.
+- The CI ODCP test job now runs the repository's `pnpm run test:odcp` script so the structural parser tests are part of PR validation.
+- The generated `src/lib/docsIndex.ts` index is synchronized with both P1.3 documents.
+
+Repository-level verification is pending the CI run for the remediation commit. No claim is made here that the new tests or full build have passed before that run completes.

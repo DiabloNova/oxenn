@@ -346,21 +346,23 @@ function sectionMarker(sectionPath, marker) {
   return sectionPath.some((heading) => candidates.includes(normalizedHeading(heading)));
 }
 
-function escapeRegExp(value) {
-  return value.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
-}
-
 function addTextMarkers(markers, text, location, definitions) {
   const requirementMatches = [...text.matchAll(REQUIREMENT_ID_RE)];
   for (const match of requirementMatches) {
-    const id = match[0];
-    markers.requirementIds.push({ id, ...location });
-    const definition = new RegExp("^\\s*" + escapeRegExp(id) + "\\s*[:—-]").test(text);
-    if (definition) {
-      if (definitions.has(id)) fail("duplicate requirement ID definition: " + id);
-      definitions.set(id, text);
-    }
+    markers.requirementIds.push({ id: match[0], ...location });
   }
+
+  // A definition belongs to a physical source line, not to the containing
+  // paragraph/list block. This keeps references (including self-references)
+  // separate from definitions and detects later definitions in one block.
+  for (const line of text.split(/\r\n|\r|\n/)) {
+    const definition = /^\s*((?:REQ|FR|NFR|AC)-\d+(?:\.\d+)*)\s*[:—-]/.exec(line);
+    if (!definition) continue;
+    const id = definition[1];
+    if (definitions.has(id)) fail("duplicate requirement ID definition: " + id);
+    definitions.set(id, line);
+  }
+
   for (const match of text.matchAll(DECISION_REFERENCE_RE)) {
     markers.decisionReferences.push({ id: match[0], ...location });
   }
@@ -404,7 +406,9 @@ function markdownMarkers(parsed) {
       continue;
     }
     if (block.type === "table") {
-      const headerText = block.headers.join(" ").toLocaleLowerCase("en-US");
+      const idColumnIndex = block.headers.findIndex((header) =>
+        /^(?:requirement\s+)?id$/i.test(header.trim().replace(/^\x60|\x60$/g, ""))
+      );
       for (const row of block.rows) {
         const text = row.cells.join(" | ");
         const location = { startOffset: row.startOffset, endOffset: row.endOffset, lineStart: row.lineStart, lineEnd: row.lineEnd, sectionPath: block.sectionPath };
@@ -412,15 +416,14 @@ function markdownMarkers(parsed) {
         for (const marker of ["acceptanceCriteria", "dependencies", "constraints", "risks", "changeHistory"]) {
           if (sectionMarker(block.sectionPath, marker)) markers[marker].push({ text, ...location });
         }
-        if (/\b(?:requirement\s+)?id\b/.test(headerText) && REQUIREMENT_ID_RE.test(row.cells[0] ?? "")) {
-          REQUIREMENT_ID_RE.lastIndex = 0;
-          const id = (row.cells[0].match(REQUIREMENT_ID_RE) ?? [])[0];
+        if (idColumnIndex !== -1) {
+          const idCell = row.cells[idColumnIndex] ?? "";
+          const id = (idCell.match(REQUIREMENT_ID_RE) ?? [])[0];
           if (id) {
             if (definitions.has(id)) fail("duplicate requirement ID definition: " + id);
             definitions.set(id, text);
           }
         }
-        REQUIREMENT_ID_RE.lastIndex = 0;
       }
     }
   }

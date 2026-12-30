@@ -56,6 +56,15 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Observability & Cost Governance Architecture Reference  This document defines the architectural specification, environment configurations, and security/isolation properties established for request-scoped context propagation, trace sampling, decoupled latency metrics, and AI cost warning thresholds on the **seorchable** platform.  ---  ## 1. Request Context & Async Context Propagation  For advanced request-scoped context tracing without manually prop-drilling identifiers through business servic`
   },
   {
+    slug: "ODCP_DOCUMENT_STRUCTURE",
+    path: "architecture/ODCP_DOCUMENT_STRUCTURE.md",
+    titleEn: "ODCP Document Structure",
+    titleFa: "ODCP Document Structure",
+    category: "architecture",
+    categoryFa: "Architecture",
+    snippet: `# ODCP Document Structure  **Roadmap:** DOC-314 v1.0, P1.3 — Structural Parsing   **Implementation:** scripts/odcp/document-structure.mjs   **Mode:** Pure, deterministic, in-memory parsing  ## Purpose and boundary  The structural parser converts inert acquired document text into a deterministic structural representation. It supports Markdown (md / markdown) and JSON. It does not acquire documents, contact Stele, write source bodies, execute embedded content, translate text, determine source auth`
+  },
+  {
     slug: "OXENN_PRODUCT_ARCHITECTURE",
     path: "architecture/OXENN_PRODUCT_ARCHITECTURE.md",
     titleEn: "OXENN Product Architecture — Architecture-Aligned Remediation Baseline",
@@ -900,6 +909,15 @@ export const DOCS_INDEX: DocMeta[] = [
     category: "tasks_reports",
     categoryFa: "tasks_reports",
     snippet: `# ممیزی معماری اطلاعات و نقشه سایت Oxenn / Seorchable  - تاریخ بررسی: ۲۰۲۶-۱۰-۲۹ - شاخه ممیزی: \`docs/site-map-and-product-information-architecture\` - شاخه مبنا: \`main\` - commit مبنا: \`0a85219c90ccba91d0f796dc6cdd344d84b6e003\` - نوع اقدام: بررسی و مستندسازی فقط؛ هیچ صفحه، مسیر برنامه یا رفتار اجرایی در این شاخه تغییر نکرده است.  ## 1. تصمیم‌های معماری که باید رعایت شوند  1. «راهکارها و خدمات» فقط سطح معرفی، توضیح ارزش، مخاطب هدف، موارد استفاده، وضعیت عرضه و CTA است. کار واقعی با ابزارها در داشبور`
+  },
+  {
+    slug: "ODCP_P1_3_STRUCTURAL_PARSING_2026-12-29",
+    path: "tasks_reports/odcp/ODCP_P1_3_STRUCTURAL_PARSING_2026-12-29.md",
+    titleEn: "ODCP P1.3 — Structural Parsing Execution Report",
+    titleFa: "ODCP P1.3 — Structural Parsing Execution Report",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# ODCP P1.3 — Structural Parsing Execution Report  **Roadmap:** DOC-314 / ODCP-MASTER-ROADMAP-001 v1.0   **Execution task:** TASK-335 (remains in progress; full verification is incomplete)   **Repository:** DiabloNova/oxenn   **Branch:** feat/odcp-p1-3-structural-parsing-2026-12-29   **Base:** main@5fb743efb3e6ded4eafcc6d14ad4558102414c8e   **Implementation snapshot before this report update:** bc706fea61ff907aa11c0f8755e3b37105195e89   **Scope:** P1.3 structural parsing only  ## Implementation `
   },
   {
     slug: "github-event-recorder-pull-request-boundary",

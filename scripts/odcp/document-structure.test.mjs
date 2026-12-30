@@ -159,3 +159,50 @@ test("rejects byte-length metadata mismatch and invalid Unicode", () => {
 test("detects duplicate JSON keys after escape decoding", () => {
   assert.throws(() => parseDocumentStructure(document('{"a":1,"\\u0061":2}', { format: "json" })), /duplicate JSON object key/);
 });
+
+
+test("keeps requirement self-references separate from definitions", () => {
+  const parsed = parseDocumentStructure(document("REQ-501: supersedes REQ-501\\n"));
+  assert.deepEqual(parsed.markers.requirementIds.map((item) => item.id), ["REQ-501", "REQ-501"]);
+});
+
+test("detects duplicate definitions on later lines within one Markdown paragraph for every supported newline", () => {
+  for (const newline of ["\\n", "\\r\\n", "\\r"]) {
+    const content = [
+      "REQ-502: first definition",
+      "REQ-503: second definition",
+      "REQ-503: duplicate definition",
+    ].join(newline) + newline;
+    assert.throws(() => parseDocumentStructure(document(content)), /duplicate requirement ID definition: REQ-503/);
+  }
+});
+
+test("resolves Markdown table requirement IDs from the declared column regardless of its position", () => {
+  for (const headers of [
+    ["Requirement ID", "Title", "Description"],
+    ["Title", "Requirement ID", "Description"],
+    ["Title", "Description", "Requirement ID"],
+  ]) {
+    const row = (id, title) => "|" + headers.map((header) =>
+      header === "Requirement ID" ? id : header === "Title" ? title : "Details"
+    ).join("|") + "|";
+    const content = [
+      "|" + headers.join("|") + "|",
+      "|" + headers.map(() => "---").join("|") + "|",
+      row("REQ-601", "Login"),
+      row("REQ-601", "Signup"),
+    ].join("\\n");
+    assert.throws(() => parseDocumentStructure(document(content)), /duplicate requirement ID definition: REQ-601/);
+  }
+});
+
+test("does not treat a non-ID table heading that merely contains the word ID as a definition column", () => {
+  const content = [
+    "| Valid ID | Title |",
+    "| --- | --- |",
+    "| REQ-602 | Login |",
+    "| REQ-602 | Signup |",
+  ].join("\\n");
+  const parsed = parseDocumentStructure(document(content));
+  assert.deepEqual(parsed.markers.requirementIds.map((item) => item.id), ["REQ-602", "REQ-602"]);
+});

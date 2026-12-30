@@ -34,6 +34,8 @@ The parser extracts explicit requirement identifiers (REQ-*, FR-*, NFR-*, AC-*),
 
 Markdown section classification uses explicit English heading labels. Persian and English source strings are preserved exactly, but semantic translation or bilingual label normalization belongs to P1.4 and is not performed here.
 
+Markdown requirement definitions are recognized only when an explicit requirement ID appears at the beginning of a physical source line, followed by a definition separator. Self-references elsewhere on that line remain references. In Markdown tables, definitions are read only from a header cell named exactly `ID` or `Requirement ID`, independent of column position.
+
 ## Bounds and failure behavior
 
 | Bound | Maximum |
