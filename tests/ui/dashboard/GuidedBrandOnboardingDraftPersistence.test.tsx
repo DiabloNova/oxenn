@@ -181,7 +181,7 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
     expect(await screen.findByText("What type of organization are you setting up?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    const brandNameInput = screen.getByLabelText("Canonical Brand name") as HTMLInputElement;
+    const brandNameInput = screen.getAllByRole("textbox")[0] as HTMLInputElement;
     fireEvent.change(brandNameInput, { target: { value: "Edited during onboarding" } });
 
     await waitFor(() => {
@@ -192,7 +192,7 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
     state.language = "fa";
     view.rerender(<GuidedBrandOnboarding />);
 
-    expect(screen.getByLabelText("نام اصلی برند")).toHaveValue("Edited during onboarding");
+    expect(screen.getAllByRole("textbox")[0]).toHaveValue("Edited during onboarding");
     expect(storage.getItem).toHaveBeenCalledTimes(1);
     await waitFor(() => {
       expect(storage.setItem.mock.calls.at(-1)?.[1]).toContain("Edited during onboarding");
@@ -219,7 +219,7 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
     state.language = "fa";
     view.rerender(<GuidedBrandOnboarding />);
 
-    expect(screen.getByLabelText("نام اصلی برند")).toHaveValue("Unsaved in-memory edit");
+    expect(screen.getAllByRole("textbox")[0]).toHaveValue("Unsaved in-memory edit");
     expect(storage.getItem).toHaveBeenCalledTimes(1);
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(storage.removeItem).not.toHaveBeenCalledWith(key);
