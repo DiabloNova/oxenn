@@ -12,7 +12,7 @@
 
 Implemented a pure in-memory parser for acquired Markdown and JSON document records. The module emits ordered structural blocks, headings, nested lists, tables, JSON-pointer nodes, and typed markers with source offsets and line spans. It preserves the original source text, does not translate or normalize source content, treats code fences as inert, and fails closed on malformed structures, duplicate JSON keys, duplicate requirement definitions, conflicting source metadata, unsupported formats, invalid Unicode, NUL characters, inconsistent byte metadata, and resource-limit violations.
 
-No dependency was added. The branch changes exactly the six authorized paths: the parser module, its test file, package.json's test:odcp script, the structural-parsing architecture note, the architecture index, and this execution report. No product/runtime/UI/API/database/schema/migration/secret/CI-workflow/production code was changed. No source body was persisted or logged. No PR, merge, or deployment was created.
+No dependency was added. The parser, tests, package test command, architecture contract, generated documentation index, and execution report remain within P1.3. The existing CI workflow receives only a focused change to run the repository's ODCP test command. No product/runtime/UI/API/database/schema/migration/secret/production code was changed. No source body was persisted or logged. No additional PR was opened and no merge was performed.
 
 ## Dependency boundary
 
@@ -28,7 +28,7 @@ The repository CI workflow is configured for pushes to main and pull requests ta
 
 ## Repository state
 
-At verification, the branch compared against main as 6 commits ahead and 0 behind. The compare listed exactly the six authorized paths. The base main commit was unchanged. No PR was opened, no merge was performed, and no deployment was requested.
+At the initial implementation verification, the branch compared against main as 6 commits ahead and 0 behind. That was a historical snapshot, not the current branch relationship. At the latest remediation review, the PR head is 12 commits ahead and 29 commits behind current main, and GitHub reports the PR as not mergeable. The branch was not synchronized with main because this task was limited to the requested P1.3 fixes; no merge was performed.
 
 ## Disposition
 
@@ -42,7 +42,8 @@ The two confirmed structural-parser findings have been corrected within P1.3:
 - Markdown requirement definitions are now detected per physical source line. A self-reference no longer creates a false duplicate definition, and duplicate definitions later in a multi-line paragraph are rejected. LF, CRLF, and CR line endings are covered.
 - Markdown table definitions are now read from the exact `ID` or `Requirement ID` header column, regardless of its position. Similar but non-exact headings such as `Valid ID` are not treated as the identifier column.
 - Regression tests cover self-references, later-line duplicate definitions, all supported line endings, first/middle/last table-column positions, and non-exact header rejection.
+The regression tests also assert the parser's existing grouped-marker contract: one marker record per ID with separate occurrence entries.
 - The CI ODCP test job now runs the repository's `pnpm run test:odcp` script so the structural parser tests are part of PR validation.
 - The generated `src/lib/docsIndex.ts` index is synchronized with both P1.3 documents.
 
-Repository-level verification is pending the CI run for the remediation commit. No claim is made here that the new tests or full build have passed before that run completes.
+The CI workflow is configured to run `pnpm run test:odcp`, but no GitHub Actions workflow run is currently associated with the latest remediation head. Repository-level test/build verification therefore remains pending. No claim is made here that the new tests or full build have passed.
