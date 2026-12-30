@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./docs/assets/oxenn-logo.webp" alt="نشان اوژن" width="220" />
+  <img src="./docs/assets/fa4900_OXENN_logo_1200x1200.webp" alt="نشان اوژن" width="220" />
 </div>
 
 # اوژن (oxenn)
