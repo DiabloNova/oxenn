@@ -266,8 +266,8 @@ jobs:
             exit 1
           fi
 
-      - name: Test PR ODCP suites
-        run: pnpm run test:odcp
+      - name: Test PR ODCP suite
+        run: pnpm test:odcp
 
       - name: Test PR Product Readiness collector
         run: node --test scripts/product-readiness/report.test.mjs

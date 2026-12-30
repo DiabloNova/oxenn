@@ -227,7 +227,11 @@ export function validateSourceCatalog(catalog, { resolveBlobSha, resolveObjectTy
 }
 
 function git(args) {
-  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  return execFileSync("git", args, {
+    encoding: "utf8",
+    env: { ...process.env, GIT_NO_REPLACE_OBJECTS: "1" },
+    stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
 }
 
 function main() {
