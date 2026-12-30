@@ -44,7 +44,6 @@ describe("guided brand onboarding draft persistence", () => {
     );
   });
 
-
   it("restores the saved draft even when legacy-key cleanup fails", () => {
     const draftStorageKey = "oxenn:guided-brand-onboarding:v2:user-a";
     const savedDraft = { ...fallback, brandName: "Saved brand" };
