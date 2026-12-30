@@ -162,12 +162,12 @@ test("detects duplicate JSON keys after escape decoding", () => {
 
 
 test("keeps requirement self-references separate from definitions", () => {
-  const parsed = parseDocumentStructure(document("REQ-501: supersedes REQ-501\\n"));
+  const parsed = parseDocumentStructure(document("REQ-501: supersedes REQ-501\n"));
   assert.deepEqual(parsed.markers.requirementIds.map((item) => item.id), ["REQ-501", "REQ-501"]);
 });
 
 test("detects duplicate definitions on later lines within one Markdown paragraph for every supported newline", () => {
-  for (const newline of ["\\n", "\\r\\n", "\\r"]) {
+  for (const newline of ["\n", "\r\n", "\r"]) {
     const content = [
       "REQ-502: first definition",
       "REQ-503: second definition",
@@ -191,7 +191,7 @@ test("resolves Markdown table requirement IDs from the declared column regardles
       "|" + headers.map(() => "---").join("|") + "|",
       row("REQ-601", "Login"),
       row("REQ-601", "Signup"),
-    ].join("\\n");
+    ].join("\n");
     assert.throws(() => parseDocumentStructure(document(content)), /duplicate requirement ID definition: REQ-601/);
   }
 });
@@ -202,7 +202,7 @@ test("does not treat a non-ID table heading that merely contains the word ID as 
     "| --- | --- |",
     "| REQ-602 | Login |",
     "| REQ-602 | Signup |",
-  ].join("\\n");
+  ].join("\n");
   const parsed = parseDocumentStructure(document(content));
   assert.deepEqual(parsed.markers.requirementIds.map((item) => item.id), ["REQ-602", "REQ-602"]);
 });
