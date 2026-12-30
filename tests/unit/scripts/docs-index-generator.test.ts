@@ -1,5 +1,9 @@
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createReferenceMatrixSnippet } from "../../../scripts/docs-index-generator";
+import { DOCS_CATEGORY_LABELS_FA, DOCS_LOCALIZATION } from "../../../scripts/docs-index-locales";
+import { createReferenceMatrixSnippet, generateDocsIndex } from "../../../scripts/docs-index-generator";
 
 describe("reference matrix docs search snippet", () => {
   it("retains ownership, policy, migration, and runtime verification as independent metadata", () => {
@@ -28,5 +32,46 @@ describe("reference matrix docs search snippet", () => {
     expect(snippet).toContain("**Runtime Enforcement Verification:** Not verified by static generation");
     expect(snippet).not.toContain("### Columns");
     expect(snippet).not.toContain("Ownership rule:");
+  });
+});
+
+
+describe("documentation localization source", () => {
+  it("keeps English and Persian preview metadata after repeated official generation", () => {
+    const root = mkdtempSync(join(tmpdir(), "oxenn-docs-index-"));
+    const docsDirectory = join(root, "docs");
+    const categoryDirectory = join(docsDirectory, "tasks_reports");
+    const outputFile = join(root, "docsIndex.ts");
+
+    try {
+      mkdirSync(categoryDirectory, { recursive: true });
+      writeFileSync(
+        join(categoryDirectory, "oxenn-brand-identity-about-copy-2026-12-24.md"),
+        "# گزارش اصلاح هویت برند و صفحه معرفی اوژن\\n\\nمتن آزمایشی.\\n",
+      );
+
+      generateDocsIndex({ docsDirectory, outputFile });
+      const firstGeneration = readFileSync(outputFile, "utf8");
+      generateDocsIndex({ docsDirectory, outputFile });
+      const secondGeneration = readFileSync(outputFile, "utf8");
+
+      expect(firstGeneration).toContain('titleEn: "Oxenn Brand Identity and About Page Copy Update Report"');
+      expect(firstGeneration).toContain('titleFa: "گزارش اصلاح هویت برند و بازبینی زبان فارسی اوژن"');
+      expect(firstGeneration).toContain('categoryFa: "گزارش‌های کار"');
+      expect(secondGeneration).toBe(firstGeneration);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("retains the existing localized documentation catalog as an explicit source", () => {
+    expect(Object.keys(DOCS_LOCALIZATION)).toHaveLength(111);
+    expect(DOCS_LOCALIZATION["docs-home"]).toEqual({ titleEn: "oxenn Documentation", titleFa: "مستندات اوژن" });
+    expect(DOCS_LOCALIZATION["site-map-information-architecture-audit"]).toEqual({
+      titleEn: "Site Map and Product Information Architecture Audit — Oxenn / Seorchable",
+      titleFa: "بررسی معماری اطلاعات و نقشه سایت اوژن",
+    });
+    expect(DOCS_CATEGORY_LABELS_FA.architecture).toBe("معماری");
+    expect(DOCS_CATEGORY_LABELS_FA.tasks_reports).toBe("گزارش‌های کار");
   });
 });
