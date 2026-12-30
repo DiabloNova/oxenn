@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { validateSourceCatalog } from "./source-catalog.mjs";
 
 const commitSha = "a".repeat(40);
@@ -75,6 +79,17 @@ test("accepts explicit repository and ODCP Stele metadata without document bodie
     resolveObjectType: (objectSha) => objectSha === commitSha ? "commit" : "blob"
   }), []);
   assert.equal(JSON.stringify(result).includes("content"), false);
+});
+
+test("converts Git object lookup exceptions into catalog validation errors", () => {
+  const errors = validateSourceCatalog(catalog(), {
+    resolveBlobSha: () => {
+      throw new Error("Git object lookup failed");
+    },
+    resolveObjectType: () => "commit",
+  });
+  assert.ok(errors.includes("authorityPolicy.repositoryBlobSha does not match the pinned Git tree"));
+  assert.ok(errors.includes("sources[0].version.blobSha does not match the pinned Git tree"));
 });
 
 test("rejects duplicate stable source IDs", () => {
@@ -227,4 +242,61 @@ test("rejects unknown repository and authority-policy metadata", () => {
   const errors = validateSourceCatalog(result);
   assert.ok(errors.some((error) => /repository contains unknown or missing properties/.test(error)));
   assert.ok(errors.some((error) => /authorityPolicy contains unknown or missing properties/.test(error)));
+});
+
+
+test("source-catalog CLI ignores replacement refs when validating pinned repository objects", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "odcp-source-catalog-replacement-"));
+  const git = (args) => execFileSync("git", args, {
+    cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+  try {
+    const policyPath = "docs/architecture/ODCP_SOURCE_AUTHORITY.md";
+    const sourcePath = "docs/product/SPEC.md";
+    fs.mkdirSync(path.dirname(path.join(root, policyPath)), { recursive: true });
+    fs.mkdirSync(path.dirname(path.join(root, sourcePath)), { recursive: true });
+    fs.writeFileSync(path.join(root, policyPath), "# Approved source authority\n");
+    fs.writeFileSync(path.join(root, sourcePath), "# Original specification\n");
+    git(["init", "--quiet"]);
+    git(["config", "user.email", "odcp-test@example.invalid"]);
+    git(["config", "user.name", "ODCP test"]);
+    git(["add", "--all"]);
+    git(["commit", "--quiet", "-m", "pinned source snapshot"]);
+    const baseSha = git(["rev-parse", "HEAD"]);
+    const policyBlobSha = git(["rev-parse", baseSha + ":" + policyPath]);
+    const sourceBlobSha = git(["rev-parse", baseSha + ":" + sourcePath]);
+    const source = repositorySource({
+      version: { kind: "git-commit", commitSha: baseSha, blobSha: sourceBlobSha },
+      provenance: {
+        authorityPolicyPath: policyPath,
+        authorityPolicyBlobSha: policyBlobSha,
+        registrationBasis: "DOC-314 source-catalog replacement-ref regression",
+      },
+    });
+    const actualCatalog = catalog([source], {
+      repository: { owner: "DiabloNova", name: "oxenn", defaultBranch: "main", baseCommitSha: baseSha },
+      authorityPolicy: { repositoryPath: policyPath, repositoryBlobSha: policyBlobSha, steleProjectSlug: "oxenn-59hxc" },
+    });
+    const catalogPath = "docs/architecture/ODCP_SOURCE_CATALOG.json";
+    fs.writeFileSync(path.join(root, catalogPath), JSON.stringify(actualCatalog, null, 2) + "\n");
+    const cliDirectory = path.join(root, "scripts", "odcp");
+    fs.mkdirSync(cliDirectory, { recursive: true });
+    fs.copyFileSync(fileURLToPath(new URL("./source-catalog.mjs", import.meta.url)), path.join(cliDirectory, "source-catalog.mjs"));
+    git(["add", "--all"]);
+    git(["commit", "--quiet", "-m", "register source catalog"]);
+    fs.writeFileSync(path.join(root, sourcePath), "# Replacement specification\n");
+    git(["add", sourcePath]);
+    git(["commit", "--quiet", "-m", "replacement commit"]);
+    const replacementCommitSha = git(["rev-parse", "HEAD"]);
+    git(["replace", baseSha, replacementCommitSha]);
+    const childEnv = { ...process.env };
+    delete childEnv.GIT_NO_REPLACE_OBJECTS;
+    const result = spawnSync(process.execPath, ["scripts/odcp/source-catalog.mjs"], {
+      cwd: root, encoding: "utf8", env: childEnv,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /ODCP_SOURCE_CATALOG/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
