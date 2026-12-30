@@ -1,9 +1,10 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const state = vi.hoisted(() => ({
   userId: "user-a" as string | null,
+  language: "en" as "en" | "fa",
   refreshSession: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -11,7 +12,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("@/components/ThemeProvider", () => ({
-  useTheme: () => ({ language: "en", direction: "ltr" }),
+  useTheme: () => ({ language: state.language, direction: state.language === "fa" ? "rtl" : "ltr" }),
 }));
 vi.mock("@/components/AuthProvider", () => ({
   useAuth: () => ({
@@ -66,6 +67,7 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
       Reflect.deleteProperty(window, "localStorage");
     }
     state.userId = "user-a";
+    state.language = "en";
     vi.clearAllMocks();
   });
 
@@ -164,5 +166,64 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(entries.get(keyB)).toBe(savedB);
   });
+
+  it("preserves in-progress edits when the language changes after a successful draft restore", async () => {
+    const key = storageKey("user-a");
+    const savedDraft = {
+      ...fallbackDraft,
+      websiteUrl: "https://example.com",
+      brandName: "Saved brand",
+    };
+    const raw = JSON.stringify({ version: 2, expiresAt: Date.now() + 60_000, data: savedDraft });
+    const { storage } = createStorage([[key, raw]]);
+    const view = render(<GuidedBrandOnboarding />);
+
+    expect(await screen.findByText("What type of organization are you setting up?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    const brandNameInput = screen.getByLabelText("Canonical Brand name") as HTMLInputElement;
+    fireEvent.change(brandNameInput, { target: { value: "Edited during onboarding" } });
+
+    await waitFor(() => {
+      expect(storage.setItem.mock.calls.at(-1)?.[1]).toContain("Edited during onboarding");
+    });
+    expect(storage.getItem).toHaveBeenCalledTimes(1);
+
+    state.language = "fa";
+    view.rerender(<GuidedBrandOnboarding />);
+
+    expect(screen.getByLabelText("نام اصلی برند")).toHaveValue("Edited during onboarding");
+    expect(storage.getItem).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(storage.setItem.mock.calls.at(-1)?.[1]).toContain("Edited during onboarding");
+    });
+  });
+
+  it("preserves in-progress edits after a language change when the initial storage read is unavailable", async () => {
+    const key = storageKey("user-a");
+    const { storage } = createStorage();
+    vi.mocked(storage.getItem).mockImplementation(() => {
+      throw new Error("Storage access is temporarily unavailable");
+    });
+    const view = render(<GuidedBrandOnboarding />);
+
+    expect(await screen.findByText("What type of organization are you setting up?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.change(screen.getByPlaceholderText("https://example.com"), {
+      target: { value: "https://example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    const brandNameInput = screen.getByLabelText("Canonical Brand name") as HTMLInputElement;
+    fireEvent.change(brandNameInput, { target: { value: "Unsaved in-memory edit" } });
+
+    state.language = "fa";
+    view.rerender(<GuidedBrandOnboarding />);
+
+    expect(screen.getByLabelText("نام اصلی برند")).toHaveValue("Unsaved in-memory edit");
+    expect(storage.getItem).toHaveBeenCalledTimes(1);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(storage.removeItem).not.toHaveBeenCalledWith(key);
+  });
+
 });
 
