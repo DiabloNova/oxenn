@@ -47,7 +47,7 @@ describe("documentation localization source", () => {
       mkdirSync(categoryDirectory, { recursive: true });
       writeFileSync(
         join(categoryDirectory, "oxenn-brand-identity-about-copy-2026-12-24.md"),
-        "# گزارش اصلاح هویت برند و صفحه معرفی اوژن\\n\\nمتن آزمایشی.\\n",
+        "# گزارش اصلاح هویت برند و صفحه معرفی اوژن\n\nمتن آزمایشی.\n",
       );
 
       generateDocsIndex({ docsDirectory, outputFile });
