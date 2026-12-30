@@ -346,7 +346,7 @@ function sectionMarker(sectionPath, marker) {
   return sectionPath.some((heading) => candidates.includes(normalizedHeading(heading)));
 }
 
-function addTextMarkers(markers, text, location, definitions) {
+function addTextMarkers(markers, text, location, definitions, detectDefinitions = true) {
   const requirementMatches = [...text.matchAll(REQUIREMENT_ID_RE)];
   for (const match of requirementMatches) {
     markers.requirementIds.push({ id: match[0], ...location });
@@ -355,12 +355,14 @@ function addTextMarkers(markers, text, location, definitions) {
   // A definition belongs to a physical source line, not to the containing
   // paragraph/list block. This keeps references (including self-references)
   // separate from definitions and detects later definitions in one block.
-  for (const line of text.split(/\r\n|\r|\n/)) {
-    const definition = /^\s*((?:REQ|FR|NFR|AC)-\d+(?:\.\d+)*)\s*[:—-]/.exec(line);
-    if (!definition) continue;
-    const id = definition[1];
-    if (definitions.has(id)) fail("duplicate requirement ID definition: " + id);
-    definitions.set(id, line);
+  if (detectDefinitions) {
+    for (const line of text.split(/\r\n|\r|\n/)) {
+      const definition = /^\s*((?:REQ|FR|NFR|AC)-\d+(?:\.\d+)*)\s*[:—-]/.exec(line);
+      if (!definition) continue;
+      const id = definition[1];
+      if (definitions.has(id)) fail("duplicate requirement ID definition: " + id);
+      definitions.set(id, line);
+    }
   }
 
   for (const match of text.matchAll(DECISION_REFERENCE_RE)) {
@@ -412,7 +414,9 @@ function markdownMarkers(parsed) {
       for (const row of block.rows) {
         const text = row.cells.join(" | ");
         const location = { startOffset: row.startOffset, endOffset: row.endOffset, lineStart: row.lineStart, lineEnd: row.lineEnd, sectionPath: block.sectionPath };
-        addTextMarkers(markers, text, location, definitions);
+        // Table rows are structured cells; their definition source is the
+        // explicitly declared ID column, not the rendered row text.
+        addTextMarkers(markers, text, location, definitions, false);
         for (const marker of ["acceptanceCriteria", "dependencies", "constraints", "risks", "changeHistory"]) {
           if (sectionMarker(block.sectionPath, marker)) markers[marker].push({ text, ...location });
         }
