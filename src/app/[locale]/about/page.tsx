@@ -71,8 +71,8 @@ export default function AboutPage({ params }: { params: Promise<{ locale: string
             </h2>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed font-medium">
               {isFa
-                ? "اوژن با گردآوری ابزارهای موردنیاز کسب‌وکارها در یک داشبورد متمرکز، فرایند شناخت بازار، تحلیل حضور دیجیتال و بهبود دیده‌شدن برند را ساده‌تر و منسجم‌تر می‌کند."
-                : "oxenn brings the tools businesses need into one centralized dashboard, making market understanding, digital presence assessment, and brand discoverability workflows more connected and manageable."}
+                ? "کسب‌وکارها می‌توانند خدمات SEO، AEO و GEO اوژن را متناسب با نیاز خود به‌صورت مستقل یا در قالب مجموعه‌ای هماهنگ به کار بگیرند و یافته‌ها و اولویت‌های بهبود را در یک فضای مشترک دنبال کنند."
+                : "Businesses can use oxenn’s SEO, AEO, and GEO services independently or as a coordinated set, then review findings and prioritize improvements within one shared workspace."}
             </p>
           </div>
         </div>
