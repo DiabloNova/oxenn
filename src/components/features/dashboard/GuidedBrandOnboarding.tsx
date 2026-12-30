@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, LoaderCircle, Plus, X } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
@@ -282,10 +282,18 @@ export function GuidedBrandOnboarding() {
   const [error, setError] = useState("");
   const [existingWorkspaceDetected, setExistingWorkspaceDetected] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => createDefaultDraft(language));
+  const languageRef = useRef(language);
+
+  // Keep the latest locale available to a future account/key restoration without
+  // making locale changes themselves trigger another restoration.
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+
   useEffect(() => {
     if (!userId || !draftStorageKey) return;
 
-    const fallback = createDefaultDraft(language);
+    const fallback = createDefaultDraft(languageRef.current);
     let result: OnboardingDraftRestorationResult = { status: "unavailable", draft: fallback };
     try {
       result = restoreOnboardingDraftFromStorageResult(
@@ -303,7 +311,7 @@ export function GuidedBrandOnboarding() {
     setDraft(result.draft);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRestoration({ userId, storageKey: draftStorageKey, status: result.status });
-  }, [userId, draftStorageKey, language]);
+  }, [userId, draftStorageKey]);
 
   const restorationMatchesCurrentKey =
     Boolean(userId && draftStorageKey) &&
