@@ -875,6 +875,15 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Website and Page Repository Alignment — Stage 3  Branch: feat/stage-3-domain-model-foundation-2026-11-23  ## Current canonical correction — 2026-12-05  This report contains historical implementation observations and an earlier owner-decision section. The following is the current authoritative contract and supersedes any conflicting statements below:  - OXENN has no Project domain entity. A Workspace may own **zero or one Website**. Signup creates the Workspace independently; the user connects `
   },
   {
+    slug: "oxenn-brand-identity-about-copy-2026-12-24",
+    path: "tasks_reports/front_end_reports/oxenn-brand-identity-about-copy-2026-12-24.md",
+    titleEn: "گزارش اصلاح هویت برند، صفحه معرفی و دسترسی خزنده‌ها",
+    titleFa: "گزارش اصلاح هویت برند، صفحه معرفی و دسترسی خزنده‌ها",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# گزارش اصلاح هویت برند، صفحه معرفی و دسترسی خزنده‌ها  **مخزن:** \`DiabloNova/oxenn\`   **شاخه پایه:** \`main\`   **شناسه commit پایه:** \`c4afd512f0d94677ef7303a410ca57e38d7d7ca4\`   **شاخه کاری:** \`fix/oxenn-brand-identity-2026-12-24\`   **Status:** INCOMPLETE — پیاده‌سازی انجام شده، اما ساخت و راستی‌آزمایی نهایی هنوز کامل نیست  ## هدف و الزام اصلی  نام فارسی برند باید «اوژن» و نام انگلیسی آن دقیقاً \`oxenn\` باشد. صفحه معرفی نباید نام یا ادعاهای باقی‌مانده از برند پیشین را نمایش دهد. متن تأییدشده صفحه`
+  },
+  {
     slug: "phase-2-code-security",
     path: "tasks_reports/front_end_reports/phase-2-code-security.md",
     titleEn: "Phase 2 — Code Security (H1, M8)",
