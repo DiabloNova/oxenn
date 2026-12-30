@@ -179,12 +179,12 @@ test("detects duplicate definitions on later lines within one Markdown paragraph
 
 test("resolves Markdown table requirement IDs from the declared column regardless of its position", () => {
   for (const headers of [
-    ["Requirement ID", "Title", "Description"],
+    ["ID", "Title", "Description"],
     ["Title", "Requirement ID", "Description"],
     ["Title", "Description", "Requirement ID"],
   ]) {
     const row = (id, title) => "|" + headers.map((header) =>
-      header === "Requirement ID" ? id : header === "Title" ? title : "Details"
+      header === "ID" || header === "Requirement ID" ? id : header === "Title" ? title : "Details"
     ).join("|") + "|";
     const content = [
       "|" + headers.join("|") + "|",
