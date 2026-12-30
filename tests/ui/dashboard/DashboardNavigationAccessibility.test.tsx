@@ -71,6 +71,7 @@ describe("dashboard navigation accessibility", () => {
   afterEach(() => {
     cleanup();
     navigationState.pathname = "/en/dashboard";
+    navigationState.push.mockClear();
   });
   it("traps mobile drawer focus in both directions and restores focus to its trigger", async () => {
     render(<SidebarHarness />);
@@ -163,7 +164,7 @@ describe("dashboard navigation accessibility", () => {
 
     expect(navigationState.push).not.toHaveBeenCalled();
     expect(screen.getByText("Domain verification")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Brand search rankings (SEO)" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Collapse submenu" })).toHaveAttribute("aria-expanded", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "Brand search rankings (SEO)" }));
     expect(navigationState.push).toHaveBeenCalledWith("/en/dashboard/seo");

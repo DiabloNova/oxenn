@@ -241,18 +241,25 @@ export default function DashboardSidebar({
       return (
         <div key={item.id} className="space-y-1">
           <div className="flex items-center gap-1">
-            {/* The primary action navigates; a separate control expands linked groups. */}
+            {/* In the collapsed desktop rail, the group control opens the rail and its submenu. */}
             <button
               type="button"
-              onClick={() => handleItemClick(item)}
-              className={`${hasChildren && item.href ? "min-w-0 flex-1" : "w-full"} flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 border cursor-pointer group outline-none focus:ring-1 focus:ring-[var(--sky-blue-500)]
+              onClick={() => {
+                if (hasChildren && item.href && collapsed && !isMobileState) {
+                  setCollapsed(false);
+                  setToggledItems((previous) => ({ ...previous, [item.id]: true }));
+                  return;
+                }
+                handleItemClick(item);
+              }}
+              className={`${hasChildren && item.href && (!collapsed || isMobileState) ? "min-w-0 flex-1" : "w-full"} flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 border cursor-pointer group outline-none focus:ring-1 focus:ring-[var(--sky-blue-500)]
                 ${isActive
                   ? "bg-gradient-to-r from-[var(--sky-blue-500)]/15 to-[var(--orange-500)]/5 text-[var(--text-primary)] border-[var(--sky-blue-500)]/30 font-bold"
                   : "text-[var(--text-secondary)] hover:bg-[var(--muted-surface)] hover:text-[var(--text-primary)] border-transparent"
                 }
                 ${collapsed && !isMobileState ? "justify-center" : ""}`}
               title={collapsed && !isMobileState ? (isRtl ? item.labelFa : item.labelEn) : undefined}
-              aria-expanded={hasChildren && !item.href ? isExpanded : undefined}
+              aria-expanded={hasChildren && !item.href ? isExpanded : (hasChildren && item.href && collapsed && !isMobileState ? false : undefined)}
               aria-current={isActive ? "page" : undefined}
               aria-label={isRtl ? item.labelFa : item.labelEn}
             >
@@ -274,7 +281,7 @@ export default function DashboardSidebar({
               )}
             </button>
 
-            {hasChildren && item.href && (
+            {hasChildren && item.href && (!collapsed || isMobileState) && (
               <button
                 type="button"
                 onClick={() => {
@@ -287,6 +294,7 @@ export default function DashboardSidebar({
                 }}
                 className="shrink-0 inline-flex items-center justify-center rounded-xl border border-transparent px-2.5 py-2.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--muted-surface)] hover:text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--sky-blue-500)]"
                 aria-expanded={isExpanded}
+                aria-controls={`dashboard-nav-submenu-${isMobileState ? "mobile" : "desktop"}-${item.id}`}
                 aria-label={isRtl
                   ? (isExpanded ? "بستن زیرمنو" : "بازکردن زیرمنو")
                   : (isExpanded ? "Collapse submenu" : "Expand submenu")}
@@ -301,7 +309,10 @@ export default function DashboardSidebar({
 
           {/* Children / Accordion list */}
           {hasChildren && isExpanded && (!collapsed || isMobileState) && (
-            <div className={`space-y-1 ${isRtl ? "pr-6 border-r border-[var(--border)]" : "pl-6 border-l border-[var(--border)]"} mt-1 mr-2 ml-2`}>
+            <div
+              id={`dashboard-nav-submenu-${isMobileState ? "mobile" : "desktop"}-${item.id}`}
+              className={`space-y-1 ${isRtl ? "pr-6 border-r border-[var(--border)]" : "pl-6 border-l border-[var(--border)]"} mt-1 mr-2 ml-2`}
+            >
               {item.children?.map((child) => {
                 const isChildActiveRoute = isRouteActive(child.href);
                 return (
