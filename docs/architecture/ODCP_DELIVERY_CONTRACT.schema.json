@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/DiabloNova/oxenn/blob/main/docs/architecture/ODCP_DELIVERY_CONTRACT.schema.json",
+  "title": "Oxenn Development Control Plane delivery graph",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "project",
+    "executionMode",
+    "tasks"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "project": {
+      "type": "string",
+      "minLength": 1
+    },
+    "executionMode": {
+      "const": "manual-only"
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/task"
+      }
+    }
+  },
+  "$defs": {
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "status",
+        "riskClass",
+        "authorization",
+        "allowedPaths",
+        "acceptanceCriteria",
+        "verification",
+        "dependsOn",
+        "humanApprovalRequired",
+        "humanApprovalGranted"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_-]{1,63}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "ready",
+            "blocked",
+            "in_progress",
+            "implemented",
+            "verified",
+            "done",
+            "cancelled"
+          ]
+        },
+        "riskClass": {
+          "enum": [
+            "R0",
+            "R1",
+            "R2",
+            "R3",
+            "R4"
+          ]
+        },
+        "authorization": {
+          "enum": [
+            "not-authorized",
+            "owner-approved"
+          ]
+        },
+        "allowedPaths": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!\\s)(?!.*\\s$)(?!.*[\\u0000-\\u001F])(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*\\\\)(?!.*//)(?!.*\\/$).+$"
+          },
+          "description": "Canonical repository-relative paths only. Absolute POSIX/Windows paths, backslashes, empty segments, '.' segments, and '..' segments are forbidden; glob patterns such as scripts/odcp/** are permitted."
+        },
+        "acceptanceCriteria": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "verification": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "dependsOn": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_-]{1,63}$"
+          }
+        },
+        "humanApprovalRequired": {
+          "type": "boolean"
+        },
+        "humanApprovalGranted": {
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "riskClass": {
+                "enum": [
+                  "R3",
+                  "R4"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "humanApprovalRequired": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "humanApprovalGranted": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "authorization": {
+                "const": "owner-approved"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
