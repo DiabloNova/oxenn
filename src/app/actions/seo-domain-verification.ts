@@ -223,6 +223,7 @@ export async function confirmSeoDomainVerificationAction(input: unknown) {
            WHERE membership.user_id = $5
              AND membership.organization_id = $2
              AND membership.role IN ('workspace_admin', 'super_admin')
+           FOR SHARE OF membership
          ),
          consumed_challenge AS (
            UPDATE domain_verification_challenges AS challenge
