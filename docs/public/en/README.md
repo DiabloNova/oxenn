@@ -1,16 +1,16 @@
-# OXENN Public Documentation
+# oxenn Public Documentation
 
-**OXENN — Product & Market Improvement Intelligence Platform**
+**oxenn — Product & Market Improvement Intelligence Platform**
 
-OXENN helps businesses, sellers, and service providers better understand existing products and services, assess their digital presence and competitive position, identify evidence-grounded opportunities and gaps, and develop improvement plans that can be reviewed and tracked.
+oxenn helps businesses, sellers, and service providers better understand existing products and services, assess their digital presence and competitive position, identify evidence-grounded opportunities and gaps, and develop improvement plans that can be reviewed and tracked.
 
-This page is the starting point for OXENN's public documentation. It explains the product model, services, and core concepts. It does not announce that every described capability is operational or publicly available. The status of each capability must be stated separately and supported by implementation and validation evidence.
+This page is the starting point for oxenn's public documentation. It explains the product model, services, and core concepts. It does not announce that every described capability is operational or publicly available. The status of each capability must be stated separately and supported by implementation and validation evidence.
 
-## What problem does OXENN address?
+## What problem does oxenn address?
 
 Having a website, product, or sales channel does not by itself show whether the right customers can discover it, understand its value, or prefer it over alternatives.
 
-OXENN aims to connect a coherent, evidence-grounded understanding of an offer and its commercial context with assessment, decisions, and an improvement plan. The current MVP focuses on products and services that already exist and are being offered. Creating a product from an idea, industrial R&D, and production management are outside the current MVP scope.
+oxenn aims to connect a coherent, evidence-grounded understanding of an offer and its commercial context with assessment, decisions, and an improvement plan. The current MVP focuses on products and services that already exist and are being offered. Creating a product from an idea, industrial R&D, and production management are outside the current MVP scope.
 
 ## Two primary assessment tracks
 
@@ -46,13 +46,13 @@ Comparisons must fit the offer, customer segment, market, and available evidence
 
 It is an optional comprehensive offering, not a prerequisite for standalone SEO, AEO, or GEO. The Digital Visibility Suite is optional as well. Service selection should reflect the customer's needs and the actual scope of the selected service.
 
-**AI Infrastructure** is a separate product line with its own packaging and roadmap. It is not a prerequisite for OXENN's core customer-facing services. Mentioning it here does not mean that it is released or operational.
+**AI Infrastructure** is a separate product line with its own packaging and roadmap. It is not a prerequisite for oxenn's core customer-facing services. Mentioning it here does not mean that it is released or operational.
 
 ## Core concepts
 
 ### Customer Offer
 
-An Offer is the existing product or service that a customer wants OXENN to assess. The product model has exactly three Offer natures:
+An Offer is the existing product or service that a customer wants oxenn to assess. The product model has exactly three Offer natures:
 
 - Physical product;
 - Digital product;
@@ -74,11 +74,11 @@ The PIP is not the same as a measured current-state baseline or a benchmark. A c
 
 ### Growth and improvement planning
 
-Findings can be translated into prioritized recommendations and a plan that customers can review. The plan must be presented for customer review and approval. Tracking tasks or recommending an action does not mean that OXENN performs external actions autonomously.
+Findings can be translated into prioritized recommendations and a plan that customers can review. The plan must be presented for customer review and approval. Tracking tasks or recommending an action does not mean that oxenn performs external actions autonomously.
 
 ## Evidence and trust principles
 
-OXENN must make the nature of information clear and distinguish at least:
+oxenn must make the nature of information clear and distinguish at least:
 
 - Customer-provided information;
 - Direct observation;
@@ -91,7 +91,7 @@ For material findings, source, time, scope, method, and limitations should be re
 
 An AI-generated analysis or recommendation does not by itself authorize a business decision or an external action. Publishing content, changing prices, sending messages, making payments, or taking another consequential external action requires the appropriate permission and explicit approval.
 
-## Who can use OXENN?
+## Who can use oxenn?
 
 The target market includes:
 
@@ -104,7 +104,7 @@ These groups are not mutually exclusive. A seller may operate across multiple ch
 
 ## Access to services
 
-Using OXENN services—including free services—requires a registered account and an authenticated session. Free does not mean anonymous.
+Using oxenn services—including free services—requires a registered account and an authenticated session. Free does not mean anonymous.
 
 Registration alone does not grant access to every paid service. Access is controlled by each service's own entitlement and applicable usage quota. Commercial terms, price, billing period, quota, and bundle contents must be clear before a purchase or activation is confirmed.
 

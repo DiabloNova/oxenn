@@ -7,7 +7,7 @@ export const landingContent = {
       titleAccent: "اوژن، شناخت و مدیریت این فرصت هاست.",
       body: "اوژن پلتفرمی یکپارچه و مبتنی بر هوش مصنوعی است که خدمات بهینه‌سازی برای موتورهای جست‌وجو (SEO)، موتورهای پاسخ‌گو (AEO) و موتورهای مولد (GEO) را در کنار یک عامل هوش مصنوعی داخلی، در اختیار کسب‌وکارها و آژانس‌ها قرار می‌دهد.",
       primary: "شروع با ساخت حساب", secondary: "آشنایی با روش کار",
-      accessNote: "برای استفاده از خدمات OXENN، ثبت‌نام و ورود به حساب کاربری لازم است.",
+      accessNote: "برای استفاده از خدمات اوژن، ثبت‌نام و ورود به حساب کاربری لازم است.",
       visualEyebrow: "نقشه سیگنال محصول",
       visualNote: "تصویر مفهومی است؛ داده زنده، امتیاز یا نتیجه ارزیابی واقعی را نمایش نمی‌دهد.",
       visualNodes: ["شناخت محصول", "شواهد و زمینه", "فرصت‌های بهبود"],
@@ -48,7 +48,7 @@ export const landingContent = {
     },
     offers: {
       eyebrow: "چه چیزی ارزیابی می‌شود؟", title: "ماهیت محصول را از کانال فروش جدا ببینید",
-      body: "OXENN برای ارزیابی محصول‌ها و خدماتی طراحی شده که از قبل وجود دارند و عرضه می‌شوند.",
+      body: "اوژن برای ارزیابی محصول‌ها و خدماتی طراحی شده که از قبل وجود دارند و عرضه می‌شوند.",
       types: [
         { title: "محصول فیزیکی", description: "کالایی که به‌صورت فیزیکی تولید، عرضه یا تحویل می‌شود." },
         { title: "محصول دیجیتال", description: "محصولی که ارزش آن از طریق محتوای دیجیتال، نرم‌افزار یا دسترسی دیجیتال ارائه می‌شود." },
@@ -60,11 +60,11 @@ export const landingContent = {
     },
     evidence: {
       eyebrow: "اعتماد از شفافیت می‌آید", title: "هر داده باید منشأ و سطح اطمینان خودش را داشته باشد",
-      body: "OXENN باید اطلاعات ارائه‌شده، مشاهده‌شده، نقل‌شده یا برآوردشده را از هم متمایز کند تا تصمیم‌گیری بر پایه شواهد قابل ارزیابی باشد.",
+      body: "اوژن باید اطلاعات ارائه‌شده، مشاهده‌شده، نقل‌شده یا برآوردشده را از هم متمایز کند تا تصمیم‌گیری بر پایه شواهد قابل ارزیابی باشد.",
       items: [
         { title: "اطلاعات مشتری", description: "اطلاعاتی که مشتری وارد یا تأیید کرده است." },
         { title: "مشاهده مستقیم", description: "چیزی که در یک منبع یا محیط مشخص مشاهده شده است." },
-        { title: "ادعای منبع ثالث", description: "اطلاعات منتسب به منبعی بیرون از OXENN یا مشتری." },
+        { title: "ادعای منبع ثالث", description: "اطلاعات منتسب به منبعی بیرون از اوژن یا مشتری." },
         { title: "برآورد", description: "نتیجه‌ای وابسته به فرض‌ها و روش تخمین مشخص." },
         { title: "فرضیه", description: "توضیحی که هنوز به شواهد کافی برای تأیید نرسیده است." },
         { title: "شبیه‌سازی", description: "سناریو یا خروجی مدل‌شده، نه مشاهده یک نتیجه واقعی." },
@@ -88,7 +88,7 @@ export const landingContent = {
     footer: {
       description: "پلتفرم هوشمندی ارزیابی و بهبود محصول و بازار؛ برای تصمیم‌های روشن‌تر و برنامه‌های مبتنی بر شواهد.",
       tracks: "مسیرهای ارزیابی", principles: "اصول و شواهد", account: "حساب کاربری",
-      copyright: "تمامی حقوق محفوظ است.", strapline: "هوشمندی محصول و بازار", about: "درباره OXENN", privacy: "حریم خصوصی و شرایط", navigationLabel: "پیوندهای پایین صفحه",
+      copyright: "تمامی حقوق محفوظ است.", strapline: "هوشمندی محصول و بازار", about: "درباره اوژن", privacy: "حریم خصوصی و شرایط", navigationLabel: "پیوندهای پایین صفحه",
     },
   },
   en: {
@@ -97,9 +97,9 @@ export const landingContent = {
       eyebrow: "PRODUCT & MARKET INTELLIGENCE",
       title: "Understand what you offer.",
       titleAccent: "Make clearer improvement decisions.",
-      body: "OXENN helps businesses assess existing products and services in their market, digital presence, and competitive context; distinguish evidence from hypotheses; and turn improvement opportunities into plans that can be reviewed.",
+      body: "oxenn helps businesses assess existing products and services in their market, digital presence, and competitive context; distinguish evidence from hypotheses; and turn improvement opportunities into plans that can be reviewed.",
       primary: "Create an account", secondary: "Explore how it works",
-      accessNote: "Registration and an authenticated account are required to use OXENN services.",
+      accessNote: "Registration and an authenticated account are required to use oxenn services.",
       visualEyebrow: "PRODUCT SIGNAL ATLAS",
       visualNote: "Concept illustration only. It does not display live data, scores, or an actual assessment result.",
       visualNodes: ["Offer context", "Evidence & signals", "Improvement options"],
@@ -140,7 +140,7 @@ export const landingContent = {
     },
     offers: {
       eyebrow: "WHAT IS BEING ASSESSED?", title: "Separate the nature of an Offer from its sales channel",
-      body: "OXENN is designed to assess products and services that already exist and are being offered.",
+      body: "oxenn is designed to assess products and services that already exist and are being offered.",
       types: [
         { title: "Physical product", description: "A tangible product that is made, offered, or delivered." },
         { title: "Digital product", description: "A product whose value is delivered through digital content, software, or digital access." },
@@ -152,11 +152,11 @@ export const landingContent = {
     },
     evidence: {
       eyebrow: "TRUST STARTS WITH TRANSPARENCY", title: "Every piece of information needs a source and confidence context",
-      body: "OXENN should distinguish information that is provided, observed, attributed, or estimated so decisions can be evaluated against their supporting evidence.",
+      body: "oxenn should distinguish information that is provided, observed, attributed, or estimated so decisions can be evaluated against their supporting evidence.",
       items: [
         { title: "Customer-provided information", description: "Information entered or confirmed by the customer." },
         { title: "Direct observation", description: "Something observed in a specific source or environment." },
-        { title: "Third-party claim", description: "Information attributed to a source outside OXENN or the customer." },
+        { title: "Third-party claim", description: "Information attributed to a source outside oxenn or the customer." },
         { title: "Estimate", description: "A result that depends on explicit assumptions and an estimation method." },
         { title: "Hypothesis", description: "An explanation that has not yet been supported by sufficient evidence." },
         { title: "Simulation", description: "A modeled scenario or output, not an observed real-world result." },
@@ -180,7 +180,7 @@ export const landingContent = {
     footer: {
       description: "Product and market improvement intelligence for clearer decisions and evidence-grounded plans.",
       tracks: "Assessment tracks", principles: "Evidence principles", account: "Account",
-      copyright: "All rights reserved.", strapline: "PRODUCT & MARKET INTELLIGENCE", about: "About OXENN", privacy: "Privacy & Terms", navigationLabel: "Footer navigation",
+      copyright: "All rights reserved.", strapline: "PRODUCT & MARKET INTELLIGENCE", about: "About oxenn", privacy: "Privacy & Terms", navigationLabel: "Footer navigation",
     },
   },
 } as const;

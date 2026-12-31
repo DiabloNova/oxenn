@@ -1,4 +1,23 @@
-# اوژن (OXENN)
+<div align="center">
+  <img src="./docs/assets/oxenn-logo.webp" alt="نشان اوژن" width="220" />
+</div>
+
+# اوژن (oxenn)
+
+<div align="center">
+
+[![Next.js](https://img.shields.io/badge/Next.js-16.5.3-000000?logo=next.js&logoColor=white)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-19.3.1-149ECA?logo=react&logoColor=white)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Drizzle ORM](https://img.shields.io/badge/Drizzle_ORM-0.45.4-C5F74F?logo=drizzle&logoColor=black)](https://orm.drizzle.team/)
+[![pnpm](https://img.shields.io/badge/pnpm-10.30.3-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![CI](https://img.shields.io/github/actions/workflow/status/DiabloNova/oxenn/ci.yml?branch=main&label=CI)](https://github.com/DiabloNova/oxenn/actions/workflows/ci.yml)
+[![مستندات](https://img.shields.io/badge/مستندات-راهنمای%20پروژه-0A7EA4)](./docs/)
+
+</div>
 
 **اوژن یک پلتفرم یکپارچه، چندمستأجره و مبتنی بر زیرساخت هوش مصنوعی است که به کسب‌وکارهای ایرانی کمک می‌کند بازار هدف محصولات و خدمات خود را هوشمندانه‌تر بشناسند و با صرف زمان و هزینه کمتر، برند خود را به مخاطبان مناسب معرفی کنند.**
 
@@ -102,4 +121,4 @@ pnpm dev
 
 ---
 
-© OXENN — اوژن
+© oxenn — اوژن

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import DashboardSidebar from "@/components/navigation/DashboardSidebar";
 import { Tabs } from "@/components/Tabs";
 
-const navigationState = vi.hoisted(() => ({ pathname: "/en/dashboard" }));
+const navigationState = vi.hoisted(() => ({ pathname: "/en/dashboard", push: vi.fn() }));
 
 vi.mock("@/components/ThemeProvider", () => ({
   useTheme: () => ({ language: "en", direction: "ltr" }),
@@ -17,7 +17,7 @@ vi.mock("@/components/AuthProvider", () => ({
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => navigationState.pathname,
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: navigationState.push }),
 }));
 vi.mock("@/lib/navigation-transition", () => ({
   notifyNavigationStart: vi.fn(),
@@ -71,6 +71,7 @@ describe("dashboard navigation accessibility", () => {
   afterEach(() => {
     cleanup();
     navigationState.pathname = "/en/dashboard";
+    navigationState.push.mockClear();
   });
   it("traps mobile drawer focus in both directions and restores focus to its trigger", async () => {
     render(<SidebarHarness />);
@@ -148,6 +149,69 @@ describe("dashboard navigation accessibility", () => {
 
     expect(screen.getByRole("button", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: "Your brand" })).toBeInTheDocument();
+  });
+
+  it("only exposes desktop submenu controls while their target is rendered", () => {
+    render(<SidebarHarness />);
+
+    const expand = screen.getByRole("button", { name: "Expand submenu" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+    expect(expand).not.toHaveAttribute("aria-controls");
+
+    fireEvent.click(expand);
+
+    const collapse = screen.getByRole("button", { name: "Collapse submenu" });
+    expect(collapse).toHaveAttribute("aria-expanded", "true");
+    const controlledId = collapse.getAttribute("aria-controls");
+    expect(controlledId).toBeTruthy();
+    expect(document.getElementById(controlledId!)).toBeInTheDocument();
+
+    fireEvent.click(collapse);
+    expect(screen.getByRole("button", { name: "Expand submenu" })).not.toHaveAttribute("aria-controls");
+  });
+
+  it("keeps mobile submenu aria-controls synchronized with the rendered drawer target", () => {
+    render(<SidebarHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Navigation" });
+    const expand = within(dialog).getByRole("button", { name: "Expand submenu" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+    expect(expand).not.toHaveAttribute("aria-controls");
+
+    fireEvent.click(expand);
+
+    const collapse = within(dialog).getByRole("button", { name: "Collapse submenu" });
+    const controlledId = collapse.getAttribute("aria-controls");
+    expect(collapse).toHaveAttribute("aria-expanded", "true");
+    expect(controlledId).toBeTruthy();
+    expect(dialog.querySelector(`#${controlledId}`)).toBeInTheDocument();
+  });
+
+  it("does not expose stale submenu controls in the collapsed desktop rail", () => {
+    const { container } = render(<SidebarHarness />);
+    fireEvent.click(screen.getByRole("button", { name: "Toggle Sidebar Collapse" }));
+
+    expect(container.querySelectorAll('[aria-controls^="dashboard-nav-submenu-"]')).toHaveLength(0);
+  });
+
+  it("expands the collapsed SEO group before exposing its submenu and preserves overview navigation when expanded", () => {
+    render(<SidebarHarness />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Toggle Sidebar Collapse" }));
+
+    const collapsedSeoControl = screen.getByRole("button", { name: "Brand search rankings (SEO)" });
+    expect(screen.queryByRole("button", { name: "Expand submenu" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Domain verification")).not.toBeInTheDocument();
+
+    fireEvent.click(collapsedSeoControl);
+
+    expect(navigationState.push).not.toHaveBeenCalled();
+    expect(screen.getByText("Domain verification")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Collapse submenu" })).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Brand search rankings (SEO)" }));
+    expect(navigationState.push).toHaveBeenCalledWith("/en/dashboard/seo");
   });
 
   it("supports controlled desktop sidebar collapse and expansion without losing navigation controls", () => {
