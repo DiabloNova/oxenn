@@ -17,29 +17,17 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const isFa = locale === "fa";
   const title = isFa
     ? "اوژن | پلتفرم یکپارچه هوشمند برای کسب‌وکارها"
-    : "OXENN | Integrated AI-Powered Business Platform";
+    : "oxenn | Integrated AI-Powered Business Platform";
   const description = isFa
     ? "پلتفرم یکپارچه و چندمستأجره اوژن با زیرساخت هوش مصنوعی، ابزارهای SEO، AEO و GEO را برای کمک به کسب‌وکارهای ایرانی در شناخت بازار هدف و بهبود دیده‌شدن برند فراهم می‌کند."
-    : "OXENN brings AI-powered SEO, AEO, and GEO services into one multi-tenant platform, helping Iranian businesses understand target markets and improve brand discoverability.";
+    : "oxenn brings AI-powered SEO, AEO, and GEO services into one multi-tenant platform, helping Iranian businesses understand target markets and improve brand discoverability.";
 
   return {
     metadataBase: new URL(siteConfig.url),
-    title: { default: title, template: "%s | OXENN" },
+    title: { default: title, template: "%s | oxenn" },
     description,
-    applicationName: "OXENN",
-    icons: {
-      icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-      shortcut: "/icon.svg",
-      apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-    },
-    openGraph: {
-      title,
-      description,
-      siteName: "OXENN",
-      type: "website",
-      images: [{ url: "/og/oxenn-social.png", width: 1200, height: 630, alt: "OXENN brand mark" }],
-    },
-    twitter: { card: "summary_large_image", title, description, images: ["/og/oxenn-social.png"] },
+    applicationName: "oxenn",
+    openGraph: { title, description, siteName: "oxenn", type: "website" },
   };
 }
 

@@ -14,9 +14,9 @@ const pageMetadata = {
       "اوژن پلتفرمی یکپارچه و چندمستأجره با زیرساخت هوش مصنوعی است که به کسب‌وکارهای ایرانی کمک می‌کند بازار هدف را بهتر بشناسند و دیده‌شدن برند خود را از طریق خدمات SEO، AEO و GEO بهبود دهند.",
   },
   en: {
-    title: "OXENN | Integrated AI-Powered SEO, AEO & GEO Platform",
+    title: "oxenn | Integrated AI-Powered SEO, AEO & GEO Platform",
     description:
-      "OXENN is an integrated, multi-tenant platform powered by AI infrastructure, helping Iranian businesses understand target markets and improve brand discoverability through SEO, AEO, and GEO services.",
+      "oxenn is an integrated, multi-tenant platform powered by AI infrastructure, helping Iranian businesses understand target markets and improve brand discoverability through SEO, AEO, and GEO services.",
   },
 } as const;
 
@@ -31,21 +31,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: copy.title,
     description: copy.description,
-    applicationName: "OXENN",
+    applicationName: "oxenn",
     alternates: { canonical: `/${locale}`, languages: { fa: "/fa", en: "/en" } },
-    openGraph: {
-      title: copy.title,
-      description: copy.description,
-      siteName: "OXENN",
-      type: "website",
-      images: [{ url: "/og/oxenn-social.png", width: 1200, height: 630, alt: "OXENN brand mark" }],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: copy.title,
-      description: copy.description,
-      images: ["/og/oxenn-social.png"],
-    },
+    openGraph: { title: copy.title, description: copy.description, siteName: "oxenn", type: "website" },
+    twitter: { card: "summary", title: copy.title, description: copy.description },
   };
 }
 
