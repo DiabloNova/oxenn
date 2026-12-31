@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const dnsState = vi.hoisted(() => ({ resolveTxt: vi.fn(), recordValues: [] as string[] }));
-
-vi.mock("node:dns/promises", () => ({
-  resolveTxt: dnsState.resolveTxt,
-}));
-
 const sessionState = vi.hoisted(() => ({
   cookieStore: { get: vi.fn(() => ({ value: "phase5-token" })), set: vi.fn(), delete: vi.fn() },
   session: { user: { id: "phase5-user", name: "Phase Five", email: "phase5@example.com", role: null, workspaceId: null }, expiresAt: "2027-01-01T00:00:00.000Z", status: "authenticated" as const },
@@ -37,8 +31,6 @@ function createTransactionalClient() {
       if (statement.includes("FROM users") && statement.includes("FOR UPDATE")) return { rows: [{ id: "phase5-user" }], rowCount: 1 };
       if (statement.includes("SELECT workspace_id AS")) return { rows: [{ workspaceId: null }], rowCount: 1 };
       if (statement.includes("SELECT id") && statement.includes("FROM sessions")) return { rows: [{ id: "phase5-session" }], rowCount: 1 };
-      if (statement.includes("SELECT id") && statement.includes("FROM domain_verification_challenges")) return { rows: [{ id: "phase5-challenge" }], rowCount: 1 };
-      if (statement.startsWith("UPDATE domain_verification_challenges")) return { rows: [{ id: "phase5-challenge" }], rowCount: 1 };
       if (statement.includes("SELECT om.organization_id")) return { rows: [], rowCount: 0 };
       return { rows: [], rowCount: 0 };
     }),
@@ -49,27 +41,12 @@ function createTransactionalClient() {
 
 const input = { organizationType: "brand" as const, websiteUrl: "https://phase5.example.com", brandName: "Phase Five", aliases: [], marketScope: "global" as const, country: "Ireland", primaryLanguage: "en" as const };
 
-async function completeWithDomainProof() {
-  const challenge = await completeBrandOnboardingAction(input);
-  if (challenge.success || challenge.errorCode !== "DOMAIN_VERIFICATION_REQUIRED") {
-    throw new Error("Expected the server to issue a domain verification challenge.");
-  }
-  dnsState.recordValues.push(challenge.verification.recordValue);
-  return completeBrandOnboardingAction({
-    ...input,
-    domainVerificationToken: challenge.verification.token,
-  });
-}
-
 describe("first-run onboarding PostgreSQL transaction boundary", () => {
   let transaction: ReturnType<typeof createTransactionalClient>["transaction"];
   beforeEach(() => {
     process.env.DATABASE_URL ||= "postgres://postgres:postgres@localhost:5432/oxenn_test";
     vi.clearAllMocks();
     sessionState.cookieStore.get.mockReturnValue({ value: "phase5-token" });
-    dnsState.recordValues.length = 0;
-    vi.stubEnv("DOMAIN_VERIFICATION_SECRET", "valid-domain-verification-secret-for-transaction-tests");
-    dnsState.resolveTxt.mockImplementation(async () => dnsState.recordValues.map((value) => [value]));
     const configured = createTransactionalClient();
     transaction = configured.transaction;
     vi.spyOn(PostgresClient.getInstance(), "connectSystemClient").mockResolvedValue(configured.client as unknown as import("pg").PoolClient);
@@ -79,10 +56,10 @@ describe("first-run onboarding PostgreSQL transaction boundary", () => {
     vi.restoreAllMocks();
   });
 
-  it("commits the consumed challenge but creates no tenant resources until paid checkout exists", async () => {
-    const result = await completeWithDomainProof();
+  it("commits the read-only onboarding check without domain proof and creates no tenant resources until paid checkout exists", async () => {
+    const result = await completeBrandOnboardingAction(input);
 
-    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE", domainOwnershipVerified: true });
+    expect(result).toEqual({ success: false, errorCode: "CHECKOUT_UNAVAILABLE" });
     expect(transaction.statements[0]).toBe("BEGIN");
     expect(transaction.statements).toContain("COMMIT");
     expect(transaction.statements).not.toContain("ROLLBACK");
@@ -90,6 +67,7 @@ describe("first-run onboarding PostgreSQL transaction boundary", () => {
     expect(transaction.committed).toBe(true);
     expect(transaction.statements.some((sql) => /INSERT INTO (organizations|websites|brands|organization_members)/.test(sql))).toBe(false);
     expect(transaction.statements.some((sql) => sql.startsWith("UPDATE sessions"))).toBe(false);
+    expect(transaction.statements.some((sql) => sql.includes("domain_verification_challenges"))).toBe(false);
     expect(TenantContextManager.getContext()).toBeNull();
     expect(sessionState.setTenantCookie).not.toHaveBeenCalled();
   });
