@@ -31,10 +31,10 @@ export async function generateMetadata({ params }: PublicDocsPageProps): Promise
 
   const locale = resolved.locale;
   const isPersian = locale === "fa";
-  const title = isPersian ? "مستندات عمومی اوژن" : "Oxenn Public Documentation";
+  const title = isPersian ? "مستندات عمومی اوژن" : "oxenn Public Documentation";
   const description = isPersian
     ? "مرجع معرفی محصولات، خدمات و مفاهیم اصلی اوژن."
-    : "An overview of Oxenn products, services, and core concepts.";
+    : "An overview of oxenn products, services, and core concepts.";
 
   return {
     title,
@@ -74,7 +74,7 @@ export default async function PublicDocsPage({ params }: PublicDocsPageProps) {
             href={"/" + locale}
             className="text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
           >
-            {isPersian ? "بازگشت به صفحه اصلی اوژن" : "Back to Oxenn home"}
+            {isPersian ? "بازگشت به صفحه اصلی اوژن" : "Back to oxenn home"}
           </Link>
           <Link
             href={"/" + alternateLocale + "/public-docs"}
