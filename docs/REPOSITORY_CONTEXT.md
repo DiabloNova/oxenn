@@ -66,6 +66,7 @@ The repository is organized primarily under `src/`, `database/`, `tests/`, `scri
 - `database/drizzle/` — generated migration SQL and Drizzle metadata/snapshots.
 - `database/bootstrap.sql` — database bootstrap/role/extension setup; inspect before provisioning a database.
 - `scripts/database/` — database guards, generated reference-matrix tooling, and schema/RLS verification scripts.
+- `scripts/odcp/` — manual-only ODCP tooling, including the explicit source-catalog validator and bounded document acquisition from pinned Git blobs and caller-supplied, version-matched Stele snapshots. Acquisition is read-only and in-memory; it does not synchronize with Stele or persist source bodies.
 - `tests/unit/`, `tests/ui/`, `tests/features/`, `tests/services/` — automated tests by layer/domain.
 - `tests/isolation/suite.ts` — PostgreSQL-backed tenant-isolation suite.
 - `docs/` — product, user, API, service, architecture, database, security, project, roadmap, audit, and task documentation.
@@ -219,6 +220,7 @@ Useful scripts from the current `package.json`:
 | `pnpm test:db` | Run the database-labelled Vitest project; not currently invoked by the reviewed CI workflow |
 | `pnpm test:isolation` | Run the PostgreSQL tenant-isolation suite; requires a suitable PostgreSQL/pgvector database |
 | `pnpm test:acquisition` | Run acquisition unit tests |
+| `pnpm test:odcp` | Run ODCP contract, catalog, inventory, reconciliation, and safe document-acquisition Node tests |
 | `pnpm env:check dev` | Validate development environment configuration |
 | `pnpm db:generate` | Generate Drizzle migrations from schema changes |
 | `pnpm db:migrate` | Validate migration environment and run the single migration runner |
@@ -251,6 +253,7 @@ Start with the relevant existing documentation rather than duplicating it:
 - `docs/services/README.md` — service documentation entry point.
 - `docs/api/README.md` — API documentation entry point.
 - `docs/architecture/README.md` — architecture overview.
+- `docs/architecture/ODCP_DOCUMENT_ACQUISITION.md` — P1.2 source-acquisition limits, provenance rules, supported formats, and security boundaries.
 - `docs/architecture/features/` — feature/domain architecture notes.
 - `docs/architecture/database/` — migration, reconciliation, and tenant-context specifications.
 - `docs/database/canonical-data-contract.md` and `docs/database/reference-matrix.md` — database contract and generated reference matrix.
