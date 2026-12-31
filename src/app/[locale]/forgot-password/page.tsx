@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Input } from "@/components/Input";
 import { Button } from "@/components/Button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/Card";
-import { SeorchableLogo } from "@/components/marketing/SeorchableLogo";
+import { OxennBrandMark } from "@/components/marketing/OxennBrandMark";
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle, Mail, KeyRound } from "lucide-react";
 import { requestPasswordReset, confirmPasswordReset } from "@/app/actions/auth";
 import { useSearchParams } from "next/navigation";
@@ -149,11 +149,8 @@ export default function ForgotPasswordPage({ params }: { params: Promise<{ local
       <div className="w-full max-w-[460px] space-y-6">
         {/* Logo */}
         <div className="flex flex-col items-center text-center">
-          <Link href={`/${locale}`} className="flex items-center gap-2 group cursor-pointer">
-            <SeorchableLogo className="w-10 h-10 group-hover:scale-105 transition-transform duration-300" />
-            <span className="font-display font-black text-xl bg-gradient-to-r from-[var(--sky-blue-500)] to-[var(--orange-500)] bg-clip-text text-transparent">
-              {isFa ? "سئورچبل" : "seorchable.ir"}
-            </span>
+          <Link href={`/${locale}`} className="inline-flex items-center justify-center group cursor-pointer">
+            <OxennBrandMark className="h-10 w-10 transition-transform duration-300 group-hover:scale-105" />
           </Link>
         </div>
 
