@@ -4,6 +4,7 @@ import { runMigrations } from "../../src/core/database/migrator";
 import { TENANT_SCOPED_TABLES } from "../../src/core/database/tenant-tables.generated";
 import { canChangeWorkspaceMember } from "../../src/services/auth/workspace-admin-invariant";
 import { lockActiveWorkspace } from "../../src/services/auth/workspace-locks";
+import { consumeSeoDomainVerificationChallenge } from "../../src/features/seo/domain/consume-domain-verification-challenge";
 import * as crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -336,6 +337,287 @@ async function verifyConcurrentWorkspaceAdminSerialization(pool: Pool): Promise<
   } finally {
     await setupClient.query("DELETE FROM organizations WHERE id = $1", [organizationId]).catch(() => undefined);
     await setupClient.query("DELETE FROM users WHERE id = ANY($1::text[])", [[firstAdminId, secondAdminId]]).catch(() => undefined);
+    firstClient.release();
+    secondClient.release();
+    setupClient.release();
+  }
+}
+
+/**
+ * Verifies that the locks used by domain verification serialize concurrent
+ * workspace-role changes and session revocation against the final consume step.
+ *
+ * This exercises real PostgreSQL row locks on the disposable isolation database.
+ */
+async function verifyDomainVerificationAuthorizationSerialization(pool: Pool): Promise<void> {
+  const setupClient = await pool.connect();
+  const firstClient = await pool.connect();
+  const secondClient = await pool.connect();
+  const organizationId = randomUUID();
+  const userId = `domain-verification-lock-${randomUUID()}`;
+  const email = `${userId}@example.invalid`;
+  const websiteId = randomUUID();
+  const challengeId = randomUUID();
+  const sessionTokenHash = crypto.randomBytes(32).toString("hex");
+  const nonceHash = crypto.randomBytes(32).toString("hex");
+  const domain = `${randomUUID()}.example.invalid`;
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+  let firstTransactionOpen = false;
+  let secondTransactionOpen = false;
+  let pendingOperation: Promise<unknown> | null = null;
+
+  const input = (overrides: Partial<{
+    websiteId: string;
+    organizationId: string;
+    domain: string;
+    challengeId: string;
+    userId: string;
+    sessionTokenHash: string;
+    nonceHash: string;
+    expiresAt: Date;
+  }> = {}) => ({
+    websiteId,
+    organizationId,
+    domain,
+    challengeId,
+    userId,
+    sessionTokenHash,
+    nonceHash,
+    expiresAt,
+    ...overrides,
+  });
+
+  const waitForLock = async (backendPid: number, label: string) => {
+    let blocked = false;
+    for (let attempt = 0; attempt < 500; attempt++) {
+      const activity = await setupClient.query<{ wait_event_type: string | null }>(
+        "SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1",
+        [backendPid],
+      );
+      if (activity.rows[0]?.wait_event_type === "Lock") {
+        blocked = true;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    if (!blocked) throw new Error(`${label} did not wait on the production challenge-consumption row lock.`);
+  };
+
+  const assertChallengeUnconsumed = async (label: string) => {
+    const { rows } = await setupClient.query<{ consumed_at: Date | null }>(
+      "SELECT consumed_at FROM domain_verification_challenges WHERE id = $1",
+      [challengeId],
+    );
+    if (rows[0]?.consumed_at) {
+      throw new Error(`${label}: a rejected challenge was consumed.`);
+    }
+  };
+
+  const expectRejected = async (
+    label: string,
+    overrides: Parameters<typeof input>[0],
+  ) => {
+    await firstClient.query("BEGIN");
+    firstTransactionOpen = true;
+    const result = await consumeSeoDomainVerificationChallenge(firstClient, input(overrides));
+    await firstClient.query("COMMIT");
+    firstTransactionOpen = false;
+    if (result !== null) throw new Error(`${label}: production challenge consumption unexpectedly succeeded.`);
+    await assertChallengeUnconsumed(label);
+  };
+
+  try {
+    await setupClient.query(
+      "INSERT INTO organizations (id, name, slug) VALUES ($1, $2, $3)",
+      [organizationId, "Domain verification lock fixture", `domain-verification-lock-${organizationId}`],
+    );
+    await setupClient.query(
+      "INSERT INTO users (id, name, email) VALUES ($1, $2, $3)",
+      [userId, "Domain Verification Lock User", email],
+    );
+    await setupClient.query(
+      `INSERT INTO organization_members (organization_id, user_id, role)
+       VALUES ($1, $2, 'workspace_admin')`,
+      [organizationId, userId],
+    );
+    await setupClient.query(
+      `INSERT INTO websites (id, organization_id, domain, normalized_url, created_by, updated_by)
+       VALUES ($1, $2, $3, $4, $5, $5)`,
+      [websiteId, organizationId, domain, `https://${domain}`, userId],
+    );
+    await setupClient.query(
+      `INSERT INTO sessions (user_id, token_hash, workspace_id, expires_at)
+       VALUES ($1, $2, $3, $4)`,
+      [userId, sessionTokenHash, organizationId, expiresAt],
+    );
+    await setupClient.query(
+      `INSERT INTO domain_verification_challenges
+        (id, user_id, session_token_hash, domain, nonce_hash, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [challengeId, userId, sessionTokenHash, domain, nonceHash, expiresAt],
+    );
+
+    // The isolation suite calls the same production operation as the server action.
+    // Rejected parameters must leave the real challenge row untouched.
+    await expectRejected("unknown challenge", { challengeId: randomUUID() });
+    await expectRejected("wrong nonce", { nonceHash: crypto.randomBytes(32).toString("hex") });
+    await expectRejected("wrong session", { sessionTokenHash: crypto.randomBytes(32).toString("hex") });
+    await expectRejected("wrong domain", { domain: `wrong-${domain}` });
+
+    const expiredAt = new Date(Date.now() - 60_000);
+    await setupClient.query(
+      "UPDATE domain_verification_challenges SET expires_at = $2 WHERE id = $1",
+      [challengeId, expiredAt],
+    );
+    await expectRejected("expired challenge", { expiresAt: expiredAt });
+    await setupClient.query(
+      "UPDATE domain_verification_challenges SET expires_at = $2 WHERE id = $1",
+      [challengeId, expiresAt],
+    );
+
+    await setupClient.query(
+      "UPDATE organization_members SET role = 'viewer' WHERE organization_id = $1 AND user_id = $2",
+      [organizationId, userId],
+    );
+    await expectRejected("unauthorized membership", {});
+    await setupClient.query(
+      "UPDATE organization_members SET role = 'workspace_admin' WHERE organization_id = $1 AND user_id = $2",
+      [organizationId, userId],
+    );
+
+    // A role change takes the production Workspace FOR UPDATE lock first.
+    // Consumption must wait, then observe the committed non-admin role.
+    await secondClient.query("BEGIN");
+    secondTransactionOpen = true;
+    if (!(await lockActiveWorkspace(secondClient, organizationId))) {
+      throw new Error("Role-change fixture could not acquire the production Workspace lock.");
+    }
+    await secondClient.query(
+      "UPDATE organization_members SET role = 'viewer' WHERE organization_id = $1 AND user_id = $2",
+      [organizationId, userId],
+    );
+    const firstBackend = await firstClient.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+    const firstPid = firstBackend.rows[0]?.pid;
+    if (!firstPid) throw new Error("Could not inspect the challenge-consumption PostgreSQL backend.");
+    await firstClient.query("BEGIN");
+    firstTransactionOpen = true;
+    const roleChangeConsumption = consumeSeoDomainVerificationChallenge(firstClient, input());
+    pendingOperation = roleChangeConsumption;
+    await waitForLock(firstPid, "Concurrent Workspace role change");
+    await secondClient.query("COMMIT");
+    secondTransactionOpen = false;
+    const roleChangeResult = await roleChangeConsumption;
+    pendingOperation = null;
+    await firstClient.query("COMMIT");
+    firstTransactionOpen = false;
+    if (roleChangeResult !== null) throw new Error("Challenge consumption used stale administrator authorization after a role change.");
+    await assertChallengeUnconsumed("concurrent role change");
+    await setupClient.query(
+      "UPDATE organization_members SET role = 'workspace_admin' WHERE organization_id = $1 AND user_id = $2",
+      [organizationId, userId],
+    );
+
+    // Membership deletion follows the same Workspace-before-membership order.
+    await secondClient.query("BEGIN");
+    secondTransactionOpen = true;
+    if (!(await lockActiveWorkspace(secondClient, organizationId))) {
+      throw new Error("Membership-deletion fixture could not acquire the production Workspace lock.");
+    }
+    await secondClient.query(
+      "DELETE FROM organization_members WHERE organization_id = $1 AND user_id = $2",
+      [organizationId, userId],
+    );
+    await firstClient.query("BEGIN");
+    firstTransactionOpen = true;
+    const deletionConsumption = consumeSeoDomainVerificationChallenge(firstClient, input());
+    pendingOperation = deletionConsumption;
+    await waitForLock(firstPid, "Concurrent membership deletion");
+    await secondClient.query("COMMIT");
+    secondTransactionOpen = false;
+    const deletionResult = await deletionConsumption;
+    pendingOperation = null;
+    await firstClient.query("COMMIT");
+    firstTransactionOpen = false;
+    if (deletionResult !== null) throw new Error("Challenge consumption used stale membership after membership deletion.");
+    await assertChallengeUnconsumed("concurrent membership deletion");
+    await setupClient.query(
+      `INSERT INTO organization_members (organization_id, user_id, role)
+       VALUES ($1, $2, 'workspace_admin')`,
+      [organizationId, userId],
+    );
+
+    // Session revocation locks the session row. The production operation must
+    // wait for it and then reject the now-revoked session.
+    await secondClient.query("BEGIN");
+    secondTransactionOpen = true;
+    await secondClient.query(
+      "UPDATE sessions SET revoked_at = NOW() WHERE user_id = $1 AND token_hash = $2",
+      [userId, sessionTokenHash],
+    );
+    await firstClient.query("BEGIN");
+    firstTransactionOpen = true;
+    const revocationConsumption = consumeSeoDomainVerificationChallenge(firstClient, input());
+    pendingOperation = revocationConsumption;
+    await waitForLock(firstPid, "Concurrent session revocation");
+    await secondClient.query("COMMIT");
+    secondTransactionOpen = false;
+    const revocationResult = await revocationConsumption;
+    pendingOperation = null;
+    await firstClient.query("COMMIT");
+    firstTransactionOpen = false;
+    if (revocationResult !== null) throw new Error("Challenge consumption used a session after concurrent revocation.");
+    await assertChallengeUnconsumed("concurrent session revocation");
+
+    // Restore the fixture session only to exercise successful single-use consumption.
+    await setupClient.query(
+      "UPDATE sessions SET revoked_at = NULL WHERE user_id = $1 AND token_hash = $2",
+      [userId, sessionTokenHash],
+    );
+    await firstClient.query("BEGIN");
+    firstTransactionOpen = true;
+    const firstConsumption = await consumeSeoDomainVerificationChallenge(firstClient, input());
+    if (!firstConsumption || firstConsumption.domain !== domain || firstConsumption.status !== "verified") {
+      throw new Error("The production challenge-consumption operation did not consume a valid challenge.");
+    }
+    await firstClient.query("COMMIT");
+    firstTransactionOpen = false;
+
+    await firstClient.query("BEGIN");
+    firstTransactionOpen = true;
+    const replay = await consumeSeoDomainVerificationChallenge(firstClient, input());
+    await firstClient.query("COMMIT");
+    firstTransactionOpen = false;
+    if (replay !== null) throw new Error("The production challenge-consumption operation allowed a challenge replay.");
+
+    const consumed = await setupClient.query<{ consumed_at: Date | null }>(
+      "SELECT consumed_at FROM domain_verification_challenges WHERE id = $1",
+      [challengeId],
+    );
+    if (!consumed.rows[0]?.consumed_at) {
+      throw new Error("Successful production challenge consumption did not persist consumed_at.");
+    }
+
+    console.log("✅ Domain-verification isolation passed: production challenge consumption serialized role changes, membership deletion, and session revocation; invalid challenges were preserved and single-use consumption held.");
+  } catch (error) {
+    if (secondTransactionOpen) {
+      await secondClient.query("ROLLBACK").catch(() => undefined);
+      secondTransactionOpen = false;
+    }
+    if (pendingOperation) await pendingOperation.catch(() => undefined);
+    if (firstTransactionOpen) {
+      await firstClient.query("ROLLBACK").catch(() => undefined);
+      firstTransactionOpen = false;
+    }
+    throw error;
+  } finally {
+    if (secondTransactionOpen) await secondClient.query("ROLLBACK").catch(() => undefined);
+    if (pendingOperation) await pendingOperation.catch(() => undefined);
+    if (firstTransactionOpen) await firstClient.query("ROLLBACK").catch(() => undefined);
+    await setupClient.query("DELETE FROM domain_verification_challenges WHERE id = $1", [challengeId]).catch(() => undefined);
+    await setupClient.query("DELETE FROM sessions WHERE user_id = $1", [userId]).catch(() => undefined);
+    await setupClient.query("DELETE FROM organizations WHERE id = $1", [organizationId]).catch(() => undefined);
+    await setupClient.query("DELETE FROM users WHERE id = $1", [userId]).catch(() => undefined);
     firstClient.release();
     secondClient.release();
     setupClient.release();
@@ -1028,6 +1310,7 @@ async function runTest() {
     }
 
     await verifyConcurrentWorkspaceAdminSerialization(pool);
+    await verifyDomainVerificationAuthorizationSerialization(pool);
 
     console.log(`\nVerifying ${GLOBAL_TABLES.length} global tables (intentionally excluded from isolation)...`);
     for (const tableName of GLOBAL_TABLES) {
