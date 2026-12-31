@@ -9,6 +9,7 @@ import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { Dialog } from "@/components/Dialog";
 import { Check, ChevronRight } from "lucide-react";
+import { getValidatedPricingPlanId } from "@/services/pricing/plan-selection";
 
 type PricingPlan = {
   id: string;
@@ -148,7 +149,7 @@ export default function PricingPage() {
   }, [session.status]);
 
   useEffect(() => {
-    const planParam = searchParams?.get("plan");
+    const planParam = getValidatedPricingPlanId(searchParams?.get("plan"), PRICING_PLANS);
     if (planParam && session.status !== "loading") {
       queueMicrotask(() => handlePlanSelection(planParam));
     }
