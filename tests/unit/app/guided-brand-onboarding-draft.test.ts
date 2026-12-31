@@ -3,6 +3,7 @@ import {
   getOnboardingDraftStorageKey,
   isValidCountryName,
   restoreOnboardingDraft,
+  restoreOnboardingDraftFromStorage,
   serializeOnboardingDraft,
 } from "@/components/features/dashboard/GuidedBrandOnboarding";
 
@@ -41,6 +42,63 @@ describe("guided brand onboarding draft persistence", () => {
     expect(getOnboardingDraftStorageKey("user-a")).not.toBe(
       getOnboardingDraftStorageKey("user-b"),
     );
+  });
+
+  it("restores the saved draft even when legacy-key cleanup fails", () => {
+    const draftStorageKey = "oxenn:guided-brand-onboarding:v2:user-a";
+    const savedDraft = { ...fallback, brandName: "Saved brand" };
+    const raw = JSON.stringify({
+      version: 2,
+      expiresAt: Date.now() + 60_000,
+      data: savedDraft,
+    });
+    const entries = new Map<string, string>([[draftStorageKey, raw]]);
+    const storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem"> = {
+      get length() { return entries.size; },
+      key(index) { return [...entries.keys()][index] ?? null; },
+      getItem(key) { return entries.get(key) ?? null; },
+      removeItem(key) {
+        if (key === "oxenn:guided-brand-onboarding:v1") {
+          throw new Error("Legacy storage is unavailable for cleanup");
+        }
+        entries.delete(key);
+      },
+    };
+
+    expect(restoreOnboardingDraftFromStorage(storage, draftStorageKey, fallback)).toEqual(savedDraft);
+    expect(entries.get(draftStorageKey)).toBe(raw);
+  });
+
+  it("does not delete a draft when reading browser storage fails", () => {
+    const draftStorageKey = "oxenn:guided-brand-onboarding:v2:user-a";
+    let draftRemovalAttempted = false;
+    const storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem"> = {
+      length: 0,
+      key: () => null,
+      getItem() { throw new Error("Storage is temporarily unavailable"); },
+      removeItem(key) {
+        if (key === draftStorageKey) draftRemovalAttempted = true;
+      },
+    };
+
+    expect(restoreOnboardingDraftFromStorage(storage, draftStorageKey, fallback)).toEqual(fallback);
+    expect(draftRemovalAttempted).toBe(false);
+  });
+
+  it("removes a draft only after a successful read identifies an invalid envelope", () => {
+    const draftStorageKey = "oxenn:guided-brand-onboarding:v2:user-a";
+    let draftRemovalAttempted = false;
+    const storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem"> = {
+      length: 0,
+      key: () => null,
+      getItem: () => "{invalid-json",
+      removeItem(key) {
+        if (key === draftStorageKey) draftRemovalAttempted = true;
+      },
+    };
+
+    expect(restoreOnboardingDraftFromStorage(storage, draftStorageKey, fallback)).toEqual(fallback);
+    expect(draftRemovalAttempted).toBe(true);
   });
 
   it("rejects expired drafts and legacy-version envelopes", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, LoaderCircle, Plus, X } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
@@ -40,56 +40,10 @@ type StoredDraftEnvelope = {
   version: 2;
   expiresAt: number;
   data: unknown;
-  domainVerification?: unknown;
-};
-
-type DomainVerificationState = {
-  domain: string;
-  token: string;
-  recordName: string;
-  recordType: "TXT";
-  recordValue: string;
-  expiresAt: string;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function restoreDomainVerificationState(
-  value: unknown,
-  websiteUrl: string,
-  now = Date.now(),
-): DomainVerificationState | null {
-  if (!isRecord(value)) return null;
-  const normalized = normalizeWebsiteUrl(websiteUrl);
-  const expiresAt = typeof value.expiresAt === "string" ? Date.parse(value.expiresAt) : Number.NaN;
-  if (
-    !normalized ||
-    typeof value.domain !== "string" ||
-    value.domain !== normalized.domain ||
-    typeof value.token !== "string" ||
-    value.token.length === 0 ||
-    value.token.length > 2048 ||
-    typeof value.recordName !== "string" ||
-    value.recordName !== `_oxenn-verification.${normalized.domain}` ||
-    value.recordType !== "TXT" ||
-    typeof value.recordValue !== "string" ||
-    typeof value.expiresAt !== "string" ||
-    value.recordValue.length === 0 ||
-    new TextEncoder().encode(value.recordValue).length > 255 ||
-    !Number.isFinite(expiresAt) ||
-    expiresAt <= now
-  ) return null;
-
-  return {
-    domain: value.domain,
-    token: value.token,
-    recordName: value.recordName,
-    recordType: "TXT",
-    recordValue: value.recordValue,
-    expiresAt: value.expiresAt,
-  };
 }
 
 function createDefaultDraft(language: string): Draft {
@@ -198,6 +152,89 @@ export function restoreOnboardingDraft(
   }
 }
 
+/**
+ * Restore the current user's draft independently from best-effort legacy cleanup.
+ * A storage read failure is not evidence that the saved draft is invalid.
+ */
+export type OnboardingDraftRestorationStatus = "restored" | "empty" | "invalid" | "unavailable";
+
+export type OnboardingDraftRestorationResult = {
+  status: OnboardingDraftRestorationStatus;
+  draft: Draft;
+};
+
+/**
+ * Restore the current user's draft independently from best-effort legacy cleanup.
+ * A storage read failure is not evidence that the saved draft is invalid.
+ */
+export function restoreOnboardingDraftFromStorageResult(
+  storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem">,
+  draftStorageKey: string,
+  fallback: Draft,
+): OnboardingDraftRestorationResult {
+  // Legacy data has no safely attributable owner; cleanup must never block draft recovery.
+  try {
+    storage.removeItem(LEGACY_STORAGE_KEY);
+  } catch {
+    // Best-effort cleanup only.
+  }
+
+  // Remove obsolete per-user verification keys independently so one failure
+  // does not prevent either later cleanup attempts or draft recovery.
+  try {
+    const verificationKeyPrefix = `${draftStorageKey}:domain-verification:`;
+    for (let index = storage.length - 1; index >= 0; index -= 1) {
+      let key: string | null;
+      try {
+        key = storage.key(index);
+      } catch {
+        break;
+      }
+      if (key?.startsWith(verificationKeyPrefix)) {
+        try {
+          storage.removeItem(key);
+        } catch {
+          // Best-effort cleanup only.
+        }
+      }
+    }
+  } catch {
+    // Storage enumeration is best-effort; continue to the draft read.
+  }
+
+  let raw: string | null;
+  try {
+    raw = storage.getItem(draftStorageKey);
+  } catch {
+    // An inaccessible draft is not an invalid draft. Never delete it here.
+    return { status: "unavailable", draft: fallback };
+  }
+
+  if (raw === null) return { status: "empty", draft: fallback };
+
+  const restored = restoreOnboardingDraft(raw, fallback);
+  if (restored) return { status: "restored", draft: restored };
+
+  // Delete only after a successful read proves the stored envelope is invalid.
+  try {
+    storage.removeItem(draftStorageKey);
+  } catch {
+    // Best-effort cleanup only; the invalid value will be rejected again next time.
+  }
+  return { status: "invalid", draft: fallback };
+}
+
+/**
+ * Preserve the original helper contract for existing call sites.
+ */
+export function restoreOnboardingDraftFromStorage(
+  storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem">,
+  draftStorageKey: string,
+  fallback: Draft,
+): Draft {
+  return restoreOnboardingDraftFromStorageResult(storage, draftStorageKey, fallback).draft;
+}
+
 const marketOptions: Array<{ value: MarketScope; fa: string; en: string; detailFa: string; detailEn: string }> = [
   { value: "global", fa: "جهانی", en: "Global", detailFa: "مشتریانی از سراسر دنیا، بدون یک بازار اصلی.", detailEn: "Customers worldwide, without one primary market." },
   { value: "primary_plus_international", fa: "بازار اصلی + مشتریان بین‌المللی", en: "Primary + international", detailFa: "بازار داخلی قوی در کنار مشتریان بین‌المللی.", detailEn: "A strong home market alongside international customers." },
@@ -236,64 +273,56 @@ export function GuidedBrandOnboarding() {
   const routeLocale = pathname.split("/")[1] === "fa" ? "fa" : "en";
   const isFa = language === "fa";
   const [step, setStep] = useState(0);
-  const [restoredForUser, setRestoredForUser] = useState<string | null>(null);
+  const [restoration, setRestoration] = useState<{
+    userId: string;
+    storageKey: string;
+    status: OnboardingDraftRestorationStatus;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [domainVerification, setDomainVerification] = useState<DomainVerificationState | null>(null);
   const [existingWorkspaceDetected, setExistingWorkspaceDetected] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => createDefaultDraft(language));
-  const verificationStorageKey = draftStorageKey
-    ? `${draftStorageKey}:domain-verification:${encodeURIComponent(normalizeWebsiteUrl(draft.websiteUrl)?.domain ?? "unresolved")}`
-    : null;
+  const languageRef = useRef(language);
+
+  // Keep the latest locale available to a future account/key restoration without
+  // making locale changes themselves trigger another restoration.
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
 
   useEffect(() => {
     if (!userId || !draftStorageKey) return;
 
-    let restoredDraft = createDefaultDraft(language);
-    let restoredVerification: DomainVerificationState | null = null;
+    const fallback = createDefaultDraft(languageRef.current);
+    let result: OnboardingDraftRestorationResult = { status: "unavailable", draft: fallback };
     try {
-      // Never migrate/read the shared v1 key: its owner cannot be established safely.
-      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
-      const raw = window.localStorage.getItem(draftStorageKey);
-      if (raw) {
-        const stored: unknown = JSON.parse(raw);
-        const savedDraft = restoreOnboardingDraft(raw, restoredDraft);
-        if (savedDraft) {
-          restoredDraft = savedDraft;
-          const savedDomain = normalizeWebsiteUrl(savedDraft.websiteUrl)?.domain ?? "unresolved";
-          const savedVerificationKey = draftStorageKey
-            ? `${draftStorageKey}:domain-verification:${encodeURIComponent(savedDomain)}`
-            : null;
-          const separateVerification = savedVerificationKey
-            ? window.localStorage.getItem(savedVerificationKey)
-            : null;
-          const savedVerification = separateVerification
-            ? JSON.parse(separateVerification)
-            : isRecord(stored) ? stored.domainVerification : null;
-          restoredVerification = restoreDomainVerificationState(savedVerification, savedDraft.websiteUrl);
-        } else {
-          window.localStorage.removeItem(draftStorageKey);
-        }
-      }
+      result = restoreOnboardingDraftFromStorageResult(
+        window.localStorage,
+        draftStorageKey,
+        fallback,
+      );
     } catch {
-      try {
-        window.localStorage.removeItem(draftStorageKey);
-      } catch {
-        // Storage cleanup is best-effort.
-      }
+      // Access to localStorage itself can fail (for example, in restricted contexts).
+      // Preserve the fallback draft but do not authorize autosave.
     }
 
-    // The draft is restored only after mount and only for the current authenticated user.
+    // The draft is restored only after mount and only for the exact user/storage key.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDraft(restoredDraft);
+    setDraft(result.draft);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDomainVerification(restoredVerification);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRestoredForUser(userId);
-  }, [userId, draftStorageKey, language]);
+    setRestoration({ userId, storageKey: draftStorageKey, status: result.status });
+  }, [userId, draftStorageKey]);
+
+  const restorationMatchesCurrentKey =
+    Boolean(userId && draftStorageKey) &&
+    restoration !== null &&
+    restoration.userId === userId &&
+    restoration.storageKey === draftStorageKey;
+  const canAutosave =
+    restorationMatchesCurrentKey && restoration?.status !== "unavailable";
 
   useEffect(() => {
-    if (!userId || !draftStorageKey || restoredForUser !== userId) return;
+    if (!userId || !draftStorageKey || !canAutosave) return;
     try {
       const envelope: StoredDraftEnvelope = {
         version: 2,
@@ -304,43 +333,7 @@ export function GuidedBrandOnboarding() {
     } catch {
       // Browser storage is best-effort; server validation remains authoritative.
     }
-  }, [draft, draftStorageKey, restoredForUser, userId]);
-
-  useEffect(() => {
-    if (!userId || !verificationStorageKey || restoredForUser !== userId) return;
-    try {
-      const storedRaw = window.localStorage.getItem(verificationStorageKey);
-      if (domainVerification) {
-        const validVerification = restoreDomainVerificationState(domainVerification, draft.websiteUrl);
-        if (validVerification) {
-          window.localStorage.setItem(verificationStorageKey, JSON.stringify(validVerification));
-          return;
-        }
-      }
-      if (storedRaw) {
-        const storedVerification = restoreDomainVerificationState(JSON.parse(storedRaw), draft.websiteUrl);
-        if (!storedVerification) window.localStorage.removeItem(verificationStorageKey);
-      }
-    } catch {
-      // A malformed or inaccessible browser cache never overrides server validation.
-    }
-  }, [domainVerification, draft.websiteUrl, verificationStorageKey, restoredForUser, userId]);
-
-  useEffect(() => {
-    if (!verificationStorageKey || !userId) return;
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key !== verificationStorageKey) return;
-      try {
-        setDomainVerification(event.newValue
-          ? restoreDomainVerificationState(JSON.parse(event.newValue), draft.websiteUrl)
-          : null);
-      } catch {
-        setDomainVerification(null);
-      }
-    };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, [draft.websiteUrl, verificationStorageKey, userId]);
+  }, [draft, draftStorageKey, canAutosave, userId]);
 
   const suggestedName = useMemo(() => suggestedNameFromUrl(draft.websiteUrl), [draft.websiteUrl]);
   const title = isFa ? "راه‌اندازی برند شما" : "Set up your brand";
@@ -350,7 +343,6 @@ export function GuidedBrandOnboarding() {
 
   const update = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
-    if (key === "websiteUrl") setDomainVerification(null);
   };
 
   const addAlias = () => {
@@ -416,7 +408,6 @@ export function GuidedBrandOnboarding() {
       const input: BrandOnboardingInput = {
         organizationType: "brand",
         websiteUrl: draft.websiteUrl.trim(),
-        ...(domainVerification ? { domainVerificationToken: domainVerification.token } : {}),
         brandName: draft.brandName.trim(),
         aliases: draft.aliases,
         marketScope: draft.marketScope,
@@ -425,33 +416,16 @@ export function GuidedBrandOnboarding() {
       };
       const result = await completeBrandOnboardingAction(input);
       if (!result.success) {
-        if (result.errorCode === "DOMAIN_VERIFICATION_REQUIRED" || result.errorCode === "DOMAIN_VERIFICATION_PENDING") {
-          setDomainVerification(result.verification);
-          setStep(1);
-          setError(isFa
-            ? result.errorCode === "DOMAIN_VERIFICATION_PENDING"
-              ? "رکورد تأیید هنوز در سامانه نام دامنه قابل مشاهده نیست. پس از ثبت رکورد، چند دقیقه صبر کنید و دوباره تلاش کنید."
-              : "برای جلوگیری از ثبت دامنه دیگران، ابتدا مالکیت دامنه را با رکورد زیر تأیید کنید."
-            : result.errorCode === "DOMAIN_VERIFICATION_PENDING"
-              ? "The verification record is not visible in DNS yet. After publishing it, wait a few minutes and try again."
-              : "To prevent someone else’s domain from being claimed, verify domain control using the TXT record below.");
-          return;
-        }
         if (result.errorCode === "CHECKOUT_UNAVAILABLE") {
-          const domainOwnershipVerified = result.domainOwnershipVerified === true;
           setError(isFa
-            ? domainOwnershipVerified
-              ? "مالکیت دامنه تأیید شد، اما فرایند سفارش و پرداخت هنوز فعال نشده است. پیش‌نویس شما حفظ شده و هیچ فضای کاری ایجاد نشده است."
-              : "فرایند سفارش و پرداخت در حال حاضر فعال نیست و مالکیت دامنه هنوز تأیید نشده است. پیش‌نویس شما حفظ شده و هیچ فضای کاری ایجاد نشده است."
-            : domainOwnershipVerified
-              ? "Domain ownership is verified, but checkout is not available yet. Your draft is preserved and no Workspace has been created."
-              : "Checkout is currently unavailable, and domain ownership has not been verified. Your draft is preserved and no Workspace has been created.");
+            ? "فرایند سفارش و پرداخت در حال حاضر فعال نیست. پیش‌نویس شما حفظ شده و هیچ فضای کاری ایجاد نشده است."
+            : "Checkout is not available yet. Your draft is preserved and no Workspace has been created.");
           return;
         }
         if (result.errorCode === "DOMAIN_ALREADY_CLAIMED") {
           setError(isFa
-            ? "این دامنه قبلاً در اوژن ثبت شده است. دامنه دیگری وارد کنید؛ اگر مالک این دامنه هستید، برای بررسی موضوع با پشتیبانی تماس بگیرید."
-            : "This domain is already claimed. Try another domain, or contact support if you believe you own it.");
+            ? "این دامنه در اوژن در دسترس نیست. دامنه دیگری وارد کنید یا برای بررسی با پشتیبانی تماس بگیرید."
+            : "This domain is not available in Oxenn. Try another domain or contact support for assistance.");
           return;
         }
         throw new Error("ONBOARDING_FAILED");
@@ -485,7 +459,7 @@ export function GuidedBrandOnboarding() {
   const cardClass = "rounded-2xl border p-4 text-start transition-colors";
   const inputClass = "w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--sky-blue-500)] focus:ring-2 focus:ring-[var(--sky-blue-500)]/15";
 
-  if (!userId || restoredForUser !== userId) {
+  if (!userId || !restorationMatchesCurrentKey) {
     return <div className="flex min-h-[50vh] items-center justify-center text-sm text-[var(--text-muted)]">{isFa ? "در حال بازیابی فرم..." : "Restoring your form..."}</div>;
   }
 
@@ -584,30 +558,7 @@ export function GuidedBrandOnboarding() {
               <input className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none" type="text" inputMode="url" autoComplete="url" placeholder="https://example.com" value={draft.websiteUrl} onChange={(event) => update("websiteUrl", event.target.value)} />
               {validWebsiteUrl(draft.websiteUrl) && <CheckCircle2 className="me-2 shrink-0 text-emerald-500" size={19} />}
             </div>
-            {domainVerification && normalizeWebsiteUrl(draft.websiteUrl)?.domain === domainVerification.domain && (
-              <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--background)] p-4" role="group" aria-label={isFa ? "تأیید مالکیت دامنه" : "Domain ownership verification"}>
-                <p className="text-sm font-bold text-[var(--text-primary)]">{isFa ? "تأیید مالکیت دامنه" : "Verify domain ownership"}</p>
-                <p className="text-xs leading-6 text-[var(--text-muted)]">
-                  {isFa
-                    ? "یک رکورد متنی با مشخصات زیر در تنظیمات DNS دامنه اضافه کنید. پس از انتشار رکورد، فرایند ثبت را دوباره ارسال کنید. این کد فقط برای همین حساب و دامنه معتبر است."
-                    : "Add the following TXT record in your domain’s DNS settings. After it propagates, submit the onboarding form again. This proof is bound to this account and domain."}
-                </p>
-                <div className="space-y-1 text-xs">
-                  <span className="font-bold text-[var(--text-secondary)]">{isFa ? "نام رکورد" : "Record name"}</span>
-                  <code dir="ltr" className="block break-all rounded-lg border border-[var(--border)] p-2 text-[var(--text-primary)]">{domainVerification.recordName}</code>
-                </div>
-                <div className="space-y-1 text-xs">
-                  <span className="font-bold text-[var(--text-secondary)]">{isFa ? "نوع" : "Type"}</span>
-                  <code dir="ltr" className="block rounded-lg border border-[var(--border)] p-2 text-[var(--text-primary)]">{domainVerification.recordType}</code>
-                </div>
-                <div className="space-y-1 text-xs">
-                  <span className="font-bold text-[var(--text-secondary)]">{isFa ? "مقدار رکورد" : "Record value"}</span>
-                  <code dir="ltr" className="block break-all rounded-lg border border-[var(--border)] p-2 text-[var(--text-primary)]">{domainVerification.recordValue}</code>
-                </div>
-                <p className="text-xs text-[var(--text-muted)]">{isFa ? "اعتبار کد تا " : "Challenge expires at "}{new Date(domainVerification.expiresAt).toLocaleString(isFa ? "fa-IR" : "en-US")}</p>
-              </div>
-            )}
-            <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "در مرحله بعد نام برند را تأیید می‌کنید. محتوای وب‌سایت خزش یا جمع‌آوری نمی‌شود؛ فقط رکورد متنی دامنه برای احراز مالکیت بررسی خواهد شد." : "You will confirm the Brand name next. Website content is not crawled or collected; only the domain TXT record is checked to verify control."}</p>
+            <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "در مرحله بعد نام برند و نام‌های جایگزین آن را مشخص می‌کنید." : "You will confirm the Brand name and its aliases in the next step."}</p>
           </div>
         )}
 
@@ -687,7 +638,7 @@ export function GuidedBrandOnboarding() {
         </div>
       </form>
       )}
-      <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "پیش‌نویس فرم و درخواست تأیید دامنه تا زمان انقضا در همین مرورگر نگهداری می‌شوند. ایجاد فضای کاری منوط به سفارش و تأیید پرداخت از سمت سرور است." : "The form draft and domain-verification challenge are retained in this browser until expiry. Workspace creation requires a server-confirmed paid order."}</p>
+      <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "پیش‌نویس فرم تا زمان انقضا در همین مرورگر نگهداری می‌شود. ایجاد فضای کاری منوط به سفارش و تأیید پرداخت از سمت سرور است." : "The onboarding draft is retained in this browser until expiry. Workspace creation requires a server-confirmed paid order."}</p>
     </div>
   );
 }
