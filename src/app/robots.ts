@@ -29,7 +29,9 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
+        // Public documentation articles load their body from this read-only endpoint.
+        // Keep the broader API restriction while allowing this narrowly scoped path.
+        allow: ["/", "/api/v1/docs"],
         disallow,
       },
     ],
