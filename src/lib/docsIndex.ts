@@ -877,11 +877,11 @@ export const DOCS_INDEX: DocMeta[] = [
   {
     slug: "oxenn-brand-identity-about-copy-2026-12-24",
     path: "tasks_reports/front_end_reports/oxenn-brand-identity-about-copy-2026-12-24.md",
-    titleEn: "oxenn Brand Identity and About Page Copy Update Report",
-    titleFa: "گزارش اصلاح هویت برند و صفحه معرفی اوژن",
+    titleEn: "گزارش اصلاح هویت برند، صفحه معرفی و دسترسی خزنده‌ها",
+    titleFa: "گزارش اصلاح هویت برند، صفحه معرفی و دسترسی خزنده‌ها",
     category: "tasks_reports",
-    categoryFa: "گزارش‌های کار",
-    snippet: `# گزارش اصلاح هویت برند و صفحه معرفی اوژن  **مخزن:** \`DiabloNova/oxenn\`   **شاخه پایه:** \`main\`   **شناسه commit پایه:** \`c4afd512f0d94677ef7303a410ca57e38d7d7ca4\`   **شاخه کاری:** \`fix/oxenn-brand-casing-about-page-2026-12-24\`   **وضعیت:** پیاده‌سازی‌شده، با راستی‌آزمایی ناقص  ## هدف و الزام اصلی  نام فارسی برند باید «اوژن» و نام انگلیسی آن دقیقاً \`oxenn\` باشد. صفحه معرفی نباید نام یا ادعاهای باقی‌مانده از برند پیشین را نمایش دهد. متن تأییدشده صفحه اصلی باید حفظ شود و هیچ مبلغ، قیمت یا تنظیم پر`
+    categoryFa: "tasks_reports",
+    snippet: `# گزارش اصلاح هویت برند، صفحه معرفی و دسترسی خزنده‌ها  **مخزن:** \`DiabloNova/oxenn\`   **شاخه پایه:** \`main\`   **شناسه commit پایه:** \`c4afd512f0d94677ef7303a410ca57e38d7d7ca4\`   **شاخه کاری:** \`fix/oxenn-brand-identity-2026-12-24\`   **Status:** INCOMPLETE — پیاده‌سازی انجام شده، اما ساخت و راستی‌آزمایی نهایی هنوز کامل نیست  ## هدف و الزام اصلی  نام فارسی برند باید «اوژن» و نام انگلیسی آن دقیقاً \`oxenn\` باشد. صفحه معرفی نباید نام یا ادعاهای باقی‌مانده از برند پیشین را نمایش دهد. متن تأییدشده صفحه`
   },
   {
     slug: "phase-2-code-security",

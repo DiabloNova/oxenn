@@ -58,12 +58,23 @@ export default function AboutPage({ params }: { params: Promise<{ locale: string
               <h3 className="text-lg font-bold font-display">{isFa ? "عامل هوشمند داخلی اوژن" : "oxenn’s Internal AI Agent"}</h3>
               <p className="text-xs text-[var(--text-muted)] leading-relaxed font-medium">
                 {isFa
-                  ? "عامل هوشمند داخلی اوژن (ERA) بر پایه معماری (SRCS) طراحی شده است. این عامل برای هماهنگ‌سازی فرایندهای هوشمند در بستر اوژن توسعه داده می‌شود و جایگزین کنترل‌های دسترسی، قواعد کسب‌وکار یا تأیید انسانی در اقدامات حساس نیست."
+                  ? "ERA عامل هوشمند داخلی اوژن است که بر پایه معماری SRCS طراحی شده است. این عامل برای هماهنگ‌سازی فرایندهای هوشمند در بستر اوژن توسعه داده می‌شود و جایگزین کنترل‌های دسترسی، قواعد کسب‌وکار یا تأیید انسانی در اقدامات حساس نیست."
                   : "ERA is oxenn’s internal intelligent agent, designed around the SRCS architecture. It coordinates intelligent workflows within the platform and does not replace access controls, business rules, or human approval for sensitive actions."}
               </p>
             </div>
           </div>
 
+          <div className="glass-panel p-8 rounded-3xl border border-[var(--glass-border)] bg-[var(--glass-bg)] space-y-4">
+            <h2 className="text-xl font-bold font-display flex items-center gap-2">
+              <Milestone className="text-[#38bdf8]" size={22} />
+              <span>{isFa ? "معرفی اوژن" : "About oxenn"}</span>
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed font-medium">
+              {isFa
+                ? "کسب‌وکارها می‌توانند خدمات SEO، AEO و GEO اوژن را متناسب با نیاز خود به‌صورت مستقل یا در قالب مجموعه‌ای هماهنگ به کار بگیرند و یافته‌ها و اولویت‌های بهبود را در یک فضای مشترک دنبال کنند."
+                : "Businesses can use oxenn’s SEO, AEO, and GEO services independently or as a coordinated set, then review findings and prioritize improvements within one shared workspace."}
+            </p>
+          </div>
         </div>
       </main>
 

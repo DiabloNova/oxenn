@@ -14,6 +14,7 @@ import {
   BookOpen, Shield, HelpCircle, Briefcase, Mail, Info, FileText, Sparkles, MessageSquare, Activity
 } from "lucide-react";
 
+
 interface NavItem {
   href: string;
   icon: React.ElementType;
@@ -197,9 +198,9 @@ export default function AppSidebar({
               {/* Drawer Header */}
               <div className="h-16 flex items-center justify-between px-6 border-b border-white/10 shrink-0">
                 <div className="flex items-center gap-2.5">
-                  <Image src="/icon.svg" alt="" width={32} height={32} className="w-8 h-8 shrink-0 object-contain" />
+                  <Image src="/icon.svg" alt="oxenn" width={32} height={32} className="shrink-0" />
                   <span className="font-bold text-slate-100 text-sm">
-                    {isFa ? "منوی اصلی اوژن" : "oxenn Explorer"}
+                    {isFa ? "منوی اوژن" : "oxenn Explorer"}
                   </span>
                 </div>
                 <button
