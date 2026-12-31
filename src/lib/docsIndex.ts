@@ -56,6 +56,15 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Observability & Cost Governance Architecture Reference  This document defines the architectural specification, environment configurations, and security/isolation properties established for request-scoped context propagation, trace sampling, decoupled latency metrics, and AI cost warning thresholds on the **seorchable** platform.  ---  ## 1. Request Context & Async Context Propagation  For advanced request-scoped context tracing without manually prop-drilling identifiers through business servic`
   },
   {
+    slug: "ODCP_DOCUMENT_ACQUISITION",
+    path: "architecture/ODCP_DOCUMENT_ACQUISITION.md",
+    titleEn: "ODCP Document Acquisition",
+    titleFa: "ODCP Document Acquisition",
+    category: "architecture",
+    categoryFa: "Architecture",
+    snippet: `# ODCP Document Acquisition  **Phase:** DOC-314 P1.2 — Safe document acquisition   **Execution mode:** Manual-only, read-only, ephemeral   **Status:** Implemented on the P1.2 branch; verification is recorded in the task report.  ## 1. Purpose and phase boundary  This module acquires only the documents explicitly registered in \`docs/architecture/ODCP_SOURCE_CATALOG.json\`. It provides bounded, version-bound text to later ODCP phases. It does not parse document structure, extract requirements, norm`
+  },
+  {
     slug: "OXENN_PRODUCT_ARCHITECTURE",
     path: "architecture/OXENN_PRODUCT_ARCHITECTURE.md",
     titleEn: "OXENN Product Architecture — Architecture-Aligned Remediation Baseline",
@@ -866,6 +875,15 @@ export const DOCS_INDEX: DocMeta[] = [
     snippet: `# Website and Page Repository Alignment — Stage 3  Branch: feat/stage-3-domain-model-foundation-2026-11-23  ## Current canonical correction — 2026-12-05  This report contains historical implementation observations and an earlier owner-decision section. The following is the current authoritative contract and supersedes any conflicting statements below:  - OXENN has no Project domain entity. A Workspace may own **zero or one Website**. Signup creates the Workspace independently; the user connects `
   },
   {
+    slug: "oxenn-brand-identity-about-copy-2026-12-24",
+    path: "tasks_reports/front_end_reports/oxenn-brand-identity-about-copy-2026-12-24.md",
+    titleEn: "گزارش اصلاح هویت برند، صفحه معرفی و دسترسی خزنده‌ها",
+    titleFa: "گزارش اصلاح هویت برند، صفحه معرفی و دسترسی خزنده‌ها",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# گزارش اصلاح هویت برند، صفحه معرفی و دسترسی خزنده‌ها  **مخزن:** \`DiabloNova/oxenn\`   **شاخه پایه:** \`main\`   **شناسه commit پایه:** \`c4afd512f0d94677ef7303a410ca57e38d7d7ca4\`   **شاخه کاری:** \`fix/oxenn-brand-identity-2026-12-24\`   **Status:** INCOMPLETE — پیاده‌سازی انجام شده، اما ساخت و راستی‌آزمایی نهایی هنوز کامل نیست  ## هدف و الزام اصلی  نام فارسی برند باید «اوژن» و نام انگلیسی آن دقیقاً \`oxenn\` باشد. صفحه معرفی نباید نام یا ادعاهای باقی‌مانده از برند پیشین را نمایش دهد. متن تأییدشده صفحه`
+  },
+  {
     slug: "phase-2-code-security",
     path: "tasks_reports/front_end_reports/phase-2-code-security.md",
     titleEn: "Phase 2 — Code Security (H1, M8)",
@@ -900,6 +918,15 @@ export const DOCS_INDEX: DocMeta[] = [
     category: "tasks_reports",
     categoryFa: "tasks_reports",
     snippet: `# ممیزی معماری اطلاعات و نقشه سایت Oxenn / Seorchable  - تاریخ بررسی: ۲۰۲۶-۱۰-۲۹ - شاخه ممیزی: \`docs/site-map-and-product-information-architecture\` - شاخه مبنا: \`main\` - commit مبنا: \`0a85219c90ccba91d0f796dc6cdd344d84b6e003\` - نوع اقدام: بررسی و مستندسازی فقط؛ هیچ صفحه، مسیر برنامه یا رفتار اجرایی در این شاخه تغییر نکرده است.  ## 1. تصمیم‌های معماری که باید رعایت شوند  1. «راهکارها و خدمات» فقط سطح معرفی، توضیح ارزش، مخاطب هدف، موارد استفاده، وضعیت عرضه و CTA است. کار واقعی با ابزارها در داشبور`
+  },
+  {
+    slug: "ODCP_P1_2_SAFE_DOCUMENT_ACQUISITION_2026-12-29",
+    path: "tasks_reports/odcp/ODCP_P1_2_SAFE_DOCUMENT_ACQUISITION_2026-12-29.md",
+    titleEn: "ODCP P1.2 — Safe Document Acquisition",
+    titleFa: "ODCP P1.2 — Safe Document Acquisition",
+    category: "tasks_reports",
+    categoryFa: "tasks_reports",
+    snippet: `# ODCP P1.2 — Safe Document Acquisition  **Date:** 2026-12-29   **Stele task:** TASK-333   **Roadmap:** DOC-314 v1.0, P1.2   **Repository:** DiabloNova/oxenn   **Branch:** feat/odcp-p1-2-safe-document-acquisition-2026-12-29   **Base:** main at 5fb743efb3e6ded4eafcc6d14ad4558102414c8e    ## Status  **INCOMPLETE — OWNER REVIEW PENDING**  The implementation and automated verification are complete on the task branch. The full GitHub Actions CI workflow passed on implementation commit \`c62410430511e66f6d873321d9605d3fd6368eab\``
   },
   {
     slug: "github-event-recorder-pull-request-boundary",

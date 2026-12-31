@@ -23,7 +23,7 @@ Canonical requirements are FR-01–FR-11 in the owner-approved MVP Product Speci
 Deliver a complete, truthful SEO service that a customer can select and use on its own, without purchasing AEO/GEO or completing Product Assessment & Improvement.
 
 ### In scope
-- Define the minimum SEO input contract: authenticated customer/workspace, selected SEO entitlement, target website/property, ownership or authority proof as required, authorized URL scope, exclusions, crawl budget, preferred locale, and optional connected search/analytics sources with explicit consent. Do not require a comprehensive PIP.
+- Define the minimum SEO input contract: authenticated customer/workspace, selected SEO entitlement, target Website/property, SEO-section domain verification or other authority proof only when the requested SEO capability requires it, authorized URL scope, exclusions, crawl budget, preferred locale, and optional connected search/analytics sources with explicit consent. Domain verification must be performed after Workspace provisioning, persisted against the exact tenant-owned Website with method, timestamp, and actor, and must never be an onboarding or checkout prerequisite. A successful DNS challenge is point-in-time evidence, not continuous ownership monitoring; SEO operations that require fresh/current authority must define a separate freshness or re-verification policy. Do not require a comprehensive PIP.
 - Implement bounded website discovery and crawling using OXENN-owned interfaces. Validate every URL and every redirect, constrain protocols and destination IPs, cap pages/depth/time/bytes/concurrency and rate, and prevent access to private/internal networks.
 - Preserve exact crawl coverage: requested scope, discovered pages, attempted pages, successfully observed pages, excluded pages, failures and reasons. A partial crawl must not appear complete.
 - Implement the approved technical checks, only where evidence supports them: HTTP status and redirect chain, indexability directives, canonical behavior, title/meta description, heading structure, internal links, sitemap/robots observations, structured data presence/validity and other checks expressly approved in MVP-00.
@@ -134,3 +134,6 @@ Do not claim that a technical crawl proves search rankings or business outcomes.
 - [Product Strategy v2 — DOC-18](https://app.stele-ai.dev/p/oxenn-59hxc/nodes/DOC-18)
 - [Independent service access — KNOW-25](https://app.stele-ai.dev/p/oxenn-59hxc/nodes/KNOW-25)
 - [Authenticated service access — KNOW-64](https://app.stele-ai.dev/p/oxenn-59hxc/nodes/KNOW-64)
+
+
+Implementation handoff: see the owner-approved SEO domain-verification handoff section in docs/architecture/features/PAID_ONBOARDING_AND_MULTI_WORKSPACE_CONTRACT.md for the DNS verification boundary and evidence limitations.

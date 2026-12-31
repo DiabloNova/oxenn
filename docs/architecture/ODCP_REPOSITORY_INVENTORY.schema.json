@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:oxenn:odcp:repository-inventory:2",
+  "$id": "urn:oxenn:odcp:repository-inventory:3",
   "title": "ODCP Repository Inventory",
   "description": "Commit-bound, metadata-only static inventory of an Oxenn repository snapshot.",
   "type": "object",
@@ -16,7 +16,7 @@
   ],
   "properties": {
     "schemaVersion": {
-      "const": 2
+      "const": 3
     },
     "repositoryRoot": {
       "const": "."
@@ -306,7 +306,8 @@
         "additionalProperties": false,
         "required": [
           "path",
-          "reason"
+          "reason",
+          "impact"
         ],
         "properties": {
           "path": {
@@ -314,6 +315,12 @@
           },
           "reason": {
             "type": "string"
+          },
+          "impact": {
+            "enum": [
+              "OUT_OF_SCOPE",
+              "IN_SCOPE_UNINSPECTED"
+            ]
           }
         }
       }

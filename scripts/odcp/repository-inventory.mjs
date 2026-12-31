@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const REPOSITORY_INVENTORY_SCHEMA_VERSION = 2;
+export const REPOSITORY_INVENTORY_SCHEMA_VERSION = 3;
 const ROOTS = ['.'];
 const EXTENSIONS = new Set(['.cjs', '.cts', '.js', '.jsx', '.json', '.md', '.mjs', '.mts', '.sql', '.ts', '.tsx', '.yaml', '.yml']);
 const SKIP_DIRS = new Set(['.cache', '.git', '.next', '.snowflake', '.temp', '.tmp', '.turbo', '.v0-trash', '.vercel', 'build', 'coverage', 'dist', 'logs', 'node_modules', 'vendor']);
@@ -50,12 +50,12 @@ export function assertCleanWorkingTree(root = process.cwd()) {
   }
 }
 
-function recordSkipped(state, relativePath, reason) {
+function recordSkipped(state, relativePath, reason, impact = 'IN_SCOPE_UNINSPECTED') {
   if (state.skipped.length >= state.maxSkippedEntries) {
     state.truncated = true;
     return false;
   }
-  state.skipped.push({ path: relativePath, reason });
+  state.skipped.push({ path: relativePath, reason, impact });
   return true;
 }
 
@@ -117,24 +117,25 @@ function scanDirectory(root, directory, state) {
   if (!fs.existsSync(absolute)) { state.missingRoots.push(directory); return; }
   const dirStat = fs.lstatSync(absolute);
   if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
-    recordSkipped(state, directory, 'NOT_A_DIRECTORY_OR_SYMLINK'); return;
+    recordSkipped(state, directory, 'NOT_A_DIRECTORY_OR_SYMLINK', 'IN_SCOPE_UNINSPECTED'); return;
   }
   const entries = fs.readdirSync(absolute, { withFileTypes: true }).sort((a, b) => lexical(a.name, b.name));
   for (const entry of entries) {
     if (state.truncated) return;
     const relative = relPath(path.join(directory, entry.name));
     if (SKIP_DIRS.has(entry.name)) {
-      recordSkipped(state, relative, 'EXCLUDED_DIRECTORY');
+      recordSkipped(state, relative, 'EXCLUDED_DIRECTORY', 'OUT_OF_SCOPE');
       continue;
     }
     const target = path.resolve(root, relative);
-    if (!inside(root, target)) { recordSkipped(state, relative, 'PATH_OUTSIDE_ROOT'); continue; }
-    if (entry.isSymbolicLink()) { recordSkipped(state, relative, 'SYMLINK_NOT_FOLLOWED'); continue; }
+    if (!inside(root, target)) { recordSkipped(state, relative, 'PATH_OUTSIDE_ROOT', 'IN_SCOPE_UNINSPECTED'); continue; }
+    if (entry.isSymbolicLink()) { recordSkipped(state, relative, 'SYMLINK_NOT_FOLLOWED', 'IN_SCOPE_UNINSPECTED'); continue; }
     if (entry.isDirectory()) { scanDirectory(root, relative, state); continue; }
-    if (!entry.isFile() || SENSITIVE.test(entry.name)) { recordSkipped(state, relative, 'NON_REGULAR_OR_SENSITIVE_NAME'); continue; }
-    if (relative.startsWith(INTERNAL_DRAFT_DIRECTORY) && INTERNAL_DRAFTS.has(entry.name)) { recordSkipped(state, relative, 'INTERNAL_ONLY_SOURCE'); continue; }
+    if (!entry.isFile()) { recordSkipped(state, relative, 'NON_REGULAR_FILE', 'IN_SCOPE_UNINSPECTED'); continue; }
+    if (SENSITIVE.test(entry.name)) { recordSkipped(state, relative, 'SENSITIVE_FILE_EXCLUDED', 'OUT_OF_SCOPE'); continue; }
+    if (relative.startsWith(INTERNAL_DRAFT_DIRECTORY) && INTERNAL_DRAFTS.has(entry.name)) { recordSkipped(state, relative, 'INTERNAL_ONLY_SOURCE', 'OUT_OF_SCOPE'); continue; }
     if (!EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
-      recordSkipped(state, relative, 'UNSUPPORTED_EXTENSION');
+      recordSkipped(state, relative, 'UNSUPPORTED_EXTENSION', 'IN_SCOPE_UNINSPECTED');
       continue;
     }
     if (state.files.length >= state.maxFiles) { state.truncated = true; return; }

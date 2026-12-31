@@ -43,8 +43,8 @@ test('collects deterministic, commit-bound metadata without returning source con
     assert.equal(first.revision.binding, 'COMMIT_BOUND');
     assert.equal(first.files.some((file) => file.path === '.env'), false);
     assert.equal(first.files.some((file) => file.path.endsWith('ignored.txt')), false);
-    assert.ok(first.skippedEntries.some((entry) => entry.path === 'src/app/api/health/ignored.txt' && entry.reason === 'UNSUPPORTED_EXTENSION'));
-    assert.ok(first.skippedEntries.some((entry) => entry.path === 'node_modules' && entry.reason === 'EXCLUDED_DIRECTORY'));
+    assert.ok(first.skippedEntries.some((entry) => entry.path === 'src/app/api/health/ignored.txt' && entry.reason === 'UNSUPPORTED_EXTENSION' && entry.impact === 'IN_SCOPE_UNINSPECTED'));
+    assert.ok(first.skippedEntries.some((entry) => entry.path === 'node_modules' && entry.reason === 'EXCLUDED_DIRECTORY' && entry.impact === 'OUT_OF_SCOPE'));
     assert.equal(first.files.find((file) => file.path === 'database/drizzle/0001_workspace.sql').category, 'database-migration');
     assert.equal(first.files.find((file) => file.path === 'database/platform-admin/drizzle/0001_admin.sql').category, 'database-migration');
     assert.equal(first.files.some((file) => file.path === 'src/core/module.mts'), true);
@@ -75,6 +75,7 @@ test('does not follow symlinks and reports files over the inspection limit', () 
   try {
     write('src/core/large.ts', 'x'.repeat(32));
     write('src/core/normal.ts', 'export const normal = true;');
+    write('src/core/binary.ts', Buffer.from([0, 1, 2, 3]));
     external = fs.mkdtempSync(path.join(os.tmpdir(), 'oxenn-odcp-external-'));
     fs.writeFileSync(path.join(external, 'secret.ts'), 'must not be followed');
     fs.symlinkSync(external, path.join(root, 'src/core/linked'), 'dir');
@@ -82,8 +83,11 @@ test('does not follow symlinks and reports files over the inspection limit', () 
     const large = inventory.files.find((file) => file.path === 'src/core/large.ts');
     assert.equal(large.inspection, 'SKIPPED_SIZE_LIMIT');
     assert.equal(large.sha256, null);
+    const binary = inventory.files.find((file) => file.path === 'src/core/binary.ts');
+    assert.equal(binary.inspection, 'BINARY_SKIPPED');
+    assert.match(binary.sha256, /^[a-f0-9]{64}$/);
     assert.equal(inventory.files.some((file) => file.path.includes('secret.ts')), false);
-    assert.ok(inventory.skippedEntries.some((entry) => entry.reason === 'SYMLINK_NOT_FOLLOWED'));
+    assert.ok(inventory.skippedEntries.some((entry) => entry.reason === 'SYMLINK_NOT_FOLLOWED' && entry.impact === 'IN_SCOPE_UNINSPECTED'));
   } finally {
     if (external) fs.rmSync(external, { recursive: true, force: true });
     fs.rmSync(root, { recursive: true, force: true });

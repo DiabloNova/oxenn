@@ -63,9 +63,16 @@ test('keeps the versioned report schema aligned with emitted resolution and impa
   }
   assert.deepEqual(
     schemas.map((schema) => schema.properties.schemaVersion.const),
-    [2, 2, 3],
+    [2, 3, 3],
     'each report schema must retain its own independently versioned payload contract',
   );
+  const inventorySchema = schemas[1];
+  assert.equal(inventorySchema.$id, 'urn:oxenn:odcp:repository-inventory:3');
+  assert.ok(inventorySchema.properties.skippedEntries.items.required.includes('impact'));
+  assert.deepEqual(inventorySchema.properties.skippedEntries.items.properties.impact.enum, [
+    'OUT_OF_SCOPE',
+    'IN_SCOPE_UNINSPECTED',
+  ]);
   const schema = schemas[0];
   assert.equal(schema.$id, 'urn:oxenn:odcp:repository-understanding:2');
   const resolutions = schema.properties.edges.items.properties.resolution.enum;
