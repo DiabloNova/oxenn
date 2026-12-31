@@ -326,7 +326,7 @@ export default function AppSidebar({
                 )}
 
                 <div className="pt-2 text-center text-[9px] text-slate-500 select-none">
-                  <span>{isFa ? "متعلق به اوژن" : "Powered by Oxenn"}</span>
+                  <span>{isFa ? "قدرت‌گرفته از اوژن" : "Powered by Oxenn"}</span>
                 </div>
               </div>
             </motion.div>
