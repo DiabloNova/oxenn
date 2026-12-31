@@ -198,9 +198,9 @@ export default function AppSidebar({
               {/* Drawer Header */}
               <div className="h-16 flex items-center justify-between px-6 border-b border-white/10 shrink-0">
                 <div className="flex items-center gap-2.5">
-                  <Image src="/icon.svg" alt="Oxenn" width={32} height={32} className="shrink-0" />
+                  <Image src="/icon.svg" alt="oxenn" width={32} height={32} className="shrink-0" />
                   <span className="font-bold text-slate-100 text-sm">
-                    {isFa ? "منوی اوژن" : "Oxenn Explorer"}
+                    {isFa ? "منوی اوژن" : "oxenn Explorer"}
                   </span>
                 </div>
                 <button
@@ -326,7 +326,7 @@ export default function AppSidebar({
                 )}
 
                 <div className="pt-2 text-center text-[9px] text-slate-500 select-none">
-                  <span>{isFa ? "قدرت‌گرفته از اوژن" : "Powered by Oxenn"}</span>
+                  <span>{isFa ? "قدرت‌گرفته از اوژن" : "Powered by oxenn"}</span>
                 </div>
               </div>
             </motion.div>
