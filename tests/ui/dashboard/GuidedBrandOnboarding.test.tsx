@@ -265,7 +265,12 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
 
     await waitFor(() => expect(mocks.discoverCompetitorsAction).toHaveBeenCalledTimes(2));
+    const rivalSuggestion = await screen.findByRole("button", { name: "Rival" });
+    expect(rivalSuggestion).toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "Rival" })).not.toBeInTheDocument();
+    fireEvent.click(rivalSuggestion);
     expect(await screen.findByRole("cell", { name: "Rival" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rival" })).not.toBeInTheDocument();
   });
 
   it("preserves an unselected manually added competitor when automatic discovery succeeds", async () => {
