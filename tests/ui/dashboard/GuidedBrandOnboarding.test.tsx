@@ -232,7 +232,8 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     await advanceToCompetitors("en");
 
     fireEvent.click(await screen.findByRole("button", { name: "Rival" }));
-    expect(await screen.findByRole("button", { name: "Rival" })).toBeInTheDocument();
+    expect(await screen.findByRole("cell", { name: "Rival" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rival" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByRole("heading", { name: "Your brand's competitors" });
@@ -269,17 +270,44 @@ describe("GuidedBrandOnboarding competitor completion", () => {
 
   it("preserves an unselected manually added competitor when automatic discovery succeeds", async () => {
     let resolveSearch!: (result: ReturnType<typeof searchResult>) => void;
+    const storageKey = "oxenn:guided-brand-onboarding:v2:user-1";
+    window.localStorage.setItem(storageKey, JSON.stringify({
+      version: 2,
+      expiresAt: Date.now() + 60_000,
+      data: {
+        organizationType: "brand",
+        websiteUrl: "https://brand.com",
+        brandName: "Example Brand",
+        businessSector: "technology_software",
+        aliases: [],
+        aliasInput: "",
+        marketScope: "global",
+        country: "Germany",
+        marketCity: "",
+        marketRegion: "",
+        primaryLanguage: "en",
+        competitorSearchKey: null,
+        competitorSearchOutcome: null,
+        competitors: [{
+          domain: null,
+          name: "Manual Rival",
+          url: null,
+          title: "Manual Rival",
+          description: "",
+          provider: "manual",
+          rank: 0,
+          evidenceQuery: "Manually added by the user",
+          manuallyAdded: true,
+          selected: false,
+        }],
+      },
+    }));
     mocks.discoverCompetitorsAction.mockImplementationOnce(() => new Promise((resolve) => {
       resolveSearch = resolve;
     }));
 
     render(<GuidedBrandOnboarding />);
     await advanceToCompetitors("en");
-
-    fireEvent.change(screen.getByLabelText("Add a competitor name manually"), {
-      target: { value: "Manual Rival" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
 
     resolveSearch(searchResult([{
       domain: "automatic-rival.com",
@@ -293,8 +321,14 @@ describe("GuidedBrandOnboarding competitor completion", () => {
       manuallyAdded: false,
     }]));
 
-    expect(await screen.findByRole("cell", { name: "Manual Rival" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Automatic Rival" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Automatic Rival" })).toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "Automatic Rival" })).not.toBeInTheDocument();
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? "null");
+      expect(saved?.data?.competitors).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: "Manual Rival", manuallyAdded: true, selected: false }),
+      ]));
+    });
   });
 
   it("does not represent a provider failure as a valid zero-result search", async () => {
