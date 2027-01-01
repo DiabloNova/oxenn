@@ -14,7 +14,7 @@ export default function IntelligenceLayout({ children }: { children: React.React
 
   const breadcrumbItems = [
     { label: language === "fa" ? "داشبورد" : "Dashboard", href: "/dashboard" },
-    { label: language === "fa" ? "هوشمندی برند" : "Brand Intelligence" },
+    { label: language === "fa" ? "تحلیل برند" : "Brand Intelligence" },
   ];
 
   return (

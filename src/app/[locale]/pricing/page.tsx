@@ -181,26 +181,50 @@ export default function PricingPage() {
     eyebrow: isRtl ? "پلن‌ها و تعرفه‌ها" : "PLANS & PRICING",
     title: isRtl ? "پلن مناسب کسب‌وکارت را انتخاب کن" : "Choose the right plan for your business",
     subtitle: isRtl
-      ? "از شروع رایگان تا استفاده حرفه‌ای و آژانسی؛ پلن‌ها را متناسب با نیاز کسب‌وکارت انتخاب کن."
-      : "Start for free and scale as your business grows, with plans for individuals, businesses, and agencies.",
-    currency: isRtl ? "تومان / ماه" : "Toman / month",
-    freePrice: isRtl ? "رایگان" : "Free",
-    cta: isRtl ? "انتخاب پلن" : "Choose plan",
-    detailsPending: isRtl
-      ? "جزئیات سهمیه‌ها و ظرفیت‌های این پلن در مرحله نهایی‌سازی است."
-      : "Detailed quotas and capacity for this plan are being finalized.",
-    registerTitle: isRtl ? "ثبت‌نام و ادامه" : "Register to continue",
+      ? "تنظیم خدمات و تحلیل میزان دیده‌شدن برند در مدل‌های زبانی، با طرح‌هایی متناسب با اندازه کسب‌وکار شما."
+      : "Start measuring and optimizing your LLM footprint. Choose the subscription matching your scale.",
+
+    // Plans Copy
+    freeTitle: isRtl ? "طرح رایگان" : "Free",
+    freePrice: "0",
+    freeDesc: isRtl ? "برای آشنایی اولیه با ساختار سایت و بررسی محدود آن" : "Perfect for initial audit evaluations",
+    freeFeatures: isRtl
+      ? ["بررسی تعداد محدودی دامنه", "شاخص دیده‌شدن پایه", "خلاصه گزارش‌های آماری"]
+      : ["Limited brand audits", "Basic visibility scoring", "Historical overview summaries"],
+
+    proTitle: isRtl ? "طرح حرفه‌ای" : "Professional",
+    proPrice: isRtl ? "۱,۵۰۰,۰۰۰" : "49",
+    proDesc: isRtl ? "برای رشد مستمر و پایش دائم دیده‌شدن" : "For growing startups & active brands",
+    proFeatures: isRtl
+      ? ["پایش مداوم و خودکار", "گزارش‌های پیشرفته PDF", "تحلیل پیشرفته با استفاده از مدل جمینای (Gemini)", "دسترسی به ۲ فضای کاری مجزا"]
+      : ["Continuous brand monitoring", "Advanced PDF export reports", "Google Gemini insights access", "Up to 2 active brand workspaces"],
+
+    entTitle: isRtl ? "طرح سازمانی" : "Enterprise",
+    entPrice: isRtl ? "تماس بگیرید" : "Custom",
+    entDesc: isRtl ? "برای برندهای بزرگ سازمانی و هلدینگ‌ها" : "For large scale holding groups & agencies",
+    entFeatures: isRtl
+      ? ["تعداد نامحدود فضاهای کاری", "دسترسی کامل اعضای تیم", "دسترسی کامل به رابط برنامه‌نویسی (API) و پروتکل ارتباط با زمینه مدل (MCP)", "پشتیبانی ۲۴ ساعته اختصاصی"]
+      : ["Unlimited active brands", "Multi-seat team workspace access", "Full REST API & MCP Server access", "Dedicated priority support agent"],
+
+    currency: isRtl ? "تومان / ماه" : "$ / mo",
+    ctaFree: isRtl ? "شروع رایگان" : "Start Free Trial",
+    ctaPro: isRtl ? "ارتقا به حرفه‌ای" : "Upgrade to Pro",
+    ctaEnt: isRtl ? "ارتباط با پشتیبانی" : "Contact Sales",
+
+    // Modals
+    registerTitle: isRtl ? "🔐 ثبت‌نام و فعال‌سازی اشتراک" : "🔐 Register to Activate Plan",
     registerDesc: isRtl
-      ? "برای ادامه، ابتدا حساب کاربری خود را ایجاد کنید. پس از تأیید ایمیل به همین صفحه و پلن انتخاب‌شده بازمی‌گردید."
-      : "Create your account to continue. After email verification, you will return to this page with your selected plan.",
-    registerBtn: isRtl ? "ثبت‌نام و ادامه" : "Create account & continue",
-    workspaceTitle: isRtl ? "تکمیل اطلاعات فضای کاری" : "Complete your workspace details",
+      ? "برای اعمال تغییرات مجوز اشتراک، ابتدا حساب کاربری سازمانی خود را فعال کنید."
+      : "Please create your corporate account first to activate your selected billing license.",
+    registerBtn: isRtl ? "ثبت‌نام و ادامه خرید" : "Create Account & Continue",
+
+    workspaceTitle: isRtl ? "⚡ راه‌اندازی فوری فضای کاری جدید" : "⚡ Setup Your Premium Workspace",
     workspaceDesc: isRtl
-      ? "نام برند و نشانی وب‌سایت را برای ادامه وارد کنید."
-      : "Enter your brand name and website address to continue.",
-    workspaceNameLabel: isRtl ? "نام برند یا فضای کاری" : "Brand or workspace name",
-    targetDomainLabel: isRtl ? "نشانی وب‌سایت" : "Website address",
-    workspaceBtn: isRtl ? "ادامه به داشبورد" : "Continue to dashboard",
+      ? "مشخصات و دامنه وب‌سایت اصلی سازمان خود را برای شروع پایش دائم سیستم وارد کنید."
+      : "Input your primary audited domain and brand name to launch your dedicated monitoring space.",
+    workspaceNameLabel: isRtl ? "نام برند در فضای کاری" : "Workspace / Brand Name",
+    targetDomainLabel: isRtl ? "آدرس وب‌سایت سازمان (دامنه)" : "Target Web Domain URL",
+    workspaceBtn: isRtl ? "ایجاد فضا و ورود به داشبورد" : "Provision Workspace & Enter Dashboard"
   };
 
   return (

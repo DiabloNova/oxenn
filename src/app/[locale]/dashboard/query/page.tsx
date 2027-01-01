@@ -79,35 +79,35 @@ export default function RAGQueryPage() {
   };
 
   const strings = {
-    title: isRtl ? "جستجوی معنایی و عیب‌یابی RAG" : "Semantic Search & RAG Diagnostics",
+    title: isRtl ? "جست‌وجوی مفهومی و بررسی سامانه بازیابی تقویت‌شده (RAG)" : "Semantic Search & RAG Diagnostics",
     description: isRtl
-      ? "در گراف دانش و بانک برداری مستأجر خود به صورت همزمان جستجو کنید، قطعات متنی مرجع را بازیابی کرده و پاسخ‌های غنی‌شده را بررسی نمایید."
+      ? "در گراف دانش و پایگاه داده برداری فضای کاری خود به‌طور هم‌زمان جست‌وجو کنید، بخش‌های مرتبط متن را بازیابی کنید و پاسخ‌های تکمیل‌شده با منابع را بررسی کنید."
       : "Query your isolated tenant vector store. Retrieve matching semantic context chunks and inspect synthesized RAG diagnostics.",
     inputPlaceholder: isRtl
-      ? "سوال برندی یا رقابتی خود را وارد کنید (مثال: رقبای ما در بازار مشهد چه کسانی هستند؟)..."
+      ? "پرسش مرتبط با برند یا رقبا را وارد کنید (مثال: رقبای ما در بازار مشهد چه کسانی هستند؟)..."
       : "Ask a brand or competitive question (e.g., 'What are the main criticisms of our pricing?')...",
     searchBtn: isRtl ? "پرس‌وجو" : "Query Engine",
-    searchBtnActive: isRtl ? "در حال بازیابی بردارها..." : "Retrieving Vectors...",
-    historyTitle: isRtl ? "تاریخچه تشخیص‌های اخیر" : "Recent Diagnostics",
+    searchBtnActive: isRtl ? "در حال بازیابی داده‌های مرتبط..." : "Retrieving Vectors...",
+    historyTitle: isRtl ? "تاریخچه بررسی‌های اخیر" : "Recent Diagnostics",
     clearHistory: isRtl ? "پاک‌سازی تاریخچه" : "Clear History",
     noHistory: isRtl ? "تاریخچه‌ای وجود ندارد" : "No recent queries found",
-    leftColTitle: isRtl ? "محتوا و مراجع استخراج‌شده" : "Retrieved Context Chunks",
+    leftColTitle: isRtl ? "محتوا و منابع بازیابی‌شده" : "Retrieved Context Chunks",
     leftColDesc: isRtl
-      ? "چانک‌های متنی بازیابی‌شده از پایگاه داده برداری به ترتیب میزان همبستگی معنایی:"
+      ? "بخش‌های متنی بازیابی‌شده از پایگاه داده برداری، به‌ترتیب میزان شباهت معنایی:"
       : "Relevant text fragments retrieved from PostgreSQL vector store sorted by cosine similarity:",
-    rightColTitle: isRtl ? "پاسخ همبسته هوش مصنوعی" : "AI Synthesized Response",
+    rightColTitle: isRtl ? "پاسخ تولیدشده با کمک هوش مصنوعی" : "AI Synthesized Response",
     rightColDesc: isRtl
-      ? "پاسخ مبتنی بر فکت‌ها و بدون توهم مدل با تحلیل منحصربه‌فرد مراجع:"
+      ? "پاسخی بر پایه اطلاعات و منابع بازیابی‌شده؛ شواهد و منابع آن را می‌توانید بررسی کنید:"
       : "Fact-aligned model output constructed purely on retrieved context to block hallucinations:",
-    alignment: isRtl ? "میزان انطباق معنایی" : "RAG Alignment Score",
+    alignment: isRtl ? "میزان هم‌خوانی معنایی" : "RAG Alignment Score",
     similarity: isRtl ? "شباهت" : "Similarity",
-    sourceChunk: isRtl ? "چانک مرجع" : "Source Chunk",
-    emptyStateTitle: isRtl ? "درگاه آزمایش و تشخیص RAG" : "RAG Diagnostic Sandbox",
+    sourceChunk: isRtl ? "بخش متنی منبع" : "Source Chunk",
+    emptyStateTitle: isRtl ? "محیط آزمایش سامانه بازیابی تقویت‌شده (RAG)" : "RAG Diagnostic Sandbox",
     emptyStateDesc: isRtl
-      ? "برای شروع بازیابی معنایی و ارزیابی فرآیند سنتز، پرسش خود را در کادر بالا بنویسید."
+      ? "برای شروع جست‌وجوی مفهومی و بررسی فرایند تولید پاسخ، پرسش خود را در کادر بالا بنویسید."
       : "Enter a question in the search bar above to trigger multi-tenant semantic retrieval and examine the RAG pipeline output.",
     errorTitle: isRtl ? "خطا در پرس‌وجوی معنایی" : "Query Pipeline Execution Failure",
-    validationError: isRtl ? "لطفاً سوال خود را بنویسید." : "Please enter a valid query string before executing.",
+    validationError: isRtl ? "لطفاً پرسش خود را بنویسید." : "Please enter a valid query string before executing.",
     id: isRtl ? "شناسه" : "ID",
   };
 
@@ -335,7 +335,7 @@ export default function RAGQueryPage() {
                         </p>
                         {src.sentiment && (
                           <div className="flex gap-2 pt-1 border-t border-white/[0.03] items-center">
-                            <span className="text-[9px] text-white/30">{isRtl ? "احساسات:" : "Sentiment:"}</span>
+                            <span className="text-[9px] text-white/30">{isRtl ? "نگرش:" : "Sentiment:"}</span>
                             <Badge variant={src.sentiment.label === "positive" ? "success" : src.sentiment.label === "negative" ? "error" : "neutral"} className="text-[8px] py-0 px-1.5">
                               {src.sentiment.label}
                             </Badge>
@@ -373,7 +373,7 @@ export default function RAGQueryPage() {
                     <Cpu size={14} className="text-[#1F76F9] mt-0.5 flex-shrink-0" />
                     <p>
                       {isRtl
-                        ? "سنتز پاسخ به صورت بلادرنگ با دما (Temperature) ۰.۱ و تحلیل چندوجهی جهت تضمین عدم انحراف فکتی انجام شده است."
+                        ? "پاسخ به‌صورت هم‌زمان با دمای ۰٫۱ تولید می‌شود و منابع بازیابی‌شده نیز در کنار آن قابل بررسی هستند."
                         : "RAG generation completed at temperature 0.1, analyzing verified sources to map factual statements precisely."}
                     </p>
                   </div>

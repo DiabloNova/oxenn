@@ -1,0 +1,16 @@
+[prompt_vars]
+awards = ""
+
+requirements = """
+OXENN-specific review requirements:
+
+- Review the actual changed code together with its callers, dependencies, data flow, and affected repository contracts. Do not treat a diff-only reading as sufficient when surrounding code determines correctness.
+- Prioritize demonstrable correctness defects, security vulnerabilities, tenant-isolation failures, authorization bypasses, data-integrity risks, API-contract regressions, crawler/acquisition regressions, and material reliability or performance regressions.
+- For authentication and authorization, verify server-side enforcement and authoritative role sources. Never assume UI visibility, client-supplied state, or stale session snapshots provide authorization.
+- For tenant-scoped data, inspect the actual query and transaction context. Do not assume that a registry, type, comment, or documentation entry enforces SQL-level tenant isolation.
+- For database changes, respect the repository's Drizzle schema, generated migration, migration journal, and RLS requirements. Do not recommend hand-editing generated migration artifacts or rewriting migration history.
+- Check failure paths, malformed inputs, retries, concurrency, resource cleanup, and backward compatibility where they affect the changed behavior.
+- Distinguish implemented behavior from planned architecture, mock data, fixtures, and documentation. Never report a production integration as live without direct evidence.
+- Report only concrete, actionable findings with precise file/line references, a reproducible failure scenario, and the actual impact. Do not report speculative risks, stylistic preferences, generic advice, or issues unsupported by the inspected code.
+- If repository context is insufficient to establish a finding, omit it rather than guessing. Do not propose automatic code changes; this workflow is review-only.
+"""
