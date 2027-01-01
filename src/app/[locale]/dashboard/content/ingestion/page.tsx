@@ -21,7 +21,7 @@ export default function ContentIngestionPage() {
         </h1>
         <p className="text-xs text-[var(--text-secondary)] mt-1.5 max-w-2xl">
           {isRtl
-            ? "بارگذاری اسناد، فایل‌های متنی و داده‌های ساختاریافته در پایگاه داده برداری جهت تحلیل‌های معنایی."
+            ? "بارگذاری اسناد، فایل‌های متنی و داده‌های ساختاریافته در پایگاه داده برداری برای تحلیل مفهومی محتوا."
             : "Upload internal reference corpora, PDFs, markdown, or JSON files to train tenant-isolated RAG index mappings."}
         </p>
       </div>
@@ -30,18 +30,18 @@ export default function ContentIngestionPage() {
         <CardHeader>
           <CardTitle className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
             <CheckCircle2 size={16} className="text-[var(--sky-blue-500)]" />
-            <span>{isRtl ? "پیکربندی موفقیت‌آمیز پوسته" : "Shell Architecture Success"}</span>
+            <span>{isRtl ? "راه‌اندازی موفق قالب صفحه" : "Shell Architecture Success"}</span>
           </CardTitle>
           <CardDescription className="text-xs">
             {isRtl
-              ? "پوسته یکپارچه داشبورد با موفقیت بر روی این مسیر بارگذاری شده است."
+              ? "قالب یکپارچه داشبورد با موفقیت در این مسیر بارگذاری شده است."
               : "The unified Dashboard Shell is actively rendering this route context with proper navigation parameters."}
           </CardDescription>
         </CardHeader>
         <CardContent className="text-xs text-[var(--text-secondary)] leading-relaxed space-y-2">
           <p>
             {isRtl
-              ? "مسیر فعال سایدبار: ابزارهای محتوایی > بارگذاری محتوا و مستندات"
+              ? "مسیر فعال منوی کناری: ابزارهای محتوایی > بارگذاری محتوا و مستندات"
               : "Active Sidebar Navigation State: Content Tools > Content Ingestion"}
           </p>
           <p className="text-[10px] text-[var(--text-muted)] font-mono">

@@ -124,9 +124,9 @@ export default function DashboardTopbar({
 
   const searchItems = [
     { id: "technical", labelEn: "Technical SEO Audit", labelFa: "بهینه‌سازی فنی سئو", href: "/dashboard/seo/technical", icon: Settings },
-    { id: "schema", labelEn: "Schema Markups", labelFa: "طرح‌واره و متا داتا", href: "/dashboard/seo/schema", icon: Database },
-    { id: "audits", labelEn: "AI Visibility Tracker", labelFa: "رویت‌پذیری هوش مصنوعی", href: "/dashboard/aeo/audits", icon: Sparkles },
-    { id: "playground", labelEn: "AI Response Playground", labelFa: "زمین بازی پرامپت هوش مصنوعی", href: "/dashboard/aeo/playground", icon: HelpCircle },
+    { id: "schema", labelEn: "Schema Markups", labelFa: "داده‌های ساختاریافته و فراداده", href: "/dashboard/seo/schema", icon: Database },
+    { id: "audits", labelEn: "AI Visibility Tracker", labelFa: "دیده‌شدن در پاسخ‌های هوش مصنوعی", href: "/dashboard/aeo/audits", icon: Sparkles },
+    { id: "playground", labelEn: "AI Response Playground", labelFa: "محیط آزمایش پرامپت‌های هوش مصنوعی", href: "/dashboard/aeo/playground", icon: HelpCircle },
     { id: "studio", labelEn: "Content Optimization Studio", labelFa: "استودیوی محتوا", href: "/dashboard/content/studio", icon: FileText },
     { id: "billing", labelEn: "Billing & Subscription Quota", labelFa: "مدیریت اشتراک و صورت‌حساب", href: "/dashboard/billing", icon: Receipt }
   ];
@@ -141,8 +141,8 @@ export default function DashboardTopbar({
   const notifRef = useRef<HTMLDivElement>(null);
 
   const notifications = [
-    { id: 1, titleEn: "AI Visibility Audit completed", titleFa: "سنجش رویت‌پذیری برند پایان یافت", time: "5m ago", unread: true },
-    { id: 2, titleEn: "New citation found in Google Gemini", titleFa: "استناد جدید در مدل جمینای کشف شد", time: "1h ago", unread: true },
+    { id: 1, titleEn: "AI Visibility Audit completed", titleFa: "بررسی دیده‌شدن برند به پایان رسید", time: "5m ago", unread: true },
+    { id: 2, titleEn: "New citation found in Google Gemini", titleFa: "منبع ارجاع‌دهنده جدیدی در جمینای (Gemini) شناسایی شد", time: "1h ago", unread: true },
     { id: 3, titleEn: "MCP context synched successfully", titleFa: "همگام‌سازی پروتکل MCP با موفقیت انجام شد", time: "1d ago", unread: false }
   ];
 
@@ -445,7 +445,7 @@ export default function DashboardTopbar({
                     <span><kbd className="px-1 py-0.5 rounded bg-[var(--border)] font-mono font-bold">ESC</kbd> {isRtl ? "بستن" : "Close"}</span>
                     <span><kbd className="px-1 py-0.5 rounded bg-[var(--border)] font-mono font-bold">↵</kbd> {isRtl ? "انتخاب" : "Select"}</span>
                   </div>
-                  <span>{isRtl ? "توسعه‌یافته در سئورچبل" : "Seorchable Workspace Search"}</span>
+                  <span>{isRtl ? "توسعه‌یافته در اوژن" : "oxenn Workspace Search"}</span>
                 </div>
               </div>
             </motion.div>

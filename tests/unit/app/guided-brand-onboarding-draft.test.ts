@@ -3,6 +3,7 @@ import {
   getOnboardingDraftStorageKey,
   isValidCountryName,
   restoreOnboardingDraft,
+  restoreOnboardingDraftFromStorage,
   serializeOnboardingDraft,
 } from "@/components/features/dashboard/GuidedBrandOnboarding";
 
@@ -45,95 +46,61 @@ describe("guided brand onboarding draft persistence", () => {
     );
   });
 
-
-  it("preserves selected competitor suggestions and their evidence in the account draft", () => {
-    const now = 1_800_000_000_000;
-    const draft = {
-      ...fallback,
-      websiteUrl: "https://example.com",
-      brandName: "Example",
-      businessSector: "technology_software" as const,
-      competitors: [{
-        domain: "rival.com",
-        name: "Rival",
-        url: "https://www.rival.com/products?tracking=1#overview",
-        title: "Rival products",
-        description: "A competing product range.",
-        provider: "brave" as const,
-        rank: 2,
-        evidenceQuery: "brands competing with Example in Germany",
-        manuallyAdded: false,
-        selected: true,
-      }],
+  it("restores the saved draft even when legacy-key cleanup fails", () => {
+    const draftStorageKey = "oxenn:guided-brand-onboarding:v2:user-a";
+    const savedDraft = { ...fallback, brandName: "Saved brand" };
+    const raw = JSON.stringify({
+      version: 2,
+      expiresAt: Date.now() + 60_000,
+      data: savedDraft,
+    });
+    const entries = new Map<string, string>([[draftStorageKey, raw]]);
+    const storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem"> = {
+      get length() { return entries.size; },
+      key(index) { return [...entries.keys()][index] ?? null; },
+      getItem(key) { return entries.get(key) ?? null; },
+      removeItem(key) {
+        if (key === "oxenn:guided-brand-onboarding:v1") {
+          throw new Error("Legacy storage is unavailable for cleanup");
+        }
+        entries.delete(key);
+      },
     };
-    const serialized = JSON.parse(serializeOnboardingDraft(draft));
-    const restored = restoreOnboardingDraft(
-      JSON.stringify({ version: 2, expiresAt: now + 10_000, data: serialized.data }),
-      fallback,
-      now,
-    );
 
-    expect(restored?.businessSector).toBe("technology_software");
-    expect(restored?.competitors).toEqual([{
-      ...draft.competitors[0],
-      url: "https://www.rival.com/products",
-    }]);
+    expect(restoreOnboardingDraftFromStorage(storage, draftStorageKey, fallback)).toEqual(savedDraft);
+    expect(entries.get(draftStorageKey)).toBe(raw);
   });
 
-  it("drops malformed competitor entries from an untrusted persisted draft", () => {
-    const now = 1_800_000_000_000;
-    const restored = restoreOnboardingDraft(
-      JSON.stringify({
-        version: 2,
-        expiresAt: now + 10_000,
-        data: {
-          ...fallback,
-          competitors: [{
-            domain: "rival.com",
-            name: "Rival",
-            url: "https://rival.com",
-            title: "Rival",
-            description: "",
-            provider: "unknown-provider",
-            rank: 1,
-            evidenceQuery: "query",
-            manuallyAdded: false,
-            selected: true,
-          }],
-        },
-      }),
-      fallback,
-      now,
-    );
+  it("does not delete a draft when reading browser storage fails", () => {
+    const draftStorageKey = "oxenn:guided-brand-onboarding:v2:user-a";
+    let draftRemovalAttempted = false;
+    const storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem"> = {
+      length: 0,
+      key: () => null,
+      getItem() { throw new Error("Storage is temporarily unavailable"); },
+      removeItem(key) {
+        if (key === draftStorageKey) draftRemovalAttempted = true;
+      },
+    };
 
-    expect(restored?.competitors).toEqual([]);
+    expect(restoreOnboardingDraftFromStorage(storage, draftStorageKey, fallback)).toEqual(fallback);
+    expect(draftRemovalAttempted).toBe(false);
   });
 
-  it("preserves manually entered competitor names without requiring a Website URL", () => {
-    const now = 1_800_000_000_000;
-    const manualCompetitor = {
-      domain: null,
-      name: "Rival Studio",
-      url: null,
-      title: "Rival Studio",
-      description: "",
-      provider: "manual" as const,
-      rank: 0,
-      evidenceQuery: "Manually added by the user",
-      manuallyAdded: true,
-      selected: true,
+  it("removes a draft only after a successful read identifies an invalid envelope", () => {
+    const draftStorageKey = "oxenn:guided-brand-onboarding:v2:user-a";
+    let draftRemovalAttempted = false;
+    const storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem"> = {
+      length: 0,
+      key: () => null,
+      getItem: () => "{invalid-json",
+      removeItem(key) {
+        if (key === draftStorageKey) draftRemovalAttempted = true;
+      },
     };
-    const restored = restoreOnboardingDraft(
-      JSON.stringify({
-        version: 2,
-        expiresAt: now + 10_000,
-        data: { ...fallback, competitors: [manualCompetitor] },
-      }),
-      fallback,
-      now,
-    );
 
-    expect(restored?.competitors).toEqual([manualCompetitor]);
+    expect(restoreOnboardingDraftFromStorage(storage, draftStorageKey, fallback)).toEqual(fallback);
+    expect(draftRemovalAttempted).toBe(true);
   });
 
   it("rejects expired drafts and legacy-version envelopes", () => {

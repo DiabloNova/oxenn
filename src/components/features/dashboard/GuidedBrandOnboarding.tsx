@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, LoaderCircle, Plus, Search, X } from "lucide-react";
 import { getDomain } from "tldts";
@@ -227,6 +227,89 @@ export function restoreOnboardingDraft(
   }
 }
 
+/**
+ * Restore the current user's draft independently from best-effort legacy cleanup.
+ * A storage read failure is not evidence that the saved draft is invalid.
+ */
+export type OnboardingDraftRestorationStatus = "restored" | "empty" | "invalid" | "unavailable";
+
+export type OnboardingDraftRestorationResult = {
+  status: OnboardingDraftRestorationStatus;
+  draft: Draft;
+};
+
+/**
+ * Restore the current user's draft independently from best-effort legacy cleanup.
+ * A storage read failure is not evidence that the saved draft is invalid.
+ */
+export function restoreOnboardingDraftFromStorageResult(
+  storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem">,
+  draftStorageKey: string,
+  fallback: Draft,
+): OnboardingDraftRestorationResult {
+  // Legacy data has no safely attributable owner; cleanup must never block draft recovery.
+  try {
+    storage.removeItem(LEGACY_STORAGE_KEY);
+  } catch {
+    // Best-effort cleanup only.
+  }
+
+  // Remove obsolete per-user verification keys independently so one failure
+  // does not prevent either later cleanup attempts or draft recovery.
+  try {
+    const verificationKeyPrefix = `${draftStorageKey}:domain-verification:`;
+    for (let index = storage.length - 1; index >= 0; index -= 1) {
+      let key: string | null;
+      try {
+        key = storage.key(index);
+      } catch {
+        break;
+      }
+      if (key?.startsWith(verificationKeyPrefix)) {
+        try {
+          storage.removeItem(key);
+        } catch {
+          // Best-effort cleanup only.
+        }
+      }
+    }
+  } catch {
+    // Storage enumeration is best-effort; continue to the draft read.
+  }
+
+  let raw: string | null;
+  try {
+    raw = storage.getItem(draftStorageKey);
+  } catch {
+    // An inaccessible draft is not an invalid draft. Never delete it here.
+    return { status: "unavailable", draft: fallback };
+  }
+
+  if (raw === null) return { status: "empty", draft: fallback };
+
+  const restored = restoreOnboardingDraft(raw, fallback);
+  if (restored) return { status: "restored", draft: restored };
+
+  // Delete only after a successful read proves the stored envelope is invalid.
+  try {
+    storage.removeItem(draftStorageKey);
+  } catch {
+    // Best-effort cleanup only; the invalid value will be rejected again next time.
+  }
+  return { status: "invalid", draft: fallback };
+}
+
+/**
+ * Preserve the original helper contract for existing call sites.
+ */
+export function restoreOnboardingDraftFromStorage(
+  storage: Pick<Storage, "length" | "key" | "getItem" | "removeItem">,
+  draftStorageKey: string,
+  fallback: Draft,
+): Draft {
+  return restoreOnboardingDraftFromStorageResult(storage, draftStorageKey, fallback).draft;
+}
+
 const marketOptions: Array<{ value: MarketScope; fa: string; en: string; detailFa: string; detailEn: string }> = [
   { value: "global", fa: "جهانی", en: "Global", detailFa: "مشتریانی از سراسر دنیا، بدون یک بازار اصلی.", detailEn: "Customers worldwide, without one primary market." },
   { value: "primary_plus_international", fa: "بازار اصلی + مشتریان بین‌المللی", en: "Primary + international", detailFa: "بازار داخلی قوی در کنار مشتریان بین‌المللی.", detailEn: "A strong home market alongside international customers." },
@@ -265,48 +348,56 @@ export function GuidedBrandOnboarding() {
   const routeLocale = pathname.split("/")[1] === "fa" ? "fa" : "en";
   const isFa = language === "fa";
   const [step, setStep] = useState(0);
-  const [restoredForUser, setRestoredForUser] = useState<string | null>(null);
-  const [competitorSearchBusy, setCompetitorSearchBusy] = useState(false);
-  const [competitorSearchError, setCompetitorSearchError] = useState("");
-  const [competitorSearchSummary, setCompetitorSearchSummary] = useState("");
-  const [manualCompetitorName, setManualCompetitorName] = useState("");
-  const lastAutomaticSearchKey = useRef<string | null>(null);
-  const currentAutomaticSearchKey = useRef<string | null>(null);
-  const competitorSearchInFlight = useRef(false);
+  const [restoration, setRestoration] = useState<{
+    userId: string;
+    storageKey: string;
+    status: OnboardingDraftRestorationStatus;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [existingWorkspaceDetected, setExistingWorkspaceDetected] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => createDefaultDraft(language));
+  const languageRef = useRef(language);
 
+  // Keep the latest locale available to a future account/key restoration without
+  // making locale changes themselves trigger another restoration.
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
 
   useEffect(() => {
     if (!userId || !draftStorageKey) return;
 
-    let restoredDraft = createDefaultDraft(language);
+    const fallback = createDefaultDraft(languageRef.current);
+    let result: OnboardingDraftRestorationResult = { status: "unavailable", draft: fallback };
     try {
-      // Never migrate/read the shared v1 key: its owner cannot be established safely.
-      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
-      const raw = window.localStorage.getItem(draftStorageKey);
-      if (raw) {
-        const savedDraft = restoreOnboardingDraft(raw, restoredDraft);
-        if (savedDraft) restoredDraft = savedDraft;
-        else window.localStorage.removeItem(draftStorageKey);
-      }
+      result = restoreOnboardingDraftFromStorageResult(
+        window.localStorage,
+        draftStorageKey,
+        fallback,
+      );
     } catch {
-      try {
-        window.localStorage.removeItem(draftStorageKey);
-      } catch {
-        // Storage cleanup is best-effort.
-      }
+      // Access to localStorage itself can fail (for example, in restricted contexts).
+      // Preserve the fallback draft but do not authorize autosave.
     }
 
-    // The draft is restored only after mount and only for the current authenticated user.
+    // The draft is restored only after mount and only for the exact user/storage key.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDraft(restoredDraft);
+    setDraft(result.draft);
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRestoredForUser(userId);
-  }, [userId, draftStorageKey, language]);
+    setRestoration({ userId, storageKey: draftStorageKey, status: result.status });
+  }, [userId, draftStorageKey]);
+
+  const restorationMatchesCurrentKey =
+    Boolean(userId && draftStorageKey) &&
+    restoration !== null &&
+    restoration.userId === userId &&
+    restoration.storageKey === draftStorageKey;
+  const canAutosave =
+    restorationMatchesCurrentKey && restoration?.status !== "unavailable";
 
   useEffect(() => {
-    if (!userId || !draftStorageKey || restoredForUser !== userId) return;
+    if (!userId || !draftStorageKey || !canAutosave) return;
     try {
       const envelope: StoredDraftEnvelope = {
         version: 2,
@@ -317,7 +408,7 @@ export function GuidedBrandOnboarding() {
     } catch {
       // Browser storage is best-effort; server validation remains authoritative.
     }
-  }, [draft, draftStorageKey, restoredForUser, userId]);
+  }, [draft, draftStorageKey, canAutosave, userId]);
 
   const suggestedName = useMemo(() => suggestedNameFromUrl(draft.websiteUrl), [draft.websiteUrl]);
   const title = isFa ? "راه‌اندازی برند شما" : "Set up your brand";
@@ -604,12 +695,48 @@ export function GuidedBrandOnboarding() {
     }
 
     try {
-      const envelope: StoredDraftEnvelope = {
-        version: 2,
-        expiresAt: Date.now() + DRAFT_TTL_MS,
-        data: draft,
+      const input: BrandOnboardingInput = {
+        organizationType: "brand",
+        websiteUrl: draft.websiteUrl.trim(),
+        brandName: draft.brandName.trim(),
+        aliases: draft.aliases,
+        marketScope: draft.marketScope,
+        country: draft.country.trim(),
+        primaryLanguage: draft.primaryLanguage,
       };
-      window.localStorage.setItem(draftStorageKey, JSON.stringify(envelope));
+      const result = await completeBrandOnboardingAction(input);
+      if (!result.success) {
+        if (result.errorCode === "CHECKOUT_UNAVAILABLE") {
+          setError(isFa
+            ? "فرایند سفارش و پرداخت در حال حاضر فعال نیست. پیش‌نویس شما حفظ شده و هیچ فضای کاری ایجاد نشده است."
+            : "Checkout is not available yet. Your draft is preserved and no Workspace has been created.");
+          return;
+        }
+        if (result.errorCode === "DOMAIN_ALREADY_CLAIMED") {
+          setError(isFa
+            ? "این دامنه در اوژن در دسترس نیست. دامنه دیگری وارد کنید یا برای بررسی با پشتیبانی تماس بگیرید."
+            : "This domain is not available in Oxenn. Try another domain or contact support for assistance.");
+          return;
+        }
+        throw new Error("ONBOARDING_FAILED");
+      }
+      if (result.outcome === "existing_workspace") {
+        // An existing membership won the race; the submitted details were not provisioned.
+        // Keep the draft available here and offer an explicit export before it is discarded.
+        setExistingWorkspaceDetected(true);
+        // Keep the client session user-only until the user acknowledges the
+        // existing Workspace; ProtectedRoute would otherwise redirect away
+        // before this explanation is visible.
+        return;
+      }
+      // A retry after a committed-but-lost response is successful completion,
+      // not an existing-workspace skip. Continue through the normal success path.
+      await refreshSession();
+      if (draftStorageKey) {
+        try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore storage cleanup errors */ }
+      }
+      router.replace(`/${routeLocale}/dashboard/brand`);
+      router.refresh();
     } catch {
       setError(isFa
         ? "ذخیره پیش‌نویس در مرورگر انجام نشد. فضای ذخیره‌سازی مرورگر را بررسی و دوباره تلاش کنید."
@@ -634,7 +761,7 @@ export function GuidedBrandOnboarding() {
   const selectedCompetitors = draft.competitors.filter((candidate) => candidate.selected);
   const suggestedCompetitors = draft.competitors.filter((candidate) => !candidate.manuallyAdded);
 
-  if (!userId || restoredForUser !== userId) {
+  if (!userId || !restorationMatchesCurrentKey) {
     return <div className="flex min-h-[50vh] items-center justify-center text-sm text-[var(--text-muted)]">{isFa ? "در حال بازیابی فرم..." : "Restoring your form..."}</div>;
   }
 
@@ -644,7 +771,7 @@ export function GuidedBrandOnboarding() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 text-[var(--sky-blue-500)]">
           <Globe2 size={22} />
-          <span className="text-xs font-black uppercase tracking-[0.18em]">OXENN · {isFa ? "راه‌اندازی اولیه" : "FIRST-RUN SETUP"}</span>
+          <span className="text-xs font-black uppercase tracking-[0.18em]"><span className="normal-case">{isFa ? "اوژن" : "oxenn"}</span> · {isFa ? "راه‌اندازی اولیه" : "FIRST-RUN SETUP"}</span>
           </div>
           <a href={`/${routeLocale}/dashboard/profile`} className="text-xs font-semibold text-[var(--text-secondary)] underline-offset-4 hover:underline">
             {isFa ? "تنظیمات حساب" : "Account settings"}
@@ -669,7 +796,7 @@ export function GuidedBrandOnboarding() {
           <div className="space-y-5">
             <div className="space-y-1">
               <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "نوع سازمان خود را مشخص کنید" : "What type of organization are you setting up?"}</h2>
-              <p className="text-sm text-[var(--text-muted)]">{isFa ? "این انتخاب، مسیر راه‌اندازی متناسب با نوع فعالیت شما را مشخص می‌کند." : "This determines the setup path for your organization type."}</p>
+              <p className="text-sm text-[var(--text-muted)]">{isFa ? "این انتخاب، زمینه تحلیل و پیشنهادهای اوژن را مشخص می‌کند." : "This determines the context for oxenn's analysis and recommendations."}</p>
             </div>
             <button type="button" onClick={() => update("organizationType", "brand")} className={cardClass + (draft.organizationType === "brand" ? " border-[var(--sky-blue-500)] bg-[var(--sky-blue-500)]/5" : " border-[var(--border)]")}>
               <span className="block font-extrabold text-[var(--text-primary)]">{isFa ? "برند" : "Brand"}</span>
@@ -693,7 +820,7 @@ export function GuidedBrandOnboarding() {
               <input className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[var(--text-primary)] outline-none" type="text" inputMode="url" autoComplete="url" placeholder="https://example.com" value={draft.websiteUrl} onChange={(event) => update("websiteUrl", event.target.value)} />
               {validWebsiteUrl(draft.websiteUrl) && <CheckCircle2 className="me-2 shrink-0 text-emerald-500" size={19} />}
             </div>
-            <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "اطلاعات وب‌سایت برای شناسایی برند و کشف رقبا استفاده می‌شود. ایجاد فضای کاری فقط پس از تکمیل سفارش و تأیید پرداخت از سمت سرور مجاز است." : "Your Website details are used to identify the Brand and discover competitors. A Workspace can be created only after an order is completed and payment is confirmed by the server."}</p>
+            <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa ? "در مرحله بعد نام برند و نام‌های جایگزین آن را مشخص می‌کنید." : "You will confirm the Brand name and its aliases in the next step."}</p>
           </div>
         )}
 
@@ -906,7 +1033,8 @@ export function GuidedBrandOnboarding() {
           )}
         </div>
       </form>
-      <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "پیش‌نویس اطلاعات برند و انتخاب رقبا تا زمان انقضا در همین مرورگر نگهداری می‌شوند. ایجاد فضای کاری فقط پس از تکمیل سفارش و تأیید پرداخت از سمت سرور انجام می‌شود." : "Your Brand details and competitor selections are retained in this browser until expiry. A Workspace is created only after an order is completed and payment is confirmed by the server."}</p>
+      )}
+      <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "پیش‌نویس فرم تا زمان انقضا در همین مرورگر نگهداری می‌شود. ایجاد فضای کاری منوط به سفارش و تأیید پرداخت از سمت سرور است." : "The onboarding draft is retained in this browser until expiry. Workspace creation requires a server-confirmed paid order."}</p>
     </div>
   );
 }

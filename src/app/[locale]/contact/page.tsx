@@ -44,7 +44,7 @@ export default function ContactPage({ params }: { params: Promise<{ locale: stri
             </h1>
             <p className="text-lg text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
               {isFa
-                ? "برای دریافت مشاوره‌ی تخصصی درباره‌ی نحوه‌ی ارتقای رتبه و سهم صدای برند خود در هوش مصنوعی، با ما در تماس باشید."
+                ? "برای دریافت مشاوره تخصصی درباره بهبود جایگاه برند در نتایج جست‌وجو و افزایش حضور آن در پاسخ‌های هوش مصنوعی، با ما در تماس باشید."
                 : "Questions about Answer Engine Optimization? Reach out to our specialist team for customized support."}
             </p>
           </div>
@@ -135,7 +135,7 @@ export default function ContactPage({ params }: { params: Promise<{ locale: stri
                     <div>
                       <p className="text-[10px] text-[var(--text-muted)]">{isFa ? "نشانی مرکز" : "Our Office"}</p>
                       <p className="text-[var(--text-primary)] leading-normal">
-                        {isFa ? "تهران، پارک فناوری، ساختمان سئورچبل" : "seorchable Building, Tech Park, Tehran, Iran"}
+                        {isFa ? "تهران، پارک فناوری، ساختمان اوژن" : "oxenn Building, Tech Park, Tehran, Iran"}
                       </p>
                     </div>
                   </div>
