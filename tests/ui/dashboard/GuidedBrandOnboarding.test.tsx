@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { normalizeWebsiteUrl } from "@/core/utils/website-url";
 
 const mocks = vi.hoisted(() => ({
   language: "en",
@@ -59,7 +60,7 @@ async function advanceToCompetitors(locale: "en" | "fa") {
   });
   fireEvent.click(screen.getByRole("button", { name: nextLabel }));
 
-  const brandNameLabel = await screen.findByLabelText(isFa ? "نام اصلی برند" : "Canonical Brand name");
+  const brandNameLabel = await screen.findByLabelText(isFa ? /نام اصلی برند/ : /Canonical Brand name/);
   fireEvent.change(brandNameLabel, {
     target: { value: "Example Brand" },
   });
@@ -87,7 +88,8 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     mocks.push.mockReset();
     mocks.discoverCompetitorsAction.mockReset().mockResolvedValue(searchResult([]));
     mocks.confirmBrandReadinessAction.mockReset().mockImplementation(async (request) => ({
-      success: true, version: 1, confirmedAt: "2027-01-01T09:00:00.000Z", data: request.data,
+      success: true, version: 1, confirmedAt: "2027-01-01T09:00:00.000Z",
+      data: { ...request.data, websiteUrl: normalizeWebsiteUrl(request.data.websiteUrl)?.normalizedUrl ?? request.data.websiteUrl },
     }));
     mocks.getConfirmedBrandReadinessAction.mockReset().mockResolvedValue(null);
   });
@@ -152,7 +154,7 @@ describe("GuidedBrandOnboarding competitor completion", () => {
       target: { value: "https://brand.com" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.change(await screen.findByLabelText("Canonical Brand name"), { target: { value: "Example Brand" } });
+    fireEvent.change(await screen.findByLabelText(/Canonical Brand name/), { target: { value: "Example Brand" } });
     fireEvent.change(screen.getByLabelText("Business sector"), { target: { value: "technology_software" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Local" }));

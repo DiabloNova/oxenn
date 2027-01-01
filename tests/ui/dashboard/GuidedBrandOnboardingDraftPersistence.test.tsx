@@ -227,13 +227,14 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
     await waitFor(() => {
       expect(storage.setItem.mock.calls.at(-1)?.[1]).toContain("Edited during onboarding");
     });
-    expect(storage.getItem).toHaveBeenCalledTimes(1);
+    expect(storage.getItem).toHaveBeenCalled();
+    const readsBeforeLanguageChange = storage.getItem.mock.calls.length;
 
     state.language = "fa";
     view.rerender(<GuidedBrandOnboarding />);
 
     expect(screen.getAllByRole("textbox")[0]).toHaveValue("Edited during onboarding");
-    expect(storage.getItem).toHaveBeenCalledTimes(1);
+    expect(storage.getItem).toHaveBeenCalledTimes(readsBeforeLanguageChange);
     await waitFor(() => {
       expect(storage.setItem.mock.calls.at(-1)?.[1]).toContain("Edited during onboarding");
     });

@@ -1452,3 +1452,4 @@ export const monitoringAlerts = pgTable("monitoring_alerts", {
   ];
 });
 export * from "./api-keys";
+export * from "./user-brand-readiness";
