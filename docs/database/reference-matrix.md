@@ -2921,6 +2921,35 @@
 
 ---
 
+## Table: `user_brand_readiness`
+
+- **Ownership Scope:** USER_OWNED
+- **RLS Policies Declared:** None
+- **Tenant RLS Policy Coverage:** Not applicable (USER_OWNED)
+- **Migration Coverage:** Not applicable (USER_OWNED)
+- **Runtime Enforcement Verification:** Not applicable (USER_OWNED)
+- **Status:** `WIRED`
+- **Consumers:** `src/app/actions/brand-readiness.ts`
+
+### Columns
+
+| Name | Type | Not Null | Primary Key | Default |
+|---|---|---|---|---|
+| `confirmed_at` | `timestamp with time zone` | ✓ | ✗ | `now()` |
+| `created_at` | `timestamp with time zone` | ✓ | ✗ | `now()` |
+| `data` | `jsonb` | ✓ | ✗ | NULL |
+| `updated_at` | `timestamp with time zone` | ✓ | ✗ | `now()` |
+| `user_id` | `text` | ✓ | ✓ | NULL |
+| `version` | `integer` | ✓ | ✗ | `1` |
+
+### Foreign Keys
+
+| Name | Columns | Foreign Table | Foreign Columns | On Delete |
+|---|---|---|---|---|
+| `user_brand_readiness_user_id_users_id_fk` | `user_id` | `users` | `id` | cascade |
+
+---
+
 ## Table: `user_credentials`
 
 - **Ownership Scope:** USER_OWNED
@@ -3122,6 +3151,6 @@
 
 
 ## Summary
-- Total Tables: 73
-- WIRED Tables: 62
+- Total Tables: 74
+- WIRED Tables: 63
 - ORPHAN-TABLE (LEGACY-CANDIDATE) Tables: 11

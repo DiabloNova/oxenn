@@ -596,6 +596,7 @@ export function GuidedBrandOnboarding() {
     if (lastAutomaticSearchKey.current === searchKey) return;
     if (currentAutomaticSearchKey.current !== searchKey) return;
     lastAutomaticSearchKey.current = searchKey;
+    let searchCompleted = false;
     const requestId = ++searchRequestSequence.current;
     setCompetitorSearchError("");
     setDraft((current) => ({
@@ -647,10 +648,12 @@ export function GuidedBrandOnboarding() {
       const candidates = response.result.candidates.slice(0, 6);
       setDraft((current) => {
         const retained = current.competitors.filter((candidate) => candidate.manuallyAdded || candidate.selected);
-        const retainedSelected = retained.filter((candidate) => candidate.selected).slice(0, 6);
-        const retainedNames = new Set(retainedSelected.map((candidate) => normalizeCompetitorName(candidate.name)));
+        const retainedCompetitors = retained
+          .filter((candidate) => candidate.selected || candidate.manuallyAdded)
+          .slice(0, 6);
+        const retainedNames = new Set(retainedCompetitors.map((candidate) => normalizeCompetitorName(candidate.name)));
         const retainedDomains = new Set(
-          retainedSelected.map((candidate) => candidate.domain).filter((value): value is string => Boolean(value)),
+          retainedCompetitors.map((candidate) => candidate.domain).filter((value): value is string => Boolean(value)),
         );
         const suggestions = candidates
           .filter((candidate) =>
@@ -661,11 +664,12 @@ export function GuidedBrandOnboarding() {
           .map((candidate) => ({ ...candidate, selected: false }));
         return {
           ...current,
-          competitors: [...retainedSelected, ...suggestions],
+          competitors: [...retainedCompetitors, ...suggestions],
           competitorSearchKey: searchKey,
           competitorSearchOutcome: candidates.length > 0 ? "found" : "none",
         };
       });
+      searchCompleted = true;
       setCompetitorSearchError("");
     } catch {
       if (
@@ -677,6 +681,9 @@ export function GuidedBrandOnboarding() {
           : "Competitor discovery failed technically. This does not mean no competitors exist; add at least three manually.");
       }
     } finally {
+      if (!searchCompleted && lastAutomaticSearchKey.current === searchKey) {
+        lastAutomaticSearchKey.current = null;
+      }
       if (searchRequestSequence.current === requestId) setCompetitorSearchBusy(false);
     }
   }, [

@@ -241,6 +241,62 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     expect(mocks.discoverCompetitorsAction).toHaveBeenCalledTimes(1);
   });
 
+  it("retries automatic discovery after a failed request when returning to the competitor step", async () => {
+    mocks.discoverCompetitorsAction
+      .mockResolvedValueOnce({ success: false, code: "SEARCH_UNAVAILABLE" })
+      .mockResolvedValueOnce(searchResult([{
+        domain: "rival.com",
+        name: "Rival",
+        url: "https://rival.com",
+        title: "Rival",
+        description: "A competitor",
+        provider: "brave",
+        rank: 1,
+        evidenceQuery: "Example Brand competitors",
+        manuallyAdded: false,
+      }]));
+
+    render(<GuidedBrandOnboarding />);
+    await advanceToCompetitors("en");
+    expect(await screen.findByRole("alert")).toHaveTextContent("does not mean no competitors exist");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+
+    await waitFor(() => expect(mocks.discoverCompetitorsAction).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("cell", { name: "Rival" })).toBeInTheDocument();
+  });
+
+  it("preserves an unselected manually added competitor when automatic discovery succeeds", async () => {
+    let resolveSearch!: (result: ReturnType<typeof searchResult>) => void;
+    mocks.discoverCompetitorsAction.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveSearch = resolve;
+    }));
+
+    render(<GuidedBrandOnboarding />);
+    await advanceToCompetitors("en");
+
+    fireEvent.change(screen.getByLabelText("Add a competitor name manually"), {
+      target: { value: "Manual Rival" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    resolveSearch(searchResult([{
+      domain: "automatic-rival.com",
+      name: "Automatic Rival",
+      url: "https://automatic-rival.com",
+      title: "Automatic Rival",
+      description: "An automatically discovered competitor",
+      provider: "brave",
+      rank: 1,
+      evidenceQuery: "Example Brand competitors",
+      manuallyAdded: false,
+    }]));
+
+    expect(await screen.findByRole("cell", { name: "Manual Rival" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Automatic Rival" })).toBeInTheDocument();
+  });
+
   it("does not represent a provider failure as a valid zero-result search", async () => {
     mocks.discoverCompetitorsAction.mockResolvedValueOnce({
       success: false,
