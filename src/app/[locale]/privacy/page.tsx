@@ -33,7 +33,7 @@ export default function PrivacyPage({ params }: { params: Promise<{ locale: stri
             <p className="text-lg text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
               {isFa
                 ? "سیاست‌های اوژن برای حفاظت از امنیت و حریم خصوصی داده‌های گردآوری‌شده و اسناد اختصاصی شما تدوین شده‌اند."
-                : "At seorchable.ir, we safeguard crawled corporate data and isolated schemas within secure databases."}
+                : "At oxenn, we safeguard crawled corporate data and isolated schemas within secure databases."}
             </p>
           </div>
 
