@@ -28,6 +28,8 @@ const validInput = {
   aliases: [],
   websiteUrl: "https://example.com",
   country: "Germany",
+  marketCity: "",
+  marketRegion: "",
   primaryLanguage: "de",
   marketScope: "countrywide",
 };
@@ -72,6 +74,19 @@ describe("discoverCompetitorsAction", () => {
 
   it("rejects invalid input before consuming a user's search allowance", async () => {
     await expect(discoverCompetitorsAction({ ...validInput, marketScope: "unsupported" })).resolves.toEqual({
+      success: false,
+      code: "INVALID_INPUT",
+    });
+    expect(state.consume).not.toHaveBeenCalled();
+    expect(state.discover).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ ...validInput, marketScope: "local", marketCity: "", marketRegion: "Bavaria" }, "local scope without a city"],
+    [{ ...validInput, marketScope: "local", marketCity: "Munich", marketRegion: "" }, "local scope without a region"],
+    [{ ...validInput, marketScope: "regional", marketRegion: "" }, "regional scope without a region"],
+  ])("rejects geographically incomplete input (%s)", async (input) => {
+    await expect(discoverCompetitorsAction(input)).resolves.toEqual({
       success: false,
       code: "INVALID_INPUT",
     });

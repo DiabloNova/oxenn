@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, LoaderCircle, Plus, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, Plus, X } from "lucide-react";
 import { getDomain } from "tldts";
 import { useTheme } from "@/components/ThemeProvider";
 import { useAuth } from "@/components/AuthProvider";
@@ -40,8 +40,12 @@ type Draft = {
   aliasInput: string;
   marketScope: MarketScope;
   country: string;
+  marketCity: string;
+  marketRegion: string;
   primaryLanguage: BrandOnboardingInput["primaryLanguage"];
   competitors: OnboardingCompetitor[];
+  competitorSearchKey: string | null;
+  competitorSearchOutcome: "found" | "none" | null;
 };
 
 const LEGACY_STORAGE_KEY = "oxenn:guided-brand-onboarding:v1";
@@ -78,8 +82,12 @@ function createDefaultDraft(language: string): Draft {
     aliasInput: "",
     marketScope: "global",
     country: "",
+    marketCity: "",
+    marketRegion: "",
     primaryLanguage: language === "fa" ? "fa" : "en",
     competitors: [],
+    competitorSearchKey: null,
+    competitorSearchOutcome: null,
   };
 }
 
@@ -87,6 +95,18 @@ function createDefaultDraft(language: string): Draft {
 export function isValidCountryName(value: string): boolean {
   const country = value.trim();
   return country.length >= 2 && country.length <= 120;
+}
+
+function hasValidMarketLocation(draft: Pick<Draft, "marketScope" | "marketCity" | "marketRegion">): boolean {
+  if (draft.marketScope === "local") {
+    return draft.marketCity.trim().length >= 2 && draft.marketRegion.trim().length >= 2;
+  }
+  if (draft.marketScope === "regional") return draft.marketRegion.trim().length >= 2;
+  return true;
+}
+
+function normalizeCompetitorName(value: string): string {
+  return value.trim().toLocaleLowerCase().replace(/\s+/g, " ");
 }
 
 /** Export a complete onboarding draft for a user-controlled backup. */
@@ -111,7 +131,7 @@ function canonicalWebsiteDomain(value: string): string | null {
 
 function restoreCompetitorDrafts(value: unknown): OnboardingCompetitor[] {
   if (!Array.isArray(value)) return [];
-  return value.flatMap((entry): OnboardingCompetitor[] => {
+  const restored = value.flatMap((entry): OnboardingCompetitor[] => {
     if (!isRecord(entry)) return [];
     const normalizedUrl = typeof entry.url === "string" ? normalizeWebsiteUrl(entry.url) : null;
     const domain = typeof entry.domain === "string" && entry.domain.trim() ? entry.domain : null;
@@ -132,7 +152,9 @@ function restoreCompetitorDrafts(value: unknown): OnboardingCompetitor[] {
       (!hasValidWebsite && !manualWithoutWebsite) ||
       (!isManual && !hasValidWebsite)
     ) return [];
-    const safeSourceUrl = hasValidWebsite && typeof entry.url === "string" ? new URL(entry.url) : null;
+    const safeSourceUrl = hasValidWebsite && normalizedUrl
+      ? new URL(normalizedUrl.normalizedUrl)
+      : null;
     if (safeSourceUrl) {
       safeSourceUrl.search = "";
       safeSourceUrl.hash = "";
@@ -149,7 +171,23 @@ function restoreCompetitorDrafts(value: unknown): OnboardingCompetitor[] {
       manuallyAdded: entry.manuallyAdded,
       selected: entry.selected,
     }];
-  }).slice(0, 20);
+  });
+  const selected = restored
+    .filter((candidate) => candidate.selected || candidate.manuallyAdded)
+    .slice(0, 6)
+    .map((candidate) => ({ ...candidate, selected: true }));
+  const selectedKeys = new Set(selected.map(competitorKey));
+  const suggestionKeys = new Set<string>();
+  const suggestions = restored
+    .filter((candidate) => {
+      const key = competitorKey(candidate);
+      if (candidate.manuallyAdded || selectedKeys.has(key) || suggestionKeys.has(key)) return false;
+      suggestionKeys.add(key);
+      return true;
+    })
+    .slice(0, 6)
+    .map((candidate) => ({ ...candidate, selected: false }));
+  return [...selected, ...suggestions];
 }
 
 /** Validate every persisted field independently; malformed values fall back safely. */
@@ -215,12 +253,28 @@ export function restoreOnboardingDraft(
         saved.country.length <= 120
           ? saved.country
           : fallback.country,
+      marketCity:
+        typeof saved.marketCity === "string" && saved.marketCity.length <= 120
+          ? saved.marketCity
+          : fallback.marketCity,
+      marketRegion:
+        typeof saved.marketRegion === "string" && saved.marketRegion.length <= 120
+          ? saved.marketRegion
+          : fallback.marketRegion,
       primaryLanguage:
         typeof saved.primaryLanguage === "string" &&
         SUPPORTED_LANGUAGES.includes(saved.primaryLanguage as BrandOnboardingInput["primaryLanguage"])
           ? (saved.primaryLanguage as BrandOnboardingInput["primaryLanguage"])
           : fallback.primaryLanguage,
       competitors,
+      competitorSearchKey:
+        typeof saved.competitorSearchKey === "string" && saved.competitorSearchKey.length <= 8192
+          ? saved.competitorSearchKey
+          : null,
+      competitorSearchOutcome:
+        saved.competitorSearchOutcome === "found" || saved.competitorSearchOutcome === "none"
+          ? saved.competitorSearchOutcome
+          : null,
     };
   } catch {
     return null;
@@ -311,11 +365,11 @@ export function restoreOnboardingDraftFromStorage(
 }
 
 const marketOptions: Array<{ value: MarketScope; fa: string; en: string; detailFa: string; detailEn: string }> = [
-  { value: "global", fa: "جهانی", en: "Global", detailFa: "مشتریانی از سراسر دنیا، بدون یک بازار اصلی.", detailEn: "Customers worldwide, without one primary market." },
-  { value: "primary_plus_international", fa: "بازار اصلی + مشتریان بین‌المللی", en: "Primary + international", detailFa: "بازار داخلی قوی در کنار مشتریان بین‌المللی.", detailEn: "A strong home market alongside international customers." },
-  { value: "countrywide", fa: "کشوری", en: "Countrywide", detailFa: "فعالیت در تمام نقاط یک کشور.", detailEn: "Operating throughout one country." },
-  { value: "regional", fa: "منطقه‌ای", en: "Regional", detailFa: "فعالیت در یک منطقه، استان یا بخش مشخص.", detailEn: "Operating in a defined region, province or area." },
   { value: "local", fa: "محلی", en: "Local", detailFa: "فعالیت در یک شهر یا محدوده محلی مشخص.", detailEn: "Operating in one city or a defined local area." },
+  { value: "regional", fa: "منطقه‌ای", en: "Regional", detailFa: "فعالیت در یک منطقه، استان یا بخش مشخص.", detailEn: "Operating in a defined region, province or area." },
+  { value: "countrywide", fa: "کشوری", en: "Countrywide", detailFa: "فعالیت در تمام نقاط یک کشور.", detailEn: "Operating throughout one country." },
+  { value: "primary_plus_international", fa: "بازار اصلی + مشتریان بین‌المللی", en: "Primary + international", detailFa: "بازار داخلی قوی در کنار مشتریان بین‌المللی.", detailEn: "A strong home market alongside international customers." },
+  { value: "global", fa: "جهانی", en: "Global", detailFa: "مشتریانی از سراسر دنیا، بدون یک بازار اصلی.", detailEn: "Customers worldwide, without one primary market." },
 ];
 
 const languages = [
@@ -353,11 +407,15 @@ export function GuidedBrandOnboarding() {
     storageKey: string;
     status: OnboardingDraftRestorationStatus;
   } | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [existingWorkspaceDetected, setExistingWorkspaceDetected] = useState(false);
+  const [competitorSearchBusy, setCompetitorSearchBusy] = useState(false);
+  const [competitorSearchError, setCompetitorSearchError] = useState("");
+  const [manualCompetitorName, setManualCompetitorName] = useState("");
   const [draft, setDraft] = useState<Draft>(() => createDefaultDraft(language));
   const languageRef = useRef(language);
+  const currentAutomaticSearchKey = useRef("");
+  const lastAutomaticSearchKey = useRef<string | null>(null);
+  const searchRequestSequence = useRef(0);
 
   // Keep the latest locale available to a future account/key restoration without
   // making locale changes themselves trigger another restoration.
@@ -442,137 +500,14 @@ export function GuidedBrandOnboarding() {
     }
   };
 
-  const searchCompetitors = useCallback(async () => {
-    if (competitorSearchInFlight.current) return;
-    setCompetitorSearchError("");
-    setCompetitorSearchSummary("");
-    if (
-      !draft.brandName.trim() || !draft.businessSector ||
-      !validWebsiteUrl(draft.websiteUrl) || !isValidCountryName(draft.country)
-    ) {
-      setCompetitorSearchError(isFa
-        ? "ابتدا وب‌سایت، نام برند، حوزه فعالیت و کشور را کامل کنید."
-        : "Complete the Website, Brand name, business sector and country first.");
-      return;
-    }
-
-    const searchKey = JSON.stringify([
-      draft.brandName.trim(),
-      draft.businessSector,
-      draft.websiteUrl.trim(),
-      draft.aliases,
-      draft.country.trim(),
-      draft.primaryLanguage,
-      draft.marketScope,
-    ]);
-    const isNewSearchContext = lastAutomaticSearchKey.current !== searchKey;
-    lastAutomaticSearchKey.current = searchKey;
-    competitorSearchInFlight.current = true;
-    if (isNewSearchContext) {
-      setDraft((current) => ({
-        ...current,
-        competitors: current.competitors.filter((candidate) => candidate.manuallyAdded),
-      }));
-    }
-
-    setCompetitorSearchBusy(true);
-    try {
-      const response = await discoverCompetitorsAction({
-        brandName: draft.brandName.trim(),
-        businessSector: draft.businessSector,
-        aliases: draft.aliases,
-        websiteUrl: draft.websiteUrl.trim(),
-        country: draft.country.trim(),
-        primaryLanguage: draft.primaryLanguage,
-        marketScope: draft.marketScope,
-      });
-      if (currentAutomaticSearchKey.current !== searchKey) return;
-      if (!response.success) {
-        if (response.code === "RATE_LIMITED") {
-          const waitSeconds = response.retryAfterSeconds;
-          setCompetitorSearchError(isFa
-            ? `تعداد درخواست‌های جست‌وجو به سقف مجاز رسیده است. حدود ${waitSeconds} ثانیه دیگر دوباره تلاش کنید.`
-            : `The search request limit has been reached. Try again in about ${waitSeconds} seconds.`);
-          return;
-        }
-        const messages = {
-          UNAUTHENTICATED: isFa ? "نشست شما معتبر نیست؛ دوباره وارد حساب شوید." : "Your session is not valid. Sign in again.",
-          INVALID_INPUT: isFa ? "اطلاعات جست‌وجو معتبر نیست." : "The search details are invalid.",
-          SEARCH_NOT_CONFIGURED: isFa ? "هیچ ارائه‌دهنده جست‌وجویی پیکربندی نشده است. می‌توانید رقبا را دستی اضافه کنید." : "No search provider is configured. You can add competitors manually.",
-          INVALID_WEBSITE: isFa ? "آدرس وب‌سایت معتبر نیست." : "The Website URL is invalid.",
-          SEARCH_UNAVAILABLE: isFa ? "جست‌وجو موقتاً در دسترس نیست؛ می‌توانید بعداً دوباره تلاش کنید یا رقبا را دستی اضافه کنید." : "Search is temporarily unavailable. Try again later or add competitors manually.",
-        };
-        setCompetitorSearchError(messages[response.code]);
-        return;
-      }
-
-      setDraft((current) => {
-        const retained = current.competitors.filter((candidate) => candidate.manuallyAdded || candidate.selected);
-        const retainedNames = new Set(retained.map((candidate) =>
-          candidate.name.toLocaleLowerCase().replace(/\s+/g, " "),
-        ));
-        const retainedDomains = new Set(
-          retained.map((candidate) => candidate.domain).filter((value): value is string => Boolean(value)),
-        );
-        const suggestions = response.result.candidates
-          .filter((candidate) =>
-            !retainedDomains.has(candidate.domain) &&
-            !retainedNames.has(candidate.name.toLocaleLowerCase().replace(/\s+/g, " ")),
-          )
-          .map((candidate) => ({ ...candidate, selected: false }));
-        return { ...current, competitors: [...retained, ...suggestions].slice(0, 20) };
-      });
-
-      const count = response.result.candidates.length;
-      const expansionText = response.result.expansionMode === "geographic"
-        ? (isFa ? "محدوده جغرافیایی یک سطح گسترش یافت." : "The geographic scope was expanded by one level.")
-        : response.result.expansionMode === "query"
-          ? (isFa
-            ? "چون بازار جهانی گسترده‌ترین محدوده است، عبارت‌های جست‌وجو گسترده‌تر شدند."
-            : "Because the global market is already the widest scope, the search terms were broadened instead.")
-          : response.result.expansionMode === "failed"
-            ? ""
-            : (isFa ? "گسترش جغرافیایی لازم نبود." : "No broader search was needed.");
-      const noResultMessage = response.result.expansionMode === "failed"
-        ? (isFa
-          ? "جست‌وجوی اولیه رقیبی پیدا نکرد و جست‌وجوی گسترده‌تر کامل نشد."
-          : "The initial search found no competitors, and the broader follow-up search did not complete.")
-        : (isFa
-          ? "پس از بررسی اولیه و مرحله بعدی جست‌وجو، رقیبی پیدا نشد."
-          : "No competitors were found after the initial and follow-up search.");
-      const manualEntryPrompt = isFa
-        ? "می‌توانید نام رقبا را دستی وارد کنید."
-        : "You can add competitor names manually.";
-      setCompetitorSearchSummary(count === 0
-        ? [noResultMessage, expansionText, manualEntryPrompt].filter(Boolean).join(" ")
-        : (isFa
-          ? `${count} پیشنهاد رقیب پیدا شد. ${expansionText}`
-          : `${count} competitor suggestions found. ${expansionText}`));
-    } catch {
-      if (currentAutomaticSearchKey.current === searchKey) {
-        setCompetitorSearchError(isFa ? "در اجرای جست‌وجو خطایی رخ داد." : "Competitor search could not be completed.");
-      }
-    } finally {
-      competitorSearchInFlight.current = false;
-      setCompetitorSearchBusy(false);
-    }
-  }, [
-    draft.aliases,
-    draft.brandName,
-    draft.businessSector,
-    draft.country,
-    draft.marketScope,
-    draft.primaryLanguage,
-    draft.websiteUrl,
-    isFa,
-  ]);
-
   const automaticSearchKey = useMemo(() => JSON.stringify([
     draft.brandName.trim(),
     draft.businessSector,
     draft.websiteUrl.trim(),
     draft.aliases,
     draft.country.trim(),
+    draft.marketCity.trim(),
+    draft.marketRegion.trim(),
     draft.primaryLanguage,
     draft.marketScope,
   ]), [
@@ -580,36 +515,144 @@ export function GuidedBrandOnboarding() {
     draft.brandName,
     draft.businessSector,
     draft.country,
+    draft.marketCity,
+    draft.marketRegion,
     draft.marketScope,
     draft.primaryLanguage,
     draft.websiteUrl,
   ]);
-  useEffect(() => {
+
+  const searchCompetitors = useCallback(async (searchKey: string) => {
+    if (lastAutomaticSearchKey.current === searchKey) return;
+    if (currentAutomaticSearchKey.current !== searchKey) return;
+    lastAutomaticSearchKey.current = searchKey;
+    const requestId = ++searchRequestSequence.current;
+    setCompetitorSearchError("");
+    setDraft((current) => ({
+      ...current,
+      competitors: current.competitors.filter((candidate) => candidate.manuallyAdded || candidate.selected),
+      competitorSearchKey: null,
+      competitorSearchOutcome: null,
+    }));
+    setCompetitorSearchBusy(true);
+
+    try {
+      const response = await discoverCompetitorsAction({
+        brandName: draft.brandName.trim(),
+        businessSector: draft.businessSector,
+        aliases: draft.aliases,
+        websiteUrl: draft.websiteUrl.trim(),
+        country: draft.country.trim(),
+        marketCity: draft.marketCity.trim(),
+        marketRegion: draft.marketRegion.trim(),
+        primaryLanguage: draft.primaryLanguage,
+        marketScope: draft.marketScope,
+      });
+
+      if (
+        searchRequestSequence.current !== requestId ||
+        currentAutomaticSearchKey.current !== searchKey
+      ) return;
+
+      if (!response.success) {
+        const messages = {
+          UNAUTHENTICATED: isFa ? "نشست شما معتبر نیست؛ دوباره وارد حساب شوید." : "Your session is not valid. Sign in again.",
+          INVALID_INPUT: isFa ? "اطلاعات جست‌وجو معتبر نیست." : "The competitor search details are invalid.",
+          SEARCH_NOT_CONFIGURED: isFa ? "جست‌وجوی خودکار پیکربندی نشده است. لطفاً حداقل سه رقیب را دستی وارد کنید." : "Automatic competitor discovery is not configured. Add at least three competitors manually.",
+          INVALID_WEBSITE: isFa ? "آدرس وب‌سایت معتبر نیست." : "The Website URL is invalid.",
+          SEARCH_UNAVAILABLE: isFa ? "سرویس جست‌وجو موقتاً در دسترس نیست. این خطا به معنی نبود رقیب نیست؛ لطفاً حداقل سه رقیب را دستی وارد کنید." : "Competitor discovery is temporarily unavailable. This does not mean no competitors exist; add at least three manually.",
+          RATE_LIMITED: isFa ? "سهمیهٔ جست‌وجو فعلاً به پایان رسیده است. این وضعیت به معنی نبود رقیب نیست؛ لطفاً حداقل سه رقیب را دستی وارد کنید." : "The search allowance is temporarily exhausted. This does not mean no competitors exist; add at least three manually.",
+        };
+        setCompetitorSearchError(messages[response.code]);
+        return;
+      }
+
+      if (response.result.expansionMode === "failed") {
+        setCompetitorSearchError(isFa
+          ? "جست‌وجو در محدودهٔ گسترده‌تر به دلیل خطای سرویس کامل نشد؛ این وضعیت به معنی نبود رقیب نیست. لطفاً حداقل سه رقیب را دستی وارد کنید."
+          : "The broader search could not be completed because the search service failed. This does not mean no competitors exist; add at least three manually.");
+        return;
+      }
+
+      const candidates = response.result.candidates.slice(0, 6);
+      setDraft((current) => {
+        const retained = current.competitors.filter((candidate) => candidate.manuallyAdded || candidate.selected);
+        const retainedSelected = retained.filter((candidate) => candidate.selected).slice(0, 6);
+        const retainedNames = new Set(retainedSelected.map((candidate) => normalizeCompetitorName(candidate.name)));
+        const retainedDomains = new Set(
+          retainedSelected.map((candidate) => candidate.domain).filter((value): value is string => Boolean(value)),
+        );
+        const suggestions = candidates
+          .filter((candidate) =>
+            !retainedDomains.has(candidate.domain) &&
+            !retainedNames.has(normalizeCompetitorName(candidate.name)),
+          )
+          .slice(0, 6)
+          .map((candidate) => ({ ...candidate, selected: false }));
+        return {
+          ...current,
+          competitors: [...retainedSelected, ...suggestions],
+          competitorSearchKey: searchKey,
+          competitorSearchOutcome: candidates.length > 0 ? "found" : "none",
+        };
+      });
+      setCompetitorSearchError("");
+    } catch {
+      if (
+        searchRequestSequence.current === requestId &&
+        currentAutomaticSearchKey.current === searchKey
+      ) {
+        setCompetitorSearchError(isFa
+          ? "اجرای جست‌وجو با خطای فنی روبه‌رو شد؛ این وضعیت به معنی نبود رقیب نیست. لطفاً حداقل سه رقیب را دستی وارد کنید."
+          : "Competitor discovery failed technically. This does not mean no competitors exist; add at least three manually.");
+      }
+    } finally {
+      if (searchRequestSequence.current === requestId) setCompetitorSearchBusy(false);
+    }
+  }, [
+    draft.aliases,
+    draft.brandName,
+    draft.businessSector,
+    draft.country,
+    draft.marketCity,
+    draft.marketRegion,
+    draft.marketScope,
+    draft.primaryLanguage,
+    draft.websiteUrl,
+    isFa,
+  ]);
+
+  useLayoutEffect(() => {
     currentAutomaticSearchKey.current = automaticSearchKey;
   }, [automaticSearchKey]);
 
   useEffect(() => {
-    if (step !== 4 || competitorSearchBusy || !userId || restoredForUser !== userId || !draft.businessSector) return;
+    if (step !== 4 || !userId || restoredForUser !== userId) return;
+    if (draft.competitorSearchKey === automaticSearchKey) return;
     if (lastAutomaticSearchKey.current === automaticSearchKey) return;
-    void searchCompetitors();
-  }, [automaticSearchKey, competitorSearchBusy, draft.businessSector, restoredForUser, searchCompetitors, step, userId]);
+    void searchCompetitors(automaticSearchKey);
+  }, [
+    automaticSearchKey,
+    draft.competitorSearchKey,
+    restoredForUser,
+    searchCompetitors,
+    step,
+    userId,
+  ]);
 
   const addManualCompetitor = () => {
     const name = manualCompetitorName.trim();
-    const normalizedName = name.toLocaleLowerCase().replace(/\s+/g, " ");
+    const normalizedName = normalizeCompetitorName(name);
     if (name.length < 2 || name.length > 160) {
       setCompetitorSearchError(isFa ? "نام رقیب باید بین ۲ تا ۱۶۰ نویسه باشد." : "A competitor name must be between 2 and 160 characters.");
       return;
     }
-    if (draft.competitors.some((candidate) =>
-      candidate.name.toLocaleLowerCase().replace(/\s+/g, " ") === normalizedName,
-    )) {
+    if (draft.competitors.some((candidate) => normalizeCompetitorName(candidate.name) === normalizedName)) {
       setCompetitorSearchError(isFa ? "این نام قبلاً در جدول ثبت شده است." : "This competitor is already in the table.");
       return;
     }
-    const removableSuggestion = draft.competitors.some((candidate) => !candidate.manuallyAdded && !candidate.selected);
-    if (draft.competitors.length >= 20 && !removableSuggestion) {
-      setCompetitorSearchError(isFa ? "حداکثر ۲۰ رقیب انتخاب‌شده یا دستی قابل ثبت است." : "You can keep up to 20 selected or manually entered competitors.");
+    if (draft.competitors.filter((candidate) => candidate.selected).length >= 6) {
+      setCompetitorSearchError(isFa ? "حداکثر شش رقیب قابل ثبت است." : "You can select or manually add up to six competitors.");
       return;
     }
     const manualEntry: OnboardingCompetitor = {
@@ -624,14 +667,7 @@ export function GuidedBrandOnboarding() {
       manuallyAdded: true,
       selected: true,
     };
-    setDraft((current) => {
-      let competitors = current.competitors;
-      if (competitors.length >= 20) {
-        const removableIndex = competitors.findIndex((candidate) => !candidate.manuallyAdded && !candidate.selected);
-        if (removableIndex >= 0) competitors = competitors.filter((_, index) => index !== removableIndex);
-      }
-      return { ...current, competitors: [...competitors, manualEntry] };
-    });
+    setDraft((current) => ({ ...current, competitors: [...current.competitors, manualEntry] }));
     setManualCompetitorName("");
     setCompetitorSearchError("");
   };
@@ -656,8 +692,10 @@ export function GuidedBrandOnboarding() {
       setError(isFa ? "حوزه فعالیت برند را انتخاب کنید." : "Select your business sector.");
       return;
     }
-    if (step === 3 && (!isValidCountryName(draft.country) || !draft.primaryLanguage)) {
-      setError(isFa ? "کشور و زبان اصلی را مشخص کنید." : "Choose your country and primary language.");
+    if (step === 3 && (!isValidCountryName(draft.country) || !draft.primaryLanguage || !hasValidMarketLocation(draft))) {
+      setError(isFa
+        ? "کشور، زبان اصلی و موقعیت متناسب با محدودهٔ بازار را مشخص کنید."
+        : "Choose the country, primary language and the city/region required by the selected market scope.");
       return;
     }
     if (step < 4) setStep((current) => current + 1);
@@ -668,20 +706,17 @@ export function GuidedBrandOnboarding() {
     setStep((current) => Math.max(0, current - 1));
   };
 
-  // Competitor discovery is advisory: zero results or an unavailable provider must not block onboarding.
   const finish = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (competitorSearchBusy) return;
     setError("");
-
     if (!draft.businessSector) {
       setStep(2);
       setError(isFa ? "حوزه فعالیت برند را انتخاب کنید." : "Select your business sector.");
       return;
     }
-    if (!isValidCountryName(draft.country) || !draft.primaryLanguage) {
+    if (!isValidCountryName(draft.country) || !draft.primaryLanguage || !hasValidMarketLocation(draft)) {
       setStep(3);
-      setError(isFa ? "کشور و زبان اصلی را مشخص کنید." : "Choose your country and primary language.");
+      setError(isFa ? "کشور، زبان اصلی و موقعیت متناسب با محدودهٔ بازار را مشخص کنید." : "Choose the country, primary language and the city/region required by the selected market scope.");
       return;
     }
     if (!validWebsiteUrl(draft.websiteUrl)) {
@@ -689,62 +724,27 @@ export function GuidedBrandOnboarding() {
       setError(isFa ? "یک دامنه عمومی معتبر با HTTP یا HTTPS وارد کنید." : "Enter a valid public Website domain using HTTP or HTTPS.");
       return;
     }
+    const selectedCount = draft.competitors.filter((candidate) => candidate.selected).length;
+    if (selectedCount < 3 || selectedCount > 6) {
+      setError(isFa ? "برای ادامه باید حداقل سه و حداکثر شش رقیب انتخاب یا دستی ثبت کنید." : "Add at least three and no more than six competitors before continuing.");
+      return;
+    }
     if (!draftStorageKey) {
       setError(isFa ? "نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید." : "Your user session is unavailable. Sign in again.");
       return;
     }
-
     try {
-      const input: BrandOnboardingInput = {
-        organizationType: "brand",
-        websiteUrl: draft.websiteUrl.trim(),
-        brandName: draft.brandName.trim(),
-        aliases: draft.aliases,
-        marketScope: draft.marketScope,
-        country: draft.country.trim(),
-        primaryLanguage: draft.primaryLanguage,
+      const envelope: StoredDraftEnvelope = {
+        version: 2,
+        expiresAt: Date.now() + DRAFT_TTL_MS,
+        data: draft,
       };
-      const result = await completeBrandOnboardingAction(input);
-      if (!result.success) {
-        if (result.errorCode === "CHECKOUT_UNAVAILABLE") {
-          setError(isFa
-            ? "فرایند سفارش و پرداخت در حال حاضر فعال نیست. پیش‌نویس شما حفظ شده و هیچ فضای کاری ایجاد نشده است."
-            : "Checkout is not available yet. Your draft is preserved and no Workspace has been created.");
-          return;
-        }
-        if (result.errorCode === "DOMAIN_ALREADY_CLAIMED") {
-          setError(isFa
-            ? "این دامنه در اوژن در دسترس نیست. دامنه دیگری وارد کنید یا برای بررسی با پشتیبانی تماس بگیرید."
-            : "This domain is not available in Oxenn. Try another domain or contact support for assistance.");
-          return;
-        }
-        throw new Error("ONBOARDING_FAILED");
-      }
-      if (result.outcome === "existing_workspace") {
-        // An existing membership won the race; the submitted details were not provisioned.
-        // Keep the draft available here and offer an explicit export before it is discarded.
-        setExistingWorkspaceDetected(true);
-        // Keep the client session user-only until the user acknowledges the
-        // existing Workspace; ProtectedRoute would otherwise redirect away
-        // before this explanation is visible.
-        return;
-      }
-      // A retry after a committed-but-lost response is successful completion,
-      // not an existing-workspace skip. Continue through the normal success path.
-      await refreshSession();
-      if (draftStorageKey) {
-        try { window.localStorage.removeItem(draftStorageKey); } catch { /* ignore storage cleanup errors */ }
-      }
-      router.replace(`/${routeLocale}/dashboard/brand`);
-      router.refresh();
+      window.localStorage.setItem(draftStorageKey, JSON.stringify(envelope));
     } catch {
-      setError(isFa
-        ? "ذخیره پیش‌نویس در مرورگر انجام نشد. فضای ذخیره‌سازی مرورگر را بررسی و دوباره تلاش کنید."
-        : "Your onboarding draft could not be saved in this browser. Check browser storage and try again.");
+      setError(isFa ? "ذخیرهٔ اطلاعات فرم در مرورگر انجام نشد. فضای ذخیره‌سازی مرورگر را بررسی و دوباره تلاش کنید." : "Your onboarding draft could not be saved in this browser. Check browser storage and try again.");
       return;
     }
-
-    router.push(`/${routeLocale}/pricing`);
+    router.push("/" + routeLocale + "/pricing");
   };
 
   const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -759,7 +759,10 @@ export function GuidedBrandOnboarding() {
   const cardClass = "rounded-2xl border p-4 text-start transition-colors";
   const inputClass = "w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--sky-blue-500)] focus:ring-2 focus:ring-[var(--sky-blue-500)]/15";
   const selectedCompetitors = draft.competitors.filter((candidate) => candidate.selected);
-  const suggestedCompetitors = draft.competitors.filter((candidate) => !candidate.manuallyAdded);
+  const suggestedCompetitors = draft.competitors.filter((candidate) => !candidate.manuallyAdded).slice(0, 6);
+  const competitorSearchSummary = draft.competitorSearchOutcome === "none"
+    ? (isFa ? "در محدودهٔ بازار انتخاب‌شده پیشنهاد رقیبی پیدا نشد. لطفاً حداقل سه رقیب را دستی وارد کنید." : "No competitor suggestions were found for the selected market. Add at least three manually.")
+    : "";
 
   if (!userId || !restorationMatchesCurrentKey) {
     return <div className="flex min-h-[50vh] items-center justify-center text-sm text-[var(--text-muted)]">{isFa ? "در حال بازیابی فرم..." : "Restoring your form..."}</div>;
@@ -888,6 +891,20 @@ export function GuidedBrandOnboarding() {
                 </select>
               </label>
             </div>
+            {(draft.marketScope === "local" || draft.marketScope === "regional") && (
+              <div className="grid gap-4 md:grid-cols-2">
+                {draft.marketScope === "local" && (
+                  <label htmlFor="brand-market-city" className="space-y-2">
+                    <span className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "شهر یا محدودهٔ محلی" : "City or local area"}</span>
+                    <input id="brand-market-city" className={inputClass} value={draft.marketCity} onChange={(event) => update("marketCity", event.target.value)} maxLength={120} required />
+                  </label>
+                )}
+                <label htmlFor="brand-market-region" className="space-y-2">
+                  <span className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "استان یا منطقه" : "Province or region"}</span>
+                  <input id="brand-market-region" className={inputClass} value={draft.marketRegion} onChange={(event) => update("marketRegion", event.target.value)} maxLength={120} required />
+                </label>
+              </div>
+            )}
           </div>
         )}
 
@@ -896,18 +913,15 @@ export function GuidedBrandOnboarding() {
             <div className="space-y-1">
               <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "رقبای برند شما" : "Your brand's competitors"}</h2>
               <p className="text-sm leading-6 text-[var(--text-muted)]">{isFa
-                ? "پس از ورود به این مرحله، اوژن بر اساس وب‌سایت، نام برند، حوزه فعالیت و موقعیت جغرافیایی شما به‌صورت خودکار جست‌وجو می‌کند. پیشنهادها را با کلیک انتخاب کنید یا نام رقبای دیگر را دستی اضافه کنید."
-                : "Oxenn automatically searches using your Website, Brand name, selected business sector and geographic scope. Click a suggestion to add it to the table, or enter another competitor manually."}</p>
+                ? "برندهای مرتبط با حوزهٔ فعالیت و بازار هدف شما در این بخش نمایش داده می‌شوند. می‌توانید آن‌ها را با نام‌های واردشدهٔ دستی ترکیب کنید."
+                : "Relevant brands for your business sector and target market appear here. You can combine them with names entered manually."}</p>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-bold text-[var(--text-secondary)]">
-                {isFa ? `رقبای انتخاب‌شده: ${selectedCompetitors.length} از ۲۰` : `Selected competitors: ${selectedCompetitors.length} / 20`}
+                {isFa ? "رقبای انتخاب‌شده: " + selectedCompetitors.length + " از ۶" : "Selected competitors: " + selectedCompetitors.length + " / 6"}
               </p>
-              <button type="button" onClick={searchCompetitors} disabled={competitorSearchBusy || !draft.businessSector} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-2.5 text-xs font-bold text-[var(--text-secondary)] disabled:opacity-50">
-                {competitorSearchBusy ? <LoaderCircle size={15} className="animate-spin" /> : <Search size={15} />}
-                {competitorSearchBusy ? (isFa ? "در حال جست‌وجو..." : "Searching...") : (isFa ? "جست‌وجوی مجدد" : "Search again")}
-              </button>
+              <span className="text-xs text-[var(--text-muted)]">{isFa ? "حداقل ۳ رقیب لازم است" : "At least 3 are required"}</span>
             </div>
 
             {competitorSearchSummary && <p role="status" className="text-xs leading-6 text-[var(--text-muted)]">{competitorSearchSummary}</p>}
@@ -915,41 +929,42 @@ export function GuidedBrandOnboarding() {
 
             {suggestedCompetitors.length > 0 ? (
               <section className="space-y-2" aria-label={isFa ? "پیشنهادهای اوژن" : "Oxenn suggestions"}>
-                <p className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "پیشنهادهای اوژن؛ برای افزودن کلیک کنید" : "Oxenn suggestions — click a name to add it"}</p>
-                <div className="competitor-suggestion-marquee" dir="ltr">
-                  <div className="competitor-suggestion-track">
-                    {[...suggestedCompetitors, ...suggestedCompetitors].map((candidate, index) => {
-                      const key = competitorKey(candidate);
-                      const duplicate = index >= suggestedCompetitors.length;
-                      return (
-                        <button
-                          key={`${key}-${index}`}
-                          type="button"
-                          disabled={candidate.selected}
-                          aria-hidden={duplicate}
-                          tabIndex={duplicate ? -1 : undefined}
-                          onClick={() => setDraft((current) => ({
+                <p className="text-xs font-bold text-[var(--text-secondary)]">{isFa ? "برای افزودن پیشنهادها کلیک کنید" : "Select a suggested competitor"}</p>
+                <div className="flex flex-wrap gap-2">
+                  {suggestedCompetitors.map((candidate) => {
+                    const key = competitorKey(candidate);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        disabled={candidate.selected || selectedCompetitors.length >= 6}
+                        onClick={() => {
+                          if (selectedCompetitors.length >= 6) {
+                            setCompetitorSearchError(isFa ? "حداکثر شش رقیب قابل انتخاب است." : "You can select up to six competitors.");
+                            return;
+                          }
+                          setDraft((current) => ({
                             ...current,
                             competitors: current.competitors.map((item) =>
                               competitorKey(item) === key ? { ...item, selected: true } : item,
                             ),
-                          }))}
-                          className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--background)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--sky-blue-500)] hover:bg-[var(--sky-blue-500)]/10 disabled:cursor-default disabled:border-emerald-500/40 disabled:text-emerald-600"
-                          dir="auto"
-                        >
-                          {candidate.selected ? "✓ " : ""}{candidate.name}
-                        </button>
-                      );
-                    })}
-                  </div>
+                          }));
+                        }}
+                        className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--background)] px-4 py-2 text-xs font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--sky-blue-500)] hover:bg-[var(--sky-blue-500)]/10 disabled:cursor-default disabled:border-emerald-500/40 disabled:text-emerald-600"
+                        dir="auto"
+                      >
+                        {candidate.selected ? "✓ " : ""}{candidate.name}
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
             ) : (
-              !competitorSearchBusy && (
+              !competitorSearchBusy && !competitorSearchError && draft.competitorSearchOutcome !== "none" && (
                 <p className="rounded-xl border border-dashed border-[var(--border)] p-4 text-sm leading-6 text-[var(--text-muted)]">
                   {isFa
-                    ? "هنوز پیشنهاد رقیبی در دسترس نیست. اگر جست‌وجوی خودکار نتیجه‌ای پیدا نکرد، می‌توانید نام برندهای رقیب را در بخش زیر وارد کنید."
-                    : "No competitor suggestions are available yet. If automatic discovery found no results, enter competitor brand names below."}
+                    ? "در حال حاضر پیشنهادی برای نمایش وجود ندارد؛ می‌توانید نام رقبا را در بخش زیر دستی وارد کنید."
+                    : "There are no suggestions to display. You can enter competitor names manually below."}
                 </p>
               )
             )}
@@ -957,7 +972,7 @@ export function GuidedBrandOnboarding() {
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-sm font-extrabold text-[var(--text-primary)]">{isFa ? "جدول رقبای انتخاب‌شده" : "Selected competitors"}</h3>
-                <span className="text-xs text-[var(--text-muted)]">{selectedCompetitors.length} / 20</span>
+                <span className="text-xs text-[var(--text-muted)]">{selectedCompetitors.length} / 6</span>
               </div>
               <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
                 <table className="w-full min-w-[560px] text-start text-sm">
@@ -1010,15 +1025,15 @@ export function GuidedBrandOnboarding() {
               </div>
             </div>
             <p className="text-xs leading-6 text-[var(--text-muted)]">{isFa
-              ? "ثبت رقیب اختیاری است. می‌توانید پیشنهادهای اوژن را انتخاب کنید، نام رقبا را دستی اضافه کنید یا بدون ثبت رقیب به صفحه تعرفه‌ها بروید."
-              : "Adding competitors is optional. Select Oxenn suggestions, enter competitors manually, or continue to pricing without adding any competitors."}</p>
+              ? "ترکیب پیشنهادهای اوژن و نام‌های واردشدهٔ دستی مجاز است؛ برای ادامه باید دست‌کم سه و حداکثر شش رقیب در جدول داشته باشید."
+              : "You may combine Oxenn suggestions with manually added names. Continue only when the table contains three to six competitors."}</p>
           </div>
         )}
 
         {error && <p role="alert" aria-live="assertive" className="mt-5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm leading-6 text-rose-500">{error}</p>}
 
         <div className="mt-8 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-5">
-          <button type="button" onClick={back} disabled={step === 0 || competitorSearchBusy} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold text-[var(--text-secondary)] disabled:invisible">
+          <button type="button" onClick={back} disabled={step === 0} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold text-[var(--text-secondary)] disabled:invisible">
             {isFa ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{isFa ? "قبلی" : "Back"}
           </button>
           {step < 4 ? (
@@ -1026,14 +1041,13 @@ export function GuidedBrandOnboarding() {
               {isFa ? "بعدی" : "Continue"}{isFa ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
             </button>
           ) : (
-            <button type="submit" disabled={competitorSearchBusy} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white disabled:opacity-60">
+            <button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white">
               <CheckCircle2 size={16} />
               {isFa ? "ادامه به صفحه تعرفه‌ها" : "Continue to pricing"}
             </button>
           )}
         </div>
       </form>
-      )}
       <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "پیش‌نویس فرم تا زمان انقضا در همین مرورگر نگهداری می‌شود. ایجاد فضای کاری منوط به سفارش و تأیید پرداخت از سمت سرور است." : "The onboarding draft is retained in this browser until expiry. Workspace creation requires a server-confirmed paid order."}</p>
     </div>
   );

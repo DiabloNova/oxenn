@@ -11,6 +11,8 @@ export interface CompetitorSearchRequest {
   aliases: string[];
   websiteUrl: string;
   country: string;
+  marketCity?: string;
+  marketRegion?: string;
   primaryLanguage: string;
   marketScope: "global" | "primary_plus_international" | "countrywide" | "regional" | "local";
 }
@@ -31,7 +33,7 @@ export interface CompetitorSearchResult {
   candidates: CompetitorSearchCandidate[];
   provider: CompetitorSearchProviderId;
   expandedGeography: boolean;
-  expansionMode: "none" | "geographic" | "query" | "failed";
+  expansionMode: "none" | "geographic" | "failed";
   searchedAt: string;
 }
 
@@ -197,12 +199,10 @@ function getProviderOrder(): CompetitorSearchProviderId[] {
 
 type MarketScope = CompetitorSearchRequest["marketScope"];
 
-const BROADER_MARKET_SCOPE: Record<MarketScope, MarketScope> = {
+const BROADER_MARKET_SCOPE: Partial<Record<MarketScope, MarketScope>> = {
   local: "regional",
   regional: "countrywide",
-  countrywide: "primary_plus_international",
-  primary_plus_international: "global",
-  global: "global",
+  countrywide: "global",
 };
 
 function getProviderCountry(scope: MarketScope, country: string): string {
@@ -212,13 +212,17 @@ function getProviderCountry(scope: MarketScope, country: string): string {
 function buildQuery(request: CompetitorSearchRequest, expanded: boolean, websiteDomain: string): string {
   const brand = request.brandName.trim().replace(/["']/g, "");
   const country = request.country.trim().replace(/["']/g, "");
+  const city = (request.marketCity ?? "").trim().replace(/["\x27]/g, "");
+  const region = (request.marketRegion ?? "").trim().replace(/["\x27]/g, "");
   const aliases = request.aliases.slice(0, 3).map((alias) => alias.trim()).filter(Boolean);
   const identity = [brand, ...aliases, `(${websiteDomain})`].join(" ");
   const sector = getBusinessSectorSearchTerm(request.businessSector, request.primaryLanguage);
   const subject = request.primaryLanguage === "fa"
     ? `${identity} در حوزه ${sector}`
     : `${identity} in the ${sector} sector`;
-  const effectiveScope = expanded ? BROADER_MARKET_SCOPE[request.marketScope] : request.marketScope;
+  const effectiveScope = expanded
+    ? (BROADER_MARKET_SCOPE[request.marketScope] ?? request.marketScope)
+    : request.marketScope;
   const worldwide = effectiveScope === "global";
   const scope = effectiveScope === "local" ? "local"
     : effectiveScope === "regional" ? "regional"
@@ -251,13 +255,25 @@ function buildQuery(request: CompetitorSearchRequest, expanded: boolean, website
       : `الشركات والعلامات التجارية المنافسة لـ ${subjectText} أو التي تقدم بدائل في ${place}${scope === "local" ? " محليًا" : scope === "regional" ? " إقليميًا" : scope === "international" ? " والأسواق الدولية" : ""}${expansionTerms}`,
   };
 
-  const place = country || "the selected market";
+  const place = scope === "local"
+    ? [city, region, country].filter(Boolean).join(", ")
+    : scope === "regional"
+      ? [region, country].filter(Boolean).join(", ")
+      : country || "the selected market";
   const query = templates[request.primaryLanguage]
     ? templates[request.primaryLanguage](subject, place)
     : worldwide
       ? `businesses and brands competing with or offering alternatives to ${subject} worldwide${expansionTerms}`
       : `businesses and brands competing with or offering alternatives to ${subject} in ${place}${scope === "local" ? " locally" : scope === "regional" ? " regionally" : scope === "international" ? " and in international markets" : ""}${expansionTerms}`;
-  return query.slice(0, 600);
+  const leadershipTerms: Record<string, string> = {
+    fa: "برندهای معتبر، موفق و پیشرو در بازار",
+    de: "etablierte, erfolgreiche und führende Marken",
+    fr: "marques établies, performantes et leaders",
+    es: "marcas consolidadas, exitosas y líderes",
+    tr: "köklü, başarılı ve lider markalar",
+    ar: "العلامات التجارية الراسخة والناجحة والرائدة",
+  };
+  return (query + " " + (leadershipTerms[request.primaryLanguage] ?? "established, successful and leading brands")).slice(0, 600);
 }
 
 function toCandidate(
@@ -303,7 +319,7 @@ function mergeCandidates(
   for (const candidate of [...existing, ...incoming]) {
     if (!byDomain.has(candidate.domain)) byDomain.set(candidate.domain, candidate);
   }
-  return [...byDomain.values()].slice(0, 20);
+  return [...byDomain.values()].slice(0, 6);
 }
 
 /**
@@ -359,41 +375,45 @@ export class CompetitorSearchService {
       query: initialQuery,
       country: getProviderCountry(input.marketScope, input.country),
       language: input.primaryLanguage,
-      limit: 10,
+      limit: 20,
     });
     const initialCandidates = first.results
       .map((result, index) => toCandidate(result, first.provider.id, index + 1, initialQuery, website.domain, this.classification))
       .filter((candidate): candidate is CompetitorSearchCandidate => candidate !== null);
 
     let candidates = mergeCandidates([], initialCandidates);
+    let resultProvider = first.provider.id;
     let expansionMode: CompetitorSearchResult["expansionMode"] = "none";
 
-    // Expand only when the initial search yields no valid competitor candidates.
-    // The geographic hierarchy is local -> regional -> countrywide -> international -> global.
-    // Global is already the widest geographic scope, so its single retry broadens search intent.
+    // Expand exactly one geographic level after zero valid initial candidates.
+    // International scopes are already the widest and are searched only once.
     if (candidates.length === 0) {
       const broaderScope = BROADER_MARKET_SCOPE[input.marketScope];
-      const expandedQuery = buildQuery(input, true, website.domain);
-      try {
-        const expanded = await first.provider.search({
-          query: expandedQuery,
-          country: getProviderCountry(broaderScope, input.country),
-          language: input.primaryLanguage,
-          limit: 10,
-        });
-        const expandedCandidates = expanded
-          .map((result, index) => toCandidate(result, first.provider.id, index + 1, expandedQuery, website.domain, this.classification))
-          .filter((candidate): candidate is CompetitorSearchCandidate => candidate !== null);
-        candidates = mergeCandidates(candidates, expandedCandidates);
-        expansionMode = broaderScope === input.marketScope ? "query" : "geographic";
-      } catch {
-        expansionMode = "failed";
+      if (broaderScope) {
+        const expandedQuery = buildQuery(input, true, website.domain);
+        try {
+          const expanded = await this.searchWithFallback({
+            query: expandedQuery,
+            country: getProviderCountry(broaderScope, input.country),
+            language: input.primaryLanguage,
+            limit: 20,
+          });
+          const expandedCandidates = expanded.results
+            .map((result, index) => toCandidate(result, expanded.provider.id, index + 1, expandedQuery, website.domain, this.classification))
+            .filter((candidate): candidate is CompetitorSearchCandidate => candidate !== null);
+          candidates = mergeCandidates(candidates, expandedCandidates);
+          resultProvider = expanded.provider.id;
+          expansionMode = "geographic";
+        } catch {
+          // A technical failure is never represented as a valid zero-result search.
+          expansionMode = "failed";
+        }
       }
     }
 
     return {
       candidates,
-      provider: first.provider.id,
+      provider: resultProvider,
       expandedGeography: expansionMode === "geographic",
       expansionMode,
       searchedAt: new Date().toISOString(),

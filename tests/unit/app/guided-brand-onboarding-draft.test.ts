@@ -16,11 +16,55 @@ const fallback = {
   aliasInput: "",
   marketScope: "global" as const,
   country: "",
+  marketCity: "",
+  marketRegion: "",
   primaryLanguage: "en" as const,
   competitors: [],
+  competitorSearchKey: null,
+  competitorSearchOutcome: null,
 };
 
 describe("guided brand onboarding draft persistence", () => {
+  it("restores at most six selected competitors and six suggestions while rejecting malformed URLs", () => {
+    const now = 1_800_000_000_000;
+    const competitors = Array.from({ length: 14 }, (_, index) => ({
+      domain: "rival-" + index + ".example",
+      name: "Rival " + index,
+      url: "https://www.rival-" + index + ".example/path?tracking=1",
+      title: "Rival " + index,
+      description: "A competitor",
+      provider: "brave",
+      rank: index + 1,
+      evidenceQuery: "competitors",
+      manuallyAdded: false,
+      selected: index < 7,
+    }));
+    competitors.push({
+      domain: "invalid.example",
+      name: "Invalid URL",
+      url: "https://",
+      title: "Invalid URL",
+      description: "Invalid URL",
+      provider: "brave",
+      rank: 99,
+      evidenceQuery: "competitors",
+      manuallyAdded: false,
+      selected: true,
+    });
+
+    const restored = restoreOnboardingDraft(
+      JSON.stringify({ version: 2, expiresAt: now + 10_000, data: { ...fallback, competitors } }),
+      fallback,
+      now,
+    );
+
+    expect(restored?.competitors).toHaveLength(12);
+    expect(restored?.competitors.filter((candidate) => candidate.selected)).toHaveLength(6);
+    expect(restored?.competitors.filter((candidate) => !candidate.selected)).toHaveLength(6);
+    expect(restored?.competitors.every((candidate) => !candidate.url?.includes("tracking"))).toBe(true);
+    expect(restored?.competitors.some((candidate) => candidate.name === "Invalid URL")).toBe(false);
+  });
+
   it("matches the server country length constraints", () => {
     expect(isValidCountryName(" X ")).toBe(false);
     expect(isValidCountryName("US")).toBe(true);

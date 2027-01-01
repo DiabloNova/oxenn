@@ -38,7 +38,12 @@ const fallbackDraft = {
   aliasInput: "",
   marketScope: "global" as const,
   country: "",
+  marketCity: "",
+  marketRegion: "",
   primaryLanguage: "en" as const,
+  competitors: [],
+  competitorSearchKey: null,
+  competitorSearchOutcome: null,
 };
 
 const originalStorageDescriptor = Object.getOwnPropertyDescriptor(window, "localStorage");

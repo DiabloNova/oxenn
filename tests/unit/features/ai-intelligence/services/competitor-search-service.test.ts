@@ -100,7 +100,35 @@ describe("CompetitorSearchService", () => {
     expect(search).toHaveBeenCalledTimes(2);
   });
 
-  it("widens primary-plus-international searches to global exactly once when no candidate is found", async () => {
+  it("expands countrywide scope exactly once to international search", async () => {
+    vi.stubEnv("COMPETITOR_SEARCH_PROVIDER_ORDER", "exa");
+    const search = vi.fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { title: "International rival", url: "https://international-rival.com", description: "Leading competitor" },
+      ]);
+    const service = new CompetitorSearchService([provider("exa", search)]);
+
+    const result = await service.discover({
+      brandName: "Brand",
+      businessSector: "technology_software",
+      aliases: [],
+      websiteUrl: "https://brand.com",
+      country: "Germany",
+      primaryLanguage: "en",
+      marketScope: "countrywide",
+    });
+
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search.mock.calls[0][0].country).toBe("Germany");
+    expect(search.mock.calls[1][0].country).toBe("");
+    expect(search.mock.calls[1][0].query).toContain("worldwide");
+    expect(result.expansionMode).toBe("geographic");
+    expect(result.expandedGeography).toBe(true);
+    expect(result.candidates).toHaveLength(1);
+  });
+
+  it("searches primary-plus-international scope only once when no candidates are found", async () => {
     vi.stubEnv("COMPETITOR_SEARCH_PROVIDER_ORDER", "exa");
     const search = vi.fn().mockResolvedValue([]);
     const service = new CompetitorSearchService([provider("exa", search)]);
@@ -115,16 +143,15 @@ describe("CompetitorSearchService", () => {
       marketScope: "primary_plus_international",
     });
 
-    expect(search).toHaveBeenCalledTimes(2);
-    expect(search.mock.calls[0][0].query).toContain("international markets");
-    expect(search.mock.calls[1][0].query).toContain("worldwide");
+    expect(search).toHaveBeenCalledTimes(1);
     expect(search.mock.calls[0][0].country).toBe("");
-    expect(search.mock.calls[1][0].country).toBe("");
-    expect(result.expansionMode).toBe("geographic");
-    expect(result.expandedGeography).toBe(true);
+    expect(search.mock.calls[0][0].query).toContain("Germany and in international markets");
+    expect(result.expansionMode).toBe("none");
+    expect(result.expandedGeography).toBe(false);
+    expect(result.candidates).toEqual([]);
   });
 
-  it("uses a broader query rather than an impossible wider geography for the global market", async () => {
+  it("searches global scope only once instead of retrying a broader query", async () => {
     vi.stubEnv("COMPETITOR_SEARCH_PROVIDER_ORDER", "exa");
     const search = vi.fn().mockResolvedValue([]);
     const service = new CompetitorSearchService([provider("exa", search)]);
@@ -139,13 +166,93 @@ describe("CompetitorSearchService", () => {
       marketScope: "global",
     });
 
-    expect(search).toHaveBeenCalledTimes(2);
+    expect(search).toHaveBeenCalledTimes(1);
     expect(search.mock.calls[0][0].country).toBe("");
-    expect(search.mock.calls[1][0].country).toBe("");
-    expect(search.mock.calls[1][0].query).toContain("adjacent business categories");
-    expect(result.candidates).toEqual([]);
+    expect(search.mock.calls[0][0].query).toContain("worldwide");
+    expect(search.mock.calls[0][0].query).not.toContain("adjacent business categories");
+    expect(result.expansionMode).toBe("none");
     expect(result.expandedGeography).toBe(false);
-    expect(result.expansionMode).toBe("query");
+    expect(result.candidates).toEqual([]);
+  });
+
+  it("searches a local market by city, province and country, then expands once to the province", async () => {
+    vi.stubEnv("COMPETITOR_SEARCH_PROVIDER_ORDER", "exa");
+    const search = vi.fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { title: "Regional rival", url: "https://regional-rival.org", description: "Regional competitor" },
+      ]);
+    const service = new CompetitorSearchService([provider("exa", search)]);
+
+    const result = await service.discover({
+      brandName: "Brand",
+      businessSector: "technology_software",
+      aliases: [],
+      websiteUrl: "https://brand.com",
+      country: "Germany",
+      marketCity: "Munich",
+      marketRegion: "Bavaria",
+      primaryLanguage: "en",
+      marketScope: "local",
+    });
+
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search.mock.calls[0][0].query).toContain("Munich, Bavaria, Germany");
+    expect(search.mock.calls[1][0].query).toContain("Bavaria, Germany");
+    expect(search.mock.calls[1][0].query).not.toContain("Munich");
+    expect(result.expansionMode).toBe("geographic");
+    expect(result.expandedGeography).toBe(true);
+    expect(result.candidates.map((candidate) => candidate.domain)).toEqual(["regional-rival.org"]);
+  });
+
+  it("does not turn a failed broader request into a valid empty result", async () => {
+    vi.stubEnv("COMPETITOR_SEARCH_PROVIDER_ORDER", "exa");
+    const search = vi.fn()
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new Error("network failure"));
+    const service = new CompetitorSearchService([provider("exa", search)]);
+
+    const result = await service.discover({
+      brandName: "Brand",
+      businessSector: "technology_software",
+      aliases: [],
+      websiteUrl: "https://brand.com",
+      country: "Germany",
+      marketRegion: "Bavaria",
+      primaryLanguage: "en",
+      marketScope: "regional",
+    });
+
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(result.candidates).toEqual([]);
+    expect(result.expansionMode).toBe("failed");
+    expect(result.expandedGeography).toBe(false);
+  });
+
+  it("returns no more than six relevant suggestions", async () => {
+    vi.stubEnv("COMPETITOR_SEARCH_PROVIDER_ORDER", "exa");
+    const search = vi.fn().mockResolvedValue(
+      Array.from({ length: 12 }, (_, index) => ({
+        title: "Competitor " + (index + 1),
+        url: "https://competitor-" + (index + 1) + ".example",
+        description: "Relevant business",
+      })),
+    );
+    const service = new CompetitorSearchService([provider("exa", search)]);
+
+    const result = await service.discover({
+      brandName: "Brand",
+      businessSector: "technology_software",
+      aliases: [],
+      websiteUrl: "https://brand.com",
+      country: "Germany",
+      primaryLanguage: "en",
+      marketScope: "global",
+    });
+
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(result.candidates).toHaveLength(6);
+    expect(result.candidates.map((candidate) => candidate.rank)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it("falls back to the next configured provider only when the preferred provider fails", async () => {

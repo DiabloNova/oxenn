@@ -16,9 +16,18 @@ const discoveryInputSchema = z.object({
   aliases: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
   websiteUrl: z.string().trim().min(1).max(2048),
   country: z.string().trim().min(2).max(120),
+  marketCity: z.string().trim().max(120).default(""),
+  marketRegion: z.string().trim().max(120).default(""),
   primaryLanguage: z.enum(["fa", "en", "ar", "de", "fr", "es", "tr", "other"]),
   marketScope: z.enum(["global", "primary_plus_international", "countrywide", "regional", "local"]),
-}).strict();
+}).strict().superRefine((value, context) => {
+  if (value.marketScope === "local" && value.marketCity.length < 2) {
+    context.addIssue({ code: "custom", path: ["marketCity"], message: "A city is required for local competitor discovery." });
+  }
+  if ((value.marketScope === "local" || value.marketScope === "regional") && value.marketRegion.length < 2) {
+    context.addIssue({ code: "custom", path: ["marketRegion"], message: "A region or province is required for this competitor discovery scope." });
+  }
+});
 
 /**
  * Performs bounded, server-side competitor discovery for an authenticated

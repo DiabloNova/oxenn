@@ -234,6 +234,9 @@ describe("completeBrandOnboardingAction", () => {
     [{ ...validInput, country: "X" }, "short country"],
     [{ ...validInput, primaryLanguage: "xx" }, "unsupported language"],
     [{ ...validInput, marketScope: "continent" }, "unsupported market scope"],
+    [{ ...validInput, marketScope: "local", marketCity: "", marketRegion: "Bavaria" }, "local market without city"],
+    [{ ...validInput, marketScope: "local", marketCity: "Munich", marketRegion: "" }, "local market without region"],
+    [{ ...validInput, marketScope: "regional", marketRegion: "" }, "regional market without region"],
     [{ ...validInput, websiteUrl: 42 }, "non-string website URL"],
     [{ ...validInput, unexpected: true }, "unknown input property"],
   ])("rejects runtime-invalid onboarding data (%s)", async (input: unknown, _description: string) => {

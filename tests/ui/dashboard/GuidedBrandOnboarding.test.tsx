@@ -83,65 +83,145 @@ describe("GuidedBrandOnboarding competitor completion", () => {
   afterEach(() => cleanup());
 
   it.each(["en", "fa"] as const)(
-    "allows zero competitors and persists the draft before navigating to the %s pricing route",
+    "requires three to six competitors and persists the draft before navigating to the %s pricing route",
     async (locale) => {
+      const isFa = locale === "fa";
       mocks.language = locale;
-      mocks.pathname = `/${locale}/dashboard/brand/onboarding`;
+      mocks.pathname = "/" + locale + "/dashboard/brand/onboarding";
       render(<GuidedBrandOnboarding />);
 
       await advanceToCompetitors(locale);
 
-      const continueLabel = locale === "fa" ? "ادامه به صفحه تعرفه‌ها" : "Continue to pricing";
+      const continueLabel = isFa ? "ادامه به صفحه تعرفه‌ها" : "Continue to pricing";
       await waitFor(() => expect(screen.getByRole("button", { name: continueLabel })).toBeEnabled());
       fireEvent.click(screen.getByRole("button", { name: continueLabel }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(isFa ? "حداقل سه" : "at least three");
 
-      expect(mocks.push).toHaveBeenCalledWith(`/${locale}/pricing`);
+      const input = screen.getByLabelText(isFa ? "افزودن نام رقیب به‌صورت دستی" : "Add a competitor name manually");
+      const addLabel = isFa ? "افزودن" : "Add";
+      for (const name of ["Competitor A", "Competitor B", "Competitor C"]) {
+        fireEvent.change(input, { target: { value: name } });
+        fireEvent.click(screen.getByRole("button", { name: addLabel }));
+      }
+
+      fireEvent.click(screen.getByRole("button", { name: continueLabel }));
+      await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/" + locale + "/pricing"));
       const rawDraft = window.localStorage.getItem("oxenn:guided-brand-onboarding:v2:user-1");
       expect(rawDraft).not.toBeNull();
       expect(JSON.parse(rawDraft!).data).toMatchObject({
         brandName: "Example Brand",
         businessSector: "technology_software",
         country: "Germany",
-        competitors: [],
       });
+      expect(JSON.parse(rawDraft!).data.competitors.filter((candidate: { selected: boolean }) => candidate.selected)).toHaveLength(3);
     },
   );
 
-  it("preserves a selected suggestion when the user searches the same market again", async () => {
-    mocks.discoverCompetitorsAction
-      .mockResolvedValueOnce(searchResult([{
-        domain: "rival.com",
-        name: "Rival",
-        url: "https://rival.com",
-        title: "Rival",
+  it("requires a city and province for local scope and passes them to automatic discovery", async () => {
+    render(<GuidedBrandOnboarding />);
+    await screen.findByText("Step 1 of 5");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.change(screen.getByPlaceholderText("https://example.com"), {
+      target: { value: "https://example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.change(screen.getByLabelText("Canonical Brand name"), { target: { value: "Example Brand" } });
+    fireEvent.change(screen.getByLabelText("Business sector"), { target: { value: "technology_software" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Local" }));
+    fireEvent.change(screen.getByLabelText("Country of establishment"), { target: { value: "Germany" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("city/region");
+
+    fireEvent.change(screen.getByLabelText("City or local area"), { target: { value: "Munich" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("city/region");
+
+    fireEvent.change(screen.getByLabelText("Province or region"), { target: { value: "Bavaria" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(mocks.discoverCompetitorsAction).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled());
+    expect(mocks.discoverCompetitorsAction).toHaveBeenCalledWith(expect.objectContaining({
+      marketScope: "local",
+      marketCity: "Munich",
+      marketRegion: "Bavaria",
+    }));
+  });
+
+  it("shows no more than six suggestions, hides all search controls and blocks a seventh competitor", async () => {
+    mocks.discoverCompetitorsAction.mockResolvedValueOnce(searchResult(
+      Array.from({ length: 8 }, (_, index) => ({
+        domain: "rival-" + (index + 1) + ".example",
+        name: "Competitor " + (index + 1),
+        url: "https://rival-" + (index + 1) + ".example",
+        title: "Competitor " + (index + 1),
         description: "A competitor",
         provider: "brave",
-        rank: 1,
+        rank: index + 1,
         evidenceQuery: "Example Brand competitors",
         manuallyAdded: false,
-      }]))
-      .mockResolvedValueOnce(searchResult([{
-        domain: "another.com",
-        name: "Another",
-        url: "https://another.com",
-        title: "Another",
-        description: "Another competitor",
-        provider: "brave",
-        rank: 2,
-        evidenceQuery: "Example Brand competitors",
-        manuallyAdded: false,
-      }]));
+      })),
+    ));
+
+    render(<GuidedBrandOnboarding />);
+    await advanceToCompetitors("en");
+
+    for (let index = 1; index <= 6; index += 1) {
+      await screen.findByRole("button", { name: "Competitor " + index });
+    }
+    expect(screen.queryByRole("button", { name: "Competitor 7" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Search again/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("Searching...")).not.toBeInTheDocument();
+
+    for (let index = 1; index <= 6; index += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Competitor " + index }));
+    }
+    expect(screen.getAllByRole("row")).toHaveLength(7);
+
+    fireEvent.change(screen.getByLabelText("Add a competitor name manually"), {
+      target: { value: "Seventh competitor" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("up to six");
+    expect(screen.getAllByRole("row")).toHaveLength(7);
+  });
+
+  it("does not repeat a completed automatic search when returning to the competitor step", async () => {
+    mocks.discoverCompetitorsAction.mockResolvedValueOnce(searchResult([{
+      domain: "rival.com",
+      name: "Rival",
+      url: "https://rival.com",
+      title: "Rival",
+      description: "A competitor",
+      provider: "brave",
+      rank: 1,
+      evidenceQuery: "Example Brand competitors",
+      manuallyAdded: false,
+    }]));
 
     render(<GuidedBrandOnboarding />);
     await advanceToCompetitors("en");
 
     fireEvent.click(await screen.findByRole("button", { name: "Rival" }));
     expect(await screen.findByRole("cell", { name: "Rival" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Search again" }));
-    await screen.findByRole("button", { name: "Another" });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("heading", { name: "Your brand's competitors" });
 
     expect(screen.getByRole("cell", { name: "Rival" })).toBeInTheDocument();
-    expect(mocks.discoverCompetitorsAction).toHaveBeenCalledTimes(2);
+    expect(mocks.discoverCompetitorsAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not represent a provider failure as a valid zero-result search", async () => {
+    mocks.discoverCompetitorsAction.mockResolvedValueOnce({
+      success: false,
+      code: "SEARCH_UNAVAILABLE",
+    });
+
+    render(<GuidedBrandOnboarding />);
+    await advanceToCompetitors("en");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("does not mean no competitors exist");
+    expect(screen.queryByText(/No competitor suggestions were found/)).not.toBeInTheDocument();
   });
 });
