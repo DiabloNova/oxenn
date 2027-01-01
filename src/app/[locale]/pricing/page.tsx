@@ -8,7 +8,117 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { Dialog } from "@/components/Dialog";
-import { Check, Sparkles, ChevronRight } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
+import { getValidatedPricingPlanId } from "@/services/pricing/plan-selection";
+
+type PricingPlan = {
+  id: string;
+  price: number;
+  titleFa: string;
+  titleEn: string;
+  descriptionFa: string;
+  descriptionEn: string;
+  featuresFa: string[];
+  featuresEn: string[];
+  detailsPending?: boolean;
+};
+
+const PRICING_PLANS: PricingPlan[] = [
+  {
+    id: "free",
+    price: 0,
+    titleFa: "رایگان",
+    titleEn: "Free",
+    descriptionFa: "برای آشنایی با امکانات پایه اوژن و شروع محدود",
+    descriptionEn: "Explore Oxenn's core experience with a limited monthly allowance.",
+    featuresFa: [
+      "۱ کاربر",
+      "۱ برند و ۱ پروژه",
+      "۵ کلیدواژه",
+      "۲ پرامپت",
+      "۱۵ مشاهده در ماه",
+      "۲٬۰۰۰ توکن در ماه",
+    ],
+    featuresEn: [
+      "1 user",
+      "1 brand and 1 project",
+      "5 keywords",
+      "2 prompts",
+      "15 observations per month",
+      "2,000 tokens per month",
+    ],
+  },
+  {
+    id: "personal",
+    price: 5_500_000,
+    titleFa: "شخصی",
+    titleEn: "Personal",
+    descriptionFa: "برای یک برند و استفاده روزمره توسط افراد و کسب‌وکارهای کوچک",
+    descriptionEn: "For an individual or a small business managing one brand.",
+    featuresFa: [
+      "۲ کاربر",
+      "۱ برند و ۱ پروژه",
+      "۵۰ کلیدواژه",
+      "۲۵ پرامپت",
+      "۵۰۰ مشاهده در ماه",
+      "۱۰ خزش در روز",
+      "۲۵۰٬۰۰۰ توکن در ماه",
+    ],
+    featuresEn: [
+      "2 users",
+      "1 brand and 1 project",
+      "50 keywords",
+      "25 prompts",
+      "500 observations per month",
+      "10 crawl jobs per day",
+      "250,000 tokens per month",
+    ],
+  },
+  {
+    id: "growth",
+    price: 8_500_000,
+    titleFa: "در حال رشد",
+    titleEn: "Growing",
+    descriptionFa: "برای کسب‌وکارهایی که به ظرفیت بیشتر برای توسعه حضور دیجیتال نیاز دارند",
+    descriptionEn: "For businesses expanding their digital presence and usage.",
+    featuresFa: [],
+    featuresEn: [],
+    detailsPending: true,
+  },
+  {
+    id: "business",
+    price: 24_000_000,
+    titleFa: "تجاری",
+    titleEn: "Business",
+    descriptionFa: "برای کسب‌وکارهایی با نیازهای گسترده‌تر در تحلیل و بهینه‌سازی",
+    descriptionEn: "For businesses with broader analysis and optimization needs.",
+    featuresFa: ["قیمت اشتراک ماهانه مشخص", "ظرفیت و سهمیه‌های اختصاصی این سطح در حال نهایی‌سازی است"],
+    featuresEn: ["Published monthly subscription price", "Plan-specific usage allowances are being finalized"],
+    detailsPending: true,
+  },
+  {
+    id: "professional",
+    price: 48_000_000,
+    titleFa: "حرفه‌ای",
+    titleEn: "Professional",
+    descriptionFa: "برای تیم‌هایی با استفاده حرفه‌ای و دامنه فعالیت گسترده‌تر",
+    descriptionEn: "For teams with professional workflows and broader operations.",
+    featuresFa: ["قیمت اشتراک ماهانه مشخص", "ظرفیت و سهمیه‌های اختصاصی این سطح در حال نهایی‌سازی است"],
+    featuresEn: ["Published monthly subscription price", "Plan-specific usage allowances are being finalized"],
+    detailsPending: true,
+  },
+  {
+    id: "agency",
+    price: 75_000_000,
+    titleFa: "آژانس‌ها",
+    titleEn: "Agencies",
+    descriptionFa: "برای آژانس‌هایی که خدمات دیجیتال را برای چند برند مدیریت می‌کنند",
+    descriptionEn: "For agencies managing digital services across multiple brands.",
+    featuresFa: ["قیمت اشتراک ماهانه مشخص", "ظرفیت و سهمیه‌های اختصاصی این سطح در حال نهایی‌سازی است"],
+    featuresEn: ["Published monthly subscription price", "Plan-specific usage allowances are being finalized"],
+    detailsPending: true,
+  },
+];
 
 export default function PricingPage() {
   const router = useRouter();
@@ -22,61 +132,72 @@ export default function PricingPage() {
   const [workspaceName, setWorkspaceName] = useState("");
   const [targetDomain, setTargetDomain] = useState("");
   const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
-
-  // Authentication gate states for non-registered users in the pricing conversion flow
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const createTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handlePlanSelection = React.useCallback((planName: string) => {
-    // Do not make an auth/workspace decision until the session has resolved.
+  useEffect(() => () => {
+    if (createTimerRef.current !== null) {
+      clearTimeout(createTimerRef.current);
+      createTimerRef.current = null;
+    }
+  }, []);
+
+  const formatPrice = (price: number) =>
+    new Intl.NumberFormat(isRtl ? "fa-IR" : "en-US").format(price);
+
+  const handlePlanSelection = React.useCallback((planId: string) => {
     if (session.status === "loading") return;
-    setSelectedPlan(planName);
+    setSelectedPlan(planId);
 
     if (session.status !== "authenticated") {
-      // User must register first
       setIsAuthOpen(true);
     } else {
-      // Authenticated users go straight to workspace creation
       setIsWorkspaceOpen(true);
     }
   }, [session.status]);
 
-  // Check if there was a pre-selected plan in the query params (e.g. from landing page)
   useEffect(() => {
-    const planParam = searchParams?.get("plan");
+    const planParam = getValidatedPricingPlanId(searchParams?.get("plan"), PRICING_PLANS);
     if (planParam && session.status !== "loading") {
-      queueMicrotask(() => {
-        handlePlanSelection(planParam);
-      });
+      queueMicrotask(() => handlePlanSelection(planParam));
     }
   }, [searchParams, handlePlanSelection, session.status]);
 
+  const handleWorkspaceClose = () => {
+    if (createTimerRef.current !== null) {
+      clearTimeout(createTimerRef.current);
+      createTimerRef.current = null;
+    }
+    setIsCreatingWorkspace(false);
+    setIsWorkspaceOpen(false);
+  };
+
   const handleWorkspaceCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!workspaceName.trim() || !targetDomain.trim()) return;
+    if (isCreatingWorkspace || !workspaceName.trim() || !targetDomain.trim()) return;
 
     setIsCreatingWorkspace(true);
 
-    // Simulate workspace provision and dispatch pricing viewed/subscription started events
-    setTimeout(() => {
+    createTimerRef.current = setTimeout(() => {
+      createTimerRef.current = null;
       setIsCreatingWorkspace(false);
       setIsWorkspaceOpen(false);
 
-      // Track analytics conversion event if defined
       if (typeof window !== "undefined" && (window as unknown as { dataLayer?: Array<Record<string, unknown>> }).dataLayer) {
         (window as unknown as { dataLayer: Array<Record<string, unknown>> }).dataLayer.push({
-          event: "subscription_started",
+          event: "pricing_plan_selected",
           plan: selectedPlan,
           domain: targetDomain
         });
       }
 
-      // Route the user directly to the new workspace dashboard
       router.push(`/${language}/dashboard?workspace=${encodeURIComponent(workspaceName)}`);
     }, 1500);
   };
 
   const strings = {
-    title: isRtl ? "طرح‌های اشتراک و تعرفه‌ها" : "Enterprise Grade Pricing",
+    eyebrow: isRtl ? "پلن‌ها و تعرفه‌ها" : "PLANS & PRICING",
+    title: isRtl ? "پلن مناسب کسب‌وکارت را انتخاب کن" : "Choose the right plan for your business",
     subtitle: isRtl
       ? "تنظیم خدمات و تحلیل میزان دیده‌شدن برند در مدل‌های زبانی، با طرح‌هایی متناسب با اندازه کسب‌وکار شما."
       : "Start measuring and optimizing your LLM footprint. Choose the subscription matching your scale.",
@@ -103,10 +224,13 @@ export default function PricingPage() {
       ? ["تعداد نامحدود فضاهای کاری", "دسترسی کامل اعضای تیم", "دسترسی کامل به رابط برنامه‌نویسی (API) و پروتکل ارتباط با زمینه مدل (MCP)", "پشتیبانی ۲۴ ساعته اختصاصی"]
       : ["Unlimited active brands", "Multi-seat team workspace access", "Full REST API & MCP Server access", "Dedicated priority support agent"],
 
-    currency: isRtl ? "تومان / ماه" : "$ / mo",
+    currency: isRtl ? "تومان / ماه" : "Toman / mo",
     ctaFree: isRtl ? "شروع رایگان" : "Start Free Trial",
     ctaPro: isRtl ? "ارتقا به حرفه‌ای" : "Upgrade to Pro",
     ctaEnt: isRtl ? "ارتباط با پشتیبانی" : "Contact Sales",
+    detailsPending: isRtl
+      ? "جزئیات سهمیه این پلن در حال نهایی‌سازی است."
+      : "Plan-specific allowances are being finalized.",
 
     // Modals
     registerTitle: isRtl ? "🔐 ثبت‌نام و فعال‌سازی اشتراک" : "🔐 Register to Activate Plan",
@@ -126,137 +250,94 @@ export default function PricingPage() {
 
   return (
     <div className="min-h-screen relative overflow-hidden text-[var(--foreground)] py-12 px-4 sm:px-6 lg:px-8" dir={direction}>
-      {/* Ambient background spheres */}
-      <div className="ambient-bg fixed inset-0 -z-10">
+      <div className="ambient-bg fixed inset-0 -z-10" aria-hidden="true">
         <div className="ambient-orb orb-1" />
         <div className="ambient-orb orb-2" />
       </div>
 
-      <div className="max-w-5xl mx-auto space-y-12 animate-fade-in text-center">
-        {/* Header Title */}
-        <div className="space-y-4 max-w-2xl mx-auto">
+      <main className="max-w-7xl mx-auto space-y-12 animate-fade-in text-center">
+        <header className="space-y-4 max-w-3xl mx-auto">
           <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest text-[var(--sky-blue-500)] border border-[var(--sky-blue-500)]/20 bg-[var(--sky-blue-500)]/5 inline-block">
-            {isRtl ? "تعرفه‌ها" : "PRICING PLANS"}
+            {strings.eyebrow}
           </span>
-          <h1 className="text-4xl sm:text-5xl font-black text-gradient-brand leading-none font-display">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-gradient-brand leading-tight font-display">
             {strings.title}
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+          <p className="text-sm text-[var(--text-secondary)] leading-relaxed max-w-2xl mx-auto">
             {strings.subtitle}
           </p>
-        </div>
+        </header>
 
-        {/* Pricing Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <section aria-label={isRtl ? "تعرفه پلن‌ها" : "Plan pricing"} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-stretch">
+          {PRICING_PLANS.map((plan) => {
+            const title = isRtl ? plan.titleFa : plan.titleEn;
+            const description = isRtl ? plan.descriptionFa : plan.descriptionEn;
+            const features = isRtl ? plan.featuresFa : plan.featuresEn;
+            const isFree = plan.price === 0;
+            const ctaLabel =
+              plan.id === "free"
+                ? strings.ctaFree
+                : plan.id === "agency"
+                  ? strings.ctaEnt
+                  : strings.ctaPro;
 
-          {/* FREE PLAN */}
-          <Card className="border border-[var(--border)] bg-[var(--card)] backdrop-blur-md hover:border-sky-500/20 transition-all duration-300 flex flex-col justify-between text-start">
-            <CardHeader className="pb-4">
-              <CardTitle className="text-lg font-black text-[var(--text-primary)]">{strings.freeTitle}</CardTitle>
-              <CardDescription className="text-xs">{strings.freeDesc}</CardDescription>
-              <div className="pt-4 flex items-baseline gap-1">
-                <span className="text-4xl font-black text-[var(--text-primary)] font-display">{strings.freePrice}</span>
-                <span className="text-xs text-[var(--text-muted)] font-bold">{strings.currency}</span>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-6 pt-0 flex-1 flex flex-col justify-between">
-              <ul className="space-y-2.5 text-xs text-[var(--text-secondary)] font-semibold border-t border-[var(--border)] pt-4">
-                {strings.freeFeatures.map((feat, idx) => (
-                  <li key={idx} className="flex items-center gap-2">
-                    <Check size={14} className="text-emerald-400 shrink-0" />
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-              <Button
-                variant="outline"
-                onClick={() => handlePlanSelection("Free")}
-                disabled={session.status === "loading"}
-                className="w-full mt-6 py-3 rounded-xl text-xs font-black gap-2 flex items-center justify-center cursor-pointer hover:bg-white/5"
-              >
-                <span>{strings.ctaFree}</span>
-                <ChevronRight size={13} className={isRtl ? "rotate-180" : ""} />
-              </Button>
-            </CardContent>
-          </Card>
+            return (
+              <Card key={plan.id} className="border border-[var(--border)] bg-[var(--card)] backdrop-blur-md hover:border-sky-500/30 transition-all duration-300 flex flex-col text-start">
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-xl font-black text-[var(--text-primary)]">{title}</CardTitle>
+                  <CardDescription className="text-xs leading-relaxed min-h-10">{description}</CardDescription>
+                  <div className="pt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span className="text-3xl sm:text-4xl font-black text-[var(--text-primary)] font-display tabular-nums">
+                      {isFree ? strings.freePrice : formatPrice(plan.price)}
+                    </span>
+                    {!isFree && <span className="text-xs text-[var(--text-muted)] font-bold">{strings.currency}</span>}
+                  </div>
+                </CardHeader>
 
-          {/* PROFESSIONAL PLAN (Popular Gradient Border) */}
-          <div className="relative rounded-3xl p-[2px] bg-gradient-to-br from-[var(--sky-blue-500)] to-[var(--orange-500)] shadow-xl transform md:-translate-y-2">
-            <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 bg-gradient-to-r from-[var(--sky-blue-500)] to-[var(--orange-500)] text-white text-[9px] font-black rounded-full uppercase tracking-widest shadow-md">
-              {isRtl ? "محبوب‌ترین پلن" : "MOST POPULAR"}
-            </span>
-            <Card className="h-full border-none bg-slate-950/95 backdrop-blur-md rounded-[22px] flex flex-col justify-between text-start">
-              <CardHeader className="pb-4">
-                <CardTitle className="text-lg font-black text-white">{strings.proTitle}</CardTitle>
-                <CardDescription className="text-xs text-slate-300">{strings.proDesc}</CardDescription>
-                <div className="pt-4 flex items-baseline gap-1">
-                  <span className="text-4xl font-black text-white font-display">{strings.proPrice}</span>
-                  <span className="text-xs text-slate-400 font-bold">{strings.currency}</span>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-6 pt-0 flex-1 flex flex-col justify-between">
-                <ul className="space-y-2.5 text-xs text-slate-200 font-semibold border-t border-white/10 pt-4">
-                  {strings.proFeatures.map((feat, idx) => (
-                    <li key={idx} className="flex items-center gap-2">
-                      <Check size={14} className="text-[var(--sky-blue-500)] shrink-0" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Button
-                  variant="primary"
-                  onClick={() => handlePlanSelection("Professional")}
-                  disabled={session.status === "loading"}
-                  className="w-full mt-6 py-3.5 rounded-xl text-xs font-black gap-2 flex items-center justify-center cursor-pointer bg-gradient-to-r from-[var(--sky-blue-500)] to-[var(--orange-500)] border-none text-white shadow-lg"
-                >
-                  <Sparkles size={14} className="animate-pulse" />
-                  <span>{strings.ctaPro}</span>
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
+                <CardContent className="pt-0 flex-1 flex flex-col justify-between gap-6">
+                  <div>
+                    {features.length > 0 && (
+                      <ul className="space-y-3 text-xs text-[var(--text-secondary)] font-semibold border-t border-[var(--border)] pt-4">
+                        {features.map((feature) => (
+                          <li key={feature} className="flex items-start gap-2">
+                            <Check size={14} className="text-emerald-500 shrink-0 mt-0.5" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {plan.detailsPending && (
+                      <p className="mt-4 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                        {strings.detailsPending}
+                      </p>
+                    )}
+                  </div>
 
-          {/* ENTERPRISE PLAN */}
-          <Card className="border border-[var(--border)] bg-[var(--card)] backdrop-blur-md hover:border-orange-500/20 transition-all duration-300 flex flex-col justify-between text-start">
-            <CardHeader className="pb-4">
-              <CardTitle className="text-lg font-black text-[var(--text-primary)]">{strings.entTitle}</CardTitle>
-              <CardDescription className="text-xs">{strings.entDesc}</CardDescription>
-              <div className="pt-4 flex items-baseline gap-1">
-                <span className="text-4xl font-black text-[var(--text-primary)] font-display">{strings.entPrice}</span>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-6 pt-0 flex-1 flex flex-col justify-between">
-              <ul className="space-y-2.5 text-xs text-[var(--text-secondary)] font-semibold border-t border-[var(--border)] pt-4">
-                {strings.entFeatures.map((feat, idx) => (
-                  <li key={idx} className="flex items-center gap-2">
-                    <Check size={14} className="text-orange-400 shrink-0" />
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-              <Button
-                variant="outline"
-                onClick={() => handlePlanSelection("Enterprise")}
-                disabled={session.status === "loading"}
-                className="w-full mt-6 py-3 rounded-xl text-xs font-black gap-2 flex items-center justify-center cursor-pointer hover:bg-white/5"
-              >
-                <span>{strings.ctaEnt}</span>
-                <ChevronRight size={13} className={isRtl ? "rotate-180" : ""} />
-              </Button>
-            </CardContent>
-          </Card>
+                  <Button
+                    variant={plan.id === "personal" ? "primary" : "outline"}
+                    onClick={() => handlePlanSelection(plan.id)}
+                    disabled={session.status === "loading"}
+                    className="w-full mt-2 py-3 rounded-xl text-xs font-black gap-2 flex items-center justify-center cursor-pointer"
+                  >
+                    <span>{ctaLabel}</span>
+                    <ChevronRight size={14} className={isRtl ? "rotate-180" : ""} />
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </section>
 
-        </div>
-      </div>
+        <p className="text-[11px] text-[var(--text-muted)] leading-relaxed max-w-3xl mx-auto">
+          {isRtl
+            ? "قیمت‌ها به تومان و به‌صورت ماهانه درج شده‌اند. سهمیه‌های دقیق پلن‌های بالاتر پس از نهایی‌شدن ظرفیت هر سطح اعلام می‌شوند."
+            : "All prices are shown in Toman per month. Exact usage allowances for higher tiers will be published once their capacities are finalized."}
+        </p>
+      </main>
 
-      {/* 1. AUTHENTICATION GATE MODAL */}
       <Dialog isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} title={strings.registerTitle}>
         <div className="space-y-4">
-          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            {isRtl
-              ? "برای ادامه، ثبت‌نام را در فرم رسمی انجام دهید. پس از تأیید ایمیل، به همین صفحه و پلن انتخاب‌شده بازمی‌گردید تا ادامه دهید."
-              : "Complete registration on the secure registration page. After email verification, you will return here with your selected plan so you can continue."}
-          </p>
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{strings.registerDesc}</p>
           <div className="flex items-center justify-end gap-3 border-t border-[var(--border)] pt-4">
             <Button variant="outline" type="button" onClick={() => setIsAuthOpen(false)}>
               {isRtl ? "انصراف" : "Cancel"}
@@ -266,7 +347,7 @@ export default function PricingPage() {
               type="button"
               onClick={() => {
                 setIsAuthOpen(false);
-                const returnTo = `/${language}/pricing?plan=${encodeURIComponent(selectedPlan ?? "Free")}`;
+                const returnTo = `/${language}/pricing?plan=${encodeURIComponent(selectedPlan ?? "free")}`;
                 router.push(`/${language}/register?returnTo=${encodeURIComponent(returnTo)}`);
               }}
             >
@@ -276,49 +357,41 @@ export default function PricingPage() {
         </div>
       </Dialog>
 
-      {/* 2. WORKSPACE CREATION MODAL */}
-      <Dialog isOpen={isWorkspaceOpen} onClose={() => setIsWorkspaceOpen(false)} title={strings.workspaceTitle}>
+      <Dialog isOpen={isWorkspaceOpen} onClose={handleWorkspaceClose} title={strings.workspaceTitle}>
         <form onSubmit={handleWorkspaceCreate} className="space-y-4">
-          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            {strings.workspaceDesc}
-          </p>
-
+          <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{strings.workspaceDesc}</p>
           <Input
             label={strings.workspaceNameLabel}
-            placeholder={isRtl ? "مثال: هلدینگ دیجی‌کالا" : "e.g., Digikala Group Workspace"}
+            placeholder={isRtl ? "مثال: نام برند شما" : "e.g. Your brand name"}
             value={workspaceName}
             onChange={(e) => setWorkspaceName(e.target.value)}
             disabled={isCreatingWorkspace}
             required
           />
-
           <Input
             label={strings.targetDomainLabel}
-            placeholder="e.g. company.com"
+            placeholder="example.com"
             value={targetDomain}
             onChange={(e) => setTargetDomain(e.target.value)}
             disabled={isCreatingWorkspace}
             required
           />
-
           <div className="flex items-center gap-3 justify-end pt-4 border-t border-[var(--border)]">
-            <Button variant="outline" type="button" onClick={() => setIsWorkspaceOpen(false)} disabled={isCreatingWorkspace}>
+            <Button variant="outline" type="button" onClick={handleWorkspaceClose} disabled={isCreatingWorkspace}>
               {isRtl ? "انصراف" : "Cancel"}
             </Button>
-            <Button variant="primary" type="submit" disabled={isCreatingWorkspace || !workspaceName.trim() || !targetDomain.trim()}>
-              {isCreatingWorkspace ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin mr-1.5" />
-                  <span>{isRtl ? "در حال راه‌اندازی فضا..." : "Provisioning Workspace..."}</span>
-                </>
-              ) : (
-                <span>{strings.workspaceBtn}</span>
-              )}
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={isCreatingWorkspace || !workspaceName.trim() || !targetDomain.trim()}
+            >
+              {isCreatingWorkspace
+                ? (isRtl ? "در حال آماده‌سازی..." : "Preparing...")
+                : strings.workspaceBtn}
             </Button>
           </div>
         </form>
       </Dialog>
-
     </div>
   );
 }
