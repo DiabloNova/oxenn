@@ -2935,12 +2935,12 @@
 
 | Name | Type | Not Null | Primary Key | Default |
 |---|---|---|---|---|
-| `confirmed_at` | `timestamp with time zone` | ✓ | ✗ | `now()` |
-| `created_at` | `timestamp with time zone` | ✓ | ✗ | `now()` |
-| `data` | `jsonb` | ✓ | ✗ | NULL |
-| `updated_at` | `timestamp with time zone` | ✓ | ✗ | `now()` |
+| `confirmed_at` | `timestamp with time zone` | ✓ | ❌ | `now()` |
+| `created_at` | `timestamp with time zone` | ✓ | ❌ | `now()` |
+| `data` | `jsonb` | ✓ | ❌ | NULL |
+| `updated_at` | `timestamp with time zone` | ✓ | ❌ | `now()` |
 | `user_id` | `text` | ✓ | ✓ | NULL |
-| `version` | `integer` | ✓ | ✗ | `1` |
+| `version` | `integer` | ✓ | ❌ | `1` |
 
 ### Foreign Keys
 
