@@ -40,7 +40,7 @@ export default function RegisterPage({ params }: { params: Promise<{ locale: str
 
   const t = {
     title: isFa ? "ایجاد حساب کاربری" : "Create your account",
-    desc: isFa ? "برای ساخت حساب، اطلاعات زیر را وارد کنید." : "Enter your details to create your Oxenn account.",
+    desc: isFa ? "برای ساخت حساب، اطلاعات زیر را وارد کنید." : "Enter your details to create your oxenn account.",
     firstName: isFa ? "نام" : "First name",
     lastName: isFa ? "نام خانوادگی" : "Last name",
     email: isFa ? "آدرس ایمیل" : "Email address",
@@ -126,7 +126,7 @@ export default function RegisterPage({ params }: { params: Promise<{ locale: str
       <div className="pointer-events-none absolute inset-0 grid-backdrop opacity-20" />
       <div className="relative z-10 w-full max-w-[480px] space-y-6">
         <div className="flex flex-col items-center text-center">
-          <Link href={`/${locale}`} className="flex items-center gap-2"><SeorchableLogo className="h-10 w-10" /><span className="text-xl font-black text-[var(--text-primary)]">Oxenn</span></Link>
+          <Link href={`/${locale}`} className="flex items-center gap-2"><SeorchableLogo className="h-10 w-10" /><span className="text-xl font-black text-[var(--text-primary)]">{isFa ? "اوژن" : "oxenn"}</span></Link>
         </div>
         <Card className="rounded-3xl border border-[var(--glass-border)] bg-[var(--glass-bg)] p-2 shadow-2xl sm:p-4">
           <CardHeader className="pb-2 text-center">

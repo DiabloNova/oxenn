@@ -100,7 +100,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <footer className="h-11 border-t border-[var(--border)] bg-[rgba(15,23,42,0.15)] backdrop-blur-md flex items-center justify-between px-6 text-[10px] text-[var(--text-muted)] font-semibold select-none shrink-0">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[var(--text-muted)]" />
-              <span>OXENN</span>
+              <span>{isRtl ? "اوژن" : "oxenn"}</span>
             </div>
             <div className="hidden sm:flex items-center gap-5">
               <span>{isRtl ? "فضای کاری" : "Workspace"}</span>
@@ -154,7 +154,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     </h4>
                     <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                       {isRtl
-                        ? "سئورچبل به شما کمک می‌کند سهم صدای برند خود را در موتورهای پاسخ‌دهی مبتنی بر هوش مصنوعی (مانند جمینای، کلود و چت‌جی‌پی‌تی) پایش کرده و بهینه‌سازی کنید."
+                        ? "اوژن به شما کمک می‌کند سهم برند از پاسخ‌ها را در موتورهای پاسخ‌گو مبتنی بر هوش مصنوعی، مانند جمینای (Gemini)، کلود (Claude) و چت‌جی‌پی‌تی (ChatGPT)، بررسی و بهبود دهید."
                         : "Seorchable helps you audit, protect and optimize your brand's prominence inside Generative Search engines (Gemini, ChatGPT, Claude) with precise metrics."}
                     </p>
                   </div>
@@ -198,7 +198,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
                 {/* Footer status info */}
                 <div className="p-4 border-t border-[var(--border)] bg-[var(--background)]/20 text-center text-[10px] text-[var(--text-muted)] font-semibold shrink-0">
-                  <span>{isRtl ? "پشتیبانی ۲۴ ساعته سئورچبل" : "Seorchable Support - 24/7 online"}</span>
+                  <span>{isRtl ? "پشتیبانی ۲۴ ساعته اوژن" : "oxenn Support - 24/7 online"}</span>
                 </div>
               </motion.div>
             </div>

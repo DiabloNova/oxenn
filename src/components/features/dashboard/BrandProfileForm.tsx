@@ -1253,7 +1253,7 @@ export function BrandProfileForm() {
               <h2 className="text-sm font-extrabold text-[var(--text-primary)]">{t("یادآوری مهم", "Important note")}</h2>
             </div>
             <p className="mt-2 text-[11px] leading-6 text-[var(--text-muted)]">
-              {t("این صفحه فقط اطلاعات همین برند و وب‌سایت متصل به فضای کاری را نگهداری می‌کند. مدل فعلی OXENN موجودیت Project یا چند وب‌سایت در یک Workspace ندارد.", "This page concerns the Brand and the single website attached to the workspace. The current OXENN model has no Project entity or multiple websites per Workspace.")}
+              {t("این صفحه فقط اطلاعات همین برند و وب‌سایت متصل به فضای کاری را نگهداری می‌کند. مدل فعلی اوژن، موجودیت پروژه یا امکان اتصال چند وب‌سایت به یک فضای کاری را ندارد.", "This page concerns the Brand and the single website attached to the workspace. The current oxenn model has no Project entity or multiple websites per Workspace.")}
             </p>
           </section>
         </aside>
