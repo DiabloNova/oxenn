@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   refresh: vi.fn(),
+  getConfirmedBrandReadinessAction: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("@/components/ThemeProvider", () => ({
@@ -26,6 +27,10 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/app/actions/brand-onboarding", () => ({
   completeBrandOnboardingAction: vi.fn(),
+}));
+vi.mock("@/app/actions/brand-readiness", () => ({
+  confirmBrandReadinessAction: vi.fn(),
+  getConfirmedBrandReadinessAction: state.getConfirmedBrandReadinessAction,
 }));
 
 import { GuidedBrandOnboarding } from "@/components/features/dashboard/GuidedBrandOnboarding";
@@ -75,6 +80,7 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
     state.userId = "user-a";
     state.language = "en";
     vi.clearAllMocks();
+    state.getConfirmedBrandReadinessAction.mockReset().mockResolvedValue(null);
   });
 
   it("does not overwrite an existing draft or autosave defaults after the storage read fails", async () => {
@@ -114,6 +120,34 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
     await waitFor(() => expect(storage.setItem).toHaveBeenCalledWith(key, expect.any(String)));
     const persisted = JSON.parse(storage.setItem.mock.calls.at(-1)?.[1] ?? "{}");
     expect(persisted.data).toMatchObject(savedDraft);
+  });
+
+  it("recovers the last confirmed account snapshot when this browser has no draft", async () => {
+    const key = storageKey("user-a");
+    const confirmedAt = "2027-01-01T09:00:00.000Z";
+    state.getConfirmedBrandReadinessAction.mockResolvedValue({
+      version: 4,
+      confirmedAt,
+      data: {
+        organizationType: "brand", websiteUrl: "https://brand.com", brandName: "Confirmed account brand",
+        businessSector: "technology_software", aliases: ["Saved alias"], marketScope: "global",
+        country: "Germany", marketCity: "", marketRegion: "", primaryLanguage: "en",
+        competitors: ["A", "B", "C"].map((name) => ({
+          domain: null, name, url: null, title: name, description: "", provider: "manual",
+          rank: 0, evidenceQuery: "Manually added by the user", manuallyAdded: true, selected: true,
+        })),
+      },
+    });
+    const { storage, entries } = createStorage();
+
+    render(<GuidedBrandOnboarding />);
+
+    await waitFor(() => expect(state.getConfirmedBrandReadinessAction).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(storage.setItem).toHaveBeenCalledWith(key, expect.any(String)));
+    const restored = JSON.parse(entries.get(key) ?? "{}");
+    expect(restored.data).toMatchObject({ brandName: "Confirmed account brand", country: "Germany" });
+    expect(restored.data.competitors).toHaveLength(3);
+    expect(restored.confirmation).toEqual({ version: 4, confirmedAt });
   });
 
   it("initializes and autosaves normally when the successful storage read returns null", async () => {

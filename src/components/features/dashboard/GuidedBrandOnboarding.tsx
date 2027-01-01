@@ -8,6 +8,7 @@ import { useTheme } from "@/components/ThemeProvider";
 import { useAuth } from "@/components/AuthProvider";
 import type { BrandOnboardingInput } from "@/app/actions/brand-onboarding";
 import { discoverCompetitorsAction } from "@/app/actions/competitor-discovery";
+import { confirmBrandReadinessAction, getConfirmedBrandReadinessAction } from "@/app/actions/brand-readiness";
 import type { CompetitorSearchCandidate } from "@/features/ai-intelligence/services/competitor-search-service";
 import { normalizeWebsiteUrl } from "@/core/utils/website-url";
 import { BUSINESS_SECTORS, isBusinessSector, type BusinessSector } from "@/config/business-sectors";
@@ -66,6 +67,7 @@ type StoredDraftEnvelope = {
   version: 2;
   expiresAt: number;
   data: unknown;
+  confirmation?: { version: number; confirmedAt: string };
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -409,6 +411,9 @@ export function GuidedBrandOnboarding() {
   } | null>(null);
   const [error, setError] = useState("");
   const [competitorSearchBusy, setCompetitorSearchBusy] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [reviewConfirmed, setReviewConfirmed] = useState(false);
+  const confirmationInFlight = useRef(false);
   const [competitorSearchError, setCompetitorSearchError] = useState("");
   const [manualCompetitorName, setManualCompetitorName] = useState("");
   const [draft, setDraft] = useState<Draft>(() => createDefaultDraft(language));
@@ -426,6 +431,7 @@ export function GuidedBrandOnboarding() {
   useEffect(() => {
     if (!userId || !draftStorageKey) return;
 
+    let cancelled = false;
     const fallback = createDefaultDraft(languageRef.current);
     let result: OnboardingDraftRestorationResult = { status: "unavailable", draft: fallback };
     try {
@@ -439,11 +445,62 @@ export function GuidedBrandOnboarding() {
       // Preserve the fallback draft but do not authorize autosave.
     }
 
-    // The draft is restored only after mount and only for the exact user/storage key.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setDraft(result.draft);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRestoration({ userId, storageKey: draftStorageKey, status: result.status });
+    const restore = async () => {
+      // An unconfirmed local draft always wins. Only recover the account snapshot
+      // when this browser has no usable draft to resume.
+      if (result.status === "empty" || result.status === "invalid") {
+        try {
+          const confirmed = await getConfirmedBrandReadinessAction();
+          if (cancelled) return;
+          if (confirmed) {
+            const accountDraft: Draft = {
+              ...fallback,
+              organizationType: confirmed.data.organizationType,
+              websiteUrl: confirmed.data.websiteUrl,
+              brandName: confirmed.data.brandName,
+              businessSector: confirmed.data.businessSector as BusinessSector,
+              aliases: confirmed.data.aliases,
+              aliasInput: "",
+              marketScope: confirmed.data.marketScope as MarketScope,
+              country: confirmed.data.country,
+              marketCity: confirmed.data.marketCity,
+              marketRegion: confirmed.data.marketRegion,
+              primaryLanguage: confirmed.data.primaryLanguage,
+              competitors: confirmed.data.competitors.map((competitor) => ({ ...competitor, selected: true })),
+              competitorSearchKey: null,
+              competitorSearchOutcome: null,
+            };
+            try {
+              window.localStorage.setItem(draftStorageKey, JSON.stringify({
+                version: 2,
+                expiresAt: Date.now() + DRAFT_TTL_MS,
+                data: accountDraft,
+                confirmation: { version: confirmed.version, confirmedAt: confirmed.confirmedAt },
+              } satisfies StoredDraftEnvelope));
+            } catch {
+              // The account snapshot remains authoritative if local storage is unavailable.
+            }
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setDraft(accountDraft);
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setRestoration({ userId, storageKey: draftStorageKey, status: "restored" });
+            return;
+          }
+        } catch {
+          // If account recovery is temporarily unavailable, keep the local fallback.
+        }
+      }
+
+      if (cancelled) return;
+      // The draft is restored only after mount and only for the exact user/storage key.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setDraft(result.draft);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setRestoration({ userId, storageKey: draftStorageKey, status: result.status });
+    };
+
+    void restore();
+    return () => { cancelled = true; };
   }, [userId, draftStorageKey]);
 
   const restorationMatchesCurrentKey =
@@ -457,10 +514,23 @@ export function GuidedBrandOnboarding() {
   useEffect(() => {
     if (!userId || !draftStorageKey || !canAutosave) return;
     try {
+      let confirmation: StoredDraftEnvelope["confirmation"];
+      try {
+        const previousRaw = window.localStorage.getItem(draftStorageKey);
+        const previous: unknown = previousRaw ? JSON.parse(previousRaw) : null;
+        if (isRecord(previous) && previous.version === 2 && isRecord(previous.data) &&
+          JSON.stringify(previous.data) === JSON.stringify(draft) && isRecord(previous.confirmation) &&
+          typeof previous.confirmation.version === "number" && typeof previous.confirmation.confirmedAt === "string") {
+          confirmation = { version: previous.confirmation.version, confirmedAt: previous.confirmation.confirmedAt };
+        }
+      } catch {
+        // A malformed previous envelope must not block saving the current draft.
+      }
       const envelope: StoredDraftEnvelope = {
         version: 2,
         expiresAt: Date.now() + DRAFT_TTL_MS,
         data: draft,
+        ...(confirmation ? { confirmation } : {}),
       };
       window.localStorage.setItem(draftStorageKey, JSON.stringify(envelope));
     } catch {
@@ -698,7 +768,15 @@ export function GuidedBrandOnboarding() {
         : "Choose the country, primary language and the city/region required by the selected market scope.");
       return;
     }
-    if (step < 4) setStep((current) => current + 1);
+    if (step === 4) {
+      const selectedCount = draft.competitors.filter((candidate) => candidate.selected).length;
+      if (selectedCount < 3 || selectedCount > 6) {
+        setError(isFa ? "برای بازبینی نهایی باید حداقل سه و حداکثر شش رقیب انتخاب کنید." : "Select at least three and no more than six competitors before the final review.");
+        return;
+      }
+      setReviewConfirmed(false);
+    }
+    if (step < 5) setStep((current) => current + 1);
   };
 
   const back = () => {
@@ -706,9 +784,14 @@ export function GuidedBrandOnboarding() {
     setStep((current) => Math.max(0, current - 1));
   };
 
-  const finish = (event: FormEvent<HTMLFormElement>) => {
+  const finish = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
+    if (!reviewConfirmed) {
+      setError(isFa ? "برای ثبت قطعی، تأیید نهایی اطلاعات را علامت بزنید." : "Check the final confirmation box before saving.");
+      return;
+    }
+    if (confirmationInFlight.current) return;
     if (!draft.businessSector) {
       setStep(2);
       setError(isFa ? "حوزه فعالیت برند را انتخاب کنید." : "Select your business sector.");
@@ -719,36 +802,111 @@ export function GuidedBrandOnboarding() {
       setError(isFa ? "کشور، زبان اصلی و موقعیت متناسب با محدودهٔ بازار را مشخص کنید." : "Choose the country, primary language and the city/region required by the selected market scope.");
       return;
     }
-    if (!validWebsiteUrl(draft.websiteUrl)) {
-      setStep(1);
-      setError(isFa ? "یک دامنه عمومی معتبر با HTTP یا HTTPS وارد کنید." : "Enter a valid public Website domain using HTTP or HTTPS.");
+    if (!validWebsiteUrl(draft.websiteUrl) || !draft.brandName.trim()) {
+      setStep(!validWebsiteUrl(draft.websiteUrl) ? 1 : 2);
+      setError(isFa ? "اطلاعات اصلی برند را کامل کنید." : "Complete the required brand details.");
       return;
     }
-    const selectedCount = draft.competitors.filter((candidate) => candidate.selected).length;
-    if (selectedCount < 3 || selectedCount > 6) {
-      setError(isFa ? "برای ادامه باید حداقل سه و حداکثر شش رقیب انتخاب یا دستی ثبت کنید." : "Add at least three and no more than six competitors before continuing.");
+    const selectedCompetitors = draft.competitors.filter((candidate) => candidate.selected);
+    if (selectedCompetitors.length < 3 || selectedCompetitors.length > 6) {
+      setStep(4);
+      setError(isFa ? "برای ادامه باید حداقل سه و حداکثر شش رقیب انتخاب کنید." : "Select at least three and no more than six competitors before continuing.");
       return;
     }
     if (!draftStorageKey) {
       setError(isFa ? "نشست کاربری معتبر نیست؛ دوباره وارد حساب شوید." : "Your user session is unavailable. Sign in again.");
       return;
     }
+
+    confirmationInFlight.current = true;
+    setIsConfirming(true);
     try {
+      const payload = {
+        organizationType: draft.organizationType,
+        websiteUrl: draft.websiteUrl,
+        brandName: draft.brandName,
+        businessSector: draft.businessSector,
+        aliases: draft.aliases,
+        marketScope: draft.marketScope,
+        country: draft.country,
+        marketCity: draft.marketCity,
+        marketRegion: draft.marketRegion,
+        primaryLanguage: draft.primaryLanguage,
+        competitors: selectedCompetitors.map((candidate) => ({ ...candidate, selected: true as const })),
+      };
+      const response = await confirmBrandReadinessAction({ confirmationAcknowledged: true, data: payload });
+      if (!response.success) {
+        setError(isFa ? "اطلاعات آمادگی برند معتبر نیست. لطفاً اطلاعات را بررسی و دوباره تلاش کنید." : "The brand-readiness details could not be validated. Review them and try again.");
+        return;
+      }
+
+      // The server response is the canonical confirmed snapshot. Keep the browser
+      // draft aligned with it and verify the write before leaving onboarding.
+      const confirmedDraft: Draft = {
+        ...draft,
+        websiteUrl: response.data.websiteUrl,
+        brandName: response.data.brandName,
+        aliases: response.data.aliases,
+        marketScope: response.data.marketScope,
+        country: response.data.country,
+        marketCity: response.data.marketCity,
+        marketRegion: response.data.marketRegion,
+        primaryLanguage: response.data.primaryLanguage,
+        aliasInput: "",
+        competitors: response.data.competitors,
+      };
       const envelope: StoredDraftEnvelope = {
         version: 2,
         expiresAt: Date.now() + DRAFT_TTL_MS,
-        data: draft,
+        data: confirmedDraft,
+        confirmation: { version: response.version, confirmedAt: response.confirmedAt },
       };
-      window.localStorage.setItem(draftStorageKey, JSON.stringify(envelope));
+      const serialized = JSON.stringify(envelope);
+      window.localStorage.setItem(draftStorageKey, serialized);
+      const storedRaw = window.localStorage.getItem(draftStorageKey);
+      if (!storedRaw) throw new Error("The confirmed browser snapshot could not be read back.");
+      const storedEnvelope: unknown = JSON.parse(storedRaw);
+      if (!isRecord(storedEnvelope) || !isRecord(storedEnvelope.confirmation) ||
+        storedEnvelope.confirmation.version !== response.version) {
+        throw new Error("The confirmed browser version does not match the server response.");
+      }
+      const browserConfirmedDraft = restoreOnboardingDraft(storedRaw, createDefaultDraft(languageRef.current));
+      const browserCompetitors = browserConfirmedDraft?.competitors
+        .filter((candidate) => candidate.selected)
+        .map((candidate) => [candidate.name, candidate.domain, candidate.url].join("|"))
+        .sort() ?? [];
+      const serverCompetitors = response.data.competitors
+        .map((candidate) => [candidate.name, candidate.domain, candidate.url].join("|"))
+        .sort();
+      const browserMatchesConfirmedData = Boolean(browserConfirmedDraft) &&
+        browserConfirmedDraft!.organizationType === response.data.organizationType &&
+        browserConfirmedDraft!.websiteUrl === response.data.websiteUrl &&
+        browserConfirmedDraft!.brandName === response.data.brandName &&
+        browserConfirmedDraft!.businessSector === response.data.businessSector &&
+        JSON.stringify(browserConfirmedDraft!.aliases) === JSON.stringify(response.data.aliases) &&
+        browserConfirmedDraft!.marketScope === response.data.marketScope &&
+        browserConfirmedDraft!.country === response.data.country &&
+        browserConfirmedDraft!.marketCity === response.data.marketCity &&
+        browserConfirmedDraft!.marketRegion === response.data.marketRegion &&
+        browserConfirmedDraft!.primaryLanguage === response.data.primaryLanguage &&
+        JSON.stringify(browserCompetitors) === JSON.stringify(serverCompetitors);
+      if (!browserConfirmedDraft || !browserMatchesConfirmedData) {
+        throw new Error("The browser's confirmed data does not match the saved snapshot.");
+      }
+      setDraft(browserConfirmedDraft);
+      router.push("/" + routeLocale + "/pricing");
     } catch {
-      setError(isFa ? "ذخیرهٔ اطلاعات فرم در مرورگر انجام نشد. فضای ذخیره‌سازی مرورگر را بررسی و دوباره تلاش کنید." : "Your onboarding draft could not be saved in this browser. Check browser storage and try again.");
-      return;
+      setError(isFa
+        ? "ثبت قطعی یا همگام‌سازی اطلاعات تأییدشده کامل نشد. اطلاعات موقت شما حفظ شده است؛ لطفاً دوباره تلاش کنید."
+        : "The confirmed snapshot could not be saved and verified. Your temporary draft is preserved; please try again.");
+    } finally {
+      confirmationInFlight.current = false;
+      setIsConfirming(false);
     }
-    router.push("/" + routeLocale + "/pricing");
   };
 
   const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
-    if (step < 4) {
+    if (step < 5) {
       event.preventDefault();
       next();
       return;
@@ -786,13 +944,27 @@ export function GuidedBrandOnboarding() {
 
       <section className="space-y-3" aria-label={isFa ? "پیشرفت راه‌اندازی" : "Onboarding progress"}>
         <div className="flex items-center justify-between text-xs font-bold text-[var(--text-muted)]">
-          <span>{isFa ? `مرحله ${step + 1} از ۵` : `Step ${step + 1} of 5`}</span>
-          <span>{Math.round(((step + 1) / 5) * 100)}%</span>
+          <span>{isFa ? `مرحله ${step + 1} از ۶` : `Step ${step + 1} of 6`}</span>
+          <span>{Math.round(((step + 1) / 6) * 100)}%</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-[var(--muted-surface)]">
-          <div className="h-full rounded-full bg-[var(--sky-blue-500)] transition-all" style={{ width: `${((step + 1) / 5) * 100}%` }} />
+          <div className="h-full rounded-full bg-[var(--sky-blue-500)] transition-all" style={{ width: `${((step + 1) / 6) * 100}%` }} />
         </div>
       </section>
+
+      <details className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--muted-surface)]/40 p-4">
+        <summary className="cursor-pointer text-sm font-bold text-[var(--text-secondary)]">
+          {isFa ? "پیش‌نمایش اطلاعات موقت آمادگی برند (فقط در این مرورگر)" : "Temporary brand-readiness preview (this browser only)"}
+        </summary>
+        <div className="mt-3 grid gap-2 text-xs text-[var(--text-muted)] sm:grid-cols-2">
+          <p>{isFa ? "نام برند:" : "Brand name:"} <strong className="text-[var(--text-primary)]">{draft.brandName || "—"}</strong></p>
+          <p>{isFa ? "وب‌سایت:" : "Website:"} <strong className="text-[var(--text-primary)]">{draft.websiteUrl || "—"}</strong></p>
+          <p>{isFa ? "حوزه فعالیت:" : "Business sector:"} <strong className="text-[var(--text-primary)]">{draft.businessSector || "—"}</strong></p>
+          <p>{isFa ? "بازار هدف:" : "Target market:"} <strong className="text-[var(--text-primary)]">{marketOptions.find((item) => item.value === draft.marketScope)?.[isFa ? "fa" : "en"] ?? "—"}</strong></p>
+          <p className="sm:col-span-2">{isFa ? "رقبای انتخاب‌شده:" : "Selected competitors:"} <strong className="text-[var(--text-primary)]">{selectedCompetitors.map((item) => item.name).join("، ") || "—"}</strong></p>
+        </div>
+        <p className="mt-3 text-[11px] leading-5 text-[var(--text-muted)]">{isFa ? "این پیش‌نویس هنوز در حساب کاربری یا پایگاه داده ثبت قطعی نشده است." : "This temporary draft has not been confirmed or saved to your account."}</p>
+      </details>
 
       <form onSubmit={handleFormSubmit} className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm md:p-8">
         {step === 0 && (
@@ -1030,25 +1202,59 @@ export function GuidedBrandOnboarding() {
           </div>
         )}
 
+        {step === 5 && (
+          <div className="space-y-5">
+            <div className="space-y-1">
+              <h2 className="text-lg font-black text-[var(--text-primary)]">{isFa ? "بازبینی و تأیید نهایی آمادگی برند" : "Review and confirm brand readiness"}</h2>
+              <p className="text-sm leading-6 text-[var(--text-muted)]">{isFa ? "اطلاعات زیر هنوز موقت است. پس از تأیید شما، نسخه نهایی در حساب کاربری و پایگاه داده ثبت می‌شود." : "The details below are still temporary. After your confirmation, the final snapshot will be saved to your account."}</p>
+            </div>
+            <section className="space-y-3 rounded-2xl border border-[var(--border)] p-4">
+              <div className="flex items-center justify-between gap-3"><h3 className="font-bold text-[var(--text-primary)]">{isFa ? "مشخصات برند" : "Brand details"}</h3><button type="button" onClick={() => { setReviewConfirmed(false); setStep(2); }} className="text-xs font-bold text-[var(--sky-blue-500)] underline">{isFa ? "ویرایش" : "Edit"}</button></div>
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <div><dt className="text-xs text-[var(--text-muted)]">{isFa ? "نوع فعالیت" : "Organization type"}</dt><dd className="mt-1 font-semibold">{draft.organizationType === "agency" ? (isFa ? "آژانس" : "Agency") : (isFa ? "برند" : "Brand")}</dd></div>
+                <div><dt className="text-xs text-[var(--text-muted)]">{isFa ? "نام برند" : "Brand name"}</dt><dd className="mt-1 break-words font-semibold">{draft.brandName}</dd></div>
+                <div><dt className="text-xs text-[var(--text-muted)]">{isFa ? "وب‌سایت" : "Website"}</dt><dd className="mt-1 break-all font-semibold">{draft.websiteUrl}</dd></div>
+                <div><dt className="text-xs text-[var(--text-muted)]">{isFa ? "حوزه فعالیت" : "Business sector"}</dt><dd className="mt-1 font-semibold">{BUSINESS_SECTORS.find((item) => item.value === draft.businessSector)?.[isFa ? "fa" : "en"] ?? draft.businessSector}</dd></div>
+                <div><dt className="text-xs text-[var(--text-muted)]">{isFa ? "نام‌های جایگزین" : "Aliases"}</dt><dd className="mt-1 font-semibold">{draft.aliases.join("، ") || "—"}</dd></div>
+                <div><dt className="text-xs text-[var(--text-muted)]">{isFa ? "کشور" : "Country"}</dt><dd className="mt-1 font-semibold">{draft.country}</dd></div>
+                <div><dt className="text-xs text-[var(--text-muted)]">{isFa ? "محدوده بازار" : "Market scope"}</dt><dd className="mt-1 font-semibold">{marketOptions.find((item) => item.value === draft.marketScope)?.[isFa ? "fa" : "en"]}</dd></div>
+                {(draft.marketCity || draft.marketRegion) && <div><dt className="text-xs text-[var(--text-muted)]">{isFa ? "شهر و منطقه" : "City and region"}</dt><dd className="mt-1 font-semibold">{[draft.marketCity, draft.marketRegion].filter(Boolean).join("، ")}</dd></div>}
+                <div><dt className="text-xs text-[var(--text-muted)]">{isFa ? "زبان اصلی" : "Primary language"}</dt><dd className="mt-1 font-semibold">{languages.find((item) => item.value === draft.primaryLanguage)?.[isFa ? "fa" : "en"]}</dd></div>
+              </dl>
+            </section>
+            <section className="space-y-3 rounded-2xl border border-[var(--border)] p-4">
+              <div className="flex items-center justify-between gap-3"><h3 className="font-bold text-[var(--text-primary)]">{isFa ? "رقبای انتخاب‌شده" : "Selected competitors"} ({selectedCompetitors.length}/6)</h3><button type="button" onClick={() => { setReviewConfirmed(false); setStep(4); }} className="text-xs font-bold text-[var(--sky-blue-500)] underline">{isFa ? "ویرایش" : "Edit"}</button></div>
+              <ol className="list-decimal space-y-2 ps-5 text-sm">
+                {selectedCompetitors.map((competitor) => <li key={competitorKey(competitor)} className="break-words"><span className="font-semibold">{competitor.name}</span>{competitor.domain ? <span className="ms-2 text-xs text-[var(--text-muted)]">{competitor.domain}</span> : <span className="ms-2 text-xs text-[var(--text-muted)]">{isFa ? "ورود دستی" : "Manually added"}</span>}</li>)}
+              </ol>
+            </section>
+            <p className="rounded-xl bg-[var(--muted-surface)] p-3 text-xs leading-6 text-[var(--text-muted)]">{isFa ? "با تأیید، این نسخه در بخش اطلاعات ذخیره‌شده حساب کاربری ثبت می‌شود. پیش‌نویس موقت فقط در جریان آمادگی برند نمایش داده می‌شود و به‌عنوان اطلاعات قطعی حساب نمایش داده نخواهد شد." : "Confirming saves this version in your account's saved information. Temporary drafts remain visible only within the brand-readiness flow and are not shown as confirmed account data."}</p>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--border)] p-4 text-sm leading-6 text-[var(--text-primary)]">
+              <input type="checkbox" checked={reviewConfirmed} onChange={(event) => setReviewConfirmed(event.target.checked)} className="mt-1 size-4 accent-[var(--sky-blue-500)]" />
+              <span>{isFa ? "تمام اطلاعات برند و رقبای انتخاب‌شده را بررسی کرده‌ام و صحت این نسخه را برای ثبت قطعی تأیید می‌کنم." : "I have reviewed the brand details and selected competitors, and I confirm this version for permanent account storage."}</span>
+            </label>
+          </div>
+        )}
+
         {error && <p role="alert" aria-live="assertive" className="mt-5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm leading-6 text-rose-500">{error}</p>}
 
         <div className="mt-8 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-5">
           <button type="button" onClick={back} disabled={step === 0} className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold text-[var(--text-secondary)] disabled:invisible">
             {isFa ? <ArrowRight size={16} /> : <ArrowLeft size={16} />}{isFa ? "قبلی" : "Back"}
           </button>
-          {step < 4 ? (
+          {step < 5 ? (
             <button type="button" onClick={next} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white">
-              {isFa ? "بعدی" : "Continue"}{isFa ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
+              {step === 4 ? (isFa ? "بازبینی نهایی" : "Review and confirm") : (isFa ? "بعدی" : "Continue")}{isFa ? <ArrowLeft size={16} /> : <ArrowRight size={16 />} }
             </button>
           ) : (
-            <button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white">
+            <button type="submit" disabled={isConfirming || !reviewConfirmed} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white disabled:cursor-wait disabled:opacity-60">
               <CheckCircle2 size={16} />
-              {isFa ? "ادامه به صفحه تعرفه‌ها" : "Continue to pricing"}
+              {isConfirming ? (isFa ? "در حال ثبت اطلاعات..." : "Saving confirmed details...") : (isFa ? "تأیید اطلاعات و ادامه به تعرفه‌ها" : "Confirm details and continue to pricing")}
             </button>
           )}
         </div>
       </form>
-      <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "پیش‌نویس فرم تا زمان انقضا در همین مرورگر نگهداری می‌شود. ایجاد فضای کاری منوط به سفارش و تأیید پرداخت از سمت سرور است." : "The onboarding draft is retained in this browser until expiry. Workspace creation requires a server-confirmed paid order."}</p>
+      <p className="text-center text-xs leading-6 text-[var(--text-muted)]">{isFa ? "پیش‌نویس موقت تا زمان انقضا در همین مرورگر نگهداری می‌شود و تا پیش از بازبینی و تأیید شما، اطلاعات قطعی حساب نیست. ایجاد فضای کاری همچنان به تأیید پرداخت از سمت سرور وابسته است." : "The temporary onboarding draft stays in this browser until expiry. It is not saved as confirmed account information until you review and confirm it; Workspace creation still requires a server-confirmed paid order."}</p>
     </div>
   );
 }

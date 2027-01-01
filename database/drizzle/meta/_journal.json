@@ -204,6 +204,13 @@
       "when": 1797401742124,
       "tag": "0028_website_identity_immutable",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798797343000,
+      "tag": "0029_user_brand_readiness",
+      "breakpoints": true
     }
   ]
 }

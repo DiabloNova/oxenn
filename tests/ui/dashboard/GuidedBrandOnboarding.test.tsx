@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   pathname: "/en/dashboard/brand/onboarding",
   push: vi.fn(),
   discoverCompetitorsAction: vi.fn(),
+  confirmBrandReadinessAction: vi.fn(),
+  getConfirmedBrandReadinessAction: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -23,6 +25,10 @@ vi.mock("@/components/AuthProvider", () => ({
 }));
 vi.mock("@/app/actions/competitor-discovery", () => ({
   discoverCompetitorsAction: mocks.discoverCompetitorsAction,
+}));
+vi.mock("@/app/actions/brand-readiness", () => ({
+  confirmBrandReadinessAction: mocks.confirmBrandReadinessAction,
+  getConfirmedBrandReadinessAction: mocks.getConfirmedBrandReadinessAction,
 }));
 
 import { GuidedBrandOnboarding } from "@/components/features/dashboard/GuidedBrandOnboarding";
@@ -44,15 +50,17 @@ async function advanceToCompetitors(locale: "en" | "fa") {
   const isFa = locale === "fa";
   const nextLabel = isFa ? "بعدی" : "Continue";
 
-  await screen.findByText(isFa ? "مرحله 1 از ۵" : "Step 1 of 5");
+  await screen.findByText(isFa ? "مرحله 1 از ۶" : "Step 1 of 6");
   fireEvent.click(screen.getByRole("button", { name: nextLabel }));
 
-  fireEvent.change(screen.getByPlaceholderText("https://example.com"), {
+  const websiteInput = await screen.findByPlaceholderText("https://example.com");
+  fireEvent.change(websiteInput, {
     target: { value: "https://brand.com" },
   });
   fireEvent.click(screen.getByRole("button", { name: nextLabel }));
 
-  fireEvent.change(screen.getByLabelText(isFa ? "نام اصلی برند" : "Canonical Brand name"), {
+  const brandNameLabel = await screen.findByLabelText(isFa ? "نام اصلی برند" : "Canonical Brand name");
+  fireEvent.change(brandNameLabel, {
     target: { value: "Example Brand" },
   });
   fireEvent.change(screen.getByLabelText(isFa ? "حوزه فعالیت برند" : "Business sector"), {
@@ -78,12 +86,16 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     mocks.pathname = "/en/dashboard/brand/onboarding";
     mocks.push.mockReset();
     mocks.discoverCompetitorsAction.mockReset().mockResolvedValue(searchResult([]));
+    mocks.confirmBrandReadinessAction.mockReset().mockImplementation(async (request) => ({
+      success: true, version: 1, confirmedAt: "2027-01-01T09:00:00.000Z", data: request.data,
+    }));
+    mocks.getConfirmedBrandReadinessAction.mockReset().mockResolvedValue(null);
   });
 
   afterEach(() => cleanup());
 
   it.each(["en", "fa"] as const)(
-    "requires three to six competitors and persists the draft before navigating to the %s pricing route",
+    "requires three to six competitors and explicit confirmation before navigating to the %s pricing route",
     async (locale) => {
       const isFa = locale === "fa";
       mocks.language = locale;
@@ -92,9 +104,9 @@ describe("GuidedBrandOnboarding competitor completion", () => {
 
       await advanceToCompetitors(locale);
 
-      const continueLabel = isFa ? "ادامه به صفحه تعرفه‌ها" : "Continue to pricing";
-      await waitFor(() => expect(screen.getByRole("button", { name: continueLabel })).toBeEnabled());
-      fireEvent.click(screen.getByRole("button", { name: continueLabel }));
+      const reviewLabel = isFa ? "بازبینی نهایی" : "Review and confirm";
+      await waitFor(() => expect(screen.getByRole("button", { name: reviewLabel })).toBeEnabled());
+      fireEvent.click(screen.getByRole("button", { name: reviewLabel }));
       expect(await screen.findByRole("alert")).toHaveTextContent(isFa ? "حداقل سه" : "at least three");
 
       const input = screen.getByLabelText(isFa ? "افزودن نام رقیب به‌صورت دستی" : "Add a competitor name manually");
@@ -104,7 +116,14 @@ describe("GuidedBrandOnboarding competitor completion", () => {
         fireEvent.click(screen.getByRole("button", { name: addLabel }));
       }
 
-      fireEvent.click(screen.getByRole("button", { name: continueLabel }));
+      fireEvent.click(screen.getByRole("button", { name: reviewLabel }));
+      expect(await screen.findByRole("heading", { name: isFa ? "بازبینی و تأیید نهایی آمادگی برند" : "Review and confirm brand readiness" })).toBeInTheDocument();
+      expect(mocks.confirmBrandReadinessAction).not.toHaveBeenCalled();
+      expect(mocks.push).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("checkbox"));
+      const confirmLabel = isFa ? "تأیید اطلاعات و ادامه به تعرفه‌ها" : "Confirm details and continue to pricing";
+      fireEvent.click(screen.getByRole("button", { name: confirmLabel }));
+      await waitFor(() => expect(mocks.confirmBrandReadinessAction).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/" + locale + "/pricing"));
       const rawDraft = window.localStorage.getItem("oxenn:guided-brand-onboarding:v2:user-1");
       expect(rawDraft).not.toBeNull();
@@ -114,18 +133,26 @@ describe("GuidedBrandOnboarding competitor completion", () => {
         country: "Germany",
       });
       expect(JSON.parse(rawDraft!).data.competitors.filter((candidate: { selected: boolean }) => candidate.selected)).toHaveLength(3);
+      expect(mocks.confirmBrandReadinessAction).toHaveBeenCalledWith(expect.objectContaining({
+        confirmationAcknowledged: true,
+        data: expect.objectContaining({
+          brandName: "Example Brand",
+          competitors: expect.arrayContaining([expect.objectContaining({ selected: true })]),
+        }),
+      }));
+      expect(JSON.parse(rawDraft!).confirmation).toMatchObject({ version: 1, confirmedAt: "2027-01-01T09:00:00.000Z" });
     },
   );
 
   it("requires a city and province for local scope and passes them to automatic discovery", async () => {
     render(<GuidedBrandOnboarding />);
-    await screen.findByText("Step 1 of 5");
+    await screen.findByText("Step 1 of 6");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.change(screen.getByPlaceholderText("https://example.com"), {
       target: { value: "https://brand.com" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.change(screen.getByLabelText("Canonical Brand name"), { target: { value: "Example Brand" } });
+    fireEvent.change(await screen.findByLabelText("Canonical Brand name"), { target: { value: "Example Brand" } });
     fireEvent.change(screen.getByLabelText("Business sector"), { target: { value: "technology_software" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Local" }));

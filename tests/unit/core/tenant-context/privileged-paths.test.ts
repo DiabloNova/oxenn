@@ -18,6 +18,14 @@ describe("Privileged Paths Registry Test Suite", () => {
     vi.restoreAllMocks();
   });
 
+  it("registers confirmed brand readiness as a user-only privileged path", () => {
+    expect(PRIVILEGED_PATHS_REGISTRY["sys-brand-readiness"]).toMatchObject({
+      allowedTables: ["users", "user_brand_readiness", "audit_records"],
+      callerModules: ["src/app/actions/brand-readiness.ts"],
+      status: "in-use",
+    });
+  });
+
   it("registers free audit with only its rate-limit and audit-log tables", () => {
     expect(PRIVILEGED_PATHS_REGISTRY["sys-free-audit"]).toMatchObject({
       allowedTables: ["auth_rate_limits", "audit_records"],

@@ -232,6 +232,12 @@ const workspaceOwnership = {
     "database/schema/user-profile.ts",
     "database/drizzle/meta/0016_snapshot.json",
   ),
+  user_brand_readiness: userOwned(
+    "Each confirmed brand-readiness snapshot belongs to exactly one authenticated user through its required user_id primary-key foreign key. It is account-level onboarding data and exists independently of any Workspace.",
+    "userBrandReadiness.userId references users.id; one confirmed snapshot per user",
+    "database/schema/user-profile.ts",
+    "database/drizzle/meta/0029_snapshot.json",
+  ),
   users: userOwned(
     "The users table is the global identity directory; email is unique across the Workspace schema and dependent credentials/tokens/sessions reference users.id.",
     "users.email unique; userCredentials, sessions, and token tables reference users.id",

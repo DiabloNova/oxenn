@@ -1,5 +1,6 @@
 export type PrivilegedPurposeTag =
   | "sys-login"
+  | "sys-brand-readiness"
   | "sys-register"
   | "sys-auth-check"
   | "sys-auth-role-check"
@@ -48,6 +49,11 @@ export const PRIVILEGED_PATHS_REGISTRY: Record<PrivilegedPurposeTag, PrivilegedP
     ["users", "user_profiles", "user_credentials", "auth_rate_limits", "email_verification_tokens", "password_reset_tokens", "sessions", "organizations", "organization_members", "audit_records"],
     ["src/app/actions/auth.ts", "src/app/actions/account.ts", "src/services/auth/session.ts"],
     "Shared authentication and account-security context for credentials, rate limits, verification/reset tokens, session lifecycle, workspace identity resolution, and account-deactivation audit writes."
+  ),
+  "sys-brand-readiness": definePath(
+    ["users", "user_brand_readiness", "audit_records"],
+    ["src/app/actions/brand-readiness.ts"],
+    "Reads and persists the authenticated user's explicitly confirmed brand-readiness snapshot before Workspace creation; it does not access workspace or tenant business data."
   ),
   "sys-register": definePath(
     ["users", "user_profiles", "user_credentials", "auth_rate_limits", "audit_records"],
