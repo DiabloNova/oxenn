@@ -157,7 +157,7 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     fireEvent.change(await screen.findByLabelText(/Canonical Brand name/), { target: { value: "Example Brand" } });
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "technology_software" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(screen.getByRole("button", { name: "Local" }));
+    fireEvent.click(screen.getByRole("button", { name: /Local/ }));
     fireEvent.change(screen.getByLabelText("Country of establishment"), { target: { value: "Germany" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("city/region");
