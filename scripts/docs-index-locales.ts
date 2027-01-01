@@ -122,7 +122,7 @@ export const DOCS_LOCALIZATION: Readonly<Record<string, DocsLocalization>> = {
   "task-106-stage-3-closeout-plan": { titleEn: "TASK-106 Stage 3 — Remaining Work Plan and Closeout Gates", titleFa: "وظیفه ۱۰۶، مرحله ۳ — برنامه کارهای باقی‌مانده و معیارهای پایان" },
   "task-106-stage-3-design-review": { titleEn: "TASK-106 Stage 3 — Design-Only Review Addendum", titleFa: "وظیفه ۱۰۶، مرحله ۳ — پیوست بازبینی صرفاً طراحی" },
   "website-page-repository-alignment": { titleEn: "Website and Page Repository Alignment — Stage 3", titleFa: "هم‌راستاسازی مخزن وب‌سایت و صفحات — مرحله ۳" },
-  "oxenn-brand-identity-about-copy-2026-12-24": { titleEn: "oxenn Brand Identity and About Page Copy Update Report", titleFa: "گزارش اصلاح هویت برند و صفحه معرفی اوژن" },
+  "oxenn-brand-identity-about-copy-2026-12-24": { titleEn: "oxenn Brand Identity, About Page, and Crawler Access Remediation Report", titleFa: "گزارش اصلاح هویت برند، صفحه معرفی و دسترسی خزنده‌ها" },
   "phase-2-code-security": { titleEn: "Phase 2 — Code Security (H1, M8)", titleFa: "مرحله ۲ — امنیت کد (H1، M8)" },
   "pr-146-dashboard-audit-remediation-2026-11-17": { titleEn: "PR #146 — Dashboard and UI remediation", titleFa: "PR شماره ۱۴۶ — اصلاح داشبورد و رابط کاربری" },
   "pr-98-language-routing-navigation-flash": { titleEn: "PR #98 — Language routing and workspace navigation flash", titleFa: "PR شماره ۹۸ — مسیریابی زبان و چشمک‌زدن ناوبری فضای کاری" },
