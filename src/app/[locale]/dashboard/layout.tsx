@@ -100,7 +100,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <footer className="h-11 border-t border-[var(--border)] bg-[rgba(15,23,42,0.15)] backdrop-blur-md flex items-center justify-between px-6 text-[10px] text-[var(--text-muted)] font-semibold select-none shrink-0">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[var(--text-muted)]" />
-              <span>OXENN</span>
+              <span>{isRtl ? "اوژن" : "oxenn"}</span>
             </div>
             <div className="hidden sm:flex items-center gap-5">
               <span>{isRtl ? "فضای کاری" : "Workspace"}</span>
