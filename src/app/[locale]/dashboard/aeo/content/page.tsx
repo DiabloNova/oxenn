@@ -62,7 +62,7 @@ export default function AeoContentIntelligenceDashboard() {
         }
       } else {
         const errorVal = res.success === false ? (res as unknown as { error?: string }).error : null;
-        setErrorMsg(errorVal || (isRtl ? "خطا در بارگذاری اطلاعات هوشمندی محتوا" : "Failed to load AEO Content Intelligence data"));
+        setErrorMsg(errorVal || (isRtl ? "بارگذاری اطلاعات تحلیل محتوا با خطا روبه‌رو شد." : "Failed to load AEO Content Intelligence data"));
       }
       setIsLoading(false);
     }
@@ -129,7 +129,7 @@ export default function AeoContentIntelligenceDashboard() {
         <div>
           <h1 className="text-2xl font-black text-[var(--text-primary)] font-display flex items-center gap-2.5">
             <BookOpen className="text-[var(--sky-blue-500)]" size={24} />
-            <span>{isRtl ? "هوشمندی محتوای AEO" : "AEO Content Intelligence"}</span>
+            <span>{isRtl ? "تحلیل محتوا برای موتورهای پاسخ‌گو (AEO)" : "AEO Content Intelligence"}</span>
             <span className="px-2.5 py-0.5 text-[10px] font-bold bg-gradient-to-r from-[var(--sky-blue-500)] to-blue-600 text-white rounded-full uppercase tracking-wider">
               Task 5.4 Active
             </span>
@@ -198,7 +198,7 @@ export default function AeoContentIntelligenceDashboard() {
                 <CardHeader className="border-b border-[var(--border)]/50 pb-4">
                   <CardTitle className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
                     <Award size={16} className="text-[var(--sky-blue-500)]" />
-                    <span>{isRtl ? "نمره آمادگی AEO محتوا" : "AEO Content Readiness Score"}</span>
+                    <span>{isRtl ? "امتیاز آمادگی محتوا برای موتورهای پاسخ‌گو" : "AEO Content Readiness Score"}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="py-6 flex flex-col items-center justify-center space-y-4">
@@ -265,7 +265,7 @@ export default function AeoContentIntelligenceDashboard() {
                 <CardHeader className="border-b border-[var(--border)]/50 pb-4">
                   <CardTitle className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
                     <FileText size={16} className="text-[var(--sky-blue-500)]" />
-                    <span>{isRtl ? "قابلیت پاسخ‌دهی کلامی (Answerability)" : "Conversational Answerability"}</span>
+                    <span>{isRtl ? "توان پاسخ‌گویی محتوا" : "Conversational Answerability"}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="py-4 space-y-3 text-xs">
@@ -320,7 +320,7 @@ export default function AeoContentIntelligenceDashboard() {
                 <CardHeader className="border-b border-[var(--border)]/50 pb-4">
                   <CardTitle className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
                     <GitBranch size={16} className="text-[var(--sky-blue-500)]" />
-                    <span>{isRtl ? "پوشش مفاهیم معنایی (Semantic Coverage)" : "Semantic Coverage (Anti-Spam Proof)"}</span>
+                    <span>{isRtl ? "پوشش مفاهیم مرتبط" : "Semantic Coverage (Anti-Spam Proof)"}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="py-4 space-y-3 text-xs">
@@ -358,7 +358,7 @@ export default function AeoContentIntelligenceDashboard() {
                 <CardHeader className="border-b border-[var(--border)]/50 pb-4">
                   <CardTitle className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
                     <Network size={16} className="text-[var(--sky-blue-500)]" />
-                    <span>{isRtl ? "پوشش موجودیت‌های معنایی (Entity Coverage)" : "Entity Coverage"}</span>
+                    <span>{isRtl ? "پوشش مفاهیم و نام‌های کلیدی" : "Entity Coverage"}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="py-4 space-y-3 text-xs">
@@ -401,7 +401,7 @@ export default function AeoContentIntelligenceDashboard() {
                 <CardHeader className="border-b border-[var(--border)]/50 pb-4">
                   <CardTitle className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
                     <QuestionIcon size={16} className="text-[var(--sky-blue-500)]" />
-                    <span>{isRtl ? "پوشش سوالات شبیه‌سازی شده (Question Coverage)" : "Prompt & Question Coverage"}</span>
+                    <span>{isRtl ? "پوشش پرسش‌های شبیه‌سازی‌شده" : "Prompt & Question Coverage"}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="py-4 space-y-3 text-xs">
@@ -435,7 +435,7 @@ export default function AeoContentIntelligenceDashboard() {
                 <CardHeader className="border-b border-[var(--border)]/50 pb-4">
                   <CardTitle className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
                     <Link2 size={16} className="text-[var(--sky-blue-500)]" />
-                    <span>{isRtl ? "قابلیت و آمادگی ارجاع استنادی (Citation Readiness)" : "Citation Readiness Characteristics"}</span>
+                    <span>{isRtl ? "آمادگی محتوا برای ارجاع به منابع" : "Citation Readiness Characteristics"}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="py-4 space-y-3 text-xs">
@@ -448,12 +448,12 @@ export default function AeoContentIntelligenceDashboard() {
 
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-[10px] font-semibold">
                     {[
-                      { label: isRtl ? "ادعاهای فکچوال و واقعی" : "Factual claims", ok: activeAnalysis.citationReadiness.hasFactualClaims },
+                      { label: isRtl ? "ادعاهای مبتنی بر واقعیت" : "Factual claims", ok: activeAnalysis.citationReadiness.hasFactualClaims },
                       { label: isRtl ? "پاسخ‌های صریح و خلاصه" : "Concise answers", ok: activeAnalysis.citationReadiness.hasConciseAnswerBlock },
                       { label: isRtl ? "انتساب صریح منبع" : "Source attribution", ok: activeAnalysis.citationReadiness.hasSourceAttribution },
-                      { label: isRtl ? "نام نویسنده/کارشناس" : "Author info", ok: activeAnalysis.citationReadiness.hasAuthorInfo },
-                      { label: isRtl ? "تاریخ بروزرسانی" : "Publication date", ok: activeAnalysis.citationReadiness.hasPublicationDate },
-                      { label: isRtl ? "آدرس اینترنتی یکتا" : "Canonical URL", ok: activeAnalysis.citationReadiness.hasCanonicalUrl }
+                      { label: isRtl ? "نام نویسنده یا کارشناس" : "Author info", ok: activeAnalysis.citationReadiness.hasAuthorInfo },
+                      { label: isRtl ? "تاریخ به‌روزرسانی" : "Publication date", ok: activeAnalysis.citationReadiness.hasPublicationDate },
+                      { label: isRtl ? "نشانی یکتای صفحه" : "Canonical URL", ok: activeAnalysis.citationReadiness.hasCanonicalUrl }
                     ].map((item, idx) => (
                       <div key={idx} className={`p-2 border rounded-lg flex items-center gap-1.5 ${item.ok ? "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200" : "bg-[var(--border)]/20 border-[var(--border)]"}`}>
                         <span className={item.ok ? "text-emerald-500" : "text-[var(--text-muted)]"}>
@@ -486,12 +486,12 @@ export default function AeoContentIntelligenceDashboard() {
 
                   <div className="space-y-1.5">
                     {[
-                      { label: isRtl ? "رعایت تگ‌های سلسله‌مراتبی عناوین" : "Heading tags ok", ok: activeAnalysis.structuredAnswerQuality.headingHierarchyOk, text: activeAnalysis.structuredAnswerQuality.findings.headingStructure },
+                      { label: isRtl ? "رعایت ترتیب و سطح‌بندی عنوان‌ها" : "Heading tags ok", ok: activeAnalysis.structuredAnswerQuality.headingHierarchyOk, text: activeAnalysis.structuredAnswerQuality.findings.headingStructure },
                       { label: isRtl ? "پاسخ مستقیم کلامی" : "Direct answers ok", ok: activeAnalysis.structuredAnswerQuality.hasDirectAnswerParagraphs, text: activeAnalysis.structuredAnswerQuality.findings.answerDirectness },
                       { label: isRtl ? "بهره‌گیری از لیست‌های بالت‌دار" : "List structure", ok: activeAnalysis.structuredAnswerQuality.hasLists, text: activeAnalysis.structuredAnswerQuality.findings.listQuality },
                       { label: isRtl ? "بهره‌گیری از جداول داده" : "Tables present", ok: activeAnalysis.structuredAnswerQuality.hasTables, text: activeAnalysis.structuredAnswerQuality.findings.tableQuality },
                       { label: isRtl ? "تعاریف صریح و واژه‌نامه" : "Definitions present", ok: activeAnalysis.structuredAnswerQuality.hasDefinitions, text: activeAnalysis.structuredAnswerQuality.findings.definitionQuality },
-                      { label: isRtl ? "ساختار جفت‌سازی سوال و پاسخ (FAQ)" : "FAQ Q&A structure", ok: activeAnalysis.structuredAnswerQuality.hasFAQStructure, text: activeAnalysis.structuredAnswerQuality.findings.questionAnswerPairing }
+                      { label: isRtl ? "ساختار پرسش‌های پرتکرار" : "FAQ Q&A structure", ok: activeAnalysis.structuredAnswerQuality.hasFAQStructure, text: activeAnalysis.structuredAnswerQuality.findings.questionAnswerPairing }
                     ].map((item, idx) => (
                       <div key={idx} className="p-2 border border-[var(--border)]/40 rounded-lg space-y-0.5">
                         <div className="flex items-center gap-1.5 font-bold text-[var(--text-primary)]">
@@ -514,7 +514,7 @@ export default function AeoContentIntelligenceDashboard() {
                 <CardHeader className="border-b border-[var(--border)]/50 pb-4">
                   <CardTitle className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
                     <ArrowLeftRight size={16} className="text-[var(--sky-blue-500)]" />
-                    <span>{isRtl ? "همترازی دوطرفه گراف دانش (Knowledge Graph Alignment)" : "Bidirectional Knowledge Graph Alignment"}</span>
+                    <span>{isRtl ? "هم‌خوانی دوسویه با گراف دانش" : "Bidirectional Knowledge Graph Alignment"}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="py-4 space-y-3 text-xs">
@@ -538,7 +538,7 @@ export default function AeoContentIntelligenceDashboard() {
                         </div>
                         <div className="text-[10px] text-[var(--text-secondary)] space-y-1">
                           <div className="flex justify-between">
-                            <span>{isRtl ? "موجودیت معنایی:" : "Entity Name:"}</span>
+                            <span>{isRtl ? "مفهوم کلیدی:" : "Entity Name:"}</span>
                             <span className="font-bold font-mono">{item.entityName}</span>
                           </div>
                           <p className="italic pt-1 border-t border-[var(--border)]/30 mt-1 font-mono">
@@ -591,7 +591,7 @@ export default function AeoContentIntelligenceDashboard() {
                     <span>{isRtl ? "شجره‌نامه ارزیابی و مراجع استنادی (Traceable Evidence)" : "Traceable Evidence Tree"}</span>
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    {isRtl ? "«چرا این صفحه این نمره را دریافت کرد؟» - رهگیری از نمره نهایی تا شواهد کلامی" : "\"Why did this page receive this score?\" - audit trail tracing contributing parameters"}
+                    {isRtl ? "«چرا این صفحه این امتیاز را گرفت؟» — مسیر بررسی از امتیاز نهایی تا شواهد متنی" : "\"Why did this page receive this score?\" - audit trail tracing contributing parameters"}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="py-4 space-y-3 text-xs leading-relaxed font-mono">

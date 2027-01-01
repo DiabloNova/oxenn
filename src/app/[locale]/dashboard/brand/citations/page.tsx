@@ -44,7 +44,7 @@ export default function AeoCitationsPage() {
         setGaps(data.gaps);
         setTrends(data.trends);
       } else {
-        setErrorMsg(isRtl ? "خطا در بارگذاری دیتابیس استنادات." : "Failed to load citation intelligence database.");
+        setErrorMsg(isRtl ? "بارگذاری پایگاه داده منابع ارجاع‌دهنده با خطا روبه‌رو شد." : "Failed to load citation intelligence database.");
       }
       setIsLoading(false);
     }
@@ -71,12 +71,12 @@ export default function AeoCitationsPage() {
   const getClassificationLabel = (classification: string): string => {
     if (isRtl) {
       switch (classification) {
-        case "owned": return "سایت ما (Owned)";
-        case "competitor": return "رقیب (Competitor)";
-        case "government": return "دولتی (Gov)";
-        case "academic_research": return "دانشگاهی (Edu)";
-        case "reference_encyclopedia": return "مرجع علمی (Wiki)";
-        default: return "ثالث (Third-Party)";
+        case "owned": return "وب‌سایت خودمان";
+        case "competitor": return "رقیب";
+        case "government": return "منابع دولتی";
+        case "academic_research": return "منابع دانشگاهی";
+        case "reference_encyclopedia": return "دانشنامه";
+        default: return "منبع شخص ثالث";
       }
     }
     return classification.replace("_", " ");
@@ -89,11 +89,11 @@ export default function AeoCitationsPage() {
         <div>
           <h1 className="text-2xl font-black text-[var(--text-primary)] font-display flex items-center gap-2.5">
             <Link2 className="text-[var(--sky-blue-500)]" size={24} />
-            <span>{isRtl ? "داشبورد هوشمندی استنادات (Citation Intelligence)" : "Citation Intelligence Dashboard"}</span>
+            <span>{isRtl ? "داشبورد تحلیل منابع ارجاع‌شده" : "Citation Intelligence Dashboard"}</span>
           </h1>
           <p className="text-xs text-[var(--text-secondary)] mt-1.5 max-w-2xl leading-relaxed">
             {isRtl
-              ? "تحلیل دامنه‌های مرجع استناد شده، بررسی ارزش و نمره کیفیت مراجع، محاسبه خودکار سهم استنادات برند شما و شناسایی خلاهای رقابتی."
+              ? "تحلیل وب‌سایت‌های ارجاع‌دهنده، بررسی کیفیت و اعتبار منابع، محاسبه سهم برند از ارجاع‌ها و شناسایی فرصت‌های بهبود در مقایسه با رقبا."
               : "Enterprise citation engine to discover, classify, evaluate quality, and track domain authority trends across conversational answers."}
           </p>
         </div>
@@ -122,19 +122,19 @@ export default function AeoCitationsPage() {
               <CardHeader className="border-b border-[var(--border)]/50 pb-3">
                 <CardTitle className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
                   <Percent size={14} className="text-[var(--sky-blue-500)]" />
-                  <span>{isRtl ? "سهم استنادات (Citation Share)" : "Citation Share Matrix"}</span>
+                  <span>{isRtl ? "سهم برند از ارجاع‌ها" : "Citation Share Matrix"}</span>
                 </CardTitle>
                 <CardDescription className="text-[10px]">
-                  {isRtl ? "سهم مراجع متعلق به برند ما در مقایسه با رقبا" : "Share of voice calculated across total cited URLs"}
+                  {isRtl ? "مقایسه سهم منابع ارجاع‌دهنده به برند با منابع ارجاع‌دهنده به رقبا" : "Share of voice calculated across total cited URLs"}
                 </CardDescription>
               </CardHeader>
               <CardContent className="py-6 flex flex-col justify-center items-center flex-grow space-y-4">
                 {share && (
                   <div className="w-full space-y-3.5">
                     {[
-                      { label: isRtl ? "سهم برند ما" : "Owned Brand Share", percent: share.brandShare, color: "bg-emerald-500" },
+                      { label: isRtl ? "سهم برند" : "Owned Brand Share", percent: share.brandShare, color: "bg-emerald-500" },
                       { label: isRtl ? "سهم رقبا" : "Competitor Share", percent: share.competitorShare, color: "bg-red-500" },
-                      { label: isRtl ? "دامنه‌های ثالث" : "Third Party Share", percent: share.otherShare, color: "bg-[var(--sky-blue-500)]" }
+                      { label: isRtl ? "وب‌سایت‌های دیگر" : "Third Party Share", percent: share.otherShare, color: "bg-[var(--sky-blue-500)]" }
                     ].map((item, idx) => (
                       <div key={idx} className="space-y-1">
                         <div className="flex justify-between text-xs font-semibold">
@@ -156,17 +156,17 @@ export default function AeoCitationsPage() {
               <CardHeader className="border-b border-[var(--border)]/50 pb-3">
                 <CardTitle className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2 text-amber-500">
                   <AlertTriangle size={14} />
-                  <span>{isRtl ? "خلاهای استنادی رقابتی (Citation Gaps - Task 4.4)" : "Actionable Citation Gaps"}</span>
+                  <span>{isRtl ? "کمبود منابع ارجاع‌دهنده در مقایسه با رقبا" : "Actionable Citation Gaps"}</span>
                 </CardTitle>
                 <CardDescription className="text-[10px]">
-                  {isRtl ? "سیگنال‌های استخراج شده برای موتور پیشنهادها" : "High-authority sources citing competitors but omitting our owned brand"}
+                  {isRtl ? "موارد شناسایی‌شده برای ارائه پیشنهاد" : "High-authority sources citing competitors but omitting our owned brand"}
                 </CardDescription>
               </CardHeader>
               <CardContent className="py-4 flex-grow text-xs space-y-3 overflow-y-auto max-h-60 text-start">
                 {gaps.length === 0 ? (
                   <div className="flex items-center gap-2 p-3 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 rounded-lg font-semibold">
                     <CheckCircle size={16} />
-                    <span>{isRtl ? "عالی! هیچ خلاء استنادی بحرانی با مراجع رقیب یافت نشد." : "Great! No critical citation gaps detected with competitors."}</span>
+                    <span>{isRtl ? "هیچ کمبود مهمی در منابع ارجاع‌دهنده نسبت به رقبا پیدا نشد." : "Great! No critical citation gaps detected with competitors."}</span>
                   </div>
                 ) : (
                   gaps.map((gap, gIdx) => (
@@ -181,7 +181,7 @@ export default function AeoCitationsPage() {
                         </div>
                         <p className="text-[10px] text-[var(--text-secondary)] leading-relaxed">
                           {isRtl
-                            ? `مرجع با اعتبار بالا رقیب (${gap.competitorName}) را ذکر کرده اما وب‌سایت شما فاقد ارجاع در آن است.`
+                            ? `یک منبع معتبر به رقیب (${gap.competitorName}) اشاره کرده است، اما در آن به وب‌سایت شما ارجاعی داده نشده است.`
                             : `Competitor (${gap.competitorName}) is cited on this high-authority source while your brand lacks any coverage.`}
                         </p>
                         <p className="text-[9px] text-[var(--text-muted)] italic font-mono pt-1 border-t border-[var(--border)]/10">
@@ -195,7 +195,7 @@ export default function AeoCitationsPage() {
                 {/* Integration with Task 4.4 alert */}
                 <div className="p-2.5 bg-[var(--border)]/20 rounded-lg flex items-center justify-between text-[10px] font-semibold text-[var(--text-secondary)]">
                   <span>
-                    {isRtl ? "سیگنال خلاها به صورت مستقیم به موتور پیشنهادها پمپاژ می‌شود." : "Signals are actively fed into Recommendation Engine."}
+                    {isRtl ? "این موارد مستقیماً برای بررسی و ارائه پیشنهاد در اختیار سامانه پیشنهاددهی قرار می‌گیرند." : "Signals are actively fed into Recommendation Engine."}
                   </span>
                   <ArrowUpRight size={14} className="text-[var(--text-muted)]" />
                 </div>
@@ -209,22 +209,22 @@ export default function AeoCitationsPage() {
             <CardHeader className="border-b border-[var(--border)]/50 pb-3.5">
               <CardTitle className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
                 <List size={14} className="text-[var(--sky-blue-500)]" />
-                <span>{isRtl ? "جدول جامع مراجع استنادی پایش شده" : "Citation Sources Matrix"}</span>
+                <span>{isRtl ? "جدول کامل منابع ارجاع‌دهنده بررسی‌شده" : "Citation Sources Matrix"}</span>
               </CardTitle>
               <CardDescription className="text-[10px]">
-                {isRtl ? "کل دامنه‌های استخراج شده به همراه نمره‌های ارزش‌گذاری مستقل" : "Normalized unique cited domains with independently evaluated Quality and Authority metrics"}
+                {isRtl ? "همه وب‌سایت‌های ارجاع‌دهنده، همراه با امتیاز مستقل کیفیت و اعتبار هرکدام" : "Normalized unique cited domains with independently evaluated Quality and Authority metrics"}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0 overflow-x-auto text-start">
               <table className="w-full text-left border-collapse text-xs font-semibold">
                 <thead>
                   <tr className="border-b border-[var(--border)] bg-[var(--border)]/10 text-[var(--text-muted)] font-bold">
-                    <th className="p-3 font-mono">{isRtl ? "دامنه مرجع" : "Domain"}</th>
-                    <th className="p-3">{isRtl ? "دسته‌بندی مرجع" : "Classification"}</th>
-                    <th className="p-3 text-center">{isRtl ? "کیفیت استناد" : "Quality Score"}</th>
-                    <th className="p-3 text-center">{isRtl ? "اعتبار دامنه" : "Internal Authority"}</th>
-                    <th className="p-3 text-center">{isRtl ? "تعداد تکرار" : "Appearances"}</th>
-                    <th className="p-3 text-right">{isRtl ? "آخرین پایش" : "Last Seen"}</th>
+                    <th className="p-3 font-mono">{isRtl ? "وب‌سایت ارجاع‌دهنده" : "Domain"}</th>
+                    <th className="p-3">{isRtl ? "نوع منبع" : "Classification"}</th>
+                    <th className="p-3 text-center">{isRtl ? "کیفیت ارجاع" : "Quality Score"}</th>
+                    <th className="p-3 text-center">{isRtl ? "اعتبار وب‌سایت" : "Internal Authority"}</th>
+                    <th className="p-3 text-center">{isRtl ? "دفعات اشاره" : "Appearances"}</th>
+                    <th className="p-3 text-right">{isRtl ? "آخرین بررسی" : "Last Seen"}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]/40 font-medium">
@@ -254,7 +254,7 @@ export default function AeoCitationsPage() {
             <CardHeader className="border-b border-[var(--border)]/50 pb-3">
               <CardTitle className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
                 <TrendingUp size={14} className="text-[var(--sky-blue-500)]" />
-                <span>{isRtl ? "روند تغییرات تکرار استنادات (۷ روز گذشته)" : "Temporal Citation Appearance Trends (Last 7 Days)"}</span>
+                <span>{isRtl ? "روند تغییر تعداد ارجاع‌ها (۷ روز گذشته)" : "Temporal Citation Appearance Trends (Last 7 Days)"}</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="py-6 text-start">
@@ -265,7 +265,7 @@ export default function AeoCitationsPage() {
                     <div className="space-y-1">
                       <div className="text-lg font-black text-[var(--text-primary)]">{t.total}</div>
                       <div className="flex justify-center gap-2 text-[8px] font-mono font-bold">
-                        <span className="text-emerald-500">{isRtl ? "ما:" : "Owned:"}{t.owned}</span>
+                        <span className="text-emerald-500">{isRtl ? "برند ما:" : "Owned:"}{t.owned}</span>
                         <span className="text-red-500">{isRtl ? "رقبا:" : "Comp:"}{t.competitor}</span>
                       </div>
                     </div>

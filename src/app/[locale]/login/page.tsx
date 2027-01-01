@@ -34,8 +34,8 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
 
   // Strings translations
   const strings = {
-    title: isFa ? "ورود به سیستم هوشمند" : "Sign In to Seorchable",
-    desc: isFa ? "برای دسترسی به پیشخوان تحلیل دیده‌شدن برند خود وارد شوید." : "Access your B2B enterprise AI visibility dashboard.",
+    title: isFa ? "ورود به حساب کاربری" : "Sign In to oxenn",
+    desc: isFa ? "برای دسترسی به داشبورد تحلیل حضور برند، وارد حساب کاربری خود شوید." : "Access your B2B enterprise AI visibility dashboard.",
     emailLabel: isFa ? "آدرس ایمیل سازمانی" : "Enterprise Email Address",
     emailPlaceholder: isFa ? "name@company.com" : "name@company.com",
     passwordLabel: isFa ? "رمز عبور" : "Password",
@@ -44,7 +44,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
     loading: isFa ? "در حال اعتبارسنجی..." : "Authenticating...",
     forgotPassword: isFa ? "رمز عبور را فراموش کرده‌اید؟" : "Forgot your password?",
     noAccount: isFa ? "هنوز ثبت‌نام نکرده‌اید؟" : "New to the platform?",
-    registerLink: isFa ? "ایجاد حساب کاربری سازمانی" : "Create enterprise account",
+    registerLink: isFa ? "ساخت حساب کاربری" : "Create enterprise account",
     orOAuth: isFa ? "یا استفاده از ورود یکپارچه (OAuth)" : "Or connect via Single Sign-On",
     oauthGoogle: isFa ? "ورود یکپارچه با گوگل (Google)" : "Continue with Google Workspace",
     oauthMicrosoft: isFa ? "ورود یکپارچه با مایکروسافت" : "Continue with Microsoft Entra",
@@ -117,7 +117,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
   const handleOAuthClick = (provider: string) => {
     // Under active architecture - OAuth will link directly to backend SSO redirect
     alert(isFa
-      ? `لایه اتصال یکپارچه ${provider} آماده است. در فاز بعدی به سرویس بک‌اند متصل خواهد شد.`
+      ? `اتصال یکپارچه با ${provider} آماده است و در مرحله بعد به سرویس پشتیبان متصل خواهد شد.`
       : `${provider} SSO integration layer ready. Connecting to backend identity service in the next phase.`
     );
   };
@@ -136,7 +136,7 @@ export default function LoginPage({ params }: { params: Promise<{ locale: string
           <Link href={`/${locale}`} className="flex items-center gap-2 group cursor-pointer">
             <SeorchableLogo className="w-10 h-10 group-hover:scale-105 transition-transform duration-300" glow={true} />
             <span className="font-display font-black text-xl bg-gradient-to-r from-[var(--sky-blue-500)] to-[var(--orange-500)] bg-clip-text text-transparent">
-              {isFa ? "سئورچبل" : "seorchable.ir"}
+              {isFa ? "اوژن" : "oxenn"}
             </span>
           </Link>
         </div>

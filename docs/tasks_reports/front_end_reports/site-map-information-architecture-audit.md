@@ -1,7 +1,7 @@
-# ممیزی معماری اطلاعات و نقشه سایت Oxenn / Seorchable
+# بررسی معماری اطلاعات و نقشه سایت اوژن
 
 - تاریخ بررسی: ۲۰۲۶-۱۰-۲۹
-- شاخه ممیزی: `docs/site-map-and-product-information-architecture`
+- شاخه بررسی: `docs/site-map-and-product-information-architecture`
 - شاخه مبنا: `main`
 - commit مبنا: `0a85219c90ccba91d0f796dc6cdd344d84b6e003`
 - نوع اقدام: بررسی و مستندسازی فقط؛ هیچ صفحه، مسیر برنامه یا رفتار اجرایی در این شاخه تغییر نکرده است.
@@ -17,7 +17,7 @@
 7. برای هر قابلیت «موجود»، «در حال توسعه» یا «برنامه‌ریزی‌شده» صفحه یا مقصد مشخص و پیوند قابل مشاهده وجود دارد. صفحه‌های برنامه‌ریزی‌شده باید وضعیت عرضه را صریح اعلام کنند و نباید وانمود کنند که قابلیت عملیاتی است.
 8. نقشه معماری و ناوبری با XML sitemap یکی نیست. هر دو لازم‌اند، اما sitemap موتور جست‌وجو فقط URLهای عمومیِ آماده ایندکس را می‌گیرد.
 
-## 2. نتیجه ممیزی وضعیت فعلی مخزن
+## 2. نتیجه بررسی وضعیت فعلی مخزن
 
 ### 2.1 مسیرهای موجود
 
@@ -51,7 +51,7 @@
 - نمای کلی: `/dashboard`
 - AEO: `/dashboard/aeo/audits`, `/dashboard/aeo/content`, `/dashboard/aeo/playground`
 - تحلیل‌ها: `/dashboard/analytics`, `/dashboard/analytics/llm`, `/dashboard/analytics/llm-bias`
-- ممیزی: `/dashboard/audits`, `/dashboard/audits/[id]`, `/dashboard/audit/free`, `/dashboard/audit/premium`
+- بررسی: `/dashboard/audits`, `/dashboard/audits/[id]`, `/dashboard/audit/free`, `/dashboard/audit/premium`
 - برند و استناد: `/dashboard/brand-monitoring`, `/dashboard/brand/citations`
 - رقبا: `/dashboard/competitive`, `/dashboard/competitors`, `/dashboard/competitors/radar`
 - محتوا: `/dashboard/content`, `/dashboard/content/studio`, `/dashboard/content/ingestion`
@@ -226,7 +226,7 @@
 - sitemap اجرایی از registry ساخته می‌شود و مسیرهای خصوصی، aliasها، routeهای planned و صفحات کم‌محتوا را ایندکس نمی‌کند.
 - فارسی و انگلیسی برای تمام صفحات عمومی و داشبورد از نظر مسیر، title, description, direction، لینک مقصد و تم روشن/تاریک تست شده‌اند.
 
-**وضعیت این سند:** نتیجه ممیزی و پیشنهاد معماری است؛ هیچ route، sitemap، redirect یا UI در این شاخه پیاده‌سازی نشده است.
+**وضعیت این سند:** نتیجه بررسی و پیشنهاد معماری است؛ هیچ route، sitemap، redirect یا UI در این شاخه پیاده‌سازی نشده است.
 
 
 ---
@@ -236,7 +236,7 @@
 - commit بررسی‌شده: `0a85219c90ccba91d0f796dc6cdd344d84b6e003`
 - تاریخ بازبینی تکمیلی: ۲۰۲۶-۱۰-۲۹
 - روش: بررسی درخت کامل مخزن، فایل‌های route، لایه locale، provider زبان/تم، هدر و فوتر، کاتالوگ مستندات، و اسناد معماری/نقشه راه.
-- محدودیت: این مرحله ممیزی ایستا است؛ کلیک واقعی در مرورگر، پاسخ HTTP همه URLها، و آزمون بصری تمام viewportها در این مرحله اجرا نشده است. مواردی که از کد قابل اثبات‌اند از فرضیه‌های نیازمند آزمون جدا شده‌اند.
+- محدودیت: این مرحله بررسی ایستا است؛ کلیک واقعی در مرورگر، پاسخ HTTP همه URLها، و آزمون بصری تمام viewportها در این مرحله اجرا نشده است. مواردی که از کد قابل اثبات‌اند از فرضیه‌های نیازمند آزمون جدا شده‌اند.
 
 ### 9.1 تأیید نقشه فعلی و وضعیت فنی SEO
 
@@ -251,7 +251,7 @@
 
 در صفحات عمومی زیر، export مستقل `metadata` یا `generateMetadata` پیدا نشد: صفحه خانه، Features، Solutions، Solutions/GEO، Solutions/AEO، Industries، Pricing، About، Contact، Resources، Blog و Privacy. metadata مشترک در `src/app/[locale]/layout.tsx` تعریف شده است و عنوان پیش‌فرض/description آن فارسی و ثابت است. در این لایه canonical، `alternates.languages`/hreflang یا سیاست robots تعریف نشده است. تنظیم `metadataBase` به‌تنهایی canonical صفحه تولید نمی‌کند. نتیجه عملی: metadata یکتا برای هر صفحه و هر زبان هنوز اثبات نشده است.
 
-### 9.2 ممیزی مقصدهای واقعی لینک‌ها
+### 9.2 بررسی مقصدهای واقعی لینک‌ها
 
 | محل | مقصد فعلی | یافته | اقدام پیشنهادی |
 |---|---|---|---|
@@ -371,7 +371,7 @@ flowchart TD
 5. URLهای alias/redirect، پارامترهای غیرمحتوایی و صفحات Planned/Thin در sitemap وارد نشوند. صفحه «در حال توسعه» تنها وقتی indexable می‌شود که محتوای واقعاً مفید، metadata درست و وضعیت محصول صادقانه داشته باشد.
 6. تا زمان تعیین canonical برای `/dashboard/ingestion`، `/dashboard/content/ingestion`، `/dashboard/graph`، `/dashboard/entities/graph` و `/settings`، این تصمیم‌ها در route registry با وضعیت `BLOCKED — CANONICAL DECISION REQUIRED` ثبت شوند.
 
-### 9.8 ترتیب اقدام پس از تکمیل ممیزی
+### 9.8 ترتیب اقدام پس از تکمیل بررسی
 
 | اولویت | اقدام | دلیل |
 |---|---|---|
@@ -382,4 +382,4 @@ flowchart TD
 | P1 | همسان‌سازی locale URL با `ThemeProvider` و اطمینان از shell مشترک صفحات عمومی | جلوگیری از ناهم‌خوانی زبان و مقصد CTAها؛ اجرای اصلاح مربوط به PR #98 خارج از این شاخه می‌ماند. |
 | P2 | افزودن صفحات معرفی Product/Enterprise/Demo یا ابزارهای DBT/DTGA فقط پس از تأیید دامنه و وجود محتوای واقعی | جلوگیری از مقصد ساختگی و ادعاهای محصولی بدون مدرک. |
 
-**وضعیت اجرایی Part One:** این شاخه فقط گزارش ممیزی را تکمیل می‌کند. هیچ route برنامه، metadata، proxy، redirect، فایل sitemap/robots، UI یا رفتار PR #98 در این مرحله تغییر نکرده است. مرحله بعدی تا بسته‌شدن و ارائه نتیجه همین ممیزی آغاز نمی‌شود.
+**وضعیت اجرایی Part One:** این شاخه فقط گزارش بررسی را تکمیل می‌کند. هیچ route برنامه، metadata، proxy، redirect، فایل sitemap/robots، UI یا رفتار PR #98 در این مرحله تغییر نکرده است. مرحله بعدی تا بسته‌شدن و ارائه نتیجه همین بررسی آغاز نمی‌شود.
