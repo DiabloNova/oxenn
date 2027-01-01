@@ -225,7 +225,9 @@ export default function PricingPage() {
       : ["Unlimited active brands", "Multi-seat team workspace access", "Full REST API & MCP Server access", "Dedicated priority support agent"],
 
     currency: isRtl ? "تومان / ماه" : "Toman / mo",
-    cta: isRtl ? "انتخاب پلن" : "Choose plan",
+    ctaFree: isRtl ? "شروع رایگان" : "Start Free Trial",
+    ctaPro: isRtl ? "ارتقا به حرفه‌ای" : "Upgrade to Pro",
+    ctaEnt: isRtl ? "ارتباط با پشتیبانی" : "Contact Sales",
     detailsPending: isRtl
       ? "جزئیات سهمیه این پلن در حال نهایی‌سازی است."
       : "Plan-specific allowances are being finalized.",
@@ -272,6 +274,12 @@ export default function PricingPage() {
             const description = isRtl ? plan.descriptionFa : plan.descriptionEn;
             const features = isRtl ? plan.featuresFa : plan.featuresEn;
             const isFree = plan.price === 0;
+            const ctaLabel =
+              plan.id === "free"
+                ? strings.ctaFree
+                : plan.id === "agency"
+                  ? strings.ctaEnt
+                  : strings.ctaPro;
 
             return (
               <Card key={plan.id} className="border border-[var(--border)] bg-[var(--card)] backdrop-blur-md hover:border-sky-500/30 transition-all duration-300 flex flex-col text-start">
@@ -311,7 +319,7 @@ export default function PricingPage() {
                     disabled={session.status === "loading"}
                     className="w-full mt-2 py-3 rounded-xl text-xs font-black gap-2 flex items-center justify-center cursor-pointer"
                   >
-                    <span>{isFree && isRtl ? "شروع رایگان" : isFree ? "Start for free" : strings.cta}</span>
+                    <span>{ctaLabel}</span>
                     <ChevronRight size={14} className={isRtl ? "rotate-180" : ""} />
                   </Button>
                 </CardContent>
