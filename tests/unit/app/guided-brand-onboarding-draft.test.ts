@@ -74,7 +74,7 @@ describe("guided brand onboarding draft persistence", () => {
   });
 
   it("exports the complete draft, including an alias that has not yet been added", () => {
-    const draft = { ...fallback, websiteUrl: "https://example.com", brandName: "Example", aliasInput: "Example Ltd" };
+    const draft = { ...fallback, websiteUrl: "https://brand.com", brandName: "Example", aliasInput: "Example Ltd" };
     const exported = JSON.parse(serializeOnboardingDraft(draft));
     expect(exported).toMatchObject({
       format: "oxenn-guided-brand-onboarding",

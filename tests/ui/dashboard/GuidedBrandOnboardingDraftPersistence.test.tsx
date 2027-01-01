@@ -34,6 +34,7 @@ const fallbackDraft = {
   organizationType: "brand" as const,
   websiteUrl: "",
   brandName: "",
+  businessSector: "" as const,
   aliases: [] as string[],
   aliasInput: "",
   marketScope: "global" as const,
@@ -100,7 +101,7 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
     const key = storageKey("user-a");
     const savedDraft = {
       ...fallbackDraft,
-      websiteUrl: "https://example.com",
+      websiteUrl: "https://brand.com",
       brandName: "Saved brand",
       aliases: ["Saved alias"],
       country: "Netherlands",
@@ -176,7 +177,7 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
     const key = storageKey("user-a");
     const savedDraft = {
       ...fallbackDraft,
-      websiteUrl: "https://example.com",
+      websiteUrl: "https://brand.com",
       brandName: "Saved brand",
     };
     const raw = JSON.stringify({ version: 2, expiresAt: Date.now() + 60_000, data: savedDraft });
@@ -214,8 +215,8 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
 
     expect(await screen.findByText("What type of organization are you setting up?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.change(screen.getByPlaceholderText("https://example.com"), {
-      target: { value: "https://example.com" },
+    fireEvent.change(screen.getByPlaceholderText("https://brand.com"), {
+      target: { value: "https://brand.com" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     const brandNameInput = screen.getAllByRole("textbox")[0] as HTMLInputElement;

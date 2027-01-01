@@ -47,8 +47,8 @@ async function advanceToCompetitors(locale: "en" | "fa") {
   await screen.findByText(isFa ? "مرحله 1 از ۵" : "Step 1 of 5");
   fireEvent.click(screen.getByRole("button", { name: nextLabel }));
 
-  fireEvent.change(screen.getByPlaceholderText("https://example.com"), {
-    target: { value: "https://example.com" },
+  fireEvent.change(screen.getByPlaceholderText("https://brand.com"), {
+    target: { value: "https://brand.com" },
   });
   fireEvent.click(screen.getByRole("button", { name: nextLabel }));
 
@@ -121,8 +121,8 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     render(<GuidedBrandOnboarding />);
     await screen.findByText("Step 1 of 5");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.change(screen.getByPlaceholderText("https://example.com"), {
-      target: { value: "https://example.com" },
+    fireEvent.change(screen.getByPlaceholderText("https://brand.com"), {
+      target: { value: "https://brand.com" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.change(screen.getByLabelText("Canonical Brand name"), { target: { value: "Example Brand" } });
@@ -151,9 +151,9 @@ describe("GuidedBrandOnboarding competitor completion", () => {
   it("shows no more than six suggestions, hides all search controls and blocks a seventh competitor", async () => {
     mocks.discoverCompetitorsAction.mockResolvedValueOnce(searchResult(
       Array.from({ length: 8 }, (_, index) => ({
-        domain: "rival-" + (index + 1) + ".example",
+        domain: "rival-" + (index + 1) + ".com",
         name: "Competitor " + (index + 1),
-        url: "https://rival-" + (index + 1) + ".example",
+        url: "https://rival-" + (index + 1) + ".com",
         title: "Competitor " + (index + 1),
         description: "A competitor",
         provider: "brave",
