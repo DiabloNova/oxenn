@@ -64,7 +64,7 @@ async function advanceToCompetitors(locale: "en" | "fa") {
   fireEvent.change(brandNameLabel, {
     target: { value: "Example Brand" },
   });
-  fireEvent.change(screen.getByLabelText(isFa ? "حوزه فعالیت برند" : "Business sector"), {
+  fireEvent.change(screen.getByRole("combobox"), {
     target: { value: "technology_software" },
   });
   fireEvent.click(screen.getByRole("button", { name: nextLabel }));
@@ -155,7 +155,7 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.change(await screen.findByLabelText(/Canonical Brand name/), { target: { value: "Example Brand" } });
-    fireEvent.change(screen.getByLabelText("Business sector"), { target: { value: "technology_software" } });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "technology_software" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Local" }));
     fireEvent.change(screen.getByLabelText("Country of establishment"), { target: { value: "Germany" } });
