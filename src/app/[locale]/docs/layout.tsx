@@ -49,7 +49,7 @@ export default function DocsLayout({ children, params }: DocsLayoutProps) {
         <div className="flex items-center gap-2.5 mb-4">
           <SeorchableLogo className="w-8 h-8" />
           <div className="flex flex-col leading-none">
-            <span className="font-display font-black text-sm text-gradient-brand">seorchable.ir</span>
+            <span className="font-display font-black text-sm text-gradient-brand">{isFa ? "اوژن" : "oxenn"}</span>
             <span className="text-[10px] text-slate-400 mt-1">{isFa ? "مستندات پلتفرم" : "Platform Docs"}</span>
           </div>
         </div>
