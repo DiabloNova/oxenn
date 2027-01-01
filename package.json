@@ -84,7 +84,7 @@
     "@types/pg": "^8.20.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "@vitest/coverage-v8": "^5.1.2",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
@@ -93,7 +93,7 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.16",
     "typescript": "^5",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vitest": "^5.1.2"
   },
   "pnpm": {
