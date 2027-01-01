@@ -646,10 +646,9 @@ export function GuidedBrandOnboarding() {
 
       const candidates = response.result.candidates.slice(0, 6);
       setDraft((current) => {
-        const retained = current.competitors.filter((candidate) => candidate.manuallyAdded || candidate.selected);
-        const retainedCompetitors = retained
-          .filter((candidate) => candidate.selected || candidate.manuallyAdded)
-          .slice(0, 6);
+        const retainedCompetitors = current.competitors.filter(
+          (candidate) => candidate.manuallyAdded || candidate.selected,
+        );
         const retainedNames = new Set(retainedCompetitors.map((candidate) => normalizeCompetitorName(candidate.name)));
         const retainedDomains = new Set(
           retainedCompetitors.map((candidate) => candidate.domain).filter((value): value is string => Boolean(value)),
@@ -680,7 +679,11 @@ export function GuidedBrandOnboarding() {
           : "Competitor discovery failed technically. This does not mean no competitors exist; add at least three manually.");
       }
     } finally {
-      if (!searchCompleted && lastAutomaticSearchKey.current === searchKey) {
+      if (
+        !searchCompleted &&
+        searchRequestSequence.current === requestId &&
+        lastAutomaticSearchKey.current === searchKey
+      ) {
         lastAutomaticSearchKey.current = null;
       }
       if (searchRequestSequence.current === requestId) setCompetitorSearchBusy(false);
