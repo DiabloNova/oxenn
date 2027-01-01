@@ -224,10 +224,11 @@ export default function PricingPage() {
       ? ["تعداد نامحدود فضاهای کاری", "دسترسی کامل اعضای تیم", "دسترسی کامل به رابط برنامه‌نویسی (API) و پروتکل ارتباط با زمینه مدل (MCP)", "پشتیبانی ۲۴ ساعته اختصاصی"]
       : ["Unlimited active brands", "Multi-seat team workspace access", "Full REST API & MCP Server access", "Dedicated priority support agent"],
 
-    currency: isRtl ? "تومان / ماه" : "$ / mo",
-    ctaFree: isRtl ? "شروع رایگان" : "Start Free Trial",
-    ctaPro: isRtl ? "ارتقا به حرفه‌ای" : "Upgrade to Pro",
-    ctaEnt: isRtl ? "ارتباط با پشتیبانی" : "Contact Sales",
+    currency: isRtl ? "تومان / ماه" : "Toman / mo",
+    cta: isRtl ? "انتخاب پلن" : "Choose plan",
+    detailsPending: isRtl
+      ? "جزئیات سهمیه این پلن در حال نهایی‌سازی است."
+      : "Plan-specific allowances are being finalized.",
 
     // Modals
     registerTitle: isRtl ? "🔐 ثبت‌نام و فعال‌سازی اشتراک" : "🔐 Register to Activate Plan",
