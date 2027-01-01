@@ -28,7 +28,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      pull-requests: write
+    outputs:
+      review_ready: ${{ steps.credentials.outputs.configured == 'true' && steps.policy.outputs.available == 'true' }}
     steps:
       - name: Check LLM API key availability
         id: credentials
@@ -43,22 +44,27 @@ jobs:
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Checkout repository
-        if: steps.credentials.outputs.configured == 'true'
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/pull/{0}/head', inputs.pr_number) || '' }}
-
       - name: Set up Python
         if: steps.credentials.outputs.configured == 'true'
         uses: actions/setup-python@v6
         with:
           python-version: "3.13"
 
-      - name: Install Gito
+      # Install while the workspace is still empty. Never run the package installer
+      # with contributor-controlled files in the current working directory.
+      - name: Install Gito in the trusted workspace
         if: steps.credentials.outputs.configured == 'true'
-        run: python -m pip install --disable-pip-version-check "gito.bot~=4.5"
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check "gito.bot~=4.5"
+
+      - name: Checkout pull request source
+        if: steps.credentials.outputs.configured == 'true'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/pull/{0}/head', inputs.pr_number) || '' }}
 
       # Read the review policy from trusted main, not from the PR checkout.
       # Never fall back to an untrusted policy from the PR branch.
@@ -77,14 +83,13 @@ jobs:
           git show origin/main:.gito/config.toml > "$RUNNER_TEMP/gito-config.toml"
           echo "available=true" >> "$GITHUB_OUTPUT"
 
-      - name: Run Gito review and publish the PR summary
+      - name: Run Gito review
         if: steps.credentials.outputs.configured == 'true' && steps.policy.outputs.available == 'true'
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_API_TYPE: ${{ vars.GITO_LLM_API_TYPE || 'openai' }}
           MODEL: ${{ vars.GITO_MODEL || 'gpt-5.5' }}
           GITO_LLM_API_BASE: ${{ vars.GITO_LLM_API_BASE }}
-          GITHUB_TOKEN: ${{ github.token }}
           PR_NUMBER_FROM_WORKFLOW_DISPATCH: ${{ github.event.inputs.pr_number }}
         shell: bash
         run: |
@@ -93,15 +98,50 @@ jobs:
           fi
 
           gito --project-config "$RUNNER_TEMP/gito-config.toml" --verbose review
-          gito github-comment --token "$GITHUB_TOKEN"
 
       - name: Upload Gito review reports
-        if: always() && steps.credentials.outputs.configured == 'true' && steps.policy.outputs.available == 'true'
+        if: steps.policy.outputs.available == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: gito-code-review-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             code-review-report.md
             code-review-report.json
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 14
+
+  publish:
+    name: Publish AI review summary
+    needs: review
+    if: needs.review.outputs.review_ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # This job deliberately does not check out the PR. It receives only the
+      # generated report artifact and is the only job with comment-write access.
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install Gito in the trusted workspace
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check "gito.bot~=4.5"
+
+      - name: Download review reports
+        uses: actions/download-artifact@v7
+        with:
+          name: gito-code-review-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Publish the review summary
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER_FROM_WORKFLOW_DISPATCH: ${{ github.event.inputs.pr_number }}
+        shell: bash
+        run: |
+          gito github-comment --token "$GITHUB_TOKEN"
