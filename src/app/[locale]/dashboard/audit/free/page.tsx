@@ -26,7 +26,7 @@ export default function FreeAuditPage() {
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1.5 max-w-3xl leading-relaxed">
           {isRtl
-            ? "بررسی و ارزیابی رایگان وضعیت بهینه‌سازی وب‌سایت شما برای موتورهای پاسخ‌دهی هوش مصنوعی."
+            ? "بررسی رایگان وضعیت وب‌سایت شما و میزان آمادگی آن برای حضور در پاسخ‌های هوش مصنوعی."
             : "Free diagnostic analysis evaluating your domain's retrieval footprint across generative answer engines."}
         </p>
       </div>

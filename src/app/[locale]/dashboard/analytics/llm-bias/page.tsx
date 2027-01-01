@@ -14,7 +14,7 @@ export default function LlmBiasPage() {
       <div>
         <h1 className="text-2xl font-black text-[var(--text-primary)] font-display flex items-center gap-2.5">
           <LineChart className="text-[var(--sky-blue-500)]" size={24} />
-          <span>{isRtl ? "سهم پاسخ و انحراف مدل‌ها" : "LLM Response Share & Bias"}</span>
+          <span>{isRtl ? "سهم مدل‌ها از پاسخ‌ها و سوگیری آن‌ها" : "LLM Response Share & Bias"}</span>
           <span className="px-2 py-0.5 text-[10px] font-bold bg-[var(--sky-blue-500)] text-white rounded-full">
             Shell Verified
           </span>

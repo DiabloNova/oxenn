@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { createContentSnippet } from "./docs-snippet";
 import { isPublicDocumentation } from "../src/lib/docs-visibility";
+import { DOCS_CATEGORY_LABELS_FA, DOCS_LOCALIZATION } from "./docs-index-locales";
 
 export interface DocMeta {
   slug: string;
@@ -15,26 +16,6 @@ export interface GenerateDocsIndexOptions {
   docsDirectory?: string;
   outputFile?: string;
 }
-
-const CATEGORY_MAP: Record<string, string> = {
-  "product": "Product",
-  "user-guides": "User Guides",
-  "services": "Services",
-  "api": "API",
-  "architecture": "Architecture",
-  "security": "Security",
-  "project": "Project",
-  "features": "Features",
-  "database": "Database",
-  "investor_pitchdeck": "Investor Pitch Deck"
-};
-
-// Explicit locale labels for documents whose source heading is not bilingual.
-const DOC_TITLE_OVERRIDES: Record<string, { titleEn?: string; titleFa?: string }> = {
-  "site-map-information-architecture-audit": {
-    titleEn: "Site Map and Product Information Architecture Audit — Oxenn / Seorchable"
-  }
-};
 
 const REFERENCE_MATRIX_SNIPPET_PREFIXES = [
   "## Table: ",
@@ -164,9 +145,9 @@ export interface DocMeta {
 export const DOCS_INDEX: DocMeta[] = [\n`;
 
   for (const doc of docs) {
-    const titleOverride = DOC_TITLE_OVERRIDES[doc.slug];
-    const titleEn = (titleOverride?.titleEn ?? doc.title).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    const titleFa = (titleOverride?.titleFa ?? doc.title).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const localized = DOCS_LOCALIZATION[doc.slug];
+    const titleEn = (localized?.titleEn ?? doc.title).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const titleFa = (localized?.titleFa ?? doc.title).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
     const snippet = doc.contentSnippet.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
     indexOutput += `  {
     slug: "${doc.slug}",
@@ -174,7 +155,7 @@ export const DOCS_INDEX: DocMeta[] = [\n`;
     titleEn: "${titleEn}",
     titleFa: "${titleFa}",
     category: "${doc.category}",
-    categoryFa: "${CATEGORY_MAP[doc.category] || doc.category}",
+    categoryFa: "${DOCS_CATEGORY_LABELS_FA[doc.category] || doc.category}",
     snippet: \`${snippet}\`
   },\n`;
   }

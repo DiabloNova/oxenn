@@ -55,10 +55,10 @@ const Logo = ({ language, showText = true }: { language: "en" | "fa"; showText?:
     {showText && (
       <div className="flex flex-col leading-none">
         <span className="font-bold text-sm text-[var(--text-primary)] tracking-tight">
-          {language === "fa" ? "هوش برند" : "BrandGraph"}
+          {language === "fa" ? "تحلیل برند" : "BrandGraph"}
         </span>
         <span className="text-[10px] text-[var(--text-muted)] font-medium">
-          {language === "fa" ? "پلتفرم هوشمندی" : "Intelligence Platform"}
+          {language === "fa" ? "پلتفرم تحلیل هوشمند" : "Intelligence Platform"}
         </span>
       </div>
     )}
@@ -133,16 +133,16 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({ children }) => {
       title: language === "fa" ? "مرکز عملیات هسته" : "Core Operations",
       items: [
         { name: language === "fa" ? "میز فرماندهی هوشمند" : "Command Center", href: "/dashboard", icon: LayoutDashboard },
-        { name: language === "fa" ? "موتور ورود و پایش اسناد" : "Data Ingestion Engine", href: "/dashboard/ingestion", icon: Database },
-        { name: language === "fa" ? "جستجوی پیشرفته معنایی RAG" : "AI Semantic Discovery", href: "/dashboard/query", icon: Search },
+        { name: language === "fa" ? "سامانه بارگذاری و بررسی اسناد" : "Data Ingestion Engine", href: "/dashboard/ingestion", icon: Database },
+        { name: language === "fa" ? "جست‌وجوی مفهومی پیشرفته (RAG)" : "AI Semantic Discovery", href: "/dashboard/query", icon: Search },
         { name: language === "fa" ? "گراف دانش سازمانی" : "Enterprise Knowledge Graph", href: "/dashboard/entities", icon: Network },
       ],
     },
     {
-      title: language === "fa" ? "هوشمندی و تحلیل‌های ژرف" : "Intelligence & Deep Analysis",
+      title: language === "fa" ? "تحلیل‌های پیشرفته" : "Intelligence & Deep Analysis",
       items: [
         { name: language === "fa" ? "تحلیل استاندارد برند" : "Standard Brand Audit", href: "/dashboard/intelligence", icon: BrainCircuit },
-        { name: language === "fa" ? "رادار تحلیل رقابتی برند" : "Competitive Intelligence Radar", href: "/dashboard/competitive", icon: Compass },
+        { name: language === "fa" ? "پایش و تحلیل رقبا" : "Competitive Intelligence Radar", href: "/dashboard/competitive", icon: Compass },
         { name: language === "fa" ? "تحلیل پاسخ‌های مدل‌های زبانی" : "Language Model Analytics", href: "/dashboard/analytics", icon: BarChart3 },
       ],
     },

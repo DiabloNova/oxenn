@@ -17,7 +17,7 @@ describe("owner-defined dashboard navigation", () => {
       "تجزیه و تحلیل",
       "گزارش‌ها",
       "اقدامات",
-      "در صفحه",
+      "بهینه‌سازی درون‌صفحه‌ای",
     ]);
     expect(dashboardNavigation.map((section) => section.items.length)).toEqual([5, 4, 4, 4]);
   });

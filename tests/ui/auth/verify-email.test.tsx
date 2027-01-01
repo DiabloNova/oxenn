@@ -59,9 +59,9 @@ vi.mock("@/components/marketing/SeorchableLogo", () => ({ SeorchableLogo: () => 
 
 import VerifyEmailPage from "@/app/[locale]/verify-email/page";
 
-const resolvedLocaleParams = Object.assign(Promise.resolve({ locale: "fa" }), {
+const resolvedLocaleParams = (locale: "fa" | "en") => Object.assign(Promise.resolve({ locale }), {
   status: "fulfilled" as const,
-  value: { locale: "fa" },
+  value: { locale },
 }) as Promise<{ locale: string }>;
 
 describe("VerifyEmailPage localized code input", () => {
@@ -72,15 +72,27 @@ describe("VerifyEmailPage localized code input", () => {
     navigation.params = new URLSearchParams("email=member%40example.com&returnTo=%2Fen");
   });
 
+  it("renders the Persian brand on the Persian verification page", async () => {
+    render(<React.Suspense fallback={<p>Loading verification form</p>}><VerifyEmailPage params={resolvedLocaleParams("fa")} /></React.Suspense>);
+    expect(await screen.findByText("اوژن")).toBeInTheDocument();
+    expect(screen.queryByText("Oxenn")).not.toBeInTheDocument();
+  });
+
+  it("renders the lowercase English brand on the English verification page", async () => {
+    render(<React.Suspense fallback={<p>Loading verification form</p>}><VerifyEmailPage params={resolvedLocaleParams("en")} /></React.Suspense>);
+    expect(await screen.findByText("oxenn")).toBeInTheDocument();
+    expect(screen.queryByText("Oxenn")).not.toBeInTheDocument();
+  });
+
   it("converts Persian digits typed into the actual code field to ASCII", async () => {
-    render(<React.Suspense fallback={<p>Loading verification form</p>}><VerifyEmailPage params={resolvedLocaleParams} /></React.Suspense>);
+    render(<React.Suspense fallback={<p>Loading verification form</p>}><VerifyEmailPage params={resolvedLocaleParams("fa")} /></React.Suspense>);
     const codeInput = await screen.findByLabelText("کد تأیید ۸ رقمی");
     fireEvent.change(codeInput, { target: { value: "۱۲۳۴۵۶۷۸" } });
     expect(codeInput).toHaveValue("12345678");
   });
 
   it("converts Arabic-Indic digits typed into the actual code field to ASCII", async () => {
-    render(<React.Suspense fallback={<p>Loading verification form</p>}><VerifyEmailPage params={resolvedLocaleParams} /></React.Suspense>);
+    render(<React.Suspense fallback={<p>Loading verification form</p>}><VerifyEmailPage params={resolvedLocaleParams("fa")} /></React.Suspense>);
     const codeInput = await screen.findByLabelText("کد تأیید ۸ رقمی");
     fireEvent.change(codeInput, { target: { value: "١٢٣٤٥٦٧٨" } });
     expect(codeInput).toHaveValue("12345678");

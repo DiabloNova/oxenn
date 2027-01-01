@@ -17,18 +17,18 @@ export default function SolutionsPage({ params }: { params: Promise<{ locale: st
       id: "geo",
       link: `/${locale}/solutions/geo`,
       icon: <Search size={24} className="text-[#f97316]" />,
-      titleFa: "بهینه‌سازی GEO",
+      titleFa: "بهینه‌سازی برای موتورهای مولد (GEO)",
       titleEn: "GEO Optimization",
-      descFa: "آماده‌سازی معماری محتوای شما برای موتورهای جستجوی تولیدی مبتنی بر هوش مصنوعی.",
+      descFa: "آماده‌سازی ساختار و محتوای وب‌سایت برای دیده‌شدن در موتورهای مولد مبتنی بر هوش مصنوعی.",
       descEn: "Prepare your content architecture for generative AI search engines."
     },
     {
       id: "aeo",
       link: `/${locale}/solutions/aeo`,
       icon: <Brain size={24} className="text-[#38bdf8]" />,
-      titleFa: "بهینه‌سازی پاسخ‌ها AEO",
+      titleFa: "بهینه‌سازی برای موتورهای پاسخ‌گو (AEO)",
       titleEn: "AEO Optimization",
-      descFa: "بهینه‌سازی ساختار داده‌ها برای استخراج بهتر پاسخ توسط مدل‌های زبانی مانند ChatGPT.",
+      descFa: "بهینه‌سازی ساختار محتوا برای کمک به بازیابی و ارائه پاسخ دقیق‌تر توسط مدل‌های زبانی مانند چت‌جی‌پی‌تی (ChatGPT).",
       descEn: "Optimize data structures for better answer extraction by LLMs like ChatGPT."
     },
     {
@@ -37,7 +37,7 @@ export default function SolutionsPage({ params }: { params: Promise<{ locale: st
       icon: <ShieldCheck size={24} className="text-emerald-400" />,
       titleFa: "محافظت از برند",
       titleEn: "Brand Protection",
-      descFa: "محافظت در برابر توهم مدل‌های زبانی و حفظ اعتبار برند در خروجی‌های هوش مصنوعی.",
+      descFa: "کاهش احتمال انتشار اطلاعات نادرست درباره برند و کمک به حفظ اعتبار آن در پاسخ‌های هوش مصنوعی.",
       descEn: "Protect against LLM hallucinations and maintain brand factual accuracy."
     },
     {
@@ -46,7 +46,7 @@ export default function SolutionsPage({ params }: { params: Promise<{ locale: st
       icon: <Activity size={24} className="text-[#8b5cf6]" />,
       titleFa: "رادار پایش رقبا",
       titleEn: "Competitive Radar",
-      descFa: "تحلیل مقایسه‌ای وضعیت برند شما و رقبا در اکوسیستم مدل‌های زبانی و موتورهای جستجو.",
+      descFa: "مقایسه وضعیت برند شما با رقبا در مدل‌های زبانی و موتورهای جست‌وجو.",
       descEn: "Comparative analysis of your brand vs competitors in the AI and search ecosystem."
     }
   ];
@@ -68,11 +68,11 @@ export default function SolutionsPage({ params }: { params: Promise<{ locale: st
               <span>{isFa ? "راهکارها" : "Solutions"}</span>
             </span>
             <h1 className="font-display font-black text-4xl sm:text-5xl text-gradient-brand">
-              {isFa ? "راهکارهای جامع سئورچبل" : "Comprehensive Solutions"}
+              {isFa ? "راهکارهای جامع اوژن" : "Comprehensive Solutions"}
             </h1>
             <p className="text-lg text-[var(--text-secondary)] leading-relaxed">
               {isFa
-                ? "مجموعه‌ای از ابزارها و استراتژی‌های اثبات‌شده برای تسلط بر دیده‌شدن در عصر هوش مصنوعی."
+                ? "مجموعه‌ای از ابزارها و راهکارهای مبتنی بر شواهد برای بهبود دیده‌شدن برند در فضای هوش مصنوعی و جست‌وجو."
                 : "A suite of proven tools and strategies to master visibility in the era of Artificial Intelligence."}
             </p>
           </div>

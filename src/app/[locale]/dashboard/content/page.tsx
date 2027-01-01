@@ -16,11 +16,11 @@ export default function ContentStudioPage() {
       <div>
         <h1 className="text-2xl font-black tracking-tight text-[var(--text-primary)] font-display flex items-center gap-2.5">
           <FileText className="text-[var(--sky-blue-500)]" size={24} />
-          <span>{isRtl ? "استودیو محتوای هوش برند" : "Content Creation Studio"}</span>
+          <span>{isRtl ? "استودیوی تولید محتوا" : "Content Creation Studio"}</span>
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1.5 max-w-3xl leading-relaxed">
           {isRtl
-            ? "بستر یکپارچه تولید و بهینه‌سازی محتوا بر اساس دانش عمیق زبانی و داده‌های پایش شده."
+            ? "محیطی یکپارچه برای تولید و بهینه‌سازی محتوا بر پایه تحلیل زبانی و داده‌های بررسی‌شده."
             : "Synthesize and optimize brand-aligned literature enriched by real-time conversational retrieval statistics."}
         </p>
       </div>

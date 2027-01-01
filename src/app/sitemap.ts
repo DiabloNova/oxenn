@@ -14,6 +14,7 @@ const publicPaths = [
   "industries",
   "pricing",
   "privacy",
+  "public-docs",
   "resources",
   "solutions",
   "solutions/aeo",
