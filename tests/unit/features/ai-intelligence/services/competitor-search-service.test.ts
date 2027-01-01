@@ -233,9 +233,9 @@ describe("CompetitorSearchService", () => {
     vi.stubEnv("COMPETITOR_SEARCH_PROVIDER_ORDER", "exa");
     const search = vi.fn().mockResolvedValue(
       Array.from({ length: 12 }, (_, index) => ({
-        title: "Competitor " + (index + 1),
-        url: "https://competitor-" + (index + 1) + ".example",
-        description: "Relevant business",
+        title: "Competitor " + (index + 1) + " direct competitor",
+        url: "https://competitor-" + (index + 1) + ".com",
+        description: "Direct substitute and relevant business",
       })),
     );
     const service = new CompetitorSearchService([provider("exa", search)]);

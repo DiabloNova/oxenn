@@ -28,9 +28,9 @@ describe("guided brand onboarding draft persistence", () => {
   it("restores at most six selected competitors and six suggestions while rejecting malformed URLs", () => {
     const now = 1_800_000_000_000;
     const competitors = Array.from({ length: 14 }, (_, index) => ({
-      domain: "rival-" + index + ".example",
+      domain: "rival-" + index + ".com",
       name: "Rival " + index,
-      url: "https://www.rival-" + index + ".example/path?tracking=1",
+      url: "https://www.rival-" + index + ".com/path?tracking=1",
       title: "Rival " + index,
       description: "A competitor",
       provider: "brave",
@@ -40,7 +40,7 @@ describe("guided brand onboarding draft persistence", () => {
       selected: index < 7,
     }));
     competitors.push({
-      domain: "invalid.example",
+      domain: "invalid.com",
       name: "Invalid URL",
       url: "https://",
       title: "Invalid URL",

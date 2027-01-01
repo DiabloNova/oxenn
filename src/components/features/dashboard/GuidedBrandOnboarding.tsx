@@ -627,14 +627,14 @@ export function GuidedBrandOnboarding() {
   }, [automaticSearchKey]);
 
   useEffect(() => {
-    if (step !== 4 || !userId || restoredForUser !== userId) return;
+    if (step !== 4 || !userId || !restorationMatchesCurrentKey) return;
     if (draft.competitorSearchKey === automaticSearchKey) return;
     if (lastAutomaticSearchKey.current === automaticSearchKey) return;
     void searchCompetitors(automaticSearchKey);
   }, [
     automaticSearchKey,
     draft.competitorSearchKey,
-    restoredForUser,
+    restorationMatchesCurrentKey,
     searchCompetitors,
     step,
     userId,
