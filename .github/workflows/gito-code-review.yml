@@ -73,7 +73,6 @@ jobs:
         if: steps.credentials.outputs.configured == 'true'
         shell: bash
         run: |
-          git fetch --no-tags origin main
           if ! git cat-file -e origin/main:.gito/config.toml 2>/dev/null; then
             echo "available=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Gito review skipped: trusted .gito/config.toml is not present on main. Merge the review policy before enabling automated reviews."
