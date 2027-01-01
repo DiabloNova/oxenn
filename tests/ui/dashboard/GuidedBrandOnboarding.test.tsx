@@ -232,7 +232,7 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     await advanceToCompetitors("en");
 
     fireEvent.click(await screen.findByRole("button", { name: "Rival" }));
-    expect(await screen.findByRole("cell", { name: "Rival" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Rival" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await screen.findByRole("heading", { name: "Your brand's competitors" });
@@ -294,7 +294,7 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     }]));
 
     expect(await screen.findByRole("cell", { name: "Manual Rival" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "Automatic Rival" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Automatic Rival" })).toBeInTheDocument();
   });
 
   it("does not represent a provider failure as a valid zero-result search", async () => {
