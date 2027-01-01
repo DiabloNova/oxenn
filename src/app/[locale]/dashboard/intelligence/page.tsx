@@ -64,14 +64,14 @@ export default function IntelligencePage() {
         } else {
           setStatus(null);
           setError(response.error || (isRtl
-            ? "بارگذاری داده‌های هوشمندی برند با مشکل مواجه شد."
+            ? "بارگذاری داده‌های تحلیل برند با مشکل روبه‌رو شد."
             : "Brand Intelligence data could not be loaded."));
         }
       } catch {
         if (!active) return;
         setStatus(null);
         setError(isRtl
-          ? "بارگذاری داده‌های هوشمندی برند با مشکل مواجه شد."
+          ? "بارگذاری داده‌های تحلیل برند با مشکل روبه‌رو شد."
           : "Brand Intelligence data could not be loaded.");
       } finally {
         if (active) setLoading(false);
@@ -98,7 +98,7 @@ export default function IntelligencePage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            {isRtl ? "هوشمندی برند و تحلیل معنایی" : "Brand Intelligence Analyzer"}
+            {isRtl ? "تحلیل برند و مفاهیم مرتبط" : "Brand Intelligence Analyzer"}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
             {isRtl
@@ -220,11 +220,11 @@ export default function IntelligencePage() {
                 <div className="text-2xl font-black text-[var(--text-primary)]">{metrics.evidenceCounts.recommendationObservations}</div>
               </div>
               <div className="rounded-lg bg-[var(--background)] p-4">
-                <div className="text-xs text-[var(--text-secondary)]">{isRtl ? "منابع استنادی متعلق به دامنه" : "Owned-domain citation sources"}</div>
+                <div className="text-xs text-[var(--text-secondary)]">{isRtl ? "منابع ارجاع‌دهنده به وب‌سایت" : "Owned-domain citation sources"}</div>
                 <div className="text-2xl font-black text-[var(--text-primary)]">{metrics.evidenceCounts.ownedCitationSources}</div>
               </div>
               <div className="rounded-lg bg-[var(--background)] p-4">
-                <div className="text-xs text-[var(--text-secondary)]">{isRtl ? "ارتباطات برند" : "Brand associations"}</div>
+                <div className="text-xs text-[var(--text-secondary)]">{isRtl ? "ارتباط‌های مرتبط با برند" : "Brand associations"}</div>
                 <div className="text-2xl font-black text-[var(--text-primary)]">{metrics.evidenceCounts.brandAssociations}</div>
               </div>
             </CardContent>

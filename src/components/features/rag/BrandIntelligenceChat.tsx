@@ -84,7 +84,7 @@ export const BrandIntelligenceChat: React.FC = () => {
       });
 
       if (!res.ok) {
-        throw new Error(language === "fa" ? "خطا در برقراری ارتباط با موتور پاسخ دهی زبانی." : "Failed to obtain response from LLM Query Engine.");
+        throw new Error(language === "fa" ? "خطا در برقراری ارتباط با موتور پاسخ‌گویی زبانی." : "Failed to obtain response from LLM Query Engine.");
       }
 
       const data = await res.json();
@@ -116,10 +116,10 @@ export const BrandIntelligenceChat: React.FC = () => {
             </div>
             <div>
               <CardTitle className="text-sm">
-                {language === "fa" ? "میز فرمان هوشمند و موتور پاسخ‌دهی RAG" : "Interactive RAG Query Terminal"}
+                {language === "fa" ? "محیط گفت‌وگوی هوشمند با سامانه بازیابی تقویت‌شده (RAG)" : "Interactive RAG Query Terminal"}
               </CardTitle>
               <CardDescription className="text-[10px]">
-                {language === "fa" ? "مکالمه هوشمند مبتنی بر پاسخ‌های بدون توهم مدل‌ها" : "AI conversational diagnostics with zero-hallucination guardrails"}
+                {language === "fa" ? "گفت‌وگوی هوشمند بر پایه اسناد و منابع قابل بررسی" : "AI conversational diagnostics with zero-hallucination guardrails"}
               </CardDescription>
             </div>
           </div>
@@ -137,7 +137,7 @@ export const BrandIntelligenceChat: React.FC = () => {
           // Dynamic text content localization without setState triggers inside effects
           const content = msg.id === "msg-greet"
             ? (language === "fa"
-              ? "درود بر شما. من دستیار هوشمندی برند Optimus AI هستم. بر مبنای اسناد و تحلیل‌های استخراج‌شده، هر سوالی در رابطه با وضعیت سهم صدای برند خود، رتبه‌بندی رقیبان، یا احساسات کاربران دارید بپرسید."
+              ? "درود بر شما. من دستیار هوشمند اوژن هستم. بر پایه اسناد و تحلیل‌های موجود، هر پرسشی درباره سهم برند از پاسخ‌ها، جایگاه رقبا یا نگرش کاربران دارید، مطرح کنید."
               : "Hello. I am your Optimus AI Brand Assistant. Ask me anything about your brand's presence, comparative rankings, or user sentiment metrics across AI model queries.")
             : msg.content;
 
@@ -169,7 +169,7 @@ export const BrandIntelligenceChat: React.FC = () => {
                   <>
                     <span>•</span>
                     <span className="font-bold text-[var(--color-primary-600)]">
-                      {language === "fa" ? "میزان همبستگی: " : "RAG Alignment: "}
+                      {language === "fa" ? "میزان هم‌خوانی: " : "RAG Alignment: "}
                       {(msg.confidence * 100).toFixed(0)}%
                     </span>
                   </>
@@ -187,7 +187,7 @@ export const BrandIntelligenceChat: React.FC = () => {
                     <BookOpen size={11} />
                     <span>
                       {language === "fa"
-                        ? `${msg.sources.length} منبع و استناد استخراج‌شده`
+                        ? `${msg.sources.length} منبع و ارجاع بازیابی‌شده`
                         : `${msg.sources.length} Verified Sources Cited`}
                     </span>
                   </button>
@@ -205,7 +205,7 @@ export const BrandIntelligenceChat: React.FC = () => {
                             </span>
                             <div className="flex items-center gap-1.5">
                               <span className="text-[var(--text-muted)]">
-                                {language === "fa" ? "همبستگی معنایی:" : "Score:"}
+                                {language === "fa" ? "شباهت معنایی:" : "Score:"}
                                 {` ${(source.similarityScore * 100).toFixed(0)}%`}
                               </span>
                               {source.sentiment && (
@@ -265,7 +265,7 @@ export const BrandIntelligenceChat: React.FC = () => {
           onChange={(e) => setInput(e.target.value)}
           placeholder={
             language === "fa"
-              ? "سوال خود را بنویسید (مثال: رتبه برند در Claude چطور است؟)..."
+              ? "پرسش خود را بنویسید (برای نمونه: جایگاه برند در کلود (Claude) چگونه است؟)..."
               : "Type your brand visibility question..."
           }
           className="

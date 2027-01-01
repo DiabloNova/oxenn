@@ -13,7 +13,7 @@ export default function AnalyticsPage() {
 
   const breadcrumbItems = [
     { label: language === "fa" ? "داشبورد" : "Dashboard", href: "/dashboard" },
-    { label: language === "fa" ? "آنالیتیکس پیشرفته" : "Advanced Analytics" },
+    { label: language === "fa" ? "تحلیل‌های پیشرفته" : "Advanced Analytics" },
   ];
 
   return (
@@ -22,7 +22,7 @@ export default function AnalyticsPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            {language === "fa" ? "آنالیتیکس پیشرفته" : "Advanced Analytics"}
+            {language === "fa" ? "تحلیل‌های پیشرفته" : "Advanced Analytics"}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
             {language === "fa"
@@ -33,7 +33,7 @@ export default function AnalyticsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>{language === "fa" ? "گزارش‌های جامع عملکرد بلندمدت" : "Long-term Performance Telemetry"}</CardTitle>
+            <CardTitle>{language === "fa" ? "گزارش جامع عملکرد در بازه زمانی بلندمدت" : "Long-term Performance Telemetry"}</CardTitle>
             <CardDescription>
               {language === "fa"
                 ? "داده‌های سری زمانی پایداری حضور برند در خروجی پاسخ‌دهی مدلهای زبانی بزرگ."
@@ -42,7 +42,7 @@ export default function AnalyticsPage() {
           </CardHeader>
           <CardContent className="h-64 flex items-center justify-center border border-dashed border-[var(--border)] rounded-[var(--radius-md)] bg-[var(--background)]">
             <span className="text-sm text-[var(--text-muted)]">
-              {language === "fa" ? "ماژول آمار پیشرفته (به زودی در فازهای بعدی)" : "Analytical Insights Panel (Coming in future phases)"}
+              {language === "fa" ? "بخش تحلیل پیشرفته (در مرحله‌های بعدی ارائه می‌شود)" : "Analytical Insights Panel (Coming in future phases)"}
             </span>
           </CardContent>
         </Card>

@@ -1,7 +1,7 @@
 import { OwnerDefinedPage, type OwnerPageTab } from "@/components/features/dashboard/OwnerDefinedPage";
 
 const tabs: OwnerPageTab[] = [
-  { id: "visibility", labelFa: "قابلیت مشاهده", labelEn: "Visibility" },
+  { id: "visibility", labelFa: "دیده‌شدن", labelEn: "Visibility" },
   { id: "perception", labelFa: "ادراک", labelEn: "Perception" },
   { id: "sources", labelFa: "منابع", labelEn: "Sources" },
   { id: "topics", labelFa: "موضوعات", labelEn: "Topics" },
@@ -10,5 +10,5 @@ const tabs: OwnerPageTab[] = [
 ];
 
 export default function AeoInsightsPage() {
-  return <OwnerDefinedPage titleFa="بینش‌های پاسخ هوش مصنوعی (AEO)" titleEn="AI Answer Insights (AEO)" tabs={tabs} />;
+  return <OwnerDefinedPage titleFa="تحلیل پاسخ‌های هوش مصنوعی (AEO)" titleEn="AI Answer Insights (AEO)" tabs={tabs} />;
 }
