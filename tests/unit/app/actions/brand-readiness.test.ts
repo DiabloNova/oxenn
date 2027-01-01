@@ -30,7 +30,7 @@ const payload = {
   marketCity: "",
   marketRegion: "",
   primaryLanguage: "en" as const,
-  competitors: ["A", "B", "C"].map((name, index) => ({
+  competitors: ["Alpha", "Bravo", "Charlie"].map((name, index) => ({
     domain: null, name, url: null, title: name, description: "", provider: "manual" as const,
     rank: 0, evidenceQuery: "Manually added by the user", manuallyAdded: true, selected: true as const,
   })),

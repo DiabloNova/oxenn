@@ -1244,7 +1244,7 @@ export function GuidedBrandOnboarding() {
           </button>
           {step < 5 ? (
             <button type="button" onClick={next} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white">
-              {step === 4 ? (isFa ? "بازبینی نهایی" : "Review and confirm") : (isFa ? "بعدی" : "Continue")}{isFa ? <ArrowLeft size={16} /> : <ArrowRight size={16 />} }
+              {step === 4 ? (isFa ? "بازبینی نهایی" : "Review and confirm") : (isFa ? "بعدی" : "Continue")}{isFa ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
             </button>
           ) : (
             <button type="submit" disabled={isConfirming || !reviewConfirmed} className="inline-flex items-center gap-2 rounded-xl bg-[var(--sky-blue-500)] px-5 py-3 text-sm font-extrabold text-white disabled:cursor-wait disabled:opacity-60">
