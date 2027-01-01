@@ -215,7 +215,7 @@ describe("GuidedBrandOnboarding draft restoration lifecycle", () => {
 
     expect(await screen.findByText("What type of organization are you setting up?")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.change(screen.getByPlaceholderText("https://brand.com"), {
+    fireEvent.change(screen.getByPlaceholderText("https://example.com"), {
       target: { value: "https://brand.com" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));

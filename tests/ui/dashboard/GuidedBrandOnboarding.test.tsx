@@ -47,7 +47,7 @@ async function advanceToCompetitors(locale: "en" | "fa") {
   await screen.findByText(isFa ? "مرحله 1 از ۵" : "Step 1 of 5");
   fireEvent.click(screen.getByRole("button", { name: nextLabel }));
 
-  fireEvent.change(screen.getByPlaceholderText("https://brand.com"), {
+  fireEvent.change(screen.getByPlaceholderText("https://example.com"), {
     target: { value: "https://brand.com" },
   });
   fireEvent.click(screen.getByRole("button", { name: nextLabel }));
@@ -121,7 +121,7 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     render(<GuidedBrandOnboarding />);
     await screen.findByText("Step 1 of 5");
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.change(screen.getByPlaceholderText("https://brand.com"), {
+    fireEvent.change(screen.getByPlaceholderText("https://example.com"), {
       target: { value: "https://brand.com" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
