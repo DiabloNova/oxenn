@@ -32,19 +32,19 @@ export default function BillingPage() {
   const strings = {
     title: isRtl ? "اشتراک و پرداخت‌های سازمانی" : "Billing & Enterprise Subscriptions",
     desc: isRtl
-      ? "مدیریت صورت‌حساب‌ها، فاکتورهای رسمی، ارتقای پلن‌های اشتراک و بررسی آمار مصرف ترافیک کراولر."
+      ? "مدیریت صورت‌حساب‌ها و فاکتورهای رسمی، تغییر طرح‌های اشتراک و بررسی میزان استفاده از ظرفیت خزنده‌های وب."
       : "Manage plans upgrade, track active crawl ingestion quotas, review enterprise transaction history, and configure corporate payments.",
-    activeTier: isRtl ? "پلن فعال فعلی شما" : "Your Active Plan",
-    activeTierDesc: isRtl ? "پک بهینه‌سازی حرفه‌ای با پایش‌های مداوم" : "Professional optimization workspace",
+    activeTier: isRtl ? "طرح فعال شما" : "Your Active Plan",
+    activeTierDesc: isRtl ? "بسته حرفه‌ای بهینه‌سازی همراه با بررسی‌های پیوسته" : "Professional optimization workspace",
     changePlanBtn: isRtl ? "تغییر یا ارتقای اشتراک" : "Upgrade Subscription",
-    quotaTitle: isRtl ? "ترافیک خزش معنایی مصرف‌شده" : "Conversational Scrapes Limit Balance",
-    quotaDetails: isRtl ? "۸,۴۲۰ از ۱۰,۰۰۰ کوئری مجاز در ماه" : "8,420 / 10,000 crawls allowed per month",
-    historyTitle: isRtl ? "تاریخچه صورت‌حساب‌های مالی" : "Invoice Settlement History",
+    quotaTitle: isRtl ? "ظرفیت مصرف‌شده برای بررسی صفحات" : "Conversational Scrapes Limit Balance",
+    quotaDetails: isRtl ? "۸,۴۲۰ درخواست از ۱۰,۰۰۰ درخواست مجاز در ماه" : "8,420 / 10,000 crawls allowed per month",
+    historyTitle: isRtl ? "سوابق صورت‌حساب‌ها" : "Invoice Settlement History",
     historyColId: isRtl ? "شماره فاکتور" : "Invoice No",
     historyColAmount: isRtl ? "مبلغ پرداختی" : "Total Paid",
     historyColDate: isRtl ? "تاریخ تسویه" : "Date Settled",
     historyColStatus: isRtl ? "وضعیت" : "Status",
-    statusPaid: isRtl ? "پرداخت شده" : "Paid"
+    statusPaid: isRtl ? "پرداخت‌شده" : "Paid"
   };
 
   return (

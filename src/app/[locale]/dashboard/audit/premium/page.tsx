@@ -16,7 +16,7 @@ export default function PremiumAuditPage() {
       <div>
         <h1 className="text-2xl font-black tracking-tight text-[var(--text-primary)] font-display flex items-center gap-2.5">
           <Star className="text-[var(--orange-500)] fill-[var(--orange-500)]" size={24} />
-          <span>{isRtl ? "تحلیل پیشرفته و ارزیابی عمیق سئو هوش مصنوعی" : "Premium AI SEO & Semantic Audit"}</span>
+          <span>{isRtl ? "تحلیل پیشرفته سئو و بررسی عمیق وب‌سایت" : "Premium AI SEO & Semantic Audit"}</span>
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1.5 max-w-3xl leading-relaxed">
           {isRtl

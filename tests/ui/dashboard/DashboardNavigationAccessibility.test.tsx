@@ -4,10 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import DashboardSidebar from "@/components/navigation/DashboardSidebar";
 import { Tabs } from "@/components/Tabs";
 
-const navigationState = vi.hoisted(() => ({ pathname: "/en/dashboard", push: vi.fn() }));
+const navigationState = vi.hoisted(() => ({ pathname: "/en/dashboard", language: "en", push: vi.fn() }));
 
 vi.mock("@/components/ThemeProvider", () => ({
-  useTheme: () => ({ language: "en", direction: "ltr" }),
+  useTheme: () => ({ language: navigationState.language, direction: navigationState.language === "fa" ? "rtl" : "ltr" }),
 }));
 vi.mock("@/components/AuthProvider", () => ({
   useAuth: () => ({
@@ -23,7 +23,7 @@ vi.mock("@/lib/navigation-transition", () => ({
   notifyNavigationStart: vi.fn(),
 }));
 vi.mock("@/components/marketing/SeorchableLogo", () => ({
-  SeorchableLogo: () => <span aria-hidden="true">OXENN</span>,
+  SeorchableLogo: () => <span aria-hidden="true">Logo</span>,
 }));
 vi.mock("framer-motion", async () => {
   const ReactModule = await import("react");
@@ -71,8 +71,25 @@ describe("dashboard navigation accessibility", () => {
   afterEach(() => {
     cleanup();
     navigationState.pathname = "/en/dashboard";
+    navigationState.language = "en";
     navigationState.push.mockClear();
   });
+  it("localizes the sidebar brand and preserves its desktop/mobile visibility rules", () => {
+    const { rerender } = render(<SidebarHarness />);
+
+    expect(screen.getByText("oxenn")).toBeInTheDocument();
+    navigationState.language = "fa";
+    rerender(<SidebarHarness />);
+    expect(screen.getByText("اوژن")).toBeInTheDocument();
+    expect(screen.queryByText("OXENN")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "تغییر عرض سایدبار" }));
+    expect(screen.queryByText("اوژن")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    expect(screen.getByText("اوژن")).toBeInTheDocument();
+  });
+
   it("traps mobile drawer focus in both directions and restores focus to its trigger", async () => {
     render(<SidebarHarness />);
 

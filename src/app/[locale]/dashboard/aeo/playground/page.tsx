@@ -173,7 +173,7 @@ export default function AeoPlaygroundPage() {
       const compRes = res as unknown as { success: boolean; result?: { executions: PromptExecution[]; positions: Record<string, PositionObservation[]> }; error?: string };
       if (compRes.success && compRes.result) {
         setComparisonResults(compRes.result);
-        setSuccessMsg(isRtl ? "پاسخ مدل‌ها با موفقیت دریافت و آنالیز شد." : "Model responses compiled and analyzed successfully.");
+        setSuccessMsg(isRtl ? "پاسخ مدل‌ها با موفقیت دریافت و تحلیل شد." : "Model responses compiled and analyzed successfully.");
 
         // Reload details to refresh history list
         const detailsRes = await getPromptDetailsAction(selectedDef.id);
@@ -321,11 +321,11 @@ export default function AeoPlaygroundPage() {
         <div>
           <h1 className="text-2xl font-black text-[var(--text-primary)] font-display flex items-center gap-2.5">
             <Layers className="text-[var(--sky-blue-500)]" size={24} />
-            <span>{isRtl ? "استودیو هوشمند پرامپت (Prompt Intelligence)" : "Prompt Intelligence Studio"}</span>
+            <span>{isRtl ? "استودیوی تحلیل پرامپت‌ها" : "Prompt Intelligence Studio"}</span>
           </h1>
           <p className="text-xs text-[var(--text-secondary)] mt-1.5 max-w-2xl leading-relaxed">
             {isRtl
-              ? "ابزار پیشرفته مدیریت، قالب‌سازی متغیرها، مقایسه همزمان پاسخ مدل‌های هوشمند و ردیابی رتبه‌بندی کلامی برند شما در برابر رقبا."
+              ? "ابزاری برای مدیریت الگوها و متغیرها، مقایسه هم‌زمان پاسخ مدل‌های هوش مصنوعی و بررسی جایگاه برند شما در پاسخ‌ها در مقایسه با رقبا."
               : "Enterprise prompt laboratory to parameterize templates, compare semantic models, schedule cron audits, and trace brand-vs-competitor ranks."}
           </p>
         </div>
@@ -352,7 +352,7 @@ export default function AeoPlaygroundPage() {
             className="flex items-center gap-1.5 px-3 py-1.5 bg-[var(--sky-blue-500)] hover:bg-[var(--sky-blue-600)] text-white text-xs font-black rounded-lg cursor-pointer"
           >
             <Plus size={14} />
-            <span>{isRtl ? "خلق قالب پرسش" : "Create Template"}</span>
+            <span>{isRtl ? "ایجاد الگوی پرامپت" : "Create Template"}</span>
           </button>
         </div>
       </div>
@@ -382,7 +382,7 @@ export default function AeoPlaygroundPage() {
                 {isRtl ? "کتابخانه پرامپت‌های برند" : "Prompt Library"}
               </CardTitle>
               <CardDescription className="text-[10px]">
-                {isRtl ? "قالب‌های ثبت شده با نسخه‌بندی قطعی" : "Historically versioned templates snapshot list"}
+                {isRtl ? "فهرست الگوهای ثبت‌شده همراه با نسخه‌های آن‌ها" : "Historically versioned templates snapshot list"}
               </CardDescription>
             </CardHeader>
             <CardContent className="p-2 space-y-1 divide-y divide-[var(--border)]/20">
@@ -444,11 +444,11 @@ export default function AeoPlaygroundPage() {
                   <div className="flex items-center gap-2">
                     {promptDetails?.schedule?.enabled ? (
                       <span className="px-2 py-0.5 text-[9px] font-bold bg-emerald-50 dark:bg-emerald-950/20 text-emerald-500 rounded-full border border-emerald-200">
-                        {isRtl ? "فعال در زمان‌بندی" : "Scheduled"}
+                        {isRtl ? "زمان‌بندی‌شده" : "Scheduled"}
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 text-[9px] font-bold bg-[var(--border)] text-[var(--text-muted)] rounded-full border border-[var(--border)]">
-                        {isRtl ? "بدون زمان‌بندی" : "On-Demand"}
+                        {isRtl ? "اجرای دستی" : "On-Demand"}
                       </span>
                     )}
 
@@ -468,12 +468,12 @@ export default function AeoPlaygroundPage() {
                     <div className="p-4 bg-[var(--border)]/20 rounded-xl space-y-3 border border-[var(--border)]/40">
                       <h4 className="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                         <Calendar size={14} className="text-[var(--sky-blue-500)]" />
-                        {isRtl ? "تنظیمات زمان‌بندی خودکار" : "Configure Automated Cron Schedule"}
+                        {isRtl ? "تنظیم اجرای خودکار" : "Configure Automated Cron Schedule"}
                       </h4>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                           <label className="text-[10px] uppercase font-bold text-[var(--text-muted)] mb-1 block">
-                            {isRtl ? "عبارت کرون (Cron Expression)" : "Cron Expression"}
+                            {isRtl ? "الگوی زمان‌بندی (Cron)" : "Cron Expression"}
                           </label>
                           <input
                             type="text"
@@ -532,7 +532,7 @@ export default function AeoPlaygroundPage() {
                     <div className="space-y-3 text-start">
                       <span className="font-bold text-[var(--text-primary)] flex items-center gap-1">
                         <Tag size={14} className="text-[var(--sky-blue-500)]" />
-                        {isRtl ? "مقداردهی به متغیرها" : "Assign Variable Values"}
+                        {isRtl ? "تعیین مقدار متغیرها" : "Assign Variable Values"}
                       </span>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {selectedDef.variables.map((v) => (
@@ -558,7 +558,7 @@ export default function AeoPlaygroundPage() {
                   {selectedDef.competitors.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1 text-start">
                       <span className="font-bold text-[var(--text-muted)] mr-1">
-                        {isRtl ? "رقبای تنظیم شده:" : "Target Competitors:"}
+                        {isRtl ? "رقبای انتخاب‌شده:" : "Target Competitors:"}
                       </span>
                       {selectedDef.competitors.map((c, idx) => (
                         <span key={idx} className="px-2 py-0.5 text-[10px] bg-[var(--border)]/50 border border-[var(--border)] rounded text-[var(--text-secondary)] font-semibold">
@@ -575,7 +575,7 @@ export default function AeoPlaygroundPage() {
                 <CardHeader className="border-b border-[var(--border)]/50 pb-3">
                   <CardTitle className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider flex items-center gap-2">
                     <Compass size={14} className="text-[var(--sky-blue-500)]" />
-                    <span>{isRtl ? "مقایسه همزمان مدل‌ها" : "Model Comparison Matrix"}</span>
+                    <span>{isRtl ? "مقایسه هم‌زمان مدل‌ها" : "Model Comparison Matrix"}</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="py-4 space-y-4">
@@ -600,7 +600,7 @@ export default function AeoPlaygroundPage() {
                     className="w-full flex items-center justify-center gap-2 py-2 bg-[var(--sky-blue-500)] hover:bg-[var(--sky-blue-600)] text-white text-xs font-black rounded-lg shadow cursor-pointer transition-all disabled:opacity-50"
                   >
                     <Play size={14} className={isPending ? "animate-spin" : ""} />
-                    <span>{isRtl ? "اجرای مقایسه همزمان" : "Execute Model Comparison"}</span>
+                    <span>{isRtl ? "اجرای مقایسه هم‌زمان" : "Execute Model Comparison"}</span>
                   </button>
                 </CardContent>
               </Card>
@@ -610,7 +610,7 @@ export default function AeoPlaygroundPage() {
                 <div className="space-y-6">
                   <h3 className="text-sm font-black text-[var(--text-primary)] flex items-center gap-2">
                     <TrendingUp size={16} className="text-[var(--sky-blue-500)]" />
-                    <span>{isRtl ? "نتایج مقایسه همزمان" : "Comparison Matrix Results"}</span>
+                    <span>{isRtl ? "نتایج مقایسه هم‌زمان" : "Comparison Matrix Results"}</span>
                   </h3>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -631,7 +631,7 @@ export default function AeoPlaygroundPage() {
                             {/* Positions Panel */}
                             <div className="space-y-2">
                               <span className="font-bold text-[var(--text-primary)] block">
-                                {isRtl ? "رتبه‌بندی کلامی کشف شده:" : "Extracted Semantic Rankings:"}
+                                {isRtl ? "جایگاه‌های شناسایی‌شده در پاسخ‌ها:" : "Extracted Semantic Rankings:"}
                               </span>
 
                               {positionsList.length > 0 ? (
@@ -652,7 +652,7 @@ export default function AeoPlaygroundPage() {
                                 </div>
                               ) : (
                                 <p className="text-[10px] text-[var(--text-muted)] italic">
-                                  {isRtl ? "هیچ موقعیت رتبه‌بندی استخراج نشد." : "No semantic ranking structures extracted."}
+                                  {isRtl ? "هیچ جایگاهی در پاسخ‌ها شناسایی نشد." : "No semantic ranking structures extracted."}
                                 </p>
                               )}
                             </div>
@@ -660,7 +660,7 @@ export default function AeoPlaygroundPage() {
                             {/* Raw AI Response text */}
                             <div className="space-y-1.5">
                               <span className="font-bold text-[var(--text-primary)] block">
-                                {isRtl ? "پاسخ خام مدل:" : "Raw Model Response:"}
+                                {isRtl ? "پاسخ اولیه مدل:" : "Raw Model Response:"}
                               </span>
                               <div className="p-3 bg-[var(--border)]/5 border border-[var(--border)]/30 rounded-lg text-[10px] font-mono leading-relaxed line-clamp-4 overflow-y-auto whitespace-pre-wrap select-all">
                                 {exec.responseText}
@@ -677,7 +677,7 @@ export default function AeoPlaygroundPage() {
             </div>
           ) : (
             <div className="p-12 text-center text-xs text-[var(--text-muted)] italic">
-              {isRtl ? "یکی از قالب‌های پرسش را انتخاب کنید." : "Select a template from library to enter playground."}
+              {isRtl ? "برای ادامه، یک الگو از کتابخانه انتخاب کنید." : "Select a template from library to enter playground."}
             </div>
           )}
         </div>
@@ -689,20 +689,20 @@ export default function AeoPlaygroundPage() {
           <Card className="w-full max-w-xl border border-[var(--border)] bg-[var(--card)] rounded-xl shadow-xl overflow-hidden animate-scale-in">
             <CardHeader className="border-b border-[var(--border)]/50 pb-4">
               <CardTitle className="text-sm font-black text-[var(--text-primary)]">
-                {isRtl ? "تعریف قالب پرسش جدید" : "Create Prompt Template"}
+                {isRtl ? "ایجاد الگوی پرامپت جدید" : "Create Prompt Template"}
               </CardTitle>
             </CardHeader>
             <form onSubmit={handleCreateTemplate} className="p-5 space-y-4 text-xs">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
-                    {isRtl ? "نام قالب" : "Template Title"}
+                    {isRtl ? "نام الگو" : "Template Title"}
                   </label>
                   <input
                     type="text"
                     value={newPromptName}
                     onChange={(e) => setNewPromptName(e.target.value)}
-                    placeholder="e.g. سهم صدای برند کلی"
+                    placeholder="برای نمونه: سهم برند از پاسخ‌ها"
                     className="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--text-primary)]"
                     required
                   />
@@ -724,12 +724,12 @@ export default function AeoPlaygroundPage() {
 
               <div className="space-y-1">
                 <label className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
-                  {isRtl ? "قالب پرامپت (به همراه متغیرها در آکولاد)" : "Prompt Template text"}
+                  {isRtl ? "متن الگو (متغیرها را داخل آکولاد بنویسید)" : "Prompt Template text"}
                 </label>
                 <textarea
                   value={newTemplate}
                   onChange={(e) => setNewTemplate(e.target.value)}
-                  placeholder="e.g. معرفی کامل برند {brand} چیست؟"
+                  placeholder="برای نمونه: معرفی کامل برند {brand} چیست؟"
                   rows={3}
                   className="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--text-primary)] font-mono"
                   required
@@ -739,7 +739,7 @@ export default function AeoPlaygroundPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
-                    {isRtl ? "دسته‌بندی (Category)" : "Category"}
+                    {isRtl ? "دسته‌بندی" : "Category"}
                   </label>
                   <select
                     value={newCategory}
@@ -756,7 +756,7 @@ export default function AeoPlaygroundPage() {
                 </div>
                 <div className="space-y-1">
                   <label className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
-                    {isRtl ? "هدف خریدار (Intent)" : "Intent"}
+                    {isRtl ? "هدف جست‌وجو" : "Intent"}
                   </label>
                   <select
                     value={newIntent}
@@ -775,19 +775,19 @@ export default function AeoPlaygroundPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
-                    {isRtl ? "تعریف متغیرها (فرمت: name=default)" : "Variables (format: name=default)"}
+                    {isRtl ? "تعریف متغیرها (الگو: نام=مقدار پیش‌فرض)" : "Variables (format: name=default)"}
                   </label>
                   <input
                     type="text"
                     value={newVars}
                     onChange={(e) => setNewVars(e.target.value)}
-                    placeholder="e.g. brand=رشا گستر, location=تهران"
+                    placeholder="برای نمونه: brand=رشا گستر, location=تهران"
                     className="w-full px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--text-primary)] font-mono"
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="text-[10px] uppercase font-bold text-[var(--text-muted)] block">
-                    {isRtl ? "رقبای پایش (با کاما جدا کنید)" : "Competitors (comma separated)"}
+                    {isRtl ? "رقبای مورد بررسی (با ویرگول جدا کنید)" : "Competitors (comma separated)"}
                   </label>
                   <input
                     type="text"
