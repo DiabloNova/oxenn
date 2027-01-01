@@ -30,6 +30,7 @@ jobs:
       contents: read
     outputs:
       review_ready: ${{ steps.credentials.outputs.configured == 'true' && steps.policy.outputs.available == 'true' }}
+      artifact_name: ${{ steps.artifact.outputs.name }}
     steps:
       - name: Check LLM API key availability
         id: credentials
@@ -82,6 +83,11 @@ jobs:
           git show origin/main:.gito/config.toml > "$RUNNER_TEMP/gito-config.toml"
           echo "available=true" >> "$GITHUB_OUTPUT"
 
+      - name: Set review artifact name
+        id: artifact
+        shell: bash
+        run: echo "name=gito-code-review-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
       - name: Run Gito review
         if: steps.credentials.outputs.configured == 'true' && steps.policy.outputs.available == 'true'
         env:
@@ -99,14 +105,14 @@ jobs:
           gito --project-config "$RUNNER_TEMP/gito-config.toml" --verbose review
 
       - name: Upload Gito review reports
-        if: steps.policy.outputs.available == 'true'
+        if: always() && steps.policy.outputs.available == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: gito-code-review-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.artifact.outputs.name }}
           path: |
             code-review-report.md
             code-review-report.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
 
   publish:
@@ -132,15 +138,24 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check "gito.bot~=4.5"
 
+      # Use only the trusted base branch for git metadata; never check out PR code
+      # in the job that holds comment-write permissions.
+      - name: Checkout trusted repository context
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
       - name: Download review reports
         uses: actions/download-artifact@v7
         with:
-          name: gito-code-review-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.review.outputs.artifact_name }}
 
       - name: Publish the review summary
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          PR_NUMBER_FROM_WORKFLOW_DISPATCH: ${{ github.event.inputs.pr_number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER_FROM_WORKFLOW_DISPATCH: ${{ github.event.pull_request.number || inputs.pr_number }}
         shell: bash
         run: |
           gito github-comment --token "$GITHUB_TOKEN"
