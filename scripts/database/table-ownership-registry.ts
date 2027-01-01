@@ -89,7 +89,7 @@ function unresolved(
   return { scope: "UNRESOLVED", status, rationale, evidence };
 }
 
-/** The 73 Workspace tables in the canonical Drizzle schema and modular exports. */
+/** The 74 Workspace tables in the canonical Drizzle schema and modular exports. */
 const workspaceOwnership = {
   admin_users: workspaceGlobal(
     "Legacy Workspace-database administrator records are consumed by the existing Workspace admin Postgres adapter. They are not Platform Admin identities: the isolated Platform Admin authentication boundary explicitly does not read this table.",

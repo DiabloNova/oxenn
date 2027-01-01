@@ -28,6 +28,7 @@ describe("Canonical table ownership registry", () => {
       "database/schema/organization-table.ts",
       "database/schema/api-keys.ts",
       "database/schema/user-profile.ts",
+      "database/schema/user-brand-readiness.ts",
     ];
     const schemaNames = readTableNames(workspaceSources);
     const migrationDirectory = path.join(repositoryRoot, "database/drizzle");
@@ -154,6 +155,17 @@ describe("Canonical table ownership registry", () => {
     expect(getTableOwnershipEntry("workspace", "roles").status).toBe("legacy");
     expect(getTableOwnershipEntry("workspace", "permissions").status).toBe("legacy");
     expect(getTableOwnershipEntry("platform-admin", "platform_admin_accounts").scope).toBe("PLATFORM_OWNED");
+  });
+
+  it("keeps confirmed brand readiness user-owned and independent of a Workspace", () => {
+    const readiness = getTableOwnershipEntry("workspace", "user_brand_readiness");
+    expect(readiness).toMatchObject({ scope: "USER_OWNED", status: "current" });
+    expect(readiness.evidence).toEqual(
+      expect.arrayContaining([
+        "database/schema/user-brand-readiness.ts: userBrandReadiness.userId references users.id; one confirmed snapshot per user",
+        "database/drizzle/meta/0029_snapshot.json: canonical Workspace snapshot",
+      ]),
+    );
   });
 
   it("keeps user-owned sessions distinct from their optional workspace context", () => {
