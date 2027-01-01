@@ -133,6 +133,14 @@ export default function PricingPage() {
   const [targetDomain, setTargetDomain] = useState("");
   const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const createTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (createTimerRef.current !== null) {
+      clearTimeout(createTimerRef.current);
+      createTimerRef.current = null;
+    }
+  }, []);
 
   const formatPrice = (price: number) =>
     new Intl.NumberFormat(isRtl ? "fa-IR" : "en-US").format(price);
@@ -155,13 +163,23 @@ export default function PricingPage() {
     }
   }, [searchParams, handlePlanSelection, session.status]);
 
+  const handleWorkspaceClose = () => {
+    if (createTimerRef.current !== null) {
+      clearTimeout(createTimerRef.current);
+      createTimerRef.current = null;
+    }
+    setIsCreatingWorkspace(false);
+    setIsWorkspaceOpen(false);
+  };
+
   const handleWorkspaceCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!workspaceName.trim() || !targetDomain.trim()) return;
+    if (isCreatingWorkspace || !workspaceName.trim() || !targetDomain.trim()) return;
 
     setIsCreatingWorkspace(true);
 
-    setTimeout(() => {
+    createTimerRef.current = setTimeout(() => {
+      createTimerRef.current = null;
       setIsCreatingWorkspace(false);
       setIsWorkspaceOpen(false);
 
@@ -330,7 +348,7 @@ export default function PricingPage() {
         </div>
       </Dialog>
 
-      <Dialog isOpen={isWorkspaceOpen} onClose={() => setIsWorkspaceOpen(false)} title={strings.workspaceTitle}>
+      <Dialog isOpen={isWorkspaceOpen} onClose={handleWorkspaceClose} title={strings.workspaceTitle}>
         <form onSubmit={handleWorkspaceCreate} className="space-y-4">
           <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{strings.workspaceDesc}</p>
           <Input
@@ -350,7 +368,7 @@ export default function PricingPage() {
             required
           />
           <div className="flex items-center gap-3 justify-end pt-4 border-t border-[var(--border)]">
-            <Button variant="outline" type="button" onClick={() => setIsWorkspaceOpen(false)} disabled={isCreatingWorkspace}>
+            <Button variant="outline" type="button" onClick={handleWorkspaceClose} disabled={isCreatingWorkspace}>
               {isRtl ? "انصراف" : "Cancel"}
             </Button>
             <Button
