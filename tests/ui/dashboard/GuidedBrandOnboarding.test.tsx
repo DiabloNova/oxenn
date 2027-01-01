@@ -169,7 +169,7 @@ describe("GuidedBrandOnboarding competitor completion", () => {
     fireEvent.change(screen.getByLabelText("Province or region"), { target: { value: "Bavaria" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(mocks.discoverCompetitorsAction).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Review and confirm" })).toBeEnabled());
     expect(mocks.discoverCompetitorsAction).toHaveBeenCalledWith(expect.objectContaining({
       marketScope: "local",
       marketCity: "Munich",
